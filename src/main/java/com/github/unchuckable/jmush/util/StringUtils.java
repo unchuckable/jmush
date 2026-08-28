@@ -9,8 +9,7 @@ public class StringUtils {
     boolean apply(char character);
   }
 
-  public static final Map<Character, Character> STD_NESTINGS =
-      Map.of('(',')','[', ']','{', '}');
+  public static final Map<Character, Character> STD_NESTINGS = Map.of('(', ')', '[', ']', '{', '}');
 
   private StringUtils() {
     // static helper class, do not instantiate

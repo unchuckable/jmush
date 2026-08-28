@@ -5,13 +5,12 @@
   <version>0.0.1-SNAPSHOT</version>
   
   <properties>
-  	<maven.compiler.source>21</maven.compiler.source>
-  	<maven.compiler.target>21</maven.compiler.target>
   	<maven.compiler.release>21</maven.compiler.release>
 
 	<jacoco.version>0.8.12</jacoco.version>
 	<junit.version>6.1.1</junit.version>
 	<spotless.version>2.43.0</spotless.version>
+	<surefire.version>3.5.2</surefire.version>
   </properties>
   
   
@@ -52,6 +51,11 @@
 					</goals>
 				</execution>
 			</executions>
+		</plugin>
+		<plugin>
+			<groupId>org.apache.maven.plugins</groupId>
+			<artifactId>maven-surefire-plugin</artifactId>
+			<version>${surefire.version}</version>
 		</plugin>
 		<plugin>
 			<groupId>com.diffplug.spotless</groupId>

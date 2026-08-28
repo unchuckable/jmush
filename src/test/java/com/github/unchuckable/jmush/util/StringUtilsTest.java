@@ -4,7 +4,6 @@ import static com.github.unchuckable.jmush.util.StringUtils.STD_NESTINGS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Set;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -50,8 +49,6 @@ public class StringUtilsTest {
   @DisplayName("match set")
   public void testMatchSet() {
     assertEquals(
-        7,
-        StringUtils.findIndexOfSet(
-            Set.of('(', '[', '{', '%'), "Hello, %#", 0, 9, STD_NESTINGS));
+        7, StringUtils.findIndexOfSet(Set.of('(', '[', '{', '%'), "Hello, %#", 0, 9, STD_NESTINGS));
   }
 }
