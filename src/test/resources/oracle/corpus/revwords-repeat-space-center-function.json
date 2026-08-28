@@ -1,5 +1,5 @@
 {
-  "notes": "revwords(list[,sep]): reverses element order (split on sep, default space, same rule as words/first), keeping each element\u0027s characters intact, plain join with sep. Same zero-args-is-empty-string / 1-2-normal / 3+-errors-1-OR-2-ARGUMENTS arity shape as words/first/rest/before/after. repeat(str,n): n atoi-truncated; n\u003c1 or empty str -\u003e empty; n\u003d\u003d1 -\u003e str unchanged; otherwise repeats str n times, but errors STRING TOO LONG if str\u0027s length, n itself, or their product exceeds LBUF_SIZE-1 (7999). space(n): empty/missing n -\u003e 1 space; otherwise n is atoi-truncated EXCEPT if the lenient parse is \u003c1, the result defaults to 1 space UNLESS n\u0027s raw text is a strict, cleanly-formatted integer literal (is_integer(): optional leading/trailing whitespace, optional single sign, digits only) AND that value is exactly 0, in which case the result is empty (zero spaces). center(str,width[,sep]): sep defaults to space with STRICT one-char validation (unlike index()\u0027s laxer handling); width atoi-truncated; if str\u0027s length is already \u003e\u003d width (covers width\u003c\u003d0), returns str unchanged, never an error/truncation; otherwise pads both sides with sep, leadChars \u003d width/2 - len/2 (integer division), trailChars \u003d width - leadChars - len.",
+  "notes": "revwords(list[,sep]): reverses element order (split on sep, default space, same rule as words/first), keeping each element's characters intact, plain join with sep. Same zero-args-is-empty-string / 1-2-normal / 3+-errors-1-OR-2-ARGUMENTS arity shape as words/first/rest/before/after. repeat(str,n): n atoi-truncated; n<1 or empty str -> empty; n==1 -> str unchanged; otherwise repeats str n times, but errors STRING TOO LONG if str's length, n itself, or their product exceeds LBUF_SIZE-1 (7999). space(n): empty/missing n -> 1 space; otherwise n is atoi-truncated EXCEPT if the lenient parse is <1, the result defaults to 1 space UNLESS n's raw text is a strict, cleanly-formatted integer literal (is_integer(): optional leading/trailing whitespace, optional single sign, digits only) AND that value is exactly 0, in which case the result is empty (zero spaces). center(str,width[,sep]): sep defaults to space with STRICT one-char validation (unlike index()'s laxer handling); width atoi-truncated; if str's length is already >= width (covers width<=0), returns str unchanged, never an error/truncation; otherwise pads both sides with sep, leadChars = width/2 - len/2 (integer division), trailChars = width - leadChars - len. space(n) additionally errors STRING TOO LONG if n exceeds LBUF_SIZE-1 (7999), and center(str,width[,sep]) additionally errors STRING TOO LONG if width exceeds LBUF_SIZE-1 (CODE_REVIEW.md 1.2 fix, mirroring repeat()). NOTE: the space(8000), space(999999999999), and center(hi,8000) STRING TOO LONG cases below were added without a reachable live oracle in this environment -- inferred from repeat()'s already-oracle-verified STRING TOO LONG behavior at the same LBUF_SIZE-1 boundary, not directly re-verified. Re-run OracleFixtureRecorder against a live oracle to confirm.",
   "cases": [
     {
       "input": "revwords(a b c)",
@@ -144,6 +144,18 @@
     {
       "input": "center(hi,6,)",
       "expected": "  hi  "
+    },
+    {
+      "input": "space(8000)",
+      "expected": "#-1 STRING TOO LONG"
+    },
+    {
+      "input": "space(999999999999)",
+      "expected": "#-1 STRING TOO LONG"
+    },
+    {
+      "input": "center(hi,8000)",
+      "expected": "#-1 STRING TOO LONG"
     }
   ]
 }

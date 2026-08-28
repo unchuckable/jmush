@@ -79,13 +79,17 @@ expensive to do the longer they wait.
   `toUpperCase()` has surprising non-locale Unicode behavior too (e.g.
   `ß` → `SS`, which changes string length).
 
-- [ ] **1.2 Unbounded output allocation in `space()`, `ljust()`, `rjust()`,
+- [x] **1.2 Unbounded output allocation in `space()`, `ljust()`, `rjust()`,
   `center()`.** `repeat()` carefully enforces `LBUF_SIZE - 1`, but
   `space(999999999999)` (`StringFunctions.java:683`) loops toward
   `Long.MAX_VALUE` appending spaces, and `ljust(x,2000000000)` builds a ~2GB
   string. The C server cannot exceed LBUF by construction; here a single
   snippet can OOM the JVM. This is both an oracle divergence and a robustness
-  hole.
+  hole. (Fixed: each function now checks its target width/count against
+  `LBUF_SIZE_MINUS_ONE` before building, returning `MushErrors.STRING_TOO_LONG`
+  — mirrors `repeat()`'s existing idiom exactly. The systemic per-evaluation
+  budget and parser recursion-depth guard below remain open, deferred to a
+  future batch alongside 8.1.)
 
   The systemic version of this finding: there is no equivalent of the server's
   global limits anywhere — no output-buffer cap, no function-invocation limit,

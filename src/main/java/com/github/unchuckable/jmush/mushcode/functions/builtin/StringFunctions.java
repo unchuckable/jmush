@@ -165,7 +165,9 @@ public class StringFunctions {
    * {@code ljust(str, width[, fillchar])}. {@code width} is {@code atoi()}-truncated. Pads on the
    * right with {@code fillchar} (see {@link #parseFillChar}, defaulting to space); if {@code width}
    * doesn't exceed the string's length (including a negative width), the string is returned
-   * unchanged -- this never truncates.
+   * unchanged -- this never truncates. {@code width} is bounds-checked against {@link
+   * #LBUF_SIZE_MINUS_ONE} the same way {@link #repeat} checks its operands, erroring {@link
+   * MushErrors#STRING_TOO_LONG} rather than building an unbounded result.
    */
   @MushFunction(name = "ljust", minArgs = 2, maxArgs = 3)
   public static Value ljust(ExecutionContext ctx, List<Value> args) {
@@ -176,6 +178,9 @@ public class StringFunctions {
     if (spaces <= 0) {
       return Value.of(s);
     }
+    if (width > LBUF_SIZE_MINUS_ONE) {
+      return Value.of(MushErrors.STRING_TOO_LONG);
+    }
     StringBuilder result = new StringBuilder(s);
     for (long i = 0; i < spaces; i++) {
       result.append(fill);
@@ -183,7 +188,10 @@ public class StringFunctions {
     return Value.of(result.toString());
   }
 
-  /** {@code rjust(str, width[, fillchar])} -- like {@link #ljust}, but pads on the left. */
+  /**
+   * {@code rjust(str, width[, fillchar])} -- like {@link #ljust}, but pads on the left, including
+   * the same {@link #LBUF_SIZE_MINUS_ONE} bounds check.
+   */
   @MushFunction(name = "rjust", minArgs = 2, maxArgs = 3)
   public static Value rjust(ExecutionContext ctx, List<Value> args) {
     String s = args.get(0).asString();
@@ -192,6 +200,9 @@ public class StringFunctions {
     long spaces = width - s.length();
     if (spaces <= 0) {
       return Value.of(s);
+    }
+    if (width > LBUF_SIZE_MINUS_ONE) {
+      return Value.of(MushErrors.STRING_TOO_LONG);
     }
     StringBuilder result = new StringBuilder();
     for (long i = 0; i < spaces; i++) {
@@ -678,7 +689,9 @@ public class StringFunctions {
    * #isStrictInteger}) <b>and</b> that value is exactly {@code 0} -- in which case the result is
    * {@code ""} (zero spaces), not one. So {@code space(0)} is {@code ""}, but {@code
    * space(-5)}/{@code space(abc)}/{@code space(0.0)} (not strictly-formatted, or non-zero) are all
-   * a single space -- all oracle-verified.
+   * a single space -- all oracle-verified. {@code num} is bounds-checked against {@link
+   * #LBUF_SIZE_MINUS_ONE} the same way {@link #repeat} checks its operands, erroring {@link
+   * MushErrors#STRING_TOO_LONG} rather than building an unbounded result.
    */
   @MushFunction(name = "space")
   public static Value space(ExecutionContext ctx, Value n) {
@@ -686,6 +699,9 @@ public class StringFunctions {
     long num = s.isEmpty() ? 1 : n.atoi();
     if (num < 1 && !(isStrictInteger(s) && num == 0)) {
       num = 1;
+    }
+    if (num > LBUF_SIZE_MINUS_ONE) {
+      return Value.of(MushErrors.STRING_TOO_LONG);
     }
     StringBuilder result = new StringBuilder();
     for (long i = 0; i < num; i++) {
@@ -735,6 +751,9 @@ public class StringFunctions {
    * Otherwise pads both sides with {@code sep}: {@code leadChars = width/2 - len/2} (plain integer
    * division both terms -- functions.c's literal {@code + .5} float promotion is a no-op once
    * truncated back to an int, so it's dropped here), {@code trailChars = width - leadChars - len}.
+   * {@code width} is bounds-checked against {@link #LBUF_SIZE_MINUS_ONE} the same way {@link
+   * #repeat} checks its operands, erroring {@link MushErrors#STRING_TOO_LONG} rather than building
+   * an unbounded result.
    */
   @MushFunction(name = "center", minArgs = 2, maxArgs = 3)
   public static Value center(ExecutionContext ctx, List<Value> args) {
@@ -744,6 +763,9 @@ public class StringFunctions {
     long len = s.length();
     if (len >= width) {
       return Value.of(s);
+    }
+    if (width > LBUF_SIZE_MINUS_ONE) {
+      return Value.of(MushErrors.STRING_TOO_LONG);
     }
     long leadChars = width / 2 - len / 2;
     long trailChars = width - leadChars - len;
