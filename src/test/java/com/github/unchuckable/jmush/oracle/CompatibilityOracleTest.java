@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.DynamicContainer.dynamicContainer;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
+import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
@@ -37,7 +38,9 @@ public class CompatibilityOracleTest {
   // instance serves every snippet -- rebuilding the reflection/LambdaMetafactory registry per
   // dynamic test was pure waste
   private static final MushcodeParser PARSER =
-      new MushcodeParser(FunctionRegistry.build(BuiltinFunctions.providers()));
+      new MushcodeParser(
+          FunctionRegistry.build(BuiltinFunctions.providers())
+              .withAliases(OracleWorld.oracleConfig()));
 
   /**
    * One test container per corpus file, discovered from the corpus directory on the test classpath
@@ -97,6 +100,18 @@ public class CompatibilityOracleTest {
     ExecutionContext ctx =
         ExecutionContext.forCommand(PARSER, built.database(), built.viewer(c.as));
     String input = built.placeholders().substitute(c.input);
-    return built.placeholders().normalize(PARSER.parse(input).evaluateExpression(ctx).toString());
+    String result = PARSER.parse(input).evaluateExpression(ctx).toString();
+    // think shows the messages the evaluation notified the viewer (e.g. "I don't see that here.")
+    // before its result, each on its own line -- and an empty result prints no line at all
+    List<String> lines = new ArrayList<>();
+    for (CommandState.Notification n : ctx.command().notifications()) {
+      if (n.target().equals(ctx.getExecutor().getDbRef())) {
+        lines.add(n.message());
+      }
+    }
+    if (!result.isEmpty() || lines.isEmpty()) {
+      lines.add(result);
+    }
+    return built.placeholders().normalize(String.join("\r\n", lines));
   }
 }

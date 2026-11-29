@@ -1,0 +1,723 @@
+{
+  "notes": "Object-inspection functions against a world. mortal owns box/vis/flagged/gkid; stranger owns kid (parent box); gkid's parent is kid; wiz is WIZARD-flagged. Failed matches notify the viewer (\"I don't see that here.\"), which think shows before the result.",
+  "world": {
+    "players": {
+      "mortal": {},
+      "stranger": {},
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "flags": [
+          "NOSPOOF"
+        ],
+        "attributes": [
+          {
+            "name": "FOO",
+            "text": "x"
+          },
+          {
+            "name": "VIS",
+            "text": "seen",
+            "flags": [
+              "visual"
+            ]
+          }
+        ]
+      },
+      "vis": {
+        "owner": "mortal",
+        "flags": [
+          "VISUAL"
+        ],
+        "attributes": [
+          {
+            "name": "FOO",
+            "text": "y"
+          }
+        ]
+      },
+      "flagged": {
+        "owner": "mortal",
+        "flags": [
+          "DARK",
+          "STICKY",
+          "HAVEN",
+          "AUDIBLE",
+          "ROYALTY"
+        ]
+      },
+      "kid": {
+        "owner": "stranger",
+        "parent": "box"
+      },
+      "gkid": {
+        "owner": "mortal",
+        "parent": "kid"
+      },
+      "godthing": {}
+    }
+  },
+  "cases": [
+    {
+      "input": "name(<<box>>)",
+      "expected": "JmushFixture_box",
+      "as": "mortal"
+    },
+    {
+      "input": "name(<<kid>>)",
+      "expected": "JmushFixture_kid",
+      "as": "mortal"
+    },
+    {
+      "input": "name(*JmushStranger)",
+      "expected": "JmushStranger",
+      "as": "mortal"
+    },
+    {
+      "input": "name(nosuch)",
+      "expected": "I don't see that here.",
+      "as": "mortal"
+    },
+    {
+      "input": "name(me)",
+      "expected": "JmushMortal",
+      "as": "mortal"
+    },
+    {
+      "input": "fullname(<<box>>)",
+      "expected": "JmushFixture_box",
+      "as": "mortal"
+    },
+    {
+      "input": "fullname(<<kid>>)",
+      "expected": "JmushFixture_kid",
+      "as": "mortal"
+    },
+    {
+      "input": "name(<<kid>>)",
+      "expected": "JmushFixture_kid",
+      "as": "wiz"
+    },
+    {
+      "input": "fullname(<<kid>>)",
+      "expected": "JmushFixture_kid",
+      "as": "wiz"
+    },
+    {
+      "input": "name(<<godthing>>)",
+      "expected": "JmushFixture_godthing",
+      "as": "mortal"
+    },
+    {
+      "input": "num(<<box>>)",
+      "expected": "<<box>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(nosuch)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(me)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*JmushStranger)",
+      "expected": "<<stranger>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(#999999)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "[num(nosuch)][num(alsonot)]",
+      "expected": "I don't see that here.\r\nI don't see that here.\r\n#-1#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num( me )",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(ME)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "type(<<box>>)",
+      "expected": "THING",
+      "as": "mortal"
+    },
+    {
+      "input": "type(me)",
+      "expected": "PLAYER",
+      "as": "mortal"
+    },
+    {
+      "input": "type(nosuch)",
+      "expected": "I don't see that here.\r\n#-1 NOT FOUND",
+      "as": "mortal"
+    },
+    {
+      "input": "hastype(<<box>>,t)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "hastype(me,Player)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "hastype(<<box>>,x)",
+      "expected": "#-1 NO SUCH TYPE",
+      "as": "mortal"
+    },
+    {
+      "input": "hastype(<<box>>,)",
+      "expected": "#-1 NO SUCH TYPE",
+      "as": "mortal"
+    },
+    {
+      "input": "hastype(nosuch,t)",
+      "expected": "I don't see that here.\r\n#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "hastype(me,thing)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "isdbref(<<box>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "isdbref(#999999)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "isdbref(#)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "isdbref(#-1)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "isdbref(abc)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "isdbref(#1)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "isdbref( #1)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "owner(<<box>>)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "owner(<<kid>>)",
+      "expected": "<<stranger>>",
+      "as": "mortal"
+    },
+    {
+      "input": "owner(<<box>>/FOO)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "owner(<<kid>>/FOO)",
+      "expected": "<<stranger>>",
+      "as": "stranger"
+    },
+    {
+      "input": "owner(<<box>>/NOSUCH)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "owner(nosuch)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "owner(me)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "owner(<<godthing>>)",
+      "expected": "#1",
+      "as": "mortal"
+    },
+    {
+      "input": "owner(nosuch/FOO)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "parent(<<kid>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "parent(<<kid>>)",
+      "expected": "<<box>>",
+      "as": "stranger"
+    },
+    {
+      "input": "parent(<<box>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "parent(me)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "parent(<<gkid>>)",
+      "expected": "<<kid>>",
+      "as": "mortal"
+    },
+    {
+      "input": "parent(nosuch)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lparent(<<gkid>>)",
+      "expected": "<<gkid>> <<kid>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lparent(<<gkid>>)",
+      "expected": "<<gkid>> <<kid>> <<box>>",
+      "as": "wiz"
+    },
+    {
+      "input": "lparent(<<kid>>)",
+      "expected": "#-1 PERMISSION DENIED",
+      "as": "mortal"
+    },
+    {
+      "input": "lparent(<<box>>)",
+      "expected": "<<box>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lparent(nosuch)",
+      "expected": "I don't see that here.\r\n#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "children(<<box>>)",
+      "expected": "<<kid>>",
+      "as": "mortal"
+    },
+    {
+      "input": "children(<<kid>>)",
+      "expected": "#-1 NO PERMISSION TO USE",
+      "as": "mortal"
+    },
+    {
+      "input": "children(<<kid>>)",
+      "expected": "<<gkid>>",
+      "as": "wiz"
+    },
+    {
+      "input": "children(<<gkid>>)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "children(<<box>>)",
+      "expected": "#-1 NO PERMISSION TO USE",
+      "as": "stranger"
+    },
+    {
+      "input": "flags(<<box>>)",
+      "expected": "h",
+      "as": "mortal"
+    },
+    {
+      "input": "flags(<<box>>)",
+      "expected": "Nh",
+      "as": "wiz"
+    },
+    {
+      "input": "flags(<<flagged>>)",
+      "expected": "DHSZah",
+      "as": "mortal"
+    },
+    {
+      "input": "flags(<<flagged>>)",
+      "expected": "DHSZah",
+      "as": "stranger"
+    },
+    {
+      "input": "flags(me)",
+      "expected": "Pc",
+      "as": "mortal"
+    },
+    {
+      "input": "flags(nosuch)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "flags(<<vis>>)",
+      "expected": "Vh",
+      "as": "mortal"
+    },
+    {
+      "input": "flags(<<godthing>>)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "flags(*JmushWiz)",
+      "expected": "PWc",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<flagged>>,dark)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<flagged>>,DARK)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<box>>,dark)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(me,player)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(me,connected)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<box>>,nospoof)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<box>>,nospoof)",
+      "expected": "1",
+      "as": "wiz"
+    },
+    {
+      "input": "hasflag(<<box>>,halted)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<box>>,halt)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<box>>,nosuchflag)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(nosuch,dark)",
+      "expected": "I don't see that here.\r\n#-1 NOT FOUND",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<flagged>>,audible)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<box>>/VIS,visual)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<box>>/VIS,v)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<box>>/VIS,h)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<box>>/FOO,visual)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<box>>/NOSUCH,visual)",
+      "expected": "#-1 NOT FOUND",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<box>>/VIS,)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "hasflag(<<box>>/FOO,visual)",
+      "expected": "#-1 NOT FOUND",
+      "as": "stranger"
+    },
+    {
+      "input": "hasflag(<<flagged>>,royalty)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "haspower(me,see_all)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "haspower(<<box>>,x)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "haspower(nosuch,x)",
+      "expected": "I don't see that here.\r\n#-1 NOT FOUND",
+      "as": "mortal"
+    },
+    {
+      "input": "andflags(<<flagged>>,DH)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "andflags(<<flagged>>,D!H)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "orflags(<<box>>,DH)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "orflags(<<box>>,h)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "andflags(me,P)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "andflags(me,Pc)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "andflags(<<box>>,\\ h)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "orflags(<<box>>,y)",
+      "expected": "y: Flag unknown or not valid for specified object type\r\n0",
+      "as": "mortal"
+    },
+    {
+      "input": "andflags(<<box>>,y)",
+      "expected": "y: Flag unknown or not valid for specified object type\r\n0",
+      "as": "mortal"
+    },
+    {
+      "input": "orflags(<<box>>,yh)",
+      "expected": "y: Flag unknown or not valid for specified object type\r\n1",
+      "as": "mortal"
+    },
+    {
+      "input": "andflags(<<box>>,!)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "andflags(nosuch,D)",
+      "expected": "I don't see that here.\r\n0",
+      "as": "mortal"
+    },
+    {
+      "input": "orflags(<<box>>,N)",
+      "expected": "N: Flag unknown or not valid for specified object type\r\n0",
+      "as": "mortal"
+    },
+    {
+      "input": "orflags(<<box>>,N)",
+      "expected": "1",
+      "as": "wiz"
+    },
+    {
+      "input": "andflags(<<box>>,)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "orflags(<<box>>,)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "andflags(<<box>>,!P)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "hasattr(<<box>>,FOO)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "hasattr(<<box>>,NOSUCH)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "hasattr(<<kid>>,FOO)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "hasattrp(<<kid>>,FOO)",
+      "expected": "1",
+      "as": "stranger"
+    },
+    {
+      "input": "hasattr(<<box>>,FOO)",
+      "expected": "#-1 PERMISSION DENIED",
+      "as": "stranger"
+    },
+    {
+      "input": "hasattr(nosuch,x)",
+      "expected": "I don't see that here.\r\n#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "hasattr(<<vis>>,FOO)",
+      "expected": "1",
+      "as": "stranger"
+    },
+    {
+      "input": "hasattrp(<<gkid>>,FOO)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(me,<<box>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(me,<<kid>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(*JmushWiz,<<kid>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(nosuch,me)",
+      "expected": "I don't see that here.\r\n#-1 ARG1 NOT FOUND",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(me,nosuch)",
+      "expected": "I don't see that here.\r\n#-1 ARG2 NOT FOUND",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(me,me)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(<<box>>,me)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(me,#1)",
+      "expected": "0",
+      "as": "wiz"
+    },
+    {
+      "input": "visible(*JmushStranger,<<box>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "visible(*JmushStranger,<<vis>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "visible(me,<<box>>/FOO)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "visible(*JmushStranger,<<box>>/FOO)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "visible(*JmushStranger,<<box>>/VIS)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "visible(nosuch,x)",
+      "expected": "I don't see that here.\r\n0",
+      "as": "mortal"
+    },
+    {
+      "input": "visible(me,nosuch)",
+      "expected": "I don't see that here.\r\n0",
+      "as": "mortal"
+    }
+  ]
+}

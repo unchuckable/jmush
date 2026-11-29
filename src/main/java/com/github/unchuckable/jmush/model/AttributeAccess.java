@@ -11,11 +11,15 @@ import java.util.Set;
  *
  * <p><b>Not modeled yet</b>, stubbed to {@code false} and marked where used: {@code nearby()}
  * (needs locations) and the zone control lock ({@code OnControlLock}/{@code check_zone}, needs
- * zones and locks). {@code mudconf.read_rem_desc} is fixed at C's default, off.
+ * zones and locks). {@code read_remote_desc} and {@code parent_recursion_limit} come from the
+ * database's {@code MushConfig}.
  */
 public final class AttributeAccess {
 
-  /** {@code mudconf.parent_nest_lim}'s default: how many levels {@link #getInherited} walks. */
+  /**
+   * {@code mudconf.parent_nest_lim}'s default; the limit in effect is the database's {@code
+   * parent_recursion_limit} config setting.
+   */
   public static final int PARENT_NEST_LIMIT = 10;
 
   /**
@@ -70,7 +74,7 @@ public final class AttributeAccess {
       Database db, MushObject thing, AttributeDefinition attribute) {
     MushObject current = thing;
     for (int level = 0;
-        current != null && current.getType().isGood() && level < PARENT_NEST_LIMIT;
+        current != null && current.getType().isGood() && level < db.config().parentRecursionLimit();
         level++) {
       AttributeValue value = current.getAttribute(attribute);
       if (value != null && !value.text().isEmpty()) {
@@ -136,6 +140,95 @@ public final class AttributeAccess {
         || seeAll(db, p)
         || p.getOwner().equals(x.getOwner())
         || onControlLock(p, x);
+  }
+
+  /** {@code Control_All(c)}: the CONTROL_ALL power, or Wizard. */
+  public static boolean controlAll(Database db, MushObject c) {
+    return c.hasPower(Power.CONTROL_ALL) || isWizard(db, c);
+  }
+
+  /**
+   * {@code Controls(p,x)}: {@code x} exists, isn't God unless {@code p} is, and {@code p} controls
+   * everything, or shares {@code x}'s owner (and {@code p} inherits or {@code x} doesn't), or
+   * passes {@code x}'s control lock (not modeled: never).
+   */
+  public static boolean controls(Database db, MushObject p, MushObject x) {
+    if (x == null || !x.getType().isGood()) {
+      return false;
+    }
+    if (isGod(x) && !isGod(p)) {
+      return false;
+    }
+    return controlAll(db, p)
+        || (p.getOwner().equals(x.getOwner()) && (inherits(db, p) || !inherits(db, x)))
+        || onControlLock(p, x);
+  }
+
+  /** {@code nearby_or_control}: {@code p} controls {@code x} or is near it (never, yet). */
+  public static boolean nearbyOrControl(Database db, MushObject p, MushObject x) {
+    return controls(db, p, x) || nearby(p, x);
+  }
+
+  /** {@code Long_Fingers(c)}: the LONG_FINGERS power, or Wizard. */
+  public static boolean longFingers(Database db, MushObject c) {
+    return c.hasPower(Power.LONG_FINGERS) || isWizard(db, c);
+  }
+
+  /** {@code See_Hidden(c)}: the SEE_HIDDEN power, or Wizard/Royalty. */
+  public static boolean seeHidden(Database db, MushObject c) {
+    return c.hasPower(Power.SEE_HIDDEN) || isWizard(db, c) || isRoyalty(c);
+  }
+
+  /** Whether {@code player} may see {@code flag} at all ({@code listperm}). */
+  public static boolean flagVisible(Database db, MushObject player, Flag flag) {
+    return switch (flag.visibility()) {
+      case PUBLIC -> true;
+      case WIZARD -> isWizard(db, player);
+      case GOD -> isGod(player);
+    };
+  }
+
+  /**
+   * {@code has_flag}: {@code it} has {@code flag} and {@code player} may see it -- except that a
+   * DARK player's CONNECTED flag is hidden from those without See_Hidden.
+   */
+  public static boolean hasVisibleFlag(Database db, MushObject player, MushObject it, Flag flag) {
+    if (!it.hasFlag(flag) || !flagVisible(db, player, flag)) {
+      return false;
+    }
+    return !(flag == Flag.CONNECTED
+        && it.getType() == ObjectType.PLAYER
+        && it.hasFlag(Flag.DARK)
+        && !seeHidden(db, player));
+  }
+
+  /**
+   * {@code decode_flags}: the type letter (none for a thing), then every flag {@code player} may
+   * see, in table order. A dark wizard's CONNECTED is hidden from those without See_Hidden, and a
+   * marker flag that would start the list is preceded by {@link Flag#MARK_FLAG_SEPARATOR}.
+   */
+  public static String flagString(Database db, MushObject player, MushObject it) {
+    StringBuilder out = new StringBuilder();
+    if (it.getType().letter() != ' ') {
+      out.append(it.getType().letter());
+    }
+    for (Flag flag : Flag.values()) {
+      if (!it.hasFlag(flag) || !flagVisible(db, player, flag)) {
+        continue;
+      }
+      if (flag == Flag.CONNECTED
+          && it.getType() == ObjectType.PLAYER
+          && it.hasFlag(Flag.WIZARD)
+          && it.hasFlag(Flag.DARK)
+          && !seeHidden(db, player)) {
+        continue;
+      }
+      if (out.length() == 0 && flag.isMarker()) {
+        out.append(Flag.MARK_FLAG_SEPARATOR);
+      }
+      out.append(flag.getSymbol());
+    }
+    return out.toString();
   }
 
   /** Not modeled yet (zones/control locks): never grants access. */
@@ -215,7 +308,9 @@ public final class AttributeAccess {
       return ReadCheck.ALLOWED;
     }
     if (seeIt) {
-      return attribute == BuiltinAttributes.DESC ? ReadCheck.TOO_FAR_AWAY : ReadCheck.ALLOWED;
+      return attribute == BuiltinAttributes.DESC && !db.config().readRemoteDesc()
+          ? ReadCheck.TOO_FAR_AWAY
+          : ReadCheck.ALLOWED;
     }
     return ReadCheck.PERMISSION_DENIED;
   }

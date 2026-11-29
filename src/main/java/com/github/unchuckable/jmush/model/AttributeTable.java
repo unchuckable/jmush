@@ -40,6 +40,7 @@ public final class AttributeTable {
   }
 
   private final Map<String, AttributeDefinition> userByName = new HashMap<>();
+  private final Map<String, AttributeDefinition> aliases = new HashMap<>();
   private final Map<Integer, AttributeDefinition> byId = new HashMap<>();
   private int nextId = FIRST_USER_ID;
 
@@ -53,7 +54,33 @@ public final class AttributeTable {
   public Optional<AttributeDefinition> byName(String name) {
     String key = normalize(name);
     AttributeDefinition builtin = BUILTIN_BY_NAME.get(key);
+    if (builtin == null) {
+      builtin = aliases.get(key);
+    }
     return builtin != null ? Optional.of(builtin) : Optional.ofNullable(userByName.get(key));
+  }
+
+  /**
+   * {@code attr_alias}: makes {@code alias} another name for a built-in attribute (C adds it to the
+   * built-in name table, so it's found before user-defined names). Refused, as by C's {@code
+   * hashadd}, if {@code target} isn't a built-in (or an earlier alias) or {@code alias} is taken.
+   *
+   * @return whether the alias was added
+   */
+  public boolean addAlias(String alias, String target) {
+    String aliasKey = normalize(alias);
+    String targetKey = normalize(target);
+    AttributeDefinition definition = BUILTIN_BY_NAME.get(targetKey);
+    if (definition == null) {
+      definition = aliases.get(targetKey);
+    }
+    if (definition == null
+        || BUILTIN_BY_NAME.containsKey(aliasKey)
+        || aliases.containsKey(aliasKey)) {
+      return false;
+    }
+    aliases.put(aliasKey, definition);
+    return true;
   }
 
   /** For persistence and import only. */

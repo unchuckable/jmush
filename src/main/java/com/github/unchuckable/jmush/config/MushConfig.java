@@ -1,0 +1,335 @@
+package com.github.unchuckable.jmush.config;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * The server configuration jmush honors, from {@code netmush.conf} (see {@link ConfigLoader}) or
+ * C's defaults ({@link #defaults()}). Typed getters for the directives implemented so far; every
+ * other directive is still read and classified (see {@link #diagnostics()}) so nothing in a real
+ * config file is silently lost.
+ *
+ * <p>For debugging, each set value remembers where it came from ({@link #sourceOf}), and {@link
+ * #describe()} renders the honored settings with their defaults, sources and C's descriptions. The
+ * alias tables ({@code flag_alias}, {@code attr_alias}, {@code function_alias}) are kept as written
+ * and resolved by their consumers, which also report targets that don't exist.
+ */
+public final class MushConfig {
+
+  /** Where a value came from. */
+  public record Source(String file, int line) {
+    @Override
+    public String toString() {
+      return file + ":" + line;
+    }
+  }
+
+  /** Something worth knowing about the configuration, without changing behavior. */
+  public record Diagnostic(Kind kind, String directive, String detail, Source source) {
+    public enum Kind {
+      /** Not a TinyMUSH 3.0 directive at all -- C would log "Config directive not found". */
+      UNKNOWN_DIRECTIVE,
+      /**
+       * A real C directive jmush doesn't implement yet; its value is recorded but has no effect.
+       */
+      NOT_HONORED,
+      /** A value C would reject or read differently (C's behavior is kept). */
+      INVALID_VALUE,
+      /** An {@code include}d file couldn't be read. */
+      INCLUDE_FAILED,
+      /** An alias whose target doesn't exist (in C, or not yet in jmush), or that's shadowed. */
+      ALIAS_PROBLEM
+    }
+
+    @Override
+    public String toString() {
+      return kind + " " + directive + (detail.isEmpty() ? "" : ": " + detail) + " (" + source + ")";
+    }
+  }
+
+  /** The directives jmush honors, with how to describe their effect where C has no text. */
+  static final List<String> HONORED =
+      List.of(
+          "read_remote_name",
+          "read_remote_desc",
+          "public_flags",
+          "lattr_default_oldstyle",
+          "function_invocation_limit",
+          "function_recursion_limit",
+          "parent_recursion_limit",
+          "flag_alias",
+          "attr_alias",
+          "function_alias",
+          "include");
+
+  private boolean readRemoteName = false;
+  private boolean readRemoteDesc = false;
+  private boolean publicFlags = true;
+  private boolean lattrOldstyle = false;
+  private int functionInvocationLimit = 2500;
+  private int functionRecursionLimit = 50;
+  private int parentRecursionLimit = 10;
+
+  private final Map<String, String> flagAliases = new LinkedHashMap<>();
+  private final Map<String, String> attributeAliases = new LinkedHashMap<>();
+  private final Map<String, String> functionAliases = new LinkedHashMap<>();
+  private final Map<String, Source> sources = new LinkedHashMap<>();
+  private final Map<String, String> unhonoredValues = new LinkedHashMap<>();
+  private final List<Diagnostic> diagnostics = new ArrayList<>();
+
+  MushConfig() {}
+
+  /** TinyMUSH's built-in defaults ({@code cf_init}), as with no config file at all. */
+  public static MushConfig defaults() {
+    return new MushConfig();
+  }
+
+  /** {@code read_remote_name}: names are public, even to players not nearby. Default off. */
+  public boolean readRemoteName() {
+    return readRemoteName;
+  }
+
+  /** {@code read_remote_desc}: {@code Desc} is public, even to players not nearby. Default off. */
+  public boolean readRemoteDesc() {
+    return readRemoteDesc;
+  }
+
+  /** {@code public_flags}: flag information is public. Default on. */
+  public boolean publicFlags() {
+    return publicFlags;
+  }
+
+  /**
+   * {@code lattr_default_oldstyle}: an unmatched {@code lattr()} is {@code ""}, not {@code #-1 NO
+   * MATCH}.
+   */
+  public boolean lattrOldstyle() {
+    return lattrOldstyle;
+  }
+
+  /** {@code function_invocation_limit}: function calls per command. Default 2500. */
+  public int functionInvocationLimit() {
+    return functionInvocationLimit;
+  }
+
+  /** {@code function_recursion_limit}: function-body nesting depth. Default 50. */
+  public int functionRecursionLimit() {
+    return functionRecursionLimit;
+  }
+
+  /** {@code parent_recursion_limit}: {@code @parent} levels walked. Default 10. */
+  public int parentRecursionLimit() {
+    return parentRecursionLimit;
+  }
+
+  /**
+   * {@code flag_alias}: lowercase alias to the flag name it was given for (as written, lowercased).
+   */
+  public Map<String, String> flagAliases() {
+    return Collections.unmodifiableMap(flagAliases);
+  }
+
+  /** {@code attr_alias}: uppercase alias to the built-in attribute name it was given for. */
+  public Map<String, String> attributeAliases() {
+    return Collections.unmodifiableMap(attributeAliases);
+  }
+
+  /** {@code function_alias}: lowercase alias to the function name it was given for. */
+  public Map<String, String> functionAliases() {
+    return Collections.unmodifiableMap(functionAliases);
+  }
+
+  /** Where a directive (or, for aliases, {@code "flag_alias <alias>"}) was last set. */
+  public Optional<Source> sourceOf(String key) {
+    return Optional.ofNullable(sources.get(key));
+  }
+
+  /** The raw values of directives C knows but jmush doesn't honor yet, by name. */
+  public Map<String, String> unhonoredValues() {
+    return Collections.unmodifiableMap(unhonoredValues);
+  }
+
+  public List<Diagnostic> diagnostics() {
+    return Collections.unmodifiableList(diagnostics);
+  }
+
+  /** For consumers resolving aliases (e.g. a function alias whose target isn't ported yet). */
+  public void report(Diagnostic diagnostic) {
+    diagnostics.add(diagnostic);
+  }
+
+  /**
+   * A human-readable summary of every honored setting -- value, C default, where it was set and C's
+   * description -- followed by the diagnostics. For logs and debugging.
+   */
+  public String describe() {
+    StringBuilder out = new StringBuilder();
+    for (String name : HONORED) {
+      if (name.endsWith("_alias") || name.equals("include")) {
+        continue;
+      }
+      ConfigDirective directive = ConfigDirectives.byName(name).orElse(null);
+      out.append(name).append(" = ").append(valueOf(name));
+      if (directive != null && !directive.cDefault().isEmpty()) {
+        out.append(" (default ").append(directive.cDefault()).append(')');
+      }
+      sourceOf(name).ifPresent(s -> out.append(" [").append(s).append(']'));
+      if (directive != null && !directive.description().isEmpty()) {
+        out.append(" -- ").append(directive.description());
+      }
+      out.append('\n');
+    }
+    out.append(flagAliases.size())
+        .append(" flag aliases, ")
+        .append(attributeAliases.size())
+        .append(" attribute aliases, ")
+        .append(functionAliases.size())
+        .append(" function aliases\n");
+    // directives C knows but jmush doesn't honor yet: one line per directive, with a count --
+    // a real config repeats some (e.g. ~250 command "alias" lines); diagnostics() has them all
+    Map<String, List<Diagnostic>> unhonored = new LinkedHashMap<>();
+    for (Diagnostic diagnostic : diagnostics) {
+      if (diagnostic.kind() == Diagnostic.Kind.NOT_HONORED) {
+        unhonored.computeIfAbsent(diagnostic.directive(), k -> new ArrayList<>()).add(diagnostic);
+      } else {
+        out.append(diagnostic).append('\n');
+      }
+    }
+    for (Map.Entry<String, List<Diagnostic>> entry : unhonored.entrySet()) {
+      Diagnostic first = entry.getValue().get(0);
+      out.append("NOT_HONORED ").append(entry.getKey());
+      if (entry.getValue().size() > 1) {
+        out.append(" x").append(entry.getValue().size()).append(" (first: ").append(first.detail());
+      } else {
+        out.append(" (").append(first.detail());
+      }
+      out.append(", ").append(first.source()).append(")\n");
+    }
+    return out.toString();
+  }
+
+  private String valueOf(String name) {
+    return switch (name) {
+      case "read_remote_name" -> Boolean.toString(readRemoteName);
+      case "read_remote_desc" -> Boolean.toString(readRemoteDesc);
+      case "public_flags" -> Boolean.toString(publicFlags);
+      case "lattr_default_oldstyle" -> Boolean.toString(lattrOldstyle);
+      case "function_invocation_limit" -> Integer.toString(functionInvocationLimit);
+      case "function_recursion_limit" -> Integer.toString(functionRecursionLimit);
+      case "parent_recursion_limit" -> Integer.toString(parentRecursionLimit);
+      default -> "?";
+    };
+  }
+
+  // --- applying directives (ConfigLoader) ---
+
+  /**
+   * {@code cf_set}: applies one directive, recording its source; {@code include} is the loader's.
+   */
+  void set(String name, String value, Source source) {
+    Optional<ConfigDirective> directive = ConfigDirectives.byName(name);
+    if (directive.isEmpty()) {
+      diagnostics.add(new Diagnostic(Diagnostic.Kind.UNKNOWN_DIRECTIVE, name, value, source));
+      return;
+    }
+    switch (name) {
+      case "read_remote_name" -> readRemoteName = bool(name, value, source);
+      case "read_remote_desc" -> readRemoteDesc = bool(name, value, source);
+      case "public_flags" -> publicFlags = bool(name, value, source);
+      case "lattr_default_oldstyle" -> lattrOldstyle = bool(name, value, source);
+      case "function_invocation_limit" ->
+          functionInvocationLimit = integer(name, value, source, functionInvocationLimit);
+      case "function_recursion_limit" ->
+          functionRecursionLimit = integer(name, value, source, functionRecursionLimit);
+      case "parent_recursion_limit" ->
+          parentRecursionLimit = integer(name, value, source, parentRecursionLimit);
+      case "flag_alias" -> alias(flagAliases, name, value, source, false);
+      case "attr_alias" -> alias(attributeAliases, name, value, source, true);
+      case "function_alias" -> alias(functionAliases, name, value, source, false);
+      default -> {
+        unhonoredValues.put(name, value);
+        diagnostics.add(
+            new Diagnostic(
+                Diagnostic.Kind.NOT_HONORED,
+                name,
+                value.isEmpty() ? directive.get().description() : value,
+                source));
+        sources.put(name, source);
+        return;
+      }
+    }
+    sources.put(name, source);
+  }
+
+  void includeFailed(String file, Source source) {
+    diagnostics.add(new Diagnostic(Diagnostic.Kind.INCLUDE_FAILED, "include", file, source));
+  }
+
+  private static final String[] BOOL_NAMES = {"true", "false", "yes", "no", "1", "0"};
+  private static final boolean[] BOOL_VALUES = {true, false, true, false, true, false};
+
+  /**
+   * {@code cf_bool}: {@code search_nametab} over {@code true}/{@code false}/{@code yes}/{@code
+   * no}/{@code 1}/{@code 0}, accepting any non-empty case-insensitive prefix; anything else is
+   * false (reported as invalid).
+   */
+  private boolean bool(String name, String value, Source source) {
+    String v = value.toLowerCase(Locale.ROOT);
+    if (!v.isEmpty()) {
+      for (int i = 0; i < BOOL_NAMES.length; i++) {
+        if (BOOL_NAMES[i].startsWith(v)) {
+          return BOOL_VALUES[i];
+        }
+      }
+    }
+    diagnostics.add(
+        new Diagnostic(Diagnostic.Kind.INVALID_VALUE, name, value + " (read as false)", source));
+    return false;
+  }
+
+  /** {@code cf_int}'s {@code sscanf("%d")}: a leading integer; none leaves the value unchanged. */
+  private int integer(String name, String value, Source source, int current) {
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*([+-]?\\d+)").matcher(value);
+    if (!m.find()) {
+      diagnostics.add(
+          new Diagnostic(Diagnostic.Kind.INVALID_VALUE, name, value + " (ignored)", source));
+      return current;
+    }
+    try {
+      return Integer.parseInt(m.group(1));
+    } catch (NumberFormatException e) {
+      diagnostics.add(
+          new Diagnostic(Diagnostic.Kind.INVALID_VALUE, name, value + " (ignored)", source));
+      return current;
+    }
+  }
+
+  /**
+   * {@code cf_alias}: {@code alias original}, split on spaces, tabs, {@code =} or {@code ,}. The
+   * first definition of an alias wins (C's {@code hashadd} refuses duplicates); whether the
+   * original exists is checked by the consumer.
+   */
+  private void alias(
+      Map<String, String> table, String name, String value, Source source, boolean upper) {
+    String[] parts = value.trim().split("[ \\t=,]+");
+    if (parts.length < 2 || parts[0].isEmpty()) {
+      diagnostics.add(
+          new Diagnostic(
+              Diagnostic.Kind.INVALID_VALUE, name, "invalid original for alias " + value, source));
+      return;
+    }
+    String alias = upper ? parts[0].toUpperCase(Locale.ROOT) : parts[0].toLowerCase(Locale.ROOT);
+    String original = upper ? parts[1].toUpperCase(Locale.ROOT) : parts[1].toLowerCase(Locale.ROOT);
+    if (table.putIfAbsent(alias, original) == null) {
+      sources.put(name + " " + alias, source);
+    } else {
+      diagnostics.add(
+          new Diagnostic(Diagnostic.Kind.ALIAS_PROBLEM, name, alias + " already defined", source));
+    }
+  }
+}

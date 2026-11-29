@@ -206,11 +206,12 @@ expensive to do the longer they wait.
   constants — which would also collapse three near-identical 24-line files.
   Cosmetic, but free. (Done: one `LoopExpressions` enum, `TOKEN`/`INDEX`/`DEPTH`.)
 
-- [ ] **2.9 Migrate or delete `ObjectFunctions`.** It predates the registry:
+- [x] **2.9 Migrate or delete `ObjectFunctions`.** It predates the registry:
   not `@MushFunction`-annotated, not registered, no private constructor, and
   functionally duplicates `ContextExpressions`. It's documented as known debt
   in CLAUDE.md, but it's now the only thing keeping a stale pattern visible as
-  an example to copy. (See also test note 7.5 before deleting.)
+  an example to copy. (See also test note 7.5 before deleting.) (Done: it's now
+  the real object-inspection provider; the stubs are gone.)
 
 - [ ] **2.10 Make `Value` `final`; decide its equality semantics.** The
   immutability and memoization reasoning in `Value`'s javadoc assumes no
@@ -399,9 +400,10 @@ formatter doesn't enforce.
   same value today, but `asString()` states intent; `toString()` is
   conventionally for debugging.
 
-- [ ] **7.5 Note before doing 2.9:** `ObjectFunctionsTest` is currently the
+- [x] **7.5 Note before doing 2.9:** `ObjectFunctionsTest` is currently the
   only test constructing a `FunctionExpression` from a bare lambda. Don't
   silently lose that coverage when `ObjectFunctions` is migrated/deleted.
+  (Done: `ObjectFunctionsTest` keeps a lambda-built `FunctionExpression`.)
 
 ## 8. Class-design improvements (structural — discuss before implementing)
 

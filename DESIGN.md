@@ -412,7 +412,14 @@ differential-testing against it continuously, rather than by reading `eval.c` an
 - [ ] Port `wild.c` wildcard/regex matching semantics (case-insensitivity rules, `*`-group
       capture into `%0`-`%9`, regexp mode) with oracle tests — used by `switch()`, `match()`,
       `lattr()` patterns, and later by the Phase 3 `$command` index.
-- [ ] Configuration layer compatible with `netmush.conf` directives (`conf.c` equivalent) —
+- [ ] **Started** (`config` package; see CLAUDE.md): `ConfigLoader` reads `netmush.conf` with
+      includes; `MushConfig` honors read_remote_name/desc, public_flags, lattr_default_oldstyle,
+      the function/parent limits and flag/attr/function aliases, with per-value source
+      locations; every other directive is classified against a generated catalog of all 232 C
+      directives (NOT_HONORED vs. UNKNOWN), and `describe()` summarizes it. The oracle's own
+      conf files are copied into test resources, so the corpus runs under the oracle's config.
+      Still to do: honor the remaining directives as their subsystems land.
+      Configuration layer compatible with `netmush.conf` directives (`conf.c` equivalent) —
       hundreds of `mudconf` options gate behavior softcode depends on (limits, master room,
       zones, space compression, queue/money settings). At minimum: parse the production conf
       file and expose typed access; individual options get honored as their subsystems land.
@@ -524,7 +531,12 @@ handful of commands needed for a minimal experience, not the full command table.
       a second connection, `quit`.
 
 ### Phase 1b — Object-dependent functions
-- [ ] Port remaining built-in functions that need the object graph (`LOC`, `CONTENTS`, `EXITS`,
+- [ ] **Location-free part done** (`world-object-functions.json`, 131 cases): `name`, `fullname`,
+      `num`, `type`, `hastype`, `isdbref`, `owner`, `parent`, `lparent`, `children`, `flags`,
+      `hasflag`, `andflags`, `orflags`, `haspower`, `hasattr`, `hasattrp`, `controls`, `visible`,
+      with C's noisy-match notifications, flag-table order/visibility, and `@chown`'s HALT side
+      effect mirrored in test worlds.
+      Port remaining built-in functions that need the object graph (`LOC`, `CONTENTS`, `EXITS`,
       `LATTR`, lock/permission-checking functions, etc.), verified against the oracle.
 - [ ] `@function` user-defined global functions: a mutable, softcode-managed resolution layer
       on top of the built-in `FunctionRegistry` (the registry must not be designed as

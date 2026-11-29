@@ -61,7 +61,12 @@ public final class ExecutionContext {
    */
   public static ExecutionContext forCommand(
       MushcodeParser parser, Database database, MushObject player) {
-    return new ExecutionContext(parser, database, new CommandState(), player, player, List.of());
+    CommandState.Limits limits =
+        new CommandState.Limits(
+            database.config().functionInvocationLimit(),
+            database.config().functionRecursionLimit());
+    return new ExecutionContext(
+        parser, database, new CommandState(limits), player, player, List.of());
   }
 
   /**

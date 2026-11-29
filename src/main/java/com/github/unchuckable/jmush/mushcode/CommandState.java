@@ -1,7 +1,11 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.model.DbRef;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.List;
 
 /**
  * State shared by every evaluation within one command -- C's command-global {@code mudstate}
@@ -28,6 +32,11 @@ public final class CommandState {
 
   static final Value RECURSION_LIMIT_EXCEEDED = Value.of("#-1 FUNCTION RECURSION LIMIT EXCEEDED");
   static final Value INVOCATION_LIMIT_EXCEEDED = Value.of("#-1 FUNCTION INVOCATION LIMIT EXCEEDED");
+
+  /** A message C would {@code notify()} to an object during the command (e.g. a failed match). */
+  public record Notification(DbRef target, String message) {}
+
+  private final List<Notification> notifications = new ArrayList<>();
 
   private final Limits limits;
   private int invocations;
@@ -62,6 +71,21 @@ public final class CommandState {
       return INVOCATION_LIMIT_EXCEEDED;
     }
     return null;
+  }
+
+  /**
+   * Records a message for {@code target}, as C's {@code notify()} would send it -- e.g. {@code
+   * match_thing}'s "I don't see that here." to the executor. There's no connection layer yet;
+   * whoever runs the command decides what to do with them (the oracle harness shows the viewer's
+   * before the result, as {@code think} does).
+   */
+  public void notify(DbRef target, String message) {
+    notifications.add(new Notification(target, message));
+  }
+
+  /** Every notification so far, in order. */
+  public List<Notification> notifications() {
+    return Collections.unmodifiableList(notifications);
   }
 
   /** Leaves a dispatch entered with {@link #enterFunction}. */

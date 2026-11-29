@@ -45,7 +45,7 @@ public final class AttributeFunctions {
   }
 
   /** An {@code obj/attr} reference resolved the way {@code parse_attrib} does. */
-  private record Target(MushObject thing, AttributeDefinition attribute) {}
+  record Target(MushObject thing, AttributeDefinition attribute) {}
 
   /**
    * {@code parse_attrib}: splits at the first {@code /}, matches the object ({@code
@@ -54,7 +54,7 @@ public final class AttributeFunctions {
    * if the name doesn't resolve or the viewer can't see it ({@code See_attr}, on the inherited
    * value) -- C then returns {@code ""}.
    */
-  private static Optional<Target> parseAttrib(ExecutionContext ctx, String spec) {
+  static Optional<Target> parseAttrib(ExecutionContext ctx, String spec) {
     int slash = spec.indexOf('/');
     if (slash < 0) {
       return Optional.empty();
@@ -132,7 +132,7 @@ public final class AttributeFunctions {
     MushObject player = ctx.getExecutor();
     MushObject thing = ObjectMatching.match(db, player, objectName);
     if (thing == null) {
-      return NO_MATCH;
+      return db.config().lattrOldstyle() ? Value.of("") : NO_MATCH;
     }
     StringBuilder out = new StringBuilder();
     for (Map.Entry<AttributeDefinition, AttributeValue> entry : thing.getAttributes().entrySet()) {
@@ -145,6 +145,7 @@ public final class AttributeFunctions {
           AttributeAccess.seeAttr(db, player, thing, attribute, resolved.owner(), resolved.flags());
       if (ok
           && attribute == BuiltinAttributes.DESC
+          && !db.config().readRemoteDesc()
           && !AttributeAccess.examinable(db, player, thing)) {
         ok = false;
       }

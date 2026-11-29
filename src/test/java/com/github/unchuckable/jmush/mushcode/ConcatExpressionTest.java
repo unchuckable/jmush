@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.expressions.ConcatExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.FunctionExpression;
-import com.github.unchuckable.jmush.mushcode.functions.builtin.ObjectFunctions;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +18,8 @@ public class ConcatExpressionTest {
         new ConcatExpression(
             Arrays.asList(
                 Value.of("Hello, "),
-                new FunctionExpression(ObjectFunctions::getEnactorName, Arrays.asList())));
+                new FunctionExpression(
+                    (c, p) -> Value.of(c.getEnactor().getName()), Arrays.asList())));
 
     assertEquals("Hello, Caller", e.evaluateExpression(ctx).asString());
   }

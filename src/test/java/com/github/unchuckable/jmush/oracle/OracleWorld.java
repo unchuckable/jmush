@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.oracle;
 
+import com.github.unchuckable.jmush.config.ConfigLoader;
+import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.AttributeValue;
@@ -8,6 +10,8 @@ import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import java.net.URISyntaxException;
+import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -23,6 +27,10 @@ import java.util.regex.Pattern;
  * handling both sides share. The oracle side ({@link OracleFixtureRecorder}) realizes the same
  * declaration with real commands; both apply it in the same order: players, then things (each in
  * declaration order); then object flags, then parents, then every object's attributes in order.
+ *
+ * <p>Implicit state the oracle gives these objects is mirrored too: God and world players are
+ * CONNECTED (they're logged in while cases run), and a thing owned by anyone but God is HALTED,
+ * since {@code @chown} sets that.
  *
  * <p>Dbrefs differ between the two servers and between oracle runs, so cases never contain them:
  * inputs say {@code <<key>>} ({@link #substitute}), and outputs have world objects' dbrefs turned
@@ -107,8 +115,25 @@ final class OracleWorld {
     }
   }
 
+  /**
+   * The oracle server's own configuration -- copies of its {@code netmush.conf}, {@code alias.conf}
+   * and {@code compat.conf} under {@code src/test/resources/oracle/conf/} -- so jmush runs with
+   * exactly the settings the fixtures were recorded under (e.g. {@code read_remote_name yes}, ~200
+   * flag aliases), without needing {@code ../tinymush} at test time.
+   */
+  static MushConfig oracleConfig() {
+    try {
+      return ConfigLoader.load(
+          Path.of(OracleWorld.class.getResource("/oracle/conf/netmush.conf").toURI()));
+    } catch (URISyntaxException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private static final MushConfig ORACLE_CONFIG = oracleConfig();
+
   static Built build(OracleCorpus.World world) {
-    Database db = new Database();
+    Database db = new Database(ORACLE_CONFIG);
     Map<String, MushObject> objects = new LinkedHashMap<>();
     Map<String, DbRef> refs = new LinkedHashMap<>();
     MushObject god =
@@ -117,7 +142,8 @@ final class OracleWorld {
             .setOwner(Database.GOD)
             .setName(GOD_NAME)
             .setType(ObjectType.PLAYER)
-            .addFlag(Flag.WIZARD);
+            .addFlag(Flag.WIZARD)
+            .addFlag(Flag.CONNECTED);
     db.add(god);
     objects.put(GOD, god);
     refs.put(GOD, god.getDbRef());
@@ -134,7 +160,9 @@ final class OracleWorld {
               .setDbRef(ref)
               .setOwner(ref)
               .setName(playerName(key))
-              .setType(ObjectType.PLAYER);
+              .setType(ObjectType.PLAYER)
+              // logged in while the recorder evaluates, as on the oracle
+              .addFlag(Flag.CONNECTED);
       db.add(player);
       objects.put(key, player);
       refs.put(key, ref);
@@ -149,6 +177,11 @@ final class OracleWorld {
     for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : things.entrySet()) {
       String owner = entry.getValue().owner == null ? GOD : entry.getValue().owner;
       objects.get(entry.getKey()).setOwner(require(objects, owner).getDbRef());
+      if (!owner.equals(GOD)) {
+        // the oracle side @chowns it, and @chown sets HALT (and strips flags/powers the world
+        // only sets afterwards)
+        objects.get(entry.getKey()).addFlag(Flag.HALTED);
+      }
     }
     Map<String, OracleCorpus.ObjectSpec> all = new LinkedHashMap<>(players);
     all.putAll(things);

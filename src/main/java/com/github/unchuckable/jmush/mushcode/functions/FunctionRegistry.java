@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.functions;
 
+import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
@@ -141,6 +142,34 @@ public class FunctionRegistry {
                 + providerClass.getName());
       }
     }
+  }
+
+  /**
+   * A copy with the config's {@code function_alias} entries added: each alias resolves to its
+   * target's entry. Like C's {@code hashadd}, an alias can't take an existing function's name; and
+   * since jmush doesn't have every C function yet, an alias to one it lacks is reported (to the
+   * config's diagnostics) rather than silently dropped.
+   */
+  public FunctionRegistry withAliases(MushConfig config) {
+    Map<String, FunctionEntry> extended = new HashMap<>(functions);
+    for (Map.Entry<String, String> alias : config.functionAliases().entrySet()) {
+      FunctionEntry target = functions.get(alias.getValue());
+      String problem =
+          functions.containsKey(alias.getKey())
+              ? "name already taken by a function"
+              : target == null ? "target not implemented in jmush (yet)" : null;
+      if (problem != null) {
+        config.report(
+            new MushConfig.Diagnostic(
+                MushConfig.Diagnostic.Kind.ALIAS_PROBLEM,
+                "function_alias",
+                alias.getKey() + " -> " + alias.getValue() + ": " + problem,
+                config.sourceOf("function_alias " + alias.getKey()).orElse(null)));
+      } else {
+        extended.put(alias.getKey(), target);
+      }
+    }
+    return new FunctionRegistry(extended);
   }
 
   /** Returns {@code null} if {@code name} doesn't resolve to a known function. */
