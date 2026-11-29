@@ -4,11 +4,24 @@ import com.github.unchuckable.jmush.model.MushObject;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
+/**
+ * Per-evaluation state: the enactor ({@code %#}), the {@code %q0}-{@code %q9} registers, and the
+ * {@code iter()} loop-frame stack.
+ */
 public class ExecutionContext {
 
-  private MushObject caller;
+  /** Number of {@code %q} registers modeled: the digit registers {@code %q0}-{@code %q9}. */
+  public static final int REGISTER_COUNT = 10;
 
-  private Value[] registers = new Value[10];
+  /**
+   * The enactor ({@code %#}/{@code %n}) -- the object whose action caused this evaluation. Real
+   * TinyMUSH also distinguishes the executor ({@code %!}) and caller ({@code %@}); jmush doesn't
+   * model them yet, so for now this one object stands in wherever the C code would use any of them.
+   */
+  private MushObject enactor;
+
+  /** Unset slots are {@code null}; {@link #getRegister} hides that as {@code ""}. */
+  private final Value[] registers = new Value[REGISTER_COUNT];
 
   /**
    * Active {@code iter()} loop frames, innermost on top -- mirrors eval.c's {@code
@@ -19,21 +32,44 @@ public class ExecutionContext {
    */
   private final Deque<LoopFrame> loopStack = new ArrayDeque<>();
 
-  public void setCaller(MushObject caller) {
-    this.caller = caller;
-  }
-
-  public ExecutionContext withCaller(MushObject caller) {
-    setCaller(caller);
+  public ExecutionContext setEnactor(MushObject enactor) {
+    this.enactor = enactor;
     return this;
   }
 
-  public MushObject getCaller() {
-    return caller;
+  public MushObject getEnactor() {
+    return enactor;
   }
 
-  public Value[] getRegisters() {
-    return registers;
+  /** Whether {@code index} names a modeled register, i.e. {@code 0 <= index < REGISTER_COUNT}. */
+  public static boolean isValidRegister(long index) {
+    return index >= 0 && index < REGISTER_COUNT;
+  }
+
+  /**
+   * Returns register {@code %q<index>}, or {@code ""} if it was never set.
+   *
+   * @throws IndexOutOfBoundsException if {@code index} isn't {@link #isValidRegister valid}
+   */
+  public Value getRegister(int index) {
+    Value value = registers[checkRegister(index)];
+    return value != null ? value : Value.of("");
+  }
+
+  /**
+   * Sets register {@code %q<index>}.
+   *
+   * @throws IndexOutOfBoundsException if {@code index} isn't {@link #isValidRegister valid}
+   */
+  public void setRegister(int index, Value value) {
+    registers[checkRegister(index)] = value;
+  }
+
+  private static int checkRegister(int index) {
+    if (!isValidRegister(index)) {
+      throw new IndexOutOfBoundsException("No such register: %q" + index);
+    }
+    return index;
   }
 
   public void pushLoop(Value token, long index) {

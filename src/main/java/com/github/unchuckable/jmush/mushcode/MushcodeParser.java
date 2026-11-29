@@ -12,7 +12,6 @@ import com.github.unchuckable.jmush.mushcode.expressions.MandatoryMatchExpressio
 import com.github.unchuckable.jmush.mushcode.expressions.RegisterExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.UppercaseFirstExpression;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
-import com.github.unchuckable.jmush.util.StringUtils;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -352,10 +351,10 @@ public class MushcodeParser {
           builder.append('\t');
           break;
         case '#':
-          substitution = ContextExpressions.CALLER_REF;
+          substitution = ContextExpressions.ENACTOR_REF;
           break;
         case 'n':
-          substitution = ContextExpressions.CALLER_NAME;
+          substitution = ContextExpressions.ENACTOR_NAME;
           break;
         case 'q':
           // the char after 'q'/'v' is always consumed if present, even when it isn't a

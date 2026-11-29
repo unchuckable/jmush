@@ -98,12 +98,13 @@ expensive to do the longer they wait.
   (or a parse-depth counter in `ParseRun`) rather than per-function patches —
   see design item 8.1, which pairs with this.
 
-- [ ] **1.3 `MushObject.setDbRefString` fails ungracefully on bad input**
+- [x] **1.3 `MushObject.setDbRefString` fails ungracefully on bad input**
   (`MushObject.java:31`). An empty string throws
   `StringIndexOutOfBoundsException` from `charAt(0)` instead of the intended
   `IllegalArgumentException`; a non-numeric tail (`"#abc"`) leaks a raw
   `NumberFormatException`. Validate both paths and throw
-  `IllegalArgumentException` consistently.
+  `IllegalArgumentException` consistently. (Done: `setDbRefString` is gone;
+  `DbRef.parse` is the one parser and throws only `IllegalArgumentException`.)
 
 - [x] **1.4 `FunctionRegistry.build()` silently overwrites duplicate function
   names** (done: throws `IllegalStateException`) (`FunctionRegistry.java:109`). Two `@MushFunction(name = "x")`
@@ -124,37 +125,41 @@ expensive to do the longer they wait.
 
 ## 2. Encapsulation and API design
 
-- [ ] **2.1 `ExecutionContext.getRegisters()` leaks the raw mutable array**
+- [x] **2.1 `ExecutionContext.getRegisters()` leaks the raw mutable array**
   (`ExecutionContext.java:35`). `RegisterExpression.java:18` and
   `RegisterFunctions.java:40-43` (and tests) index it directly, which couples
   every consumer to the array representation, its length, and its null-slot
   convention. Replace with `getRegister(int)` / `setRegister(int, Value)` so
   the bounds policy lives in one place. Also: make the field `final`, and name
-  the register count (`10`) as a constant instead of a bare literal.
+  the register count (`10`) as a constant instead of a bare literal. (Done:
+  `getRegister`/`setRegister`/`isValidRegister`, `REGISTER_COUNT`.)
 
-- [ ] **2.2 `MushObject.getFlags()`/`getPowers()` return the internal
+- [x] **2.2 `MushObject.getFlags()`/`getPowers()` return the internal
   `EnumSet`s** while `setFlags`/`setPower` defensively `clone()` — an
   inconsistent boundary: callers can mutate internal state through the getter
   but not through the setter. Either return defensive copies/unmodifiable
   views, or drop the cloning pretense and document mutability. Minor extras:
   `setPower` should be `setPowers` (it takes the whole set), and `attributes`
-  can be `final`.
+  can be `final`. (Done: getters return unmodifiable views, bulk setters
+  copy into `final` sets.)
 
-- [ ] **2.3 Unify the dbref representations.** There are two and a half:
+- [x] **2.3 Unify the dbref representations.** There are two and a half:
   `DbRef` (a proper value type — but in the `mushcode` package), `MushObject`'s
   raw `int dbRef` with hand-rolled string conversion that duplicates
   `DbRef.toString()`/parsing, and ad-hoc `"#" + n` strings. `MushObject`
   should hold a `DbRef`; `Value.asDbRef` and `MushObject.setDbRefString`
   should share one parse. And `DbRef` probably belongs in `model` (or a shared
   package) — the game-object model depending on the interpreter package is
-  inverted layering.
+  inverted layering. (Done: `DbRef` lives in `model`; `MushObject` holds one;
+  `DbRef.parse` is shared with `Value.asDbRef`.)
 
-- [ ] **2.4 `with*` means two different things.** `EvalFlags.withStrip`
+- [x] **2.4 `with*` means two different things.** `EvalFlags.withStrip`
   returns a modified *copy* (the conventional meaning); `MushObject.withName`
   and `ExecutionContext.withCaller` *mutate* `this` and return it. Having both
   semantics under one prefix in one codebase is a comprehension trap — a
   reader who has internalized `EvalFlags` will mis-read `MushObject`. Rename
   the mutating ones to plain setters returning `this`, or adopt a builder.
+  (Done: `setX` mutates and returns `this`; `withX` now only means "copy".)
 
 - [ ] **2.5 Document `Expression`'s contract — it's load-bearing.**
   `MushcodeParser.handleFunctionCall` (`MushcodeParser.java:252`) calls
@@ -348,13 +353,15 @@ formatter doesn't enforce.
   `MandatoryMatchExpression`, `AttributeExpression`, or `FunctionEntry`. Since
   this is the onboarding doc, drift here compounds.
 
-- [ ] **6.3 Rename "caller" to the correct MUSH term.** The codebase says
+- [x] **6.3 Rename "caller" to the correct MUSH term.** The codebase says
   "caller" everywhere (`ExecutionContext.getCaller`, `CALLER_REF`,
   `CALLER_NAME`), but `%#` is the *enactor* — CLAUDE.md itself says "enactor
   dbref". MUSH distinguishes enactor (`%#`), executor, and caller (`%@`); once
   those get implemented, a field named "caller" that means "enactor" becomes
   actively confusing. Renaming now, with one consumer, is cheap; later it
-  isn't.
+  isn't. (Done: `getEnactor`/`setEnactor`, `ENACTOR_REF`/`ENACTOR_NAME`.
+  `%v` still reads the enactor though eval.c reads the executor; noted in
+  `AttributeExpression` for when the split is modeled.)
 
 ## 7. Tests
 
@@ -476,11 +483,11 @@ is the strongest part; don't touch it. The actual issues are dependency
   class no longer means editing `FunctionRegistry`. (Done:
   `BuiltinFunctions.providers()` + `FunctionRegistry.build(List)`.)
 
-- [ ] **9.3 Make `model` dependency-free: move `DbRef` there** (same item as
+- [x] **9.3 Make `model` dependency-free: move `DbRef` there** (same item as
   2.3, listed here for the layout rationale). `mushcode → model`
   (`ExecutionContext` holds a `MushObject`) is the right direction; `DbRef`
   living in `mushcode` forces anything model-ish that wants dbrefs to import
-  from the interpreter. After the move the arrow is strictly one-way.
+  from the interpreter. After the move the arrow is strictly one-way. (Done.)
 
 - [ ] **9.4 Dissolve `util` — it's dishonest about its contents.**
   `StringUtils.findIndexOf*` (with `\`/`%`-escape awareness and
@@ -491,7 +498,9 @@ is the strongest part; don't touch it. The actual issues are dependency
   `util`. Preferred: move both into `mushcode` (possibly renamed to admit what
   they are, e.g. `MushcodeScanning` / `MushGlob`) and delete `util` entirely —
   honest, since there are no *actual* generic utilities yet, and it removes
-  the dumping-ground attractor while it only has two files.
+  the dumping-ground attractor while it only has two files. (Partly done:
+  `StringUtils` moved to `mushcode`; `WildcardMatcher` moves with the 1.5
+  rewrite.)
 
 - [ ] **9.5 (Leave as-is)** `MushErrors` is consumed mostly by function bodies
   and could live in `functions`, but `Value`'s accessors use it too — the root

@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.mushcode.functions;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
@@ -23,7 +24,8 @@ public class FunctionRegistryTest {
 
   private String eval(String code) {
     ExecutionContext ctx =
-        new ExecutionContext().withCaller(new MushObject().withName("Vexy").withDbRefString("#1"));
+        new ExecutionContext()
+            .setEnactor(new MushObject().setName("Vexy").setDbRef(DbRef.parse("#1")));
     return parse(code).evaluateExpression(ctx).toString();
   }
 

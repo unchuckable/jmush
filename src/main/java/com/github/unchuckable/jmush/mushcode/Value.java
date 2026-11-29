@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.model.DbRef;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -93,13 +94,9 @@ public class Value implements Expression {
 
   public DbRef asDbRef(String errorMessage) {
     if (dbRefCache == null) {
-      String trimmed = value.trim();
-      if (trimmed.length() < 2 || trimmed.charAt(0) != '#') {
-        throw new MushValueException(errorMessage);
-      }
       try {
-        dbRefCache = DbRef.of(Integer.parseInt(trimmed.substring(1)));
-      } catch (NumberFormatException e) {
+        dbRefCache = DbRef.parse(value.trim());
+      } catch (IllegalArgumentException e) {
         throw new MushValueException(errorMessage);
       }
     }

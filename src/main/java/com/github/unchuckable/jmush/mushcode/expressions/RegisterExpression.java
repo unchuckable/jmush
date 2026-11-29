@@ -15,8 +15,7 @@ public class RegisterExpression implements Expression {
 
   @Override
   public Value evaluateExpression(ExecutionContext context) {
-    Value value = context.getRegisters()[index];
-    return value != null ? value : Value.of("");
+    return context.getRegister(index);
   }
 
   @Override

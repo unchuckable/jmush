@@ -2,8 +2,8 @@ package com.github.unchuckable.jmush.mushcode.expressions;
 
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
+import com.github.unchuckable.jmush.mushcode.StringUtils;
 import com.github.unchuckable.jmush.mushcode.Value;
-import com.github.unchuckable.jmush.util.StringUtils;
 
 /**
  * Wraps a %-substitution expression to capitalize the first character of its result -- the

@@ -13,13 +13,13 @@ public class ConcatExpressionTest {
 
   @Test
   public void testConcatExpression() {
-    ExecutionContext ctx = new ExecutionContext().withCaller(new MushObject().withName("Caller"));
+    ExecutionContext ctx = new ExecutionContext().setEnactor(new MushObject().setName("Caller"));
 
     Expression e =
         new ConcatExpression(
             Arrays.asList(
                 Value.of("Hello, "),
-                new FunctionExpression(ObjectFunctions::getCallerName, Arrays.asList())));
+                new FunctionExpression(ObjectFunctions::getEnactorName, Arrays.asList())));
 
     assertEquals("Hello, Caller", e.evaluateExpression(ctx).asString());
   }

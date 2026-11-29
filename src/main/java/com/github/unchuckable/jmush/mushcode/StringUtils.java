@@ -1,4 +1,4 @@
-package com.github.unchuckable.jmush.util;
+package com.github.unchuckable.jmush.mushcode;
 
 import java.util.Map;
 import java.util.Set;

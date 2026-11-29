@@ -12,8 +12,8 @@ public class ObjectFunctionsTest {
 
   @Test
   public void testCallerName() {
-    ExecutionContext ctx = new ExecutionContext().withCaller(new MushObject().withName("Caller"));
-    Expression e = new FunctionExpression(ObjectFunctions::getCallerName, Collections.emptyList());
+    ExecutionContext ctx = new ExecutionContext().setEnactor(new MushObject().setName("Caller"));
+    Expression e = new FunctionExpression(ObjectFunctions::getEnactorName, Collections.emptyList());
 
     assertEquals("Caller", e.evaluateExpression(ctx).toString());
   }

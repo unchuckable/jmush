@@ -8,9 +8,9 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
+import com.github.unchuckable.jmush.mushcode.StringUtils;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
-import com.github.unchuckable.jmush.util.StringUtils;
 import java.util.List;
 import java.util.Locale;
 

@@ -1,0 +1,55 @@
+package com.github.unchuckable.jmush.model;
+
+/** An object reference number ({@code dbref} in the C reference, a plain {@code int}). */
+public final class DbRef {
+
+  /** {@code NOTHING} in db.h -- the null dbref. */
+  public static final DbRef NOTHING = new DbRef(-1);
+
+  private final int number;
+
+  private DbRef(int number) {
+    this.number = number;
+  }
+
+  public static DbRef of(int number) {
+    return new DbRef(number);
+  }
+
+  /**
+   * Parses the canonical {@code #<int>} form (e.g. {@code "#123"}, {@code "#-1"}) -- no surrounding
+   * whitespace allowed; callers that want lenience trim first. The single dbref parser shared by
+   * {@code Value.asDbRef} and anything model-side.
+   *
+   * @throws IllegalArgumentException if {@code text} isn't {@code #} followed by an {@code int}
+   */
+  public static DbRef parse(String text) {
+    if (text.length() < 2 || text.charAt(0) != '#') {
+      throw new IllegalArgumentException("Not a valid dbref: " + text);
+    }
+    try {
+      return new DbRef(Integer.parseInt(text.substring(1)));
+    } catch (NumberFormatException e) {
+      throw new IllegalArgumentException("Not a valid dbref: " + text, e);
+    }
+  }
+
+  public int getNumber() {
+    return number;
+  }
+
+  @Override
+  public String toString() {
+    return "#" + number;
+  }
+
+  @Override
+  public boolean equals(Object other) {
+    return (other instanceof DbRef) && ((DbRef) other).number == number;
+  }
+
+  @Override
+  public int hashCode() {
+    return number;
+  }
+}

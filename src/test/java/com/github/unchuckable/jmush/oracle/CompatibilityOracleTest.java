@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.oracle;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
+import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
@@ -24,8 +25,8 @@ import org.junit.jupiter.api.TestFactory;
  */
 public class CompatibilityOracleTest {
 
-  private static final String CALLER_NAME = "Wizard";
-  private static final String CALLER_DBREF = "#1";
+  private static final String ENACTOR_NAME = "Wizard";
+  private static final String ENACTOR_DBREF = "#1";
 
   // the parser is stateless (all per-evaluation state lives in ExecutionContext), so one
   // instance serves every snippet -- rebuilding the reflection/LambdaMetafactory registry per
@@ -153,7 +154,8 @@ public class CompatibilityOracleTest {
   private String evaluate(String mushcode) {
     ExecutionContext ctx =
         new ExecutionContext()
-            .withCaller(new MushObject().withName(CALLER_NAME).withDbRefString(CALLER_DBREF));
+            .setEnactor(
+                new MushObject().setName(ENACTOR_NAME).setDbRef(DbRef.parse(ENACTOR_DBREF)));
     return PARSER.parse(mushcode).evaluateExpression(ctx).toString();
   }
 }

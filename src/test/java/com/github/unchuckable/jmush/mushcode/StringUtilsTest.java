@@ -1,6 +1,6 @@
-package com.github.unchuckable.jmush.util;
+package com.github.unchuckable.jmush.mushcode;
 
-import static com.github.unchuckable.jmush.util.StringUtils.STD_NESTINGS;
+import static com.github.unchuckable.jmush.mushcode.StringUtils.STD_NESTINGS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Set;

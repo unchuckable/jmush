@@ -1,54 +1,39 @@
 package com.github.unchuckable.jmush.model;
 
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
+/**
+ * A mutable game object: dbref, name, flags, powers, and a flat string attribute map. Setters
+ * mutate this object and return {@code this} for chaining. Flag and power sets are owned by the
+ * object: the getters return unmodifiable views, and the bulk setters copy their argument -- so the
+ * only way to change them is through this class.
+ */
 public class MushObject {
 
-  private int dbRef;
+  private DbRef dbRef = DbRef.NOTHING;
   private String name;
 
-  private EnumSet<Power> powers = EnumSet.noneOf(Power.class);
-  private EnumSet<Flag> flags = EnumSet.noneOf(Flag.class);
+  private final EnumSet<Power> powers = EnumSet.noneOf(Power.class);
+  private final EnumSet<Flag> flags = EnumSet.noneOf(Flag.class);
 
-  private Map<String, String> attributes = new HashMap<>();
+  private final Map<String, String> attributes = new HashMap<>();
 
-  public void setDbRef(int dbRef) {
+  public MushObject setDbRef(DbRef dbRef) {
     this.dbRef = dbRef;
-  }
-
-  public MushObject withDbRef(int dbRef) {
-    setDbRef(dbRef);
     return this;
   }
 
-  public int getDbRef() {
+  /** Defaults to {@link DbRef#NOTHING} until set. */
+  public DbRef getDbRef() {
     return dbRef;
   }
 
-  public void setDbRefString(String dbRef) {
-    if (dbRef.charAt(0) != '#') {
-      throw new IllegalArgumentException("Not a valid dbref.");
-    }
-    setDbRef(Integer.parseInt(dbRef.substring(1)));
-  }
-
-  public MushObject withDbRefString(String dbRef) {
-    setDbRefString(dbRef);
-    return this;
-  }
-
-  public String getDbRefString() {
-    return "#" + dbRef;
-  }
-
-  public void setName(String name) {
+  public MushObject setName(String name) {
     this.name = name;
-  }
-
-  public MushObject withName(String name) {
-    setName(name);
     return this;
   }
 
@@ -56,34 +41,42 @@ public class MushObject {
     return this.name;
   }
 
-  public void setFlags(EnumSet<Flag> flags) {
-    this.flags = flags.clone();
+  /** Replaces all flags with a copy of {@code flags}. */
+  public MushObject setFlags(Set<Flag> flags) {
+    this.flags.clear();
+    this.flags.addAll(flags);
+    return this;
   }
 
-  public MushObject withFlag(Flag flag) {
+  public MushObject addFlag(Flag flag) {
     this.flags.add(flag);
     return this;
   }
 
-  public EnumSet<Flag> getFlags() {
-    return this.flags;
+  /** An unmodifiable view; it reflects later changes made through this object. */
+  public Set<Flag> getFlags() {
+    return Collections.unmodifiableSet(flags);
   }
 
   public boolean hasFlag(Flag flag) {
     return this.flags.contains(flag);
   }
 
-  public void setPower(EnumSet<Power> powers) {
-    this.powers = powers.clone();
+  /** Replaces all powers with a copy of {@code powers}. */
+  public MushObject setPowers(Set<Power> powers) {
+    this.powers.clear();
+    this.powers.addAll(powers);
+    return this;
   }
 
-  public MushObject withPower(Power power) {
+  public MushObject addPower(Power power) {
     this.powers.add(power);
     return this;
   }
 
-  public EnumSet<Power> getPowers() {
-    return this.powers;
+  /** An unmodifiable view; it reflects later changes made through this object. */
+  public Set<Power> getPowers() {
+    return Collections.unmodifiableSet(powers);
   }
 
   public boolean hasPower(Power power) {
@@ -94,7 +87,8 @@ public class MushObject {
     return attributes.get(key);
   }
 
-  public void setAttribute(String key, String value) {
+  public MushObject setAttribute(String key, String value) {
     this.attributes.put(key, value);
+    return this;
   }
 }

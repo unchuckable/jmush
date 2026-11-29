@@ -4,18 +4,21 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Value;
 
+/** Substitutions that read the enactor straight off the {@link ExecutionContext}. */
 public enum ContextExpressions implements Expression {
-  CALLER_REF {
+  /** {@code %#}. */
+  ENACTOR_REF {
     @Override
     public Value evaluateExpression(ExecutionContext context) {
-      return Value.of(context.getCaller().getDbRefString());
+      return Value.of(context.getEnactor().getDbRef().toString());
     }
   },
 
-  CALLER_NAME {
+  /** {@code %n}. */
+  ENACTOR_NAME {
     @Override
     public Value evaluateExpression(ExecutionContext context) {
-      return Value.of(context.getCaller().getName());
+      return Value.of(context.getEnactor().getName());
     }
   };
 

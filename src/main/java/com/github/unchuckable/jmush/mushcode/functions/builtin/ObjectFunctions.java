@@ -7,12 +7,12 @@ import java.util.List;
 
 public final class ObjectFunctions {
 
-  public static Value getCallerName(ExecutionContext ctx, List<Expression> params) {
-    return Value.of(ctx.getCaller().getName());
+  public static Value getEnactorName(ExecutionContext ctx, List<Expression> params) {
+    return Value.of(ctx.getEnactor().getName());
   }
 
-  public static Value getCallerDbRef(ExecutionContext ctx, List<Expression> params) {
-    return Value.of(ctx.getCaller().getDbRefString());
+  public static Value getEnactorDbRef(ExecutionContext ctx, List<Expression> params) {
+    return Value.of(ctx.getEnactor().getDbRef().toString());
   }
 
   private ObjectFunctions() {

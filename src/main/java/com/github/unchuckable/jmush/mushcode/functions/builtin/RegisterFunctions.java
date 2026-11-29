@@ -31,16 +31,16 @@ public final class RegisterFunctions {
 
   /** Returns the {@code #-1 INVALID GLOBAL REGISTER} error Value on failure, else null. */
   private static Value setRegister(ExecutionContext ctx, Value register, Value value) {
-    int index;
+    long index;
     try {
-      index = (int) register.asInt(MushErrors.INVALID_GLOBAL_REGISTER);
+      index = register.asInt(MushErrors.INVALID_GLOBAL_REGISTER);
     } catch (MushValueException e) {
       return Value.of(MushErrors.INVALID_GLOBAL_REGISTER);
     }
-    if (index < 0 || index >= ctx.getRegisters().length) {
+    if (!ExecutionContext.isValidRegister(index)) {
       return Value.of(MushErrors.INVALID_GLOBAL_REGISTER);
     }
-    ctx.getRegisters()[index] = value;
+    ctx.setRegister((int) index, value);
     return null;
   }
 
