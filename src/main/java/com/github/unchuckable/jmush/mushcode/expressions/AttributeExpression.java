@@ -5,13 +5,9 @@ import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Value;
 
 /**
- * {@code %v<A-Z>} variable-attribute substitution -- reads the enactor's {@code V<letter>}
- * attribute (e.g. {@code %va} reads attribute {@code VA}), oracle-verified case-insensitive on the
- * attribute letter and empty (not a literal) when unset.
- *
- * <p>eval.c actually reads this from the executor ({@code player}), not the enactor; the two are
- * the same object until {@link ExecutionContext} models the split (see its {@code enactor} field),
- * at which point this should switch over.
+ * {@code %v<A-Z>} variable-attribute substitution -- reads the executor's {@code V<letter>}
+ * attribute (e.g. {@code %va} reads attribute {@code VA}), as eval.c does (its {@code player}),
+ * oracle-verified case-insensitive on the attribute letter and empty (not a literal) when unset.
  */
 public class AttributeExpression implements Expression {
 
@@ -23,7 +19,7 @@ public class AttributeExpression implements Expression {
 
   @Override
   public Value evaluateExpression(ExecutionContext context) {
-    String value = context.getEnactor().getAttribute(attributeName);
+    String value = context.getExecutor().getAttribute(attributeName);
     return Value.of(value != null ? value : "");
   }
 

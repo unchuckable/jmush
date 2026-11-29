@@ -345,6 +345,26 @@ differential-testing against it continuously, rather than by reading `eval.c` an
       BE ...`/`#-1 NO SUCH OBJECT`-style string in the reference source for strict
       validation. Confirm/replace once a real ported function actually validates strictly,
       oracle-tested.
+- [ ] **Nested evaluation (`u()` and friends)** -- agreed plan, in order, each step
+      oracle-verified and committed separately:
+      1. [x] Split evaluation state (review item 8.1): `ExecutionContext` is one evaluation
+         (executor `%!`, enactor `%#`, arguments `%0`-`%9`, as `exec(player, cause, cargs)`),
+         `CommandState` what's global to a command (registers, `iter()` loop stack); nested
+         evaluations share it via `withFrame`. 3.0 has no caller (`%@`).
+      2. [ ] `func_invk_lim`/`func_nest_lim` (2500/50, exact messages) counted centrally at
+         dispatch after the argument-count check, per command (see the limits item below).
+      3. [ ] Attribute model (pulled ahead of `u()` so it's built on the real lookup path):
+         `attrs.h`'s numbered built-in attribute table plus user-defined names, `Attribute`
+         records (text, owner, flags, cached parse), `@parent` inheritance honoring
+         `AF_PRIVATE`, ports of `See_attr`/`See_attr_explicit`/`check_read_perms`, and the
+         object fields they need (owner, type, parent; God = #1; Wizard/Royalty; a basic
+         control check; `nearby()` stubbed until locations exist). Permission logic is
+         JVM-unit-tested first.
+      4. [ ] Oracle harness: corpus `setup` commands, a non-wizard test player (God sees
+         everything), and handling for run-dependent dbrefs -- then oracle coverage for 3.
+      5. [ ] `u`, `ulocal`, `v`, `get`, `xget`, `eval`, `get_eval`, `map`, `filter`,
+         `filterbool`, `fold`, `foreach`, `default`/`edefault`/`udefault`; then `sortby`,
+         `objeval`, `@function`. Object matching starts with `me`/`#dbref`.
 - [ ] Design ANSI-aware string handling (visible-length-aware `STRLEN`/`MID`/etc.) as part of
       the `Value`/evaluator core.
 - [ ] Enforce the LBUF output-truncation limit (configurable, default 8000 bytes) centrally at
@@ -412,12 +432,8 @@ differential-testing against it continuously, rather than by reading `eval.c` an
       arguments, the 30th taking the rest of the span with its commas
       (`MushcodeParser.MAX_FUNCTION_ARGS`; oracle: `cat(1,...,33)` ends `... 29 30,31,32,33`,
       and a `switch()` with more than 14 case pairs silently turns the overflow into its
-      default). **`%0`-`%9` gap**: with no command arguments these
-      evaluate to empty in C, but jmush's parser still copies the digit through (its default
-      case), so e.g. `url_unescape(%41)` differs (C sees `1`); corpus cases escape the `%`
-      to test the function itself. Fix with the `u()`/argument work, which gives them real
-      values. ANSI handling in `pos`/`lpos`/`delete`/`strtrunc`/`edit`/`translate` is
-      likewise deferred to the ANSI item. **Sort order caveats** (see `SetFunctions`): equal keys
+      default). ANSI handling in `pos`/`lpos`/`delete`/`strtrunc`/`edit`/`translate` is
+      deferred to the ANSI item. **Sort order caveats** (see `SetFunctions`): equal keys
       (`1`/`01`/`+1` in numeric mode) keep input order via the stable `List.sort`, matching
       the oracle's glibc 2.39 `qsort` (a stable merge sort) -- but glibc doesn't guarantee
       stability across versions, so check against production's glibc. Float sorting puts NaN

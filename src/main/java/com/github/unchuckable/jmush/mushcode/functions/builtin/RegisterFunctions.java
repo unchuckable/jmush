@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
@@ -37,10 +38,10 @@ public final class RegisterFunctions {
     } catch (MushValueException e) {
       return Value.of(MushErrors.INVALID_GLOBAL_REGISTER);
     }
-    if (!ExecutionContext.isValidRegister(index)) {
+    if (!CommandState.isValidRegister(index)) {
       return Value.of(MushErrors.INVALID_GLOBAL_REGISTER);
     }
-    ctx.setRegister((int) index, value);
+    ctx.command().setRegister((int) index, value);
     return null;
   }
 

@@ -13,7 +13,7 @@ public class ConcatExpressionTest {
 
   @Test
   public void testConcatExpression() {
-    ExecutionContext ctx = new ExecutionContext().setEnactor(new MushObject().setName("Caller"));
+    ExecutionContext ctx = ExecutionContext.forCommand(new MushObject().setName("Caller"));
 
     Expression e =
         new ConcatExpression(

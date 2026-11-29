@@ -104,7 +104,7 @@ public final class ControlFunctions {
 
     StringBuilder result = new StringBuilder();
     for (int i = 0; i < elements.length; i++) {
-      context.pushLoop(Value.of(elements[i]), i + 1);
+      context.command().pushLoop(Value.of(elements[i]), i + 1);
       try {
         String elementResult = args.get(1).evaluateExpression(context).asString();
         if (result.length() > 0) {
@@ -112,7 +112,7 @@ public final class ControlFunctions {
         }
         result.append(elementResult);
       } finally {
-        context.popLoop();
+        context.command().popLoop();
       }
     }
     return Value.of(result.toString());

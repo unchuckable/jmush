@@ -409,7 +409,7 @@ structural moves worth making soon because they get more expensive with every
 function ported (8.1, 8.2), one convention to formalize (8.3), and cheap
 prophylactics (8.4).
 
-- [ ] **8.1 Split `ExecutionContext` into identity vs evaluation state.**
+- [x] **8.1 Split `ExecutionContext` into identity vs evaluation state.**
   It currently mixes three things with different lifetimes: *who* is
   evaluating (caller/enactor — changes per attribute-call once `u()`/`ufun`
   exist), *scratch state* (`%q` registers — deliberately shared across those
@@ -420,7 +420,11 @@ prophylactics (8.4).
   record (enactor/executor/caller) composed with a mutable evaluation-state
   object (registers, loop stack — and the invocation/output budget from
   finding 1.2, which needs exactly this kind of evaluation-wide home).
-  Cheap now, painful later.
+  Cheap now, painful later. (Done: `ExecutionContext` is the immutable frame —
+  executor, enactor, `%0`-`%9` arguments — and `withFrame` makes nested ones
+  sharing one mutable `CommandState` (registers, loop stack; the invocation
+  budget goes there next). Unlike C 3.1+, 3.0 has no caller, so none is
+  modeled.)
 
 - [ ] **8.2 Extract a shared function-call resolver.** The trio *lookup →
   catenate-or-split decision → found/FMAND-error/literal-fallback* is

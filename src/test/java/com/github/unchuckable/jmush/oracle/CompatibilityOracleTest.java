@@ -92,9 +92,8 @@ public class CompatibilityOracleTest {
 
   private String evaluate(String mushcode) {
     ExecutionContext ctx =
-        new ExecutionContext()
-            .setEnactor(
-                new MushObject().setName(ENACTOR_NAME).setDbRef(DbRef.parse(ENACTOR_DBREF)));
+        ExecutionContext.forCommand(
+            new MushObject().setName(ENACTOR_NAME).setDbRef(DbRef.parse(ENACTOR_DBREF)));
     return PARSER.parse(mushcode).evaluateExpression(ctx).toString();
   }
 }

@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.expressions;
 
+import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -15,8 +16,8 @@ public enum LoopExpressions implements Expression {
   TOKEN {
     @Override
     public Value evaluateExpression(ExecutionContext context) {
-      ExecutionContext.LoopFrame frame = context.peekLoop();
-      return frame != null ? frame.token : Value.of("##");
+      CommandState.LoopFrame frame = context.command().peekLoop();
+      return frame != null ? frame.token() : Value.of("##");
     }
   },
 
@@ -24,8 +25,8 @@ public enum LoopExpressions implements Expression {
   INDEX {
     @Override
     public Value evaluateExpression(ExecutionContext context) {
-      ExecutionContext.LoopFrame frame = context.peekLoop();
-      return frame != null ? Value.ofInt(frame.index) : Value.of("#@");
+      CommandState.LoopFrame frame = context.command().peekLoop();
+      return frame != null ? Value.ofInt(frame.index()) : Value.of("#@");
     }
   },
 
@@ -36,7 +37,7 @@ public enum LoopExpressions implements Expression {
   DEPTH {
     @Override
     public Value evaluateExpression(ExecutionContext context) {
-      int depth = context.loopDepth();
+      int depth = context.command().loopDepth();
       return depth > 0 ? Value.ofInt(depth - 1) : Value.of("#!");
     }
   };

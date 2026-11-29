@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.mushcode.expressions.ArgumentExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.AttributeExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.ConcatExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.ContextExpressions;
@@ -377,6 +378,21 @@ public class MushcodeParser {
           break;
         case 'n':
           substitution = ContextExpressions.ENACTOR_NAME;
+          break;
+        case '!':
+          substitution = ContextExpressions.EXECUTOR_REF;
+          break;
+        case '0':
+        case '1':
+        case '2':
+        case '3':
+        case '4':
+        case '5':
+        case '6':
+        case '7':
+        case '8':
+        case '9':
+          substitution = ArgumentExpression.of(nextChar - '0');
           break;
         case 'q':
           // the char after 'q'/'v' is always consumed if present, even when it isn't a

@@ -24,8 +24,7 @@ public class FunctionRegistryTest {
 
   private String eval(String code) {
     ExecutionContext ctx =
-        new ExecutionContext()
-            .setEnactor(new MushObject().setName("Vexy").setDbRef(DbRef.parse("#1")));
+        ExecutionContext.forCommand(new MushObject().setName("Vexy").setDbRef(DbRef.parse("#1")));
     return parse(code).evaluateExpression(ctx).toString();
   }
 
@@ -133,7 +132,7 @@ public class FunctionRegistryTest {
   public void testZeroArityCollapsesLoneEmptyArgument() {
     FunctionRegistry registry = FunctionRegistry.build(List.of(Provider.class));
     MushFunctionHandler zero = registry.lookup("zero").handler();
-    ExecutionContext ctx = new ExecutionContext();
+    ExecutionContext ctx = ExecutionContext.forCommand(null);
     assertEquals("z", zero.execute(ctx, List.of()).asString());
     assertEquals("z", zero.execute(ctx, List.of(Value.of(""))).asString());
     assertEquals(
