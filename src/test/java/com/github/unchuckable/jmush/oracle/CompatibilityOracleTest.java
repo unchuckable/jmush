@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.DynamicContainer.dynamicContainer;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
-import com.github.unchuckable.jmush.model.DbRef;
-import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
@@ -34,9 +32,6 @@ import org.junit.jupiter.api.TestFactory;
  * the {@code expected} fields, then commit the updated fixtures.
  */
 public class CompatibilityOracleTest {
-
-  private static final String ENACTOR_NAME = "Wizard";
-  private static final String ENACTOR_DBREF = "#1";
 
   // the parser is stateless (all per-evaluation state lives in ExecutionContext), so one
   // instance serves every snippet -- rebuilding the reflection/LambdaMetafactory registry per
@@ -72,6 +67,8 @@ public class CompatibilityOracleTest {
 
   private Stream<DynamicTest> corpusTests(String resourceName) throws IOException {
     OracleCorpus.File corpus = OracleCorpus.loadFromClasspath(resourceName);
+    // fail early on a malformed world, rather than once per case
+    OracleWorld.build(corpus.world);
     return corpus.cases.stream()
         .map(
             c ->
@@ -86,14 +83,19 @@ public class CompatibilityOracleTest {
                                   + ": "
                                   + c.input
                                   + " -- run mvn test -Dtest=OracleFixtureRecorder");
-                      assertEquals(c.expected, evaluate(c.input), () -> "mismatch for: " + c.input);
+                      assertEquals(
+                          c.expected, evaluate(corpus.world, c), () -> "mismatch for: " + c.input);
                     }));
   }
 
-  private String evaluate(String mushcode) {
-    ExecutionContext ctx =
-        ExecutionContext.forCommand(
-            new MushObject().setName(ENACTOR_NAME).setDbRef(DbRef.parse(ENACTOR_DBREF)));
-    return PARSER.parse(mushcode).evaluateExpression(ctx).toString();
+  /**
+   * Evaluates one case in a freshly built copy of the file's world (so cases can't affect each
+   * other), as the case's viewer, with world dbrefs placeholder-normalized like the recording.
+   */
+  private String evaluate(OracleCorpus.World world, OracleCorpus.Case c) {
+    OracleWorld.Built built = OracleWorld.build(world);
+    ExecutionContext ctx = ExecutionContext.forCommand(built.database(), built.viewer(c.as));
+    String input = built.placeholders().substitute(c.input);
+    return built.placeholders().normalize(PARSER.parse(input).evaluateExpression(ctx).toString());
   }
 }

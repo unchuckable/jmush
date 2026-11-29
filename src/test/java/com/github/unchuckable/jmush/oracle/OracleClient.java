@@ -44,29 +44,55 @@ public class OracleClient implements Closeable {
    * oracle user {@code #1} is God). The quota change is server-wide and lasts until the server
    * restarts; on a non-wizard login it's refused and sessions just stay throttled.
    *
-   * <p>Instead of waiting for the server to go quiet, this sends a sentinel {@code think} and reads
-   * up to its echo -- TinyMUSH processes a connection's commands in order, so everything before the
-   * sentinel has arrived by then.
+   * <p>The quota commands go through {@link #command}, whose sentinels also swallow the welcome
+   * banner and connect noise.
    */
   public void login(String name, String password) throws IOException {
     sendLine("connect " + name + " " + password);
-    sendLine("@admin command_quota_max=" + COMMAND_QUOTA);
-    sendLine("@admin command_quota_increment=" + COMMAND_QUOTA);
-    eval("");
+    command("@admin command_quota_max=" + COMMAND_QUOTA);
+    command("@admin command_quota_increment=" + COMMAND_QUOTA);
+  }
+
+  /**
+   * Logs in as an ordinary (non-wizard) player. The command-rate quota is server-wide, so it's
+   * already lifted by the wizard session that {@link #login} opened first.
+   */
+  public void loginPlayer(String name, String password) throws IOException {
+    sendLine("connect " + name + " " + password);
+    command("");
   }
 
   /**
    * Evaluates a mushcode snippet via {@code think} and returns its raw output (CRLFs preserved
    * as-is), with exactly the one trailing CRLF that {@code notify()} itself appends stripped off.
-   * Uses a unique sentinel command, read as raw characters (not line-by-line) to detect the end of
-   * output without losing embedded line-ending information -- compatibility bugs live in exactly
-   * that detail (e.g. mushcode's %r).
    */
   public String eval(String mushcode) throws IOException {
-    String marker = "ORACLE-" + System.nanoTime();
-    String markerLine = marker + "\r\n";
-    sendLine("think " + mushcode);
-    sendLine("think " + marker);
+    String raw = command("think " + mushcode);
+    if (raw.endsWith("\r\n")) {
+      return raw.substring(0, raw.length() - 2);
+    }
+    if (raw.endsWith("\n") || raw.endsWith("\r")) {
+      return raw.substring(0, raw.length() - 1);
+    }
+    return raw;
+  }
+
+  /**
+   * Sends one raw command line and returns everything the server sent this connection in response
+   * (raw, CRLFs included). The command is bracketed by two unique sentinel {@code think}s, and only
+   * the text between their echoes is returned -- so leftover output from earlier commands (e.g.
+   * world setup's {@code Set.} replies) can't leak into it. TinyMUSH processes one connection's
+   * commands in order, so the second sentinel's echo means the command's output is complete. Read
+   * as raw characters, not line by line, so embedded line endings (mushcode's {@code %r}) survive
+   * exactly.
+   */
+  public String command(String line) throws IOException {
+    String token = "ORACLE-" + System.nanoTime();
+    String startLine = token + "-START\r\n";
+    String endLine = token + "-END\r\n";
+    sendLine("think " + token + "-START");
+    sendLine(line);
+    sendLine("think " + token + "-END");
 
     StringBuilder raw = new StringBuilder();
     socket.setSoTimeout(RESPONSE_TIMEOUT_MILLIS);
@@ -74,25 +100,16 @@ public class OracleClient implements Closeable {
     int n;
     while ((n = readRawOrEnd(buf)) != -1) {
       raw.append(buf, 0, n);
-      int idx = raw.indexOf(markerLine);
-      if (idx >= 0) {
-        raw.setLength(idx);
-        break;
+      int end = raw.indexOf(endLine);
+      if (end >= 0) {
+        int start = raw.indexOf(startLine);
+        if (start < 0 || start > end) {
+          throw new IOException("oracle response lost its start sentinel for: " + line);
+        }
+        return raw.substring(start + startLine.length(), end);
       }
     }
-
-    if (endsWith(raw, "\r\n")) {
-      raw.setLength(raw.length() - 2);
-    } else if (raw.length() > 0
-        && (raw.charAt(raw.length() - 1) == '\n' || raw.charAt(raw.length() - 1) == '\r')) {
-      raw.setLength(raw.length() - 1);
-    }
-    return raw.toString();
-  }
-
-  private static boolean endsWith(StringBuilder sb, String suffix) {
-    int len = suffix.length();
-    return sb.length() >= len && sb.substring(sb.length() - len).equals(suffix);
+    throw new IOException("oracle response timed out for: " + line);
   }
 
   private int readRawOrEnd(char[] buf) throws IOException {

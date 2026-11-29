@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Loads/saves a corpus of mushcode snippets and their recorded oracle output from a JSON file under
@@ -27,11 +28,52 @@ public class OracleCorpus {
   public static class Case {
     public String input;
     public String expected;
+
+    /** The world player evaluating this case ({@code think}ing it); {@code null} means God (#1). */
+    public String as;
   }
 
   public static class File {
     public String notes;
+
+    /** Objects to set up before the cases, on both the oracle and jmush; may be {@code null}. */
+    public World world;
+
     public List<Case> cases;
+  }
+
+  /**
+   * A declarative test world (see {@link OracleWorld}): players and things by symbolic key, in
+   * declaration order. Cases refer to them as {@code <<key>>}; {@code god} is #1.
+   */
+  public static class World {
+    public Map<String, ObjectSpec> players;
+    public Map<String, ObjectSpec> things;
+  }
+
+  public static class ObjectSpec {
+    /** Key of the owning player, default {@code god}; ignored for players, who own themselves. */
+    public String owner;
+
+    /** Object flag names ({@code Flag} constants, e.g. {@code VISUAL}). */
+    public List<String> flags;
+
+    /** Key of the {@code @parent}. */
+    public String parent;
+
+    /** Applied in order; an empty text clears. */
+    public List<AttributeSpec> attributes;
+  }
+
+  public static class AttributeSpec {
+    public String name;
+    public String text;
+
+    /** Instance flag names ({@code AttributeFlag} constants, e.g. {@code VISUAL}). */
+    public List<String> flags;
+
+    /** Key of the player who sets it, default the object's owner. */
+    public String setBy;
   }
 
   public static File loadFromClasspath(String resourceName) throws IOException {

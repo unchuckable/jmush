@@ -383,8 +383,13 @@ differential-testing against it continuously, rather than by reading `eval.c` an
          `See_attr`/`See_attr_explicit`/`check_read_perms`. `nearby()` and zone control locks
          are stubbed false, `read_rem_desc` fixed off. `%v<letter>` now reads with inheritance,
          as eval.c's `atr_pget` does. JVM-unit-tested; oracle coverage comes with step 4.
-      4. [ ] Oracle harness: corpus `setup` commands, a non-wizard test player (God sees
-         everything), and handling for run-dependent dbrefs -- then oracle coverage for 3.
+      4. [x] Oracle harness: corpus files declare a `world` (players/things with owners, flags,
+         parents, attributes) built identically on both sides, cases run `as` a world player,
+         and `<<key>>` placeholders replace run-dependent dbrefs in inputs and outputs. Oracle
+         side: fresh things per file, cleaned up with `@destroy` + `@dbck`; persistent, reset
+         test players; #1 untouched; every setup reply checked. First user: `%v` inheritance
+         through a player's parent chain (`world-variable-attributes.json`). Oracle coverage
+         of permissions and attribute order needs `get`/`xget`/`lattr`, first in step 5.
       5. [ ] `u`, `ulocal`, `v`, `get`, `xget`, `eval`, `get_eval`, `map`, `filter`,
          `filterbool`, `fold`, `foreach`, `default`/`edefault`/`udefault`; then `sortby`,
          `objeval`, `@function`. Object matching starts with `me`/`#dbref`.

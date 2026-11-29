@@ -1,0 +1,105 @@
+{
+  "notes": "First world-based corpus: %v<letter> reads the executor's V-attributes with inheritance (eval.c's atr_pget) and no permission check. JmushMortal's parent is base, whose parent is grand.",
+  "world": {
+    "players": {
+      "mortal": {
+        "parent": "base",
+        "attributes": [
+          {
+            "name": "VC",
+            "text": "own vc"
+          }
+        ]
+      },
+      "stranger": {}
+    },
+    "things": {
+      "grand": {
+        "owner": "mortal",
+        "attributes": [
+          {
+            "name": "VD",
+            "text": "from grand"
+          }
+        ]
+      },
+      "base": {
+        "owner": "mortal",
+        "parent": "grand",
+        "attributes": [
+          {
+            "name": "VA",
+            "text": "from base"
+          },
+          {
+            "name": "VB",
+            "text": "private on base",
+            "flags": [
+              "private"
+            ]
+          },
+          {
+            "name": "VC",
+            "text": "base vc"
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "%va",
+      "expected": "from base",
+      "as": "mortal"
+    },
+    {
+      "input": "%vb",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "%vc",
+      "expected": "own vc",
+      "as": "mortal"
+    },
+    {
+      "input": "%vd",
+      "expected": "from grand",
+      "as": "mortal"
+    },
+    {
+      "input": "%ve",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "%VA",
+      "expected": "From base",
+      "as": "mortal"
+    },
+    {
+      "input": "%!|%#|%n",
+      "expected": "<<mortal>>|<<mortal>>|JmushMortal",
+      "as": "mortal"
+    },
+    {
+      "input": "[add(1,2)] <<base>> <<grand>> <<stranger>>",
+      "expected": "3 <<base>> <<grand>> <<stranger>>",
+      "as": "mortal"
+    },
+    {
+      "input": "%va|%vd",
+      "expected": "|",
+      "as": "stranger"
+    },
+    {
+      "input": "%!|%n",
+      "expected": "<<stranger>>|JmushStranger",
+      "as": "stranger"
+    },
+    {
+      "input": "<<mortal>>",
+      "expected": "<<mortal>>"
+    }
+  ]
+}

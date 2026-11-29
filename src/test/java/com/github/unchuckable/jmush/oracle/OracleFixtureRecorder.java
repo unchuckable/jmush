@@ -98,17 +98,29 @@ public class OracleFixtureRecorder {
   private void record(Path path) throws IOException {
     boolean rerecord = Boolean.getBoolean("oracle.rerecord");
     OracleCorpus.File corpus = OracleCorpus.loadFromFile(path);
+    boolean anyToRecord = corpus.cases.stream().anyMatch(c -> rerecord || c.expected == null);
+    if (!anyToRecord) {
+      return;
+    }
     int recorded = 0;
-    for (OracleCorpus.Case c : corpus.cases) {
-      if (rerecord || c.expected == null) {
-        c.expected = oracle.eval(c.input);
-        recorded++;
+    try (OracleWorldSession world = OracleWorldSession.realize(oracle, corpus.world)) {
+      for (OracleCorpus.Case c : corpus.cases) {
+        if (rerecord || c.expected == null) {
+          c.expected = world.eval(c.as, c.input);
+          recorded++;
+        }
       }
     }
-    if (recorded > 0) {
-      OracleCorpus.save(path, corpus);
-      System.out.println("Recorded " + recorded + " case(s) in " + path.getFileName());
-    }
+    OracleCorpus.save(path, corpus);
+    System.out.println("Recorded " + recorded + " case(s) in " + path.getFileName());
+  }
+
+  static String host() {
+    return HOST;
+  }
+
+  static int port() {
+    return PORT;
   }
 
   private static boolean isReachable(String host, int port) {

@@ -113,6 +113,22 @@ class AttributeAccessTest {
     assertEquals("", AttributeAccess.getInherited(db, child(31, garbage), userAttr).text());
   }
 
+  @Test
+  void storedRecordsOwnerOnlyWhenItDiffersOrFlagsAreSet() {
+    // atr_encode: same owner and no flags -> no recorded owner, so an inherited copy takes the
+    // reading object's owner; a different owner or any flag -> recorded, so it stays
+    assertEquals(
+        null, AttributeValue.stored("x", mortal.getDbRef(), Set.of(), mortal.getDbRef()).owner());
+    assertEquals(
+        wizard.getDbRef(),
+        AttributeValue.stored("x", wizard.getDbRef(), Set.of(), mortal.getDbRef()).owner());
+    assertEquals(
+        mortal.getDbRef(),
+        AttributeValue.stored(
+                "x", mortal.getDbRef(), Set.of(AttributeFlag.VISUAL), mortal.getDbRef())
+            .owner());
+  }
+
   // --- predicates ---
 
   @Test

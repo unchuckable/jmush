@@ -1,0 +1,241 @@
+package com.github.unchuckable.jmush.oracle;
+
+import com.github.unchuckable.jmush.model.DbRef;
+import java.io.Closeable;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The oracle side of a corpus file's {@link OracleCorpus.World}: realizes it on a live server with
+ * real commands, in the same order {@link OracleWorld#build} uses, evaluates cases as the right
+ * player, and tears the world down again.
+ *
+ * <p><b>What it writes to the oracle's database:</b> things are created fresh ({@code
+ * create(name,)} -- 3.0's {@code create()} needs at least two arguments; an empty cost is the
+ * default), named {@code JmushFixture_<key>}, and {@code @destroy}ed on {@link #close}, followed by {@code
+ * @dbck} (3.0's {@code @destroy} only marks a thing {@code GOING}; {@code @dbck} purges it). World
+ * players are persistent ({@code JmushMortal} etc., created once with {@code @pcreate}, password
+ * {@link OracleWorld#PLAYER_PASSWORD}) and reset -- attributes {@code @wipe}d, parent cleared,
+ * flags removed -- before and after each file. #1 is never modified.
+ *
+ * <p>Every setup command's response is checked against the replies a successful command gives, and
+ * anything else fails the recording, so a world that silently didn't take effect can't produce
+ * fixtures.
+ */
+final class OracleWorldSession implements Closeable {
+
+  /** Flags removed from world players on reset, besides any the world itself sets. */
+  private static final List<String> RESET_FLAGS = List.of("VISUAL", "INHERIT", "ROYALTY", "WIZARD");
+
+  /**
+   * {@code command.c}'s {@code indiv_attraccess_nametab}: the {@code @set obj/attr=<keyword>} name
+   * for each instance flag that can be set at all (fixtures use {@code AttributeFlag} names).
+   * {@code hidden} and {@code wizard} need a wizard setter.
+   */
+  private static final Map<String, String> ATTRIBUTE_FLAG_KEYWORDS =
+      Map.of(
+          "MDARK", "hidden",
+          "WIZARD", "wizard",
+          "NOPROG", "no_command",
+          "PRIVATE", "no_inherit",
+          "NOPARSE", "no_parse",
+          "VISUAL", "visual",
+          "REGEXP", "regexp",
+          "HTML", "html");
+
+  private final OracleClient god;
+  private final OracleCorpus.World world;
+  private final Map<String, OracleClient> players = new LinkedHashMap<>();
+  private final Map<String, DbRef> refs = new LinkedHashMap<>();
+  private final Set<String> playerFlags = new LinkedHashSet<>(RESET_FLAGS);
+  private OracleWorld placeholders;
+
+  private OracleWorldSession(OracleClient god, OracleCorpus.World world) {
+    this.god = god;
+    this.world = world;
+  }
+
+  static OracleWorldSession realize(OracleClient god, OracleCorpus.World world) throws IOException {
+    OracleWorldSession session = new OracleWorldSession(god, world);
+    try {
+      session.setUp();
+    } catch (IOException | RuntimeException e) {
+      session.close();
+      throw e;
+    }
+    return session;
+  }
+
+  private void setUp() throws IOException {
+    refs.put(OracleWorld.GOD, DbRef.of(1));
+    if (world == null) {
+      placeholders = new OracleWorld(refs);
+      return;
+    }
+    Map<String, OracleCorpus.ObjectSpec> playerSpecs = OracleWorld.orEmpty(world.players);
+    Map<String, OracleCorpus.ObjectSpec> thingSpecs = OracleWorld.orEmpty(world.things);
+    for (OracleCorpus.ObjectSpec spec : playerSpecs.values()) {
+      for (String flag : OracleWorld.orEmpty(spec.flags)) {
+        playerFlags.add(flag.toUpperCase(Locale.ROOT));
+      }
+    }
+
+    for (String key : playerSpecs.keySet()) {
+      String name = OracleWorld.playerName(key);
+      god.command("@pcreate " + name + "=" + OracleWorld.PLAYER_PASSWORD);
+      DbRef ref = DbRef.parse(god.eval("num(*" + name + ")").trim());
+      refs.put(key, ref);
+      resetPlayer(name);
+      OracleClient client =
+          new OracleClient(OracleFixtureRecorder.host(), OracleFixtureRecorder.port());
+      players.put(key, client);
+      client.loginPlayer(name, OracleWorld.PLAYER_PASSWORD);
+    }
+    for (String key : thingSpecs.keySet()) {
+      String result = god.eval("create(" + OracleWorld.thingName(key) + ",)").trim();
+      if (!result.startsWith("#") || result.startsWith("#-")) {
+        throw new IOException("create() failed for " + key + ": " + result);
+      }
+      refs.put(key, DbRef.parse(result));
+    }
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : thingSpecs.entrySet()) {
+      String owner = entry.getValue().owner;
+      if (owner != null && !owner.equals(OracleWorld.GOD)) {
+        expectOk(
+            god.command("@chown " + ref(entry.getKey()) + "=" + ref(owner)),
+            "@chown " + entry.getKey());
+      }
+    }
+    Map<String, OracleCorpus.ObjectSpec> all = new LinkedHashMap<>(playerSpecs);
+    all.putAll(thingSpecs);
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
+      for (String flag : OracleWorld.orEmpty(entry.getValue().flags)) {
+        expectOk(
+            god.command("@set " + ref(entry.getKey()) + "=" + flag),
+            "@set " + entry.getKey() + "=" + flag);
+      }
+    }
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
+      if (entry.getValue().parent != null) {
+        expectOk(
+            god.command("@parent " + ref(entry.getKey()) + "=" + ref(entry.getValue().parent)),
+            "@parent " + entry.getKey());
+      }
+    }
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
+      for (OracleCorpus.AttributeSpec spec : OracleWorld.orEmpty(entry.getValue().attributes)) {
+        String setter =
+            OracleWorld.setter(
+                spec, entry.getKey(), entry.getValue(), playerSpecs.containsKey(entry.getKey()));
+        OracleClient client = client(setter);
+        String text = spec.text == null ? "" : spec.text;
+        String target = ref(entry.getKey()).toString();
+        expectOk(
+            client.command("&" + spec.name + " " + target + "=" + text),
+            "&" + spec.name + " on " + entry.getKey());
+        for (String flag : OracleWorld.orEmpty(spec.flags)) {
+          String keyword = ATTRIBUTE_FLAG_KEYWORDS.get(flag.toUpperCase(Locale.ROOT));
+          if (keyword == null) {
+            throw new IllegalArgumentException("attribute flag can't be set in 3.0: " + flag);
+          }
+          expectOk(
+              client.command("@set " + target + "/" + spec.name + "=" + keyword),
+              "@set " + entry.getKey() + "/" + spec.name + "=" + flag);
+        }
+      }
+    }
+    placeholders = new OracleWorld(refs);
+  }
+
+  /** Evaluates {@code input} as world player {@code as} (God if {@code null}), normalized. */
+  String eval(String as, String input) throws IOException {
+    OracleClient client = client(as == null ? OracleWorld.GOD : as);
+    return placeholders.normalize(client.eval(placeholders.substitute(input)));
+  }
+
+  private OracleClient client(String key) {
+    if (key.equals(OracleWorld.GOD)) {
+      return god;
+    }
+    OracleClient client = players.get(key);
+    if (client == null) {
+      throw new IllegalArgumentException("not a world player: " + key);
+    }
+    return client;
+  }
+
+  private DbRef ref(String key) {
+    DbRef ref = refs.get(key);
+    if (ref == null) {
+      throw new IllegalArgumentException("unknown world object: " + key);
+    }
+    return ref;
+  }
+
+  private void resetPlayer(String name) throws IOException {
+    god.command("@wipe *" + name);
+    god.command("@parent *" + name + "=");
+    for (String flag : playerFlags) {
+      god.command("@set *" + name + "=!" + flag);
+    }
+  }
+
+  /** Fails unless {@code response} is only the success reply of a setup command. */
+  private static void expectOk(String response, String what) throws IOException {
+    String trimmed = response.trim();
+    if (!(trimmed.equals("Set.")
+        || trimmed.equals("Parent set.")
+        || trimmed.startsWith("Owner changed")
+        || trimmed.equals("Flag set."))) {
+      throw new IOException("world setup step failed: " + what + " -> " + response);
+    }
+  }
+
+  @Override
+  public void close() throws IOException {
+    List<IOException> failures = new ArrayList<>();
+    if (world != null) {
+      for (String key : OracleWorld.orEmpty(world.things).keySet()) {
+        DbRef ref = refs.get(key);
+        if (ref != null) {
+          try {
+            god.command("@destroy " + ref);
+          } catch (IOException e) {
+            failures.add(e);
+          }
+        }
+      }
+      try {
+        // 3.0's @destroy only marks a thing GOING; @dbck purges GOING objects right away, so
+        // nothing lingers in #1's inventory for later files' lcon()/inventory-style cases
+        god.command("@dbck");
+      } catch (IOException e) {
+        failures.add(e);
+      }
+      for (String key : OracleWorld.orEmpty(world.players).keySet()) {
+        try {
+          resetPlayer(OracleWorld.playerName(key));
+        } catch (IOException e) {
+          failures.add(e);
+        }
+      }
+    }
+    for (OracleClient client : players.values()) {
+      try {
+        client.quit();
+        client.close();
+      } catch (IOException e) {
+        failures.add(e);
+      }
+    }
+    if (!failures.isEmpty()) {
+      throw failures.get(0);
+    }
+  }
+}

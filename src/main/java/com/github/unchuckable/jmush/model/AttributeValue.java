@@ -21,6 +21,20 @@ public record AttributeValue(String text, DbRef owner, Set<AttributeFlag> flags)
             flags.isEmpty() ? EnumSet.noneOf(AttributeFlag.class) : EnumSet.copyOf(flags));
   }
 
+  /**
+   * The value C stores when an object owned by {@code setterOwner} sets {@code text} with instance
+   * {@code flags} on an object owned by {@code objectOwner} ({@code atr_add} with {@code
+   * Owner(player)}, encoded by {@code atr_encode}): the owner is recorded explicitly only if it
+   * differs from the object's owner <em>or</em> any instance flag is set. The distinction is
+   * observable through inheritance -- an unrecorded owner becomes the <em>reading</em> object's
+   * owner (see {@code AttributeAccess.getInherited}), a recorded one stays.
+   */
+  public static AttributeValue stored(
+      String text, DbRef setterOwner, Set<AttributeFlag> flags, DbRef objectOwner) {
+    boolean explicit = !setterOwner.equals(objectOwner) || !flags.isEmpty();
+    return new AttributeValue(text, explicit ? setterOwner : null, flags);
+  }
+
   /** A plain value: no explicit owner, no instance flags. */
   public static AttributeValue of(String text) {
     return new AttributeValue(text, null, Set.of());
