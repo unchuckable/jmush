@@ -89,11 +89,96 @@ final class BuiltinSupport {
   }
 
   /**
+   * C {@code trim_space_sep}: for the space separator only, strips leading/trailing <em>space
+   * characters</em> -- not Java's {@link String#trim()}, which also strips tabs and CR/LF
+   * (oracle-verified {@code words(%t a)} is {@code 2} and {@code first(%t a)} is the tab). Any
+   * other separator: returned unchanged.
+   */
+  static String trimSpaceSep(String s, char sep) {
+    if (sep != ' ') {
+      return s;
+    }
+    int start = 0;
+    int end = s.length();
+    while (start < end && s.charAt(start) == ' ') {
+      start++;
+    }
+    while (end > start && s.charAt(end - 1) == ' ') {
+      end--;
+    }
+    return s.substring(start, end);
+  }
+
+  /**
+   * One C {@code split_token} step over {@code s} from {@code pos}: the token is {@code s[start,
+   * end)}, and {@code next} is where the following token starts (past the separator, and for the
+   * space separator past the whole run), or {@code -1} if this was the last token.
+   */
+  record Token(int start, int end, int next) {}
+
+  static Token splitToken(String s, int pos, char sep) {
+    int idx = s.indexOf(sep, pos);
+    if (idx < 0) {
+      return new Token(pos, s.length(), -1);
+    }
+    int next = idx + 1;
+    if (sep == ' ') {
+      while (next < s.length() && s.charAt(next) == ' ') {
+        next++;
+      }
+    }
+    return new Token(pos, idx, next);
+  }
+
+  /**
+   * Repeated {@code split_token} over {@code s} as-is (no trimming -- callers that want C's {@code
+   * trim_space_sep} first apply {@link #trimSpaceSep}). Unlike {@link #splitList}, always yields at
+   * least one token: an empty string is one empty token, which is what C's {@code do}/{@code while}
+   * token loops see (oracle-verified {@code member(,)} is {@code 1}).
+   */
+  static List<String> splitTokens(String s, char sep) {
+    List<String> tokens = new ArrayList<>();
+    int pos = 0;
+    do {
+      Token token = splitToken(s, pos, sep);
+      tokens.add(s.substring(token.start(), token.end()));
+      pos = token.next();
+    } while (pos >= 0);
+    return tokens;
+  }
+
+  /**
+   * An output-separator argument (C {@code delim_check} with {@code allow_special}): like {@link
+   * #parseFillChar} (empty means a space, more than one character is an error), plus two special
+   * values -- {@code @@} ({@code NULL_DELIM_VAR}) means no separator at all, and a CR/LF pair (what
+   * {@code %r} evaluates to) means CRLF. Returned as the text to insert between elements.
+   * Oracle-verified via {@code elements()} and {@code iter()}.
+   */
+  static String parseOutputSeparator(Value value) {
+    String s = value.asString();
+    if (s.equals("@@")) {
+      return "";
+    }
+    if (s.equals("\r\n")) {
+      return s;
+    }
+    return String.valueOf(parseFillChar(value, ' '));
+  }
+
+  /**
+   * The optional output separator at {@code index} ({@link #parseOutputSeparator}), or {@code
+   * defaultSep} if absent -- C's {@code svarargs_preamble} defaults it to the input separator.
+   */
+  static String osepArg(List<Value> args, int index, String defaultSep) {
+    return args.size() > index ? parseOutputSeparator(args.get(index)) : defaultSep;
+  }
+
+  /**
    * Splits on runs of {@code ' '}, trimming leading/trailing spaces first (no regex) -- C {@code
    * trim_space_sep}/{@code split_token}/{@code next_token} semantics for the space separator.
    */
   static String[] splitCompressed(String list) {
-    String trimmed = list.trim();
+    String trimmed = trimSpaceSep(list, ' ');
     int n = trimmed.length();
     if (n == 0) {
       return new String[0];
@@ -164,14 +249,20 @@ final class BuiltinSupport {
    * {@code 7999} (8 chars of room, {@code abcdefgh} kept), {@code strlen(rjust(abcdefghij,8002))}
    * is {@code 7992} (7 chars of room, string dropped), and {@code rjust(hi,8000)} is 7998 spaces
    * with no {@code h}.
+   *
+   * @return {@code true} if {@code s} didn't fit whole (C {@code safe_str}'s nonzero return, which
+   *     e.g. {@code lnum()} uses to stop generating)
    */
-  static void appendSafeStr(StringBuilder buf, String s) {
+  static boolean appendSafeStr(StringBuilder buf, String s) {
     long room = LBUF_SIZE_MINUS_ONE - buf.length();
     if (s.length() <= room) {
       buf.append(s);
-    } else if (room > 7) {
+      return false;
+    }
+    if (room > 7) {
       buf.append(s, 0, (int) room);
     }
+    return true;
   }
 
   private static void appendRepeated(StringBuilder builder, char c, long count) {

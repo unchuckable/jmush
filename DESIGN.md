@@ -396,7 +396,8 @@ differential-testing against it continuously, rather than by reading `eval.c` an
       `andbool`/`orbool`/`xorbool`/`notbool`/`t` (`xlate`); string -- `cat`, `strlen`,
       `lcstr`/`ucstr`/`capstr`, `left`/`right`/`mid`, `trim`, `ljust`/`rjust`/`center`,
       `before`/`after`, `repeat`, `space`, `strmatch`; list -- `words`, `first`, `rest`,
-      `match`, `extract`, `index`, `revwords`; registers -- `setq`, `setr`; control --
+      `last`, `match`, `extract`, `index`, `revwords`, `member`, `grab`, `wordpos`, `elements`,
+      `ldelete`, `replace`, `insert`, `remove`, `splice`, `squish`, `lnum`; registers -- `setq`, `setr`; control --
       `switch`, `ifelse`, `iter`. The registry replicates `eval.c`'s dispatch order
       (evaluate arguments, collapse a lone empty argument for `nargs == 0` functions, then
       check the count) and both arity-message styles (`@MushFunction.arityMessage`); the
@@ -406,8 +407,8 @@ differential-testing against it continuously, rather than by reading `eval.c` an
       arguments, the 30th taking the rest of the span with its commas
       (`MushcodeParser.MAX_FUNCTION_ARGS`; oracle: `cat(1,...,33)` ends `... 29 30,31,32,33`,
       and a `switch()` with more than 14 case pairs silently turns the overflow into its
-      default). **Not done yet**: `version` and the remaining list functions (`ldelete`,
-      `insert`, `replace`, `member`, `lnum`, `sort`, set operations, ...), vector functions,
+      default). **Not done yet**: `version` and the remaining list functions (`sort`,
+      set operations, `sortby`, ...), vector functions,
       and everything else in `functions.c`'s table.
 
 ### Phase 2 — Object model & persistence

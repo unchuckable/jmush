@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseOutputSeparator;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitList;
 
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
@@ -96,7 +97,8 @@ public final class ControlFunctions {
   public static Value iterFunction(ExecutionContext context, List<Expression> args) {
     String list = args.get(0).evaluateExpression(context).asString();
     char sep = args.size() > 2 ? parseFillChar(args.get(2).evaluateExpression(context), ' ') : ' ';
-    char osep = args.size() > 3 ? parseFillChar(args.get(3).evaluateExpression(context), ' ') : ' ';
+    String osep =
+        args.size() > 3 ? parseOutputSeparator(args.get(3).evaluateExpression(context)) : " ";
 
     String[] elements = splitList(list, sep);
 

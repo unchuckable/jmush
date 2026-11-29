@@ -5,6 +5,7 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkOneOrTwoArgs;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.pad;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
@@ -246,7 +247,7 @@ public final class StringFunctions {
       mp = " ";
     }
     if (mp.equals(" ")) {
-      bp = bp.trim();
+      bp = trimSpaceSep(bp, ' ');
     }
     int idx = bp.indexOf(mp);
     return Value.of(idx < 0 ? bp : bp.substring(0, idx));
@@ -265,7 +266,7 @@ public final class StringFunctions {
       mp = " ";
     }
     if (mp.equals(" ")) {
-      bp = bp.trim();
+      bp = trimSpaceSep(bp, ' ');
     }
     int idx = bp.indexOf(mp);
     return Value.of(idx < 0 ? "" : bp.substring(idx + mp.length()));

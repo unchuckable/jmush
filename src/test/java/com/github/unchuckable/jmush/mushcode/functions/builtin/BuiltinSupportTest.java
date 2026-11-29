@@ -3,6 +3,8 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.github.unchuckable.jmush.mushcode.Value;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class BuiltinSupportTest {
@@ -44,5 +46,29 @@ class BuiltinSupportTest {
     assertArrayEquals(new String[] {"a", "b"}, BuiltinSupport.splitList("  a   b ", ' '));
     assertArrayEquals(new String[] {"a", "", "b"}, BuiltinSupport.splitList("a--b", '-'));
     assertArrayEquals(new String[0], BuiltinSupport.splitList("", '-'));
+  }
+
+  @Test
+  void trimSpaceSepStripsOnlySpaces() {
+    assertEquals("a", BuiltinSupport.trimSpaceSep("  a  ", ' '));
+    assertEquals("\ta\t", BuiltinSupport.trimSpaceSep(" \ta\t ", ' '));
+    assertEquals("", BuiltinSupport.trimSpaceSep("   ", ' '));
+    assertEquals(" a ", BuiltinSupport.trimSpaceSep(" a ", '-'));
+  }
+
+  @Test
+  void splitTokensAlwaysYieldsAtLeastOneToken() {
+    assertEquals(List.of(""), BuiltinSupport.splitTokens("", ' '));
+    assertEquals(List.of("a", "b"), BuiltinSupport.splitTokens("a   b", ' '));
+    assertEquals(List.of("", "a"), BuiltinSupport.splitTokens(" a", ' '));
+    assertEquals(List.of("a", "", "b", ""), BuiltinSupport.splitTokens("a--b-", '-'));
+  }
+
+  @Test
+  void outputSeparatorSpecialValues() {
+    assertEquals("", BuiltinSupport.parseOutputSeparator(Value.of("@@")));
+    assertEquals("\r\n", BuiltinSupport.parseOutputSeparator(Value.of("\r\n")));
+    assertEquals(" ", BuiltinSupport.parseOutputSeparator(Value.of("")));
+    assertEquals("+", BuiltinSupport.parseOutputSeparator(Value.of("+")));
   }
 }
