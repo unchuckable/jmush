@@ -42,12 +42,24 @@ public class MushcodeParser {
     return new ParseRun(string, flags).run();
   }
 
+  /**
+   * {@code eval.c}'s {@code NFARGS}: the most arguments a function call is split into. {@code
+   * parse_arglist} stops comma-splitting at the last slot, which takes the whole remaining span,
+   * commas included as literal text -- oracle-verified {@code cat(1,...,33)} ends {@code "29
+   * 30,31,32,33"}. (A {@code catenateArgs} function is the same mechanism with a limit of 1.)
+   */
+  public static final int MAX_FUNCTION_ARGS = 30;
+
+  /**
+   * Splits a function call's argument span at top-level commas into at most {@link
+   * #MAX_FUNCTION_ARGS} parsed arguments.
+   */
   public List<Expression> getParameters(
       String string, int startIndex, int endIndex, EvalFlags flags) {
     List<Expression> parameters = new ArrayList<>();
     int currentIndex = startIndex;
     int nextIndex = StringUtils.findIndexOf(',', string, currentIndex, endIndex);
-    while (nextIndex != -1) {
+    while (nextIndex != -1 && parameters.size() < MAX_FUNCTION_ARGS - 1) {
       parameters.add(parseArgument(string, currentIndex, nextIndex, flags));
       currentIndex = nextIndex + 1;
       nextIndex = StringUtils.findIndexOf(',', string, currentIndex, endIndex);

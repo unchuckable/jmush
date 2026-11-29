@@ -402,10 +402,11 @@ differential-testing against it continuously, rather than by reading `eval.c` an
       check the count) and both arity-message styles (`@MushFunction.arityMessage`); the
       `fval()`/`printf("%.Nf")` rounding is exact-binary half-even (`Value.formatFixed`).
       `left`/`right`/`mid` are ported without ANSI awareness (see the ANSI item below).
-      **Known divergence, not yet fixed**: `eval.c` caps a call at `NFARGS` (30) arguments
-      and folds the rest, commas included, into the 30th (oracle: `cat(1,...,33)` ends
-      `... 29 30,31,32,33`); jmush's `getParameters` splits without limit. Matters for long
-      `switch()`es. **Not done yet**: `version` and the remaining list functions (`ldelete`,
+      Function calls are capped at `eval.c`'s `NFARGS` (30)
+      arguments, the 30th taking the rest of the span with its commas
+      (`MushcodeParser.MAX_FUNCTION_ARGS`; oracle: `cat(1,...,33)` ends `... 29 30,31,32,33`,
+      and a `switch()` with more than 14 case pairs silently turns the overflow into its
+      default). **Not done yet**: `version` and the remaining list functions (`ldelete`,
       `insert`, `replace`, `member`, `lnum`, `sort`, set operations, ...), vector functions,
       and everything else in `functions.c`'s table.
 
