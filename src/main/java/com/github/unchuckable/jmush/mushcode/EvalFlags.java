@@ -76,4 +76,18 @@ public final class EvalFlags {
   public EvalFlags withFmand(boolean enabled) {
     return new EvalFlags(functionCheck, strip, compressSpaces, enabled);
   }
+
+  @Override
+  public boolean equals(Object other) {
+    return other instanceof EvalFlags flags
+        && flags.functionCheck == functionCheck
+        && flags.strip == strip
+        && flags.compressSpaces == compressSpaces
+        && flags.fmand == fmand;
+  }
+
+  @Override
+  public int hashCode() {
+    return (functionCheck ? 1 : 0) | (strip ? 2 : 0) | (compressSpaces ? 4 : 0) | (fmand ? 8 : 0);
+  }
 }

@@ -390,12 +390,17 @@ differential-testing against it continuously, rather than by reading `eval.c` an
          test players; #1 untouched; every setup reply checked. First user: `%v` inheritance
          through a player's parent chain (`world-variable-attributes.json`). Oracle coverage
          of permissions and attribute order needs `get`/`xget`/`lattr`, first in step 5.
-      5. [ ] Part 1 done: `get`, `xget`, `lattr` with `ObjectMatching` (`me`, `#dbref`,
-         `*player`), oracle-verified against a world (`world-get-lattr.json`: permissions,
-         inheritance, and C's per-object insertion order -- `lattr` gives `A C B` after
-         setting B, A, C, clearing and re-setting B, then changing A). Next: `u`, `ulocal`, `v`, `get`, `xget`, `eval`, `get_eval`, `map`, `filter`,
-         `filterbool`, `fold`, `foreach`, `default`/`edefault`/`udefault`; then `sortby`,
-         `objeval`, `@function`. Object matching starts with `me`/`#dbref`.
+      5. [x] `get`, `xget`, `lattr` (with `ObjectMatching`: `me`, `#dbref`, `*player`), then
+         `u`, `ulocal`, `v`, `eval`, `get_eval`, `map`, `filter`, `filterbool`, `fold`,
+         `foreach`, `default`/`edefault`/`udefault`, all oracle-verified against worlds
+         (`world-get-lattr.json`, `world-ufun.json`): permissions, inheritance, C's per-object
+         attribute order (`lattr` gives `A C B` after setting B, A, C, clearing and re-setting
+         B, then changing A), and the 50-level recursion limit (a self-calling attribute yields
+         49 `x`s, then the error). Attribute text is parsed through `parseCached`. Remaining:
+         `sortby`, `objeval`, `subeval` (needs `EV_NOFCHECK`), `@function`; name-based
+         object matching (needs locations); and the lazy `default` family evaluates its
+         arguments with the ambient parse flags rather than C's `EV_STRIP` (only visible with
+         brace-wrapped arguments).
 - [ ] Design ANSI-aware string handling (visible-length-aware `STRLEN`/`MID`/etc.) as part of
       the `Value`/evaluator core.
 - [ ] Enforce the LBUF output-truncation limit (configurable, default 8000 bytes) centrally at

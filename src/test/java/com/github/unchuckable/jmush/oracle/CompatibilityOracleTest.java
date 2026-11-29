@@ -94,7 +94,8 @@ public class CompatibilityOracleTest {
    */
   private String evaluate(OracleCorpus.World world, OracleCorpus.Case c) {
     OracleWorld.Built built = OracleWorld.build(world);
-    ExecutionContext ctx = ExecutionContext.forCommand(built.database(), built.viewer(c.as));
+    ExecutionContext ctx =
+        ExecutionContext.forCommand(PARSER, built.database(), built.viewer(c.as));
     String input = built.placeholders().substitute(c.input);
     return built.placeholders().normalize(PARSER.parse(input).evaluateExpression(ctx).toString());
   }

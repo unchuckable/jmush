@@ -14,7 +14,9 @@ import com.github.unchuckable.jmush.mushcode.expressions.UppercaseFirstExpressio
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Turns mushcode text into an {@link Expression} tree in one pass, ready to be evaluated any number
@@ -42,6 +44,36 @@ public class MushcodeParser {
   /** Parses {@code string} under the given eval flags. */
   public Expression parse(String string, EvalFlags flags) {
     return new ParseRun(string, flags).run();
+  }
+
+  /** How many parsed attribute texts {@link #parseCached} keeps. */
+  private static final int CACHE_SIZE = 4096;
+
+  private record CacheKey(String text, EvalFlags flags) {}
+
+  private final Map<CacheKey, Expression> cache =
+      new LinkedHashMap<>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<CacheKey, Expression> eldest) {
+          return size() > CACHE_SIZE;
+        }
+      };
+
+  /**
+   * {@link #parse(String, EvalFlags)} through a bounded, least-recently-used cache -- for attribute
+   * text, which {@code u()} and friends evaluate over and over. Keyed by the text itself, so an
+   * attribute write (which replaces the text) can never be served a stale parse; the cache is safe
+   * to share because parsing is a pure function of text and flags. Not thread-safe, like the game
+   * state it serves (single game thread, see DESIGN.md).
+   */
+  public Expression parseCached(String string, EvalFlags flags) {
+    CacheKey key = new CacheKey(string, flags);
+    Expression cached = cache.get(key);
+    if (cached == null) {
+      cached = parse(string, flags);
+      cache.put(key, cached);
+    }
+    return cached;
   }
 
   /**

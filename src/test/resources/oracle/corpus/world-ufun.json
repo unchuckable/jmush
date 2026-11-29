@@ -1,0 +1,519 @@
+{
+  "notes": "u() and friends against a world. lib (owned by mortal) holds the attribute \"functions\"; mortal evaluates unless noted.",
+  "world": {
+    "players": {
+      "mortal": {
+        "attributes": [
+          {
+            "name": "VA",
+            "text": "player va"
+          },
+          {
+            "name": "MINE",
+            "text": "mortal own"
+          }
+        ]
+      },
+      "stranger": {}
+    },
+    "things": {
+      "lib": {
+        "owner": "mortal",
+        "attributes": [
+          {
+            "name": "ADD2",
+            "text": "[add(%0,%1)]"
+          },
+          {
+            "name": "NOBRACK",
+            "text": "add(%0,%1)"
+          },
+          {
+            "name": "ME",
+            "text": "%!|%#|%n"
+          },
+          {
+            "name": "SETQ",
+            "text": "[setq(0,inside)]"
+          },
+          {
+            "name": "REC",
+            "text": "x[u(%!/REC)]"
+          },
+          {
+            "name": "BRACE",
+            "text": "{a,b}"
+          },
+          {
+            "name": "WRAP",
+            "text": "<%0>"
+          },
+          {
+            "name": "ODDX",
+            "text": "[ifelse(mod(%0,2),,x)]"
+          },
+          {
+            "name": "ISODD",
+            "text": "[mod(%0,2)]"
+          },
+          {
+            "name": "TEN",
+            "text": "1%0"
+          },
+          {
+            "name": "CAT",
+            "text": "[cat(%0,%1)]"
+          },
+          {
+            "name": "ARGS",
+            "text": "%0|%1|%2|%9"
+          },
+          {
+            "name": "VUSE",
+            "text": "[v(0)]-[v(VA)]"
+          },
+          {
+            "name": "NEST",
+            "text": "[u(%!/ADD2,%0,10)]"
+          },
+          {
+            "name": "DESC",
+            "text": "lib desc"
+          },
+          {
+            "name": "EMPTY",
+            "text": ""
+          },
+          {
+            "name": "PUB",
+            "text": "public [add(1,1)]",
+            "flags": [
+              "visual"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "u(<<lib>>/ADD2,1,2)",
+      "expected": "3",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<lib>>/add2,1,2)",
+      "expected": "3",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<lib>>/NOBRACK,1,2)",
+      "expected": "3",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<lib>>/ME)",
+      "expected": "<<lib>>|<<mortal>>|JmushMortal",
+      "as": "mortal"
+    },
+    {
+      "input": "[u(<<lib>>/SETQ)]%q0",
+      "expected": "inside",
+      "as": "mortal"
+    },
+    {
+      "input": "[setq(0,outer)][ulocal(<<lib>>/SETQ)]%q0",
+      "expected": "outer",
+      "as": "mortal"
+    },
+    {
+      "input": "[setq(0,outer)][u(<<lib>>/SETQ)]%q0",
+      "expected": "inside",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<lib>>/REC)",
+      "expected": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx#-1 FUNCTION RECURSION LIMIT EXCEEDED",
+      "as": "mortal"
+    },
+    {
+      "input": "strlen(u(<<lib>>/REC))",
+      "expected": "86",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<lib>>/NOSUCH)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "u()",
+      "expected": "#-1 TOO FEW ARGUMENTS",
+      "as": "mortal"
+    },
+    {
+      "input": "u(nosuch/ADD2,1,2)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "u(MINE)",
+      "expected": "mortal own",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<lib>>/BRACE)",
+      "expected": "{a,b}",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<lib>>/ARGS,a,b)",
+      "expected": "a|b||",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<lib>>/ARGS,a,b,c,d,e,f,g,h,i,j,k)",
+      "expected": "a|b|c|j",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<lib>>/NEST,5)",
+      "expected": "15",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<lib>>/EMPTY)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<lib>>/DESC)",
+      "expected": "#-1 TOO FAR AWAY TO SEE",
+      "as": "stranger"
+    },
+    {
+      "input": "u(<<lib>>/ADD2,1,2)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "u(<<lib>>/PUB)",
+      "expected": "public 2",
+      "as": "stranger"
+    },
+    {
+      "input": "u(<<lib>>/ME)",
+      "expected": "<<lib>>|#1|Wizard"
+    },
+    {
+      "input": "map(<<lib>>/WRAP,a b c)",
+      "expected": "<a> <b> <c>",
+      "as": "mortal"
+    },
+    {
+      "input": "map(<<lib>>/WRAP,a-b,-)",
+      "expected": "<a>-<b>",
+      "as": "mortal"
+    },
+    {
+      "input": "map(<<lib>>/WRAP,a b,,|)",
+      "expected": "<a>|<b>",
+      "as": "mortal"
+    },
+    {
+      "input": "map(<<lib>>/WRAP,)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "map(<<lib>>/BRACE,x y)",
+      "expected": "a,b a,b",
+      "as": "mortal"
+    },
+    {
+      "input": "map(<<lib>>/ODDX,1 2 3)",
+      "expected": "x ",
+      "as": "mortal"
+    },
+    {
+      "input": "map(<<lib>>/ODDX,2 1 4)",
+      "expected": "x  x",
+      "as": "mortal"
+    },
+    {
+      "input": "map(<<lib>>/ME,x)",
+      "expected": "<<mortal>>|<<mortal>>|JmushMortal",
+      "as": "mortal"
+    },
+    {
+      "input": "map(<<lib>>/WRAP,a b)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "filter(<<lib>>/ISODD,1 2 3 4 5)",
+      "expected": "1 3 5",
+      "as": "mortal"
+    },
+    {
+      "input": "filter(<<lib>>/TEN,a b)",
+      "expected": "a b",
+      "as": "mortal"
+    },
+    {
+      "input": "filterbool(<<lib>>/ISODD,1 2 3)",
+      "expected": "1 3",
+      "as": "mortal"
+    },
+    {
+      "input": "filterbool(<<lib>>/WRAP,a b)",
+      "expected": "a b",
+      "as": "mortal"
+    },
+    {
+      "input": "filter(<<lib>>/ISODD,1-2-3,-,+)",
+      "expected": "1+3",
+      "as": "mortal"
+    },
+    {
+      "input": "filter(<<lib>>/ISODD,)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "fold(<<lib>>/CAT,a b c)",
+      "expected": "a b c",
+      "as": "mortal"
+    },
+    {
+      "input": "fold(<<lib>>/ADD2,1 2 3 4)",
+      "expected": "10",
+      "as": "mortal"
+    },
+    {
+      "input": "fold(<<lib>>/ADD2,1 2 3,10)",
+      "expected": "16",
+      "as": "mortal"
+    },
+    {
+      "input": "fold(<<lib>>/ADD2,5)",
+      "expected": "5",
+      "as": "mortal"
+    },
+    {
+      "input": "fold(<<lib>>/ADD2,)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "fold(<<lib>>/ADD2,,7)",
+      "expected": "7",
+      "as": "mortal"
+    },
+    {
+      "input": "fold(<<lib>>/CAT,a-b-c,,-)",
+      "expected": " a b c",
+      "as": "mortal"
+    },
+    {
+      "input": "fold(<<lib>>/WRAP,a b c)",
+      "expected": "<<a>>",
+      "as": "mortal"
+    },
+    {
+      "input": "foreach(<<lib>>/WRAP,abc)",
+      "expected": "<a><b><c>",
+      "as": "mortal"
+    },
+    {
+      "input": "foreach(<<lib>>/WRAP,a b)",
+      "expected": "<a>< ><b>",
+      "as": "mortal"
+    },
+    {
+      "input": "foreach(<<lib>>/WRAP,x<yz>w,<,>)",
+      "expected": "x<y><z>w",
+      "as": "mortal"
+    },
+    {
+      "input": "foreach(<<lib>>/WRAP,x<yz>w<q,<,>)",
+      "expected": "x<y><z>w<q>",
+      "as": "mortal"
+    },
+    {
+      "input": "foreach(<<lib>>/WRAP,xyz,y)",
+      "expected": "x<z>",
+      "as": "mortal"
+    },
+    {
+      "input": "foreach(<<lib>>/WRAP,)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "v(VA)",
+      "expected": "player va",
+      "as": "mortal"
+    },
+    {
+      "input": "v(va)",
+      "expected": "player va",
+      "as": "mortal"
+    },
+    {
+      "input": "v(0)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "v(N)",
+      "expected": "JmushMortal",
+      "as": "mortal"
+    },
+    {
+      "input": "v(#)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "v(!)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "v(NOSUCH)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<lib>>/VUSE,arg)",
+      "expected": "arg-",
+      "as": "mortal"
+    },
+    {
+      "input": "v()",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "eval(<<lib>>,NOBRACK)",
+      "expected": "add(,)",
+      "as": "mortal"
+    },
+    {
+      "input": "eval(<<lib>>,ADD2)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "get_eval(<<lib>>/ME)",
+      "expected": "<<lib>>|<<mortal>>|JmushMortal",
+      "as": "mortal"
+    },
+    {
+      "input": "get_eval(<<lib>>/PUB)",
+      "expected": "public 2",
+      "as": "mortal"
+    },
+    {
+      "input": "eval(\\[add(1\\,2)\\])",
+      "expected": "3",
+      "as": "mortal"
+    },
+    {
+      "input": "eval(add(1,2))",
+      "expected": "3",
+      "as": "mortal"
+    },
+    {
+      "input": "eval(,ADD2)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "eval()",
+      "expected": "#-1 FUNCTION (EVAL) EXPECTS 1 OR 2 ARGUMENTS",
+      "as": "mortal"
+    },
+    {
+      "input": "get_eval(nosuch/x)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "get_eval(<<lib>>/DESC)",
+      "expected": "#-1 TOO FAR AWAY TO SEE",
+      "as": "stranger"
+    },
+    {
+      "input": "default(<<lib>>/ADD2,dflt)",
+      "expected": "[add(%0,%1)]",
+      "as": "mortal"
+    },
+    {
+      "input": "default(<<lib>>/NOSUCH,dflt)",
+      "expected": "dflt",
+      "as": "mortal"
+    },
+    {
+      "input": "default(<<lib>>/NOSUCH,[add(1,2)])",
+      "expected": "3",
+      "as": "mortal"
+    },
+    {
+      "input": "default(nosuch/x,d)",
+      "expected": "d",
+      "as": "mortal"
+    },
+    {
+      "input": "default(<<lib>>/EMPTY,d)",
+      "expected": "d",
+      "as": "mortal"
+    },
+    {
+      "input": "edefault(<<lib>>/ADD2,d)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "edefault(<<lib>>/PUB,d)",
+      "expected": "public 2",
+      "as": "mortal"
+    },
+    {
+      "input": "udefault(<<lib>>/ADD2,d,4,5)",
+      "expected": "9",
+      "as": "mortal"
+    },
+    {
+      "input": "udefault(<<lib>>/NOSUCH,d,4,5)",
+      "expected": "d",
+      "as": "mortal"
+    },
+    {
+      "input": "udefault(<<lib>>/ADD2)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "udefault(<<lib>>/ADD2,d)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "default(<<lib>>/DESC,fallback)",
+      "expected": "#-1 TOO FAR AWAY TO SEEfallback",
+      "as": "stranger"
+    },
+    {
+      "input": "udefault(<<lib>>/DESC,fallback)",
+      "expected": "#-1 TOO FAR AWAY TO SEEfallback",
+      "as": "stranger"
+    },
+    {
+      "input": "default(<<lib>>/ADD2,fallback)",
+      "expected": "fallback",
+      "as": "stranger"
+    }
+  ]
+}

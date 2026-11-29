@@ -25,6 +25,7 @@ import java.util.List;
  */
 public final class ExecutionContext {
 
+  private final MushcodeParser parser;
   private final Database database;
   private final CommandState command;
   private final MushObject executor;
@@ -32,11 +33,13 @@ public final class ExecutionContext {
   private final List<Value> arguments;
 
   private ExecutionContext(
+      MushcodeParser parser,
       Database database,
       CommandState command,
       MushObject executor,
       MushObject enactor,
       List<Value> arguments) {
+    this.parser = parser;
     this.database = database;
     this.command = command;
     this.executor = executor;
@@ -49,7 +52,16 @@ public final class ExecutionContext {
    * and enactor both, with no arguments and a fresh {@link CommandState}.
    */
   public static ExecutionContext forCommand(Database database, MushObject player) {
-    return new ExecutionContext(database, new CommandState(), player, player, List.of());
+    return forCommand(null, database, player);
+  }
+
+  /**
+   * {@link #forCommand(Database, MushObject)} with the parser that functions evaluating attribute
+   * text ({@code u()} and friends) use; without one, those functions can't run.
+   */
+  public static ExecutionContext forCommand(
+      MushcodeParser parser, Database database, MushObject player) {
+    return new ExecutionContext(parser, database, new CommandState(), player, player, List.of());
   }
 
   /**
@@ -64,7 +76,7 @@ public final class ExecutionContext {
   /** Like {@link #forCommand(MushObject)}, with non-default function limits. */
   public static ExecutionContext forCommand(MushObject player, CommandState.Limits limits) {
     return new ExecutionContext(
-        new Database(), new CommandState(limits), player, player, List.of());
+        null, new Database(), new CommandState(limits), player, player, List.of());
   }
 
   /**
@@ -72,7 +84,28 @@ public final class ExecutionContext {
    * same enactor, database and {@link CommandState}.
    */
   public ExecutionContext withFrame(MushObject newExecutor, List<Value> newArguments) {
-    return new ExecutionContext(database, command, newExecutor, enactor, newArguments);
+    return withFrame(newExecutor, enactor, newArguments);
+  }
+
+  /**
+   * A nested evaluation with a different enactor too -- {@code get_eval()} and the two-argument
+   * {@code eval()} make the caller's executor the new enactor.
+   */
+  public ExecutionContext withFrame(
+      MushObject newExecutor, MushObject newEnactor, List<Value> newArguments) {
+    return new ExecutionContext(parser, database, command, newExecutor, newEnactor, newArguments);
+  }
+
+  /**
+   * The parser for evaluating attribute text.
+   *
+   * @throws IllegalStateException if this context was made without one
+   */
+  public MushcodeParser parser() {
+    if (parser == null) {
+      throw new IllegalStateException("no parser in this ExecutionContext");
+    }
+    return parser;
   }
 
   public Database database() {
