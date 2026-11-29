@@ -160,11 +160,12 @@ public class FunctionRegistry {
               : target == null ? "target not implemented in jmush (yet)" : null;
       if (problem != null) {
         config.report(
-            new MushConfig.Diagnostic(
-                MushConfig.Diagnostic.Kind.ALIAS_PROBLEM,
-                "function_alias",
-                alias.getKey() + " -> " + alias.getValue() + ": " + problem,
-                config.sourceOf("function_alias " + alias.getKey()).orElse(null)));
+            MushConfig.Diagnostic.builder()
+                .kind(MushConfig.Diagnostic.Kind.ALIAS_PROBLEM)
+                .directive("function_alias")
+                .detail(alias.getKey() + " -> " + alias.getValue() + ": " + problem)
+                .source(config.sourceOf("function_alias " + alias.getKey()).orElse(null))
+                .build());
       } else {
         extended.put(alias.getKey(), target);
       }

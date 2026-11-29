@@ -72,14 +72,16 @@ class AttributeAccessTest {
 
   @Test
   void explicitOwnerIsKept() {
-    thing.setAttribute(userAttr, new AttributeValue("x", wizard.getDbRef(), Set.of()));
+    thing.setAttribute(
+        userAttr, AttributeValue.builder().text("x").owner(wizard.getDbRef()).build());
     assertEquals(
         wizard.getDbRef(), AttributeAccess.getInherited(db, child(20, thing), userAttr).owner());
   }
 
   @Test
   void privateInstanceIsNotInheritedButReadsOnItsOwnObject() {
-    thing.setAttribute(userAttr, new AttributeValue("p", null, Set.of(AttributeFlag.PRIVATE)));
+    thing.setAttribute(
+        userAttr, AttributeValue.builder().text("p").flags(Set.of(AttributeFlag.PRIVATE)).build());
     assertEquals("", AttributeAccess.getInherited(db, child(20, thing), userAttr).text());
     assertEquals("p", AttributeAccess.getInherited(db, thing, userAttr).text());
   }
@@ -117,16 +119,19 @@ class AttributeAccessTest {
   void storedRecordsOwnerOnlyWhenItDiffersOrFlagsAreSet() {
     // atr_encode: same owner and no flags -> no recorded owner, so an inherited copy takes the
     // reading object's owner; a different owner or any flag -> recorded, so it stays
-    assertEquals(
-        null, AttributeValue.stored("x", mortal.getDbRef(), Set.of(), mortal.getDbRef()).owner());
-    assertEquals(
-        wizard.getDbRef(),
-        AttributeValue.stored("x", wizard.getDbRef(), Set.of(), mortal.getDbRef()).owner());
-    assertEquals(
-        mortal.getDbRef(),
-        AttributeValue.stored(
-                "x", mortal.getDbRef(), Set.of(AttributeFlag.VISUAL), mortal.getDbRef())
-            .owner());
+    assertEquals(null, stored(mortal, Set.of(), mortal).owner());
+    assertEquals(wizard.getDbRef(), stored(wizard, Set.of(), mortal).owner());
+    assertEquals(mortal.getDbRef(), stored(mortal, Set.of(AttributeFlag.VISUAL), mortal).owner());
+  }
+
+  private static AttributeValue stored(
+      MushObject setter, Set<AttributeFlag> flags, MushObject objectOwner) {
+    return AttributeValue.builder()
+        .text("x")
+        .flags(flags)
+        .setterOwner(setter.getDbRef())
+        .objectOwner(objectOwner.getDbRef())
+        .build();
   }
 
   // --- predicates ---
@@ -168,7 +173,8 @@ class AttributeAccessTest {
 
   @Test
   void visualInstanceIsReadableByAnyone() {
-    thing.setAttribute(userAttr, new AttributeValue("x", null, Set.of(AttributeFlag.VISUAL)));
+    thing.setAttribute(
+        userAttr, AttributeValue.builder().text("x").flags(Set.of(AttributeFlag.VISUAL)).build());
     assertEquals(ReadCheck.ALLOWED, read(other, thing, userAttr));
   }
 
@@ -197,7 +203,8 @@ class AttributeAccessTest {
 
   @Test
   void darkInstanceHidesFromOwnerButNotFromWizards() {
-    thing.setAttribute(userAttr, new AttributeValue("x", null, Set.of(AttributeFlag.DARK)));
+    thing.setAttribute(
+        userAttr, AttributeValue.builder().text("x").flags(Set.of(AttributeFlag.DARK)).build());
     // still the owner's own value: See_attr_explicit only looks at the definition's darkness
     assertEquals(ReadCheck.ALLOWED, read(mortal, thing, userAttr));
     assertFalse(

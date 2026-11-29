@@ -10,4 +10,50 @@ package com.github.unchuckable.jmush.config;
  * @param description C's help text (boolean directives) or kind (alias directives), or {@code ""}
  */
 public record ConfigDirective(
-    String name, String handler, String field, String cDefault, String description) {}
+    String name, String handler, String field, String cDefault, String description) {
+
+  public static Builder builder() {
+    return new Builder();
+  }
+
+  /** Every field defaults to {@code ""} except {@code name}, which is required. */
+  public static final class Builder {
+    private String name;
+    private String handler = "";
+    private String field = "";
+    private String cDefault = "";
+    private String description = "";
+
+    private Builder() {}
+
+    public Builder name(String name) {
+      this.name = name;
+      return this;
+    }
+
+    public Builder handler(String handler) {
+      this.handler = handler;
+      return this;
+    }
+
+    public Builder field(String field) {
+      this.field = field;
+      return this;
+    }
+
+    public Builder cDefault(String cDefault) {
+      this.cDefault = cDefault;
+      return this;
+    }
+
+    public Builder description(String description) {
+      this.description = description;
+      return this;
+    }
+
+    public ConfigDirective build() {
+      return new ConfigDirective(
+          java.util.Objects.requireNonNull(name, "name"), handler, field, cDefault, description);
+    }
+  }
+}

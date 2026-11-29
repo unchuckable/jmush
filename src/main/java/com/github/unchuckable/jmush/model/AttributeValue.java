@@ -21,18 +21,67 @@ public record AttributeValue(String text, DbRef owner, Set<AttributeFlag> flags)
             flags.isEmpty() ? EnumSet.noneOf(AttributeFlag.class) : EnumSet.copyOf(flags));
   }
 
+  public static Builder builder() {
+    return new Builder();
+  }
+
   /**
-   * The value C stores when an object owned by {@code setterOwner} sets {@code text} with instance
-   * {@code flags} on an object owned by {@code objectOwner} ({@code atr_add} with {@code
-   * Owner(player)}, encoded by {@code atr_encode}): the owner is recorded explicitly only if it
-   * differs from the object's owner <em>or</em> any instance flag is set. The distinction is
-   * observable through inheritance -- an unrecorded owner becomes the <em>reading</em> object's
-   * owner (see {@code AttributeAccess.getInherited}), a recorded one stays.
+   * Builds a value. Either give the owner directly ({@link Builder#owner}, {@code null} meaning
+   * "none recorded"), or say who stored it on what ({@link Builder#setterOwner} + {@link
+   * Builder#objectOwner}) to get the owner C's {@code atr_add}/{@code atr_encode} would record:
+   * explicitly only if it differs from the object's owner <em>or</em> any instance flag is set.
+   * That distinction is observable through inheritance -- an unrecorded owner becomes the
+   * <em>reading</em> object's owner (see {@code AttributeAccess.getInherited}), a recorded one
+   * stays. Text defaults to {@code ""}, flags to none.
    */
-  public static AttributeValue stored(
-      String text, DbRef setterOwner, Set<AttributeFlag> flags, DbRef objectOwner) {
-    boolean explicit = !setterOwner.equals(objectOwner) || !flags.isEmpty();
-    return new AttributeValue(text, explicit ? setterOwner : null, flags);
+  public static final class Builder {
+    private String text = "";
+    private DbRef owner;
+    private Set<AttributeFlag> flags = Set.of();
+    private DbRef setterOwner;
+    private DbRef objectOwner;
+
+    private Builder() {}
+
+    public Builder text(String text) {
+      this.text = text;
+      return this;
+    }
+
+    /** The explicitly recorded owner ({@code null}: none). Not combinable with setterOwner. */
+    public Builder owner(DbRef owner) {
+      this.owner = owner;
+      return this;
+    }
+
+    public Builder flags(Set<AttributeFlag> flags) {
+      this.flags = flags;
+      return this;
+    }
+
+    /** The owner of whoever set the value ({@code Owner(player)} in C's {@code atr_add}). */
+    public Builder setterOwner(DbRef setterOwner) {
+      this.setterOwner = setterOwner;
+      return this;
+    }
+
+    /** The owner of the object the value is stored on; required with {@link #setterOwner}. */
+    public Builder objectOwner(DbRef objectOwner) {
+      this.objectOwner = objectOwner;
+      return this;
+    }
+
+    public AttributeValue build() {
+      if (setterOwner == null) {
+        return new AttributeValue(text, owner, flags);
+      }
+      if (owner != null || objectOwner == null) {
+        throw new IllegalStateException(
+            "setterOwner needs objectOwner, and can't be combined with an explicit owner");
+      }
+      boolean explicit = !setterOwner.equals(objectOwner) || !flags.isEmpty();
+      return new AttributeValue(text, explicit ? setterOwner : null, flags);
+    }
   }
 
   /** A plain value: no explicit owner, no instance flags. */

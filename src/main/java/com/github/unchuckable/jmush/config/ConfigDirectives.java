@@ -52,7 +52,15 @@ public final class ConfigDirectives {
         for (int i = 0; i < parts.length; i++) {
           parts[i] = parts[i] == null ? "" : parts[i];
         }
-        map.put(parts[0], new ConfigDirective(parts[0], parts[1], parts[2], parts[3], parts[4]));
+        map.put(
+            parts[0],
+            ConfigDirective.builder()
+                .name(parts[0])
+                .handler(parts[1])
+                .field(parts[2])
+                .cDefault(parts[3])
+                .description(parts[4])
+                .build());
       }
     } catch (IOException e) {
       throw new UncheckedIOException(e);

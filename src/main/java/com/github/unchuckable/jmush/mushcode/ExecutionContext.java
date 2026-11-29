@@ -48,40 +48,77 @@ public final class ExecutionContext {
   }
 
   /**
-   * The context for evaluating a command typed by {@code player} in {@code database} -- executor
-   * and enactor both, with no arguments and a fresh {@link CommandState}.
-   */
-  public static ExecutionContext forCommand(Database database, MushObject player) {
-    return forCommand(null, database, player);
-  }
-
-  /**
-   * {@link #forCommand(Database, MushObject)} with the parser that functions evaluating attribute
-   * text ({@code u()} and friends) use; without one, those functions can't run.
-   */
-  public static ExecutionContext forCommand(
-      MushcodeParser parser, Database database, MushObject player) {
-    CommandState.Limits limits =
-        new CommandState.Limits(
-            database.config().functionInvocationLimit(),
-            database.config().functionRecursionLimit());
-    return new ExecutionContext(
-        parser, database, new CommandState(limits), player, player, List.of());
-  }
-
-  /**
-   * {@link #forCommand(Database, MushObject)} in a fresh, empty database -- for evaluations that
-   * don't look up other objects (attribute inheritance then just finds nothing beyond {@code
-   * player} itself).
+   * The context for evaluating a command typed by {@code player} -- executor and enactor both -- in
+   * a fresh, empty database with C's default configuration and no parser. Shorthand for {@code
+   * builder().player(player).build()}; use {@link #builder()} for anything more.
    */
   public static ExecutionContext forCommand(MushObject player) {
-    return forCommand(new Database(), player);
+    return builder().player(player).build();
   }
 
-  /** Like {@link #forCommand(MushObject)}, with non-default function limits. */
-  public static ExecutionContext forCommand(MushObject player, CommandState.Limits limits) {
-    return new ExecutionContext(
-        null, new Database(), new CommandState(limits), player, player, List.of());
+  public static Builder builder() {
+    return new Builder();
+  }
+
+  /**
+   * Builds a top-level (command) context: a fresh {@link CommandState}, no arguments. Defaults: a
+   * new empty {@link Database}; no parser (functions that evaluate attribute text then can't run);
+   * function limits from the database's config; executor and enactor both the {@code player}.
+   */
+  public static final class Builder {
+    private MushcodeParser parser;
+    private Database database;
+    private MushObject executor;
+    private MushObject enactor;
+    private CommandState.Limits limits;
+
+    private Builder() {}
+
+    public Builder parser(MushcodeParser parser) {
+      this.parser = parser;
+      return this;
+    }
+
+    public Builder database(Database database) {
+      this.database = database;
+      return this;
+    }
+
+    /** The player typing the command: executor and enactor both. */
+    public Builder player(MushObject player) {
+      this.executor = player;
+      this.enactor = player;
+      return this;
+    }
+
+    public Builder executor(MushObject executor) {
+      this.executor = executor;
+      return this;
+    }
+
+    public Builder enactor(MushObject enactor) {
+      this.enactor = enactor;
+      return this;
+    }
+
+    /**
+     * Overrides the config's {@code function_invocation_limit}/{@code function_recursion_limit}.
+     */
+    public Builder limits(CommandState.Limits limits) {
+      this.limits = limits;
+      return this;
+    }
+
+    public ExecutionContext build() {
+      Database db = database != null ? database : new Database();
+      CommandState.Limits effective =
+          limits != null
+              ? limits
+              : new CommandState.Limits(
+                  db.config().functionInvocationLimit(), db.config().functionRecursionLimit());
+      return new ExecutionContext(
+          parser, db, new CommandState(effective), executor, enactor, List.of());
+    }
   }
 
   /**

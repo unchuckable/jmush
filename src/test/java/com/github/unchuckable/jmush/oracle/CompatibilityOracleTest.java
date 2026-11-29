@@ -98,7 +98,11 @@ public class CompatibilityOracleTest {
   private String evaluate(OracleCorpus.World world, OracleCorpus.Case c) {
     OracleWorld.Built built = OracleWorld.build(world);
     ExecutionContext ctx =
-        ExecutionContext.forCommand(PARSER, built.database(), built.viewer(c.as));
+        ExecutionContext.builder()
+            .parser(PARSER)
+            .database(built.database())
+            .player(built.viewer(c.as))
+            .build();
     String input = built.placeholders().substitute(c.input);
     String result = PARSER.parse(input).evaluateExpression(ctx).toString();
     // think shows the messages the evaluation notified the viewer (e.g. "I don't see that here.")

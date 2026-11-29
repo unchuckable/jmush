@@ -50,6 +50,48 @@ public final class MushConfig {
     public String toString() {
       return kind + " " + directive + (detail.isEmpty() ? "" : ": " + detail) + " (" + source + ")";
     }
+
+    public static Builder builder() {
+      return new Builder();
+    }
+
+    /** {@code detail} defaults to {@code ""}, {@code source} to {@code null} (unknown). */
+    public static final class Builder {
+      private Kind kind;
+      private String directive;
+      private String detail = "";
+      private Source source;
+
+      private Builder() {}
+
+      public Builder kind(Kind kind) {
+        this.kind = kind;
+        return this;
+      }
+
+      public Builder directive(String directive) {
+        this.directive = directive;
+        return this;
+      }
+
+      public Builder detail(String detail) {
+        this.detail = detail;
+        return this;
+      }
+
+      public Builder source(Source source) {
+        this.source = source;
+        return this;
+      }
+
+      public Diagnostic build() {
+        return new Diagnostic(
+            java.util.Objects.requireNonNull(kind, "kind"),
+            java.util.Objects.requireNonNull(directive, "directive"),
+            detail,
+            source);
+      }
+    }
   }
 
   /** The directives jmush honors, with how to describe their effect where C has no text. */
@@ -234,7 +276,13 @@ public final class MushConfig {
   void set(String name, String value, Source source) {
     Optional<ConfigDirective> directive = ConfigDirectives.byName(name);
     if (directive.isEmpty()) {
-      diagnostics.add(new Diagnostic(Diagnostic.Kind.UNKNOWN_DIRECTIVE, name, value, source));
+      diagnostics.add(
+          Diagnostic.builder()
+              .kind(Diagnostic.Kind.UNKNOWN_DIRECTIVE)
+              .directive(name)
+              .detail(value)
+              .source(source)
+              .build());
       return;
     }
     switch (name) {
@@ -254,11 +302,12 @@ public final class MushConfig {
       default -> {
         unhonoredValues.put(name, value);
         diagnostics.add(
-            new Diagnostic(
-                Diagnostic.Kind.NOT_HONORED,
-                name,
-                value.isEmpty() ? directive.get().description() : value,
-                source));
+            Diagnostic.builder()
+                .kind(Diagnostic.Kind.NOT_HONORED)
+                .directive(name)
+                .detail(value.isEmpty() ? directive.get().description() : value)
+                .source(source)
+                .build());
         sources.put(name, source);
         return;
       }
@@ -267,7 +316,13 @@ public final class MushConfig {
   }
 
   void includeFailed(String file, Source source) {
-    diagnostics.add(new Diagnostic(Diagnostic.Kind.INCLUDE_FAILED, "include", file, source));
+    diagnostics.add(
+        Diagnostic.builder()
+            .kind(Diagnostic.Kind.INCLUDE_FAILED)
+            .directive("include")
+            .detail(file)
+            .source(source)
+            .build());
   }
 
   private static final String[] BOOL_NAMES = {"true", "false", "yes", "no", "1", "0"};
@@ -288,7 +343,12 @@ public final class MushConfig {
       }
     }
     diagnostics.add(
-        new Diagnostic(Diagnostic.Kind.INVALID_VALUE, name, value + " (read as false)", source));
+        Diagnostic.builder()
+            .kind(Diagnostic.Kind.INVALID_VALUE)
+            .directive(name)
+            .detail(value + " (read as false)")
+            .source(source)
+            .build());
     return false;
   }
 
@@ -297,14 +357,24 @@ public final class MushConfig {
     java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*([+-]?\\d+)").matcher(value);
     if (!m.find()) {
       diagnostics.add(
-          new Diagnostic(Diagnostic.Kind.INVALID_VALUE, name, value + " (ignored)", source));
+          Diagnostic.builder()
+              .kind(Diagnostic.Kind.INVALID_VALUE)
+              .directive(name)
+              .detail(value + " (ignored)")
+              .source(source)
+              .build());
       return current;
     }
     try {
       return Integer.parseInt(m.group(1));
     } catch (NumberFormatException e) {
       diagnostics.add(
-          new Diagnostic(Diagnostic.Kind.INVALID_VALUE, name, value + " (ignored)", source));
+          Diagnostic.builder()
+              .kind(Diagnostic.Kind.INVALID_VALUE)
+              .directive(name)
+              .detail(value + " (ignored)")
+              .source(source)
+              .build());
       return current;
     }
   }
@@ -319,8 +389,12 @@ public final class MushConfig {
     String[] parts = value.trim().split("[ \\t=,]+");
     if (parts.length < 2 || parts[0].isEmpty()) {
       diagnostics.add(
-          new Diagnostic(
-              Diagnostic.Kind.INVALID_VALUE, name, "invalid original for alias " + value, source));
+          Diagnostic.builder()
+              .kind(Diagnostic.Kind.INVALID_VALUE)
+              .directive(name)
+              .detail("invalid original for alias " + value)
+              .source(source)
+              .build());
       return;
     }
     String alias = upper ? parts[0].toUpperCase(Locale.ROOT) : parts[0].toLowerCase(Locale.ROOT);
@@ -329,7 +403,12 @@ public final class MushConfig {
       sources.put(name + " " + alias, source);
     } else {
       diagnostics.add(
-          new Diagnostic(Diagnostic.Kind.ALIAS_PROBLEM, name, alias + " already defined", source));
+          Diagnostic.builder()
+              .kind(Diagnostic.Kind.ALIAS_PROBLEM)
+              .directive(name)
+              .detail(alias + " already defined")
+              .source(source)
+              .build());
     }
   }
 }

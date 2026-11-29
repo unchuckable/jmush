@@ -24,7 +24,7 @@ class VariableAttributeTest {
     db.add(parent).add(child);
     parent.setAttribute(BuiltinAttributes.VA, "inherited");
     child.setAttribute(BuiltinAttributes.VB, "own");
-    ExecutionContext ctx = ExecutionContext.forCommand(db, child);
+    ExecutionContext ctx = ExecutionContext.builder().database(db).player(child).build();
     // %VB: uppercase substitution letter capitalizes the result, as %N does
     assertEquals("inherited|Own|", PARSER.parse("%va|%VB|%vc").evaluateExpression(ctx).asString());
   }

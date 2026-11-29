@@ -124,9 +124,10 @@ public class FunctionRegistryTest {
 
   private String evalWithLimits(String code, int invocations, int nesting) {
     ExecutionContext ctx =
-        ExecutionContext.forCommand(
-            new MushObject().setName("Vexy").setDbRef(DbRef.parse("#1")),
-            new CommandState.Limits(invocations, nesting));
+        ExecutionContext.builder()
+            .player(new MushObject().setName("Vexy").setDbRef(DbRef.parse("#1")))
+            .limits(new CommandState.Limits(invocations, nesting))
+            .build();
     return parse(code).evaluateExpression(ctx).toString();
   }
 

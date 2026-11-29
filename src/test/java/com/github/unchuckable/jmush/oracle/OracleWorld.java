@@ -210,11 +210,12 @@ final class OracleWorld {
         }
         target.setAttribute(
             definition,
-            AttributeValue.stored(
-                spec.text == null ? "" : spec.text,
-                require(objects, setter).getOwner(),
-                flags,
-                target.getOwner()));
+            AttributeValue.builder()
+                .text(spec.text == null ? "" : spec.text)
+                .flags(flags)
+                .setterOwner(require(objects, setter).getOwner())
+                .objectOwner(target.getOwner())
+                .build());
       }
     }
     return new Built(db, objects, new OracleWorld(refs));

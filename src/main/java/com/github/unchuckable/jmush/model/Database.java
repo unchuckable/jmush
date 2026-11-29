@@ -37,25 +37,29 @@ public final class Database {
     for (Map.Entry<String, String> alias : config.attributeAliases().entrySet()) {
       if (!attributes.addAlias(alias.getKey(), alias.getValue())) {
         config.report(
-            new Diagnostic(
-                Diagnostic.Kind.ALIAS_PROBLEM,
-                "attr_alias",
-                alias.getKey()
-                    + " -> "
-                    + alias.getValue()
-                    + ": unknown built-in attribute, or name taken",
-                config.sourceOf("attr_alias " + alias.getKey()).orElse(null)));
+            Diagnostic.builder()
+                .kind(Diagnostic.Kind.ALIAS_PROBLEM)
+                .directive("attr_alias")
+                .detail(
+                    alias.getKey()
+                        + " -> "
+                        + alias.getValue()
+                        + ": unknown built-in attribute, or name taken")
+                .source(config.sourceOf("attr_alias " + alias.getKey()).orElse(null))
+                .build());
       }
     }
     for (Map.Entry<String, String> alias : config.flagAliases().entrySet()) {
       Optional<Flag> target = Flag.forName(alias.getValue());
       if (target.isEmpty() || Flag.forName(alias.getKey()).isPresent()) {
         config.report(
-            new Diagnostic(
-                Diagnostic.Kind.ALIAS_PROBLEM,
-                "flag_alias",
-                alias.getKey() + " -> " + alias.getValue() + ": unknown flag, or name taken",
-                config.sourceOf("flag_alias " + alias.getKey()).orElse(null)));
+            Diagnostic.builder()
+                .kind(Diagnostic.Kind.ALIAS_PROBLEM)
+                .directive("flag_alias")
+                .detail(
+                    alias.getKey() + " -> " + alias.getValue() + ": unknown flag, or name taken")
+                .source(config.sourceOf("flag_alias " + alias.getKey()).orElse(null))
+                .build());
       } else {
         flagAliases.put(alias.getKey(), target.get());
       }
