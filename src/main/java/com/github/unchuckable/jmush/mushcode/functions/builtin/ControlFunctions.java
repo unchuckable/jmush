@@ -1,11 +1,13 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitList;
+
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import com.github.unchuckable.jmush.util.WildcardMatcher;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -24,7 +26,7 @@ import java.util.List;
  * [switch(1,1,badname(1),2)]} literal-falls-back to {@code "badname(1)"} even directly inside
  * {@code [...]}, it never hard-errors. See {@code FunctionEntry}'s javadoc.
  */
-public class ControlFunctions {
+public final class ControlFunctions {
 
   /**
    * {@code switch(subject, pattern1, branch1[, pattern2, branch2, ...][, default])}. Evaluates
@@ -72,7 +74,7 @@ public class ControlFunctions {
    * #!} (see {@link com.github.unchuckable.jmush.mushcode.expressions.LoopTokenExpression} and
    * friends) resolving to that element/its 1-based index/the enclosing nesting depth -- joining
    * results with {@code osep} (default space). {@code sep}/{@code osep} are themselves evaluated
-   * and must be exactly one character (see {@link StringFunctions#parseFillChar}).
+   * and must be exactly one character (see {@link BuiltinSupport#parseFillChar}).
    *
    * <p>The join is oracle-verified to follow a simple "no separator until something's been written"
    * rule -- {@code osep} is prepended before every result *after* the first one actually appended,
@@ -93,16 +95,10 @@ public class ControlFunctions {
   @MushFunction(name = "iter", lazy = true, minArgs = 2, maxArgs = 4)
   public static Value iterFunction(ExecutionContext context, List<Expression> args) {
     String list = args.get(0).evaluateExpression(context).asString();
-    char sep =
-        args.size() > 2
-            ? StringFunctions.parseFillChar(args.get(2).evaluateExpression(context), ' ')
-            : ' ';
-    char osep =
-        args.size() > 3
-            ? StringFunctions.parseFillChar(args.get(3).evaluateExpression(context), ' ')
-            : ' ';
+    char sep = args.size() > 2 ? parseFillChar(args.get(2).evaluateExpression(context), ' ') : ' ';
+    char osep = args.size() > 3 ? parseFillChar(args.get(3).evaluateExpression(context), ' ') : ' ';
 
-    String[] elements = sep == ' ' ? splitCompressed(list) : splitLiteral(list, sep);
+    String[] elements = splitList(list, sep);
 
     StringBuilder result = new StringBuilder();
     for (int i = 0; i < elements.length; i++) {
@@ -118,52 +114,6 @@ public class ControlFunctions {
       }
     }
     return Value.of(result.toString());
-  }
-
-  /**
-   * Splits on runs of {@code ' '}, trimming leading/trailing spaces first (no regex). Package-
-   * visible so {@code StringFunctions}'s {@code words()}/{@code first()} can reuse it (same
-   * underlying C {@code trim_space_sep}/{@code split_token}/{@code next_token} semantics).
-   */
-  static String[] splitCompressed(String list) {
-    String trimmed = list.trim();
-    int n = trimmed.length();
-    if (n == 0) {
-      return new String[0];
-    }
-    List<String> parts = new ArrayList<>();
-    int i = 0;
-    while (i < n) {
-      int start = i;
-      while (i < n && trimmed.charAt(i) != ' ') {
-        i++;
-      }
-      parts.add(trimmed.substring(start, i));
-      while (i < n && trimmed.charAt(i) == ' ') {
-        i++;
-      }
-    }
-    return parts.toArray(new String[0]);
-  }
-
-  /**
-   * Plain, non-collapsing split on a single literal char (no regex). Package-visible so {@code
-   * StringFunctions}'s {@code words()}/{@code first()} can reuse it.
-   */
-  static String[] splitLiteral(String list, char sep) {
-    if (list.isEmpty()) {
-      return new String[0];
-    }
-    List<String> parts = new ArrayList<>();
-    int start = 0;
-    for (int i = 0; i < list.length(); i++) {
-      if (list.charAt(i) == sep) {
-        parts.add(list.substring(start, i));
-        start = i + 1;
-      }
-    }
-    parts.add(list.substring(start));
-    return parts.toArray(new String[0]);
   }
 
   private ControlFunctions() {

@@ -7,6 +7,7 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
+import com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinFunctions;
 import java.io.IOException;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
@@ -29,7 +30,8 @@ public class CompatibilityOracleTest {
   // the parser is stateless (all per-evaluation state lives in ExecutionContext), so one
   // instance serves every snippet -- rebuilding the reflection/LambdaMetafactory registry per
   // dynamic test was pure waste
-  private static final MushcodeParser PARSER = new MushcodeParser(FunctionRegistry.build());
+  private static final MushcodeParser PARSER =
+      new MushcodeParser(FunctionRegistry.build(BuiltinFunctions.providers()));
 
   @TestFactory
   Stream<DynamicTest> substitutionsMatchOracle() throws IOException {

@@ -6,7 +6,7 @@ import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 
-public class RegisterFunctions {
+public final class RegisterFunctions {
 
   /**
    * Sets the {@code %q<digit>} register and returns "" (side-effect only, oracle-verified). Only

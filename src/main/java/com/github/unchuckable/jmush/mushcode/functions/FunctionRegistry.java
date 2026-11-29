@@ -5,19 +5,15 @@ import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.MandatoryMatchException;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
-import com.github.unchuckable.jmush.mushcode.functions.builtin.ControlFunctions;
-import com.github.unchuckable.jmush.mushcode.functions.builtin.MathFunctions;
-import com.github.unchuckable.jmush.mushcode.functions.builtin.RegisterFunctions;
-import com.github.unchuckable.jmush.mushcode.functions.builtin.StringFunctions;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.LambdaMetafactory;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -25,26 +21,20 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Reflects over an explicit, hand-maintained list of provider classes and builds a lookup of {@code
- * name -> FunctionEntry} (the handler plus its per-function flags), one entry per
- * {@code @MushFunction}-annotated method. {@link MushcodeParser} holds a reference to a {@code
- * FunctionRegistry} instance (via {@link #build()}) rather than the raw {@code Map} directly --
- * separates "how function names resolve" from "how mushcode gets scanned," and lets a future caller
- * that only needs name resolution (not parsing) depend on this type instead of the whole parser.
- * Adapters are built once here via {@code MethodHandle}/{@code LambdaMetafactory} (not per-call
- * reflective {@code Method.invoke}), so the natural-parameter style costs nothing at runtime once
- * JIT-warmed -- the same mechanism the JVM uses for ordinary lambdas/method references. Generic
- * arg-count validation and {@link MushValueException} -> {@code #-1 ...} conversion are applied
- * here too, so individual function bodies stay free of that boilerplate.
+ * Reflects over an explicit list of provider classes (for the builtins, {@code
+ * BuiltinFunctions.providers()}) and builds a lookup of {@code name -> FunctionEntry} (the handler
+ * plus its per-function flags), one entry per {@code @MushFunction}-annotated method. {@link
+ * MushcodeParser} holds a reference to a {@code FunctionRegistry} instance (via {@link
+ * #build(List)}) rather than the raw {@code Map} directly -- separates "how function names resolve"
+ * from "how mushcode gets scanned," and lets a future caller that only needs name resolution (not
+ * parsing) depend on this type instead of the whole parser. Adapters are built once here via {@code
+ * MethodHandle}/{@code LambdaMetafactory} (not per-call reflective {@code Method.invoke}), so the
+ * natural-parameter style costs nothing at runtime once JIT-warmed -- the same mechanism the JVM
+ * uses for ordinary lambdas/method references. Generic arg-count validation and {@link
+ * MushValueException} -> {@code #-1 ...} conversion are applied here too, so individual function
+ * bodies stay free of that boilerplate.
  */
 public class FunctionRegistry {
-
-  private static final List<Class<?>> PROVIDER_CLASSES =
-      Arrays.asList(
-          MathFunctions.class,
-          StringFunctions.class,
-          RegisterFunctions.class,
-          ControlFunctions.class);
 
   /**
    * The erased signature shared by the two {@code List}-taking method shapes: lazy methods take
@@ -101,22 +91,53 @@ public class FunctionRegistry {
     return new FunctionRegistry(functions);
   }
 
-  public static FunctionRegistry build() {
+  /**
+   * Builds a registry from every {@code @MushFunction} method on the given provider classes.
+   *
+   * @throws IllegalArgumentException if a provider class isn't a {@code final} class with only
+   *     private constructors (the static-provider convention, machine-checked here), or a
+   *     {@code @MushFunction} method has an unsupported shape
+   * @throws IllegalStateException if two methods register the same (case-insensitive) name --
+   *     {@code getDeclaredMethods()} order is unspecified, so silently letting one shadow the other
+   *     would pick a winner nondeterministically
+   */
+  public static FunctionRegistry build(List<Class<?>> providerClasses) {
     Map<String, FunctionEntry> registry = new HashMap<>();
+    Map<String, Method> registeredBy = new HashMap<>();
     MethodHandles.Lookup lookup = MethodHandles.lookup();
-    for (Class<?> providerClass : PROVIDER_CLASSES) {
+    for (Class<?> providerClass : providerClasses) {
+      checkProviderConvention(providerClass);
       for (Method method : providerClass.getDeclaredMethods()) {
         MushFunction annotation = method.getAnnotation(MushFunction.class);
         if (annotation == null) {
           continue;
         }
         String name = annotation.name().toLowerCase(Locale.ROOT);
+        Method previous = registeredBy.putIfAbsent(name, method);
+        if (previous != null) {
+          throw new IllegalStateException(
+              "Duplicate @MushFunction name '" + name + "': " + previous + " and " + method);
+        }
         MushFunctionHandler handler = buildHandler(lookup, method, annotation);
         registry.put(
             name, new FunctionEntry(handler, annotation.catenateArgs(), annotation.lazy()));
       }
     }
     return new FunctionRegistry(registry);
+  }
+
+  private static void checkProviderConvention(Class<?> providerClass) {
+    if (!Modifier.isFinal(providerClass.getModifiers())) {
+      throw new IllegalArgumentException(
+          "@MushFunction provider class must be final: " + providerClass.getName());
+    }
+    for (Constructor<?> constructor : providerClass.getDeclaredConstructors()) {
+      if (!Modifier.isPrivate(constructor.getModifiers())) {
+        throw new IllegalArgumentException(
+            "@MushFunction provider class must have only private constructors: "
+                + providerClass.getName());
+      }
+    }
   }
 
   /** Returns {@code null} if {@code name} doesn't resolve to a known function. */

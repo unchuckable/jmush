@@ -15,6 +15,18 @@ public class StringUtils {
     // static helper class, do not instantiate
   }
 
+  /**
+   * Uppercases only the first character of {@code s} (a no-op via {@link Character#toUpperCase} if
+   * it isn't a cased letter), leaving the rest unchanged; {@code ""} stays {@code ""}. Shared by
+   * {@code capstr()} and the uppercase-substitution-letter convention ({@code %N} vs {@code %n}).
+   */
+  public static String capitalize(String s) {
+    if (s.isEmpty()) {
+      return s;
+    }
+    return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+  }
+
   public static int findIndexOf(char terminator, String string, int start) {
     return findIndexOfPredicate(c -> c == terminator, string, start, string.length(), STD_NESTINGS);
   }

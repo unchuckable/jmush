@@ -6,7 +6,7 @@ import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.util.List;
 
-public class MathFunctions {
+public final class MathFunctions {
 
   // add/mul/and/or/xor are genuinely variadic (FN_VARARGS in functions.c) and enforce their own
   // minimum-argument-count check in the function body rather than via FunctionRegistry's generic
@@ -146,5 +146,9 @@ public class MathFunctions {
   @MushFunction(name = "not")
   public static Value not(ExecutionContext ctx, Value a) {
     return Value.ofInt(a.atoi() == 0 ? 1 : 0);
+  }
+
+  private MathFunctions() {
+    // static provider class, do not instantiate
   }
 }

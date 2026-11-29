@@ -1,16 +1,21 @@
 package com.github.unchuckable.jmush.mushcode.functions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
+import com.github.unchuckable.jmush.mushcode.Value;
+import com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinFunctions;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 public class FunctionRegistryTest {
 
-  private static final MushcodeParser PARSER = new MushcodeParser(FunctionRegistry.build());
+  private static final MushcodeParser PARSER =
+      new MushcodeParser(FunctionRegistry.build(BuiltinFunctions.providers()));
 
   private Expression parse(String code) {
     return PARSER.parse(code);
@@ -113,5 +118,58 @@ public class FunctionRegistryTest {
     assertEquals("5", eval("strlen(hello)"));
     assertEquals("0", eval("strlen()"));
     assertEquals("11", eval("strlen(hello world)"));
+  }
+
+  @Test
+  public void testDuplicateNameAcrossProvidersIsRejected() {
+    assertThrows(
+        IllegalStateException.class,
+        () -> FunctionRegistry.build(List.of(Provider.class, DuplicateProvider.class)));
+  }
+
+  @Test
+  public void testNonFinalProviderIsRejected() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> FunctionRegistry.build(List.of(NonFinalProvider.class)));
+  }
+
+  @Test
+  public void testInstantiableProviderIsRejected() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> FunctionRegistry.build(List.of(PublicConstructorProvider.class)));
+  }
+
+  @Test
+  public void testConventionalProviderBuilds() {
+    FunctionRegistry registry = FunctionRegistry.build(List.of(Provider.class));
+    assertEquals(true, registry.lookup("DUP") != null);
+  }
+
+  static final class Provider {
+    private Provider() {}
+
+    @MushFunction(name = "dup")
+    public static Value dup(ExecutionContext ctx, Value a) {
+      return a;
+    }
+  }
+
+  static final class DuplicateProvider {
+    private DuplicateProvider() {}
+
+    @MushFunction(name = "Dup")
+    public static Value dup(ExecutionContext ctx, Value a) {
+      return a;
+    }
+  }
+
+  static class NonFinalProvider {
+    private NonFinalProvider() {}
+  }
+
+  static final class PublicConstructorProvider {
+    public PublicConstructorProvider() {}
   }
 }

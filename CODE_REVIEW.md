@@ -105,8 +105,8 @@ expensive to do the longer they wait.
   `NumberFormatException`. Validate both paths and throw
   `IllegalArgumentException` consistently.
 
-- [ ] **1.4 `FunctionRegistry.build()` silently overwrites duplicate function
-  names** (`FunctionRegistry.java:109`). Two `@MushFunction(name = "x")`
+- [x] **1.4 `FunctionRegistry.build()` silently overwrites duplicate function
+  names** (done: throws `IllegalStateException`) (`FunctionRegistry.java:109`). Two `@MushFunction(name = "x")`
   methods across provider classes shadow each other nondeterministically —
   `getDeclaredMethods()` order is unspecified, so which one wins can change
   between JVM runs. Throw `IllegalStateException` on a duplicate registration
@@ -209,12 +209,12 @@ expensive to do the longer they wait.
 
 ## 3. Duplication / simplification
 
-- [ ] **3.1 `checkListSepArity` and `checkSubstringArity` are byte-for-byte
+- [x] **3.1 `checkListSepArity` and `checkSubstringArity` are byte-for-byte
   identical** (`StringFunctions.java:301` vs `:515`) apart from name and
   javadoc. Merge into one; the survivor's javadoc can cover both function
   families.
 
-- [ ] **3.2 The split-selection ternary repeats five times.**
+- [x] **3.2 The split-selection ternary repeats five times.**
   `sep == ' ' ? splitCompressed(list) : splitLiteral(list, sep)` appears in
   `words`, `first`, `match`, `revwords`, and `iter`. Extract
   `static String[] splitList(String list, char sep)` in `ControlFunctions`
@@ -222,19 +222,22 @@ expensive to do the longer they wait.
   generic split mechanism until a 2nd consumer exists" — there are now five
   consumers; the bar is met.
 
-- [ ] **3.3 The separator-extraction idiom repeats eight times.**
+- [x] **3.3 The separator-extraction idiom repeats eight times.**
   `args.size() > N ? parseFillChar(args.get(N), ' ') : ' '` — a small
   `static char sepArg(List<Value> args, int index)` helper removes all of
-  them.
+  them. (Done: `checkOneOrTwoArgs`, `splitList`, `sepArg` in `BuiltinSupport`.)
 
-- [ ] **3.4 Four hand-rolled append-char-N-times loops.** `ljust`, `rjust`,
+- [x] **3.4 Four hand-rolled append-char-N-times loops.** `ljust`, `rjust`,
   `space`, `center` each loop appending a fill char. Extract
   `appendRepeated(StringBuilder, char, long)` — which is also the natural
-  single enforcement point for the LBUF cap from finding 1.2.
+  single enforcement point for the LBUF cap from finding 1.2. (Done as
+  `BuiltinSupport.pad(s, fill, lead, trail)`, which checks the total length
+  against the cap before building.)
 
-- [ ] **3.5 The uppercase-first transform is implemented twice** — `capstr`'s
+- [x] **3.5 The uppercase-first transform is implemented twice** — `capstr`'s
   body and `UppercaseFirstExpression.evaluateExpression` are the same code.
-  Extract to a shared utility.
+  Extract to a shared utility. (Done: `StringUtils.capitalize`; moves with
+  9.4.)
 
 - [ ] **3.6 `MathFunctions` variadic boilerplate.** `add`/`mul`/`and`/`or`/
   `xor` all open with the identical `args.size() < 2 → TOO_FEW_ARGUMENTS`
@@ -243,14 +246,15 @@ expensive to do the longer they wait.
   representation of "variadic with C-style TOO FEW ARGUMENTS error" (see
   design item 8.3) — centralizes it.
 
-- [ ] **3.7 Split `StringFunctions` before it hits 1000+ lines.** It's 753
+- [x] **3.7 Split `StringFunctions` before it hits 1000+ lines.** It's 753
   lines and 9+ more functions are slated to port. It's already two categories:
   character/padding functions (`strlen` … `center`) and list functions
   (`words`, `first`, `rest`, `match`, `extract`, `index`, `revwords`).
   TinyMUSH 3.1 itself split `funstring.c`/`funlist.c`. Split `ListFunctions`
   out now, moving `splitCompressed`/`splitLiteral`/`parseFillChar` (and the
   3.2/3.3 helpers) to a shared home — cheaper before the next batch of ports
-  than after.
+  than after. (Done: `ListFunctions` plus a package-private `BuiltinSupport`.
+  `before`/`after` stay in `StringFunctions`.)
 
 ## 4. Google Java Style / style rules
 
@@ -269,12 +273,14 @@ formatter doesn't enforce.
   `StringUtils` + its public methods have none. The undocumented ones are the
   core interfaces — exactly where a new contributor starts reading.
 
-- [ ] **4.3 Utility-class constructor convention is inconsistent.**
+- [x] **4.3 Utility-class constructor convention is inconsistent.**
   `StringUtils`, `WildcardMatcher`, `RegisterFunctions`, `ControlFunctions`,
   `MushErrors` have private constructors; `MathFunctions`, `StringFunctions`,
   `ObjectFunctions` are instantiable. Pick the pattern (private ctor, arguably
   `final` class) and apply it to all providers — better yet, have
   `FunctionRegistry.build()` assert it so the convention is machine-checked.
+  (Done: all providers are `final` with private constructors, and `build`
+  rejects any that aren't.)
 
 - [ ] **4.4 Constants are scattered mid-class.** `ATON_PREFIX`/`NAN_PREFIX`/
   `INFINITY_PREFIX`/`HEX_FLOAT_PREFIX` sit between methods
@@ -459,7 +465,7 @@ is the strongest part; don't touch it. The actual issues are dependency
   dynamic node depend on it and the node no longer needs the parser. Don't do
   a separate layout-only fix; let 8.2 dissolve it.
 
-- [ ] **9.2 Break the `functions` ↔ `functions.builtin` cycle.**
+- [x] **9.2 Break the `functions` ↔ `functions.builtin` cycle.**
   `FunctionRegistry.build()` hardcodes `PROVIDER_CLASSES`, so the machinery
   package depends on the bodies package, which depends back on the machinery
   (the annotation). Move the provider list into `builtin` (a tiny
@@ -467,7 +473,8 @@ is the strongest part; don't touch it. The actual issues are dependency
   `FunctionRegistry.build(List<Class<?>>)` take it — or wire the list at the
   eventual server composition root. Side effects: the machinery becomes
   reusable/testable with no knowledge of any bodies, and adding a provider
-  class no longer means editing `FunctionRegistry`.
+  class no longer means editing `FunctionRegistry`. (Done:
+  `BuiltinFunctions.providers()` + `FunctionRegistry.build(List)`.)
 
 - [ ] **9.3 Make `model` dependency-free: move `DbRef` there** (same item as
   2.3, listed here for the layout rationale). `mushcode → model`
