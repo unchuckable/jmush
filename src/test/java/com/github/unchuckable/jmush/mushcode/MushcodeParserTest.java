@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.mushcode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
@@ -53,7 +54,7 @@ public class MushcodeParserTest {
   public void testVariableAttributeSubstitution() {
     MushcodeParser parser = new MushcodeParser(FunctionRegistry.of(Collections.emptyMap()));
     MushObject caller = new MushObject().setName("vexy").setDbRef(DbRef.parse("#1"));
-    caller.setAttribute("VA", "hello");
+    caller.setAttribute(BuiltinAttributes.VA, "hello");
     ExecutionContext ctx = ExecutionContext.forCommand(caller);
 
     // %v<letter> is case-insensitive on the attribute letter

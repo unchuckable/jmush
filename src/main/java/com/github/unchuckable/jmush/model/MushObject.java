@@ -2,15 +2,22 @@ package com.github.unchuckable.jmush.model;
 
 import java.util.Collections;
 import java.util.EnumSet;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * A mutable game object: dbref, name, flags, powers, and a flat string attribute map. Setters
- * mutate this object and return {@code this} for chaining. Flag and power sets are owned by the
- * object: the getters return unmodifiable views, and the bulk setters copy their argument -- so the
- * only way to change them is through this class.
+ * A mutable game object: dbref, name, type, owner, parent, flags, powers, and its attribute values.
+ * Setters mutate this object and return {@code this} for chaining. Flag and power sets are owned by
+ * the object: the getters return unmodifiable views, and the bulk setters copy their argument -- so
+ * the only way to change them is through this class.
+ *
+ * <p>Attribute values are keyed by {@link AttributeDefinition} (by identity) and kept in the order
+ * they were first set, as C's per-object attribute list ({@code al_add} appends): re-setting an
+ * existing attribute keeps its place, clearing it removes it, and setting it again then appends it.
+ * That's the order {@code lattr()}/{@code examine} show. Reading <em>with</em> inheritance and
+ * permission checks is {@link AttributeAccess}'s job; this class only holds the object's own
+ * values.
  */
 public class MushObject {
 
@@ -20,7 +27,11 @@ public class MushObject {
   private final EnumSet<Power> powers = EnumSet.noneOf(Power.class);
   private final EnumSet<Flag> flags = EnumSet.noneOf(Flag.class);
 
-  private final Map<String, String> attributes = new HashMap<>();
+  private ObjectType type = ObjectType.THING;
+  private DbRef owner = DbRef.NOTHING;
+  private DbRef parent = DbRef.NOTHING;
+
+  private final Map<AttributeDefinition, AttributeValue> attributes = new LinkedHashMap<>();
 
   public MushObject setDbRef(DbRef dbRef) {
     this.dbRef = dbRef;
@@ -83,12 +94,67 @@ public class MushObject {
     return this.powers.contains(power);
   }
 
-  public String getAttribute(String key) {
-    return attributes.get(key);
+  /** Defaults to {@link ObjectType#THING}. */
+  public ObjectType getType() {
+    return type;
   }
 
-  public MushObject setAttribute(String key, String value) {
-    this.attributes.put(key, value);
+  public MushObject setType(ObjectType type) {
+    this.type = type;
     return this;
+  }
+
+  /** C's {@code Owner()}; a player owns itself. Defaults to {@link DbRef#NOTHING}. */
+  public DbRef getOwner() {
+    return owner;
+  }
+
+  public MushObject setOwner(DbRef owner) {
+    this.owner = owner;
+    return this;
+  }
+
+  /** C's {@code Parent()}, for attribute inheritance. Defaults to {@link DbRef#NOTHING}. */
+  public DbRef getParent() {
+    return parent;
+  }
+
+  public MushObject setParent(DbRef parent) {
+    this.parent = parent;
+    return this;
+  }
+
+  /** This object's own value for {@code attribute}, or {@code null} if it has none. */
+  public AttributeValue getAttribute(AttributeDefinition attribute) {
+    return attributes.get(attribute);
+  }
+
+  /**
+   * Sets this object's own value for {@code attribute}; an empty text clears it instead, as C's
+   * {@code atr_add} does. A new attribute goes at the end of the order, an existing one keeps its
+   * place.
+   */
+  public MushObject setAttribute(AttributeDefinition attribute, AttributeValue value) {
+    if (value.text().isEmpty()) {
+      attributes.remove(attribute);
+    } else {
+      attributes.put(attribute, value);
+    }
+    return this;
+  }
+
+  /** {@link #setAttribute(AttributeDefinition, AttributeValue)} with a plain value. */
+  public MushObject setAttribute(AttributeDefinition attribute, String text) {
+    return setAttribute(attribute, AttributeValue.of(text));
+  }
+
+  public MushObject clearAttribute(AttributeDefinition attribute) {
+    attributes.remove(attribute);
+    return this;
+  }
+
+  /** This object's own values, in C's per-object order; an unmodifiable view. */
+  public Map<AttributeDefinition, AttributeValue> getAttributes() {
+    return Collections.unmodifiableMap(attributes);
   }
 }

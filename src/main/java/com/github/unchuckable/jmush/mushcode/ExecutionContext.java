@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.MushObject;
 import java.util.List;
 
@@ -24,13 +25,19 @@ import java.util.List;
  */
 public final class ExecutionContext {
 
+  private final Database database;
   private final CommandState command;
   private final MushObject executor;
   private final MushObject enactor;
   private final List<Value> arguments;
 
   private ExecutionContext(
-      CommandState command, MushObject executor, MushObject enactor, List<Value> arguments) {
+      Database database,
+      CommandState command,
+      MushObject executor,
+      MushObject enactor,
+      List<Value> arguments) {
+    this.database = database;
     this.command = command;
     this.executor = executor;
     this.enactor = enactor;
@@ -38,29 +45,38 @@ public final class ExecutionContext {
   }
 
   /**
-   * The context for evaluating a command typed by {@code player} -- executor and enactor both, with
-   * no arguments and a fresh {@link CommandState}.
+   * The context for evaluating a command typed by {@code player} in {@code database} -- executor
+   * and enactor both, with no arguments and a fresh {@link CommandState}.
+   */
+  public static ExecutionContext forCommand(Database database, MushObject player) {
+    return new ExecutionContext(database, new CommandState(), player, player, List.of());
+  }
+
+  /**
+   * {@link #forCommand(Database, MushObject)} in a fresh, empty database -- for evaluations that
+   * don't look up other objects (attribute inheritance then just finds nothing beyond {@code
+   * player} itself).
    */
   public static ExecutionContext forCommand(MushObject player) {
-    return forCommand(player, player);
+    return forCommand(new Database(), player);
   }
 
   /** Like {@link #forCommand(MushObject)}, with non-default function limits. */
   public static ExecutionContext forCommand(MushObject player, CommandState.Limits limits) {
-    return new ExecutionContext(new CommandState(limits), player, player, List.of());
-  }
-
-  /** A top-level context with a fresh {@link CommandState} and no arguments. */
-  public static ExecutionContext forCommand(MushObject executor, MushObject enactor) {
-    return new ExecutionContext(new CommandState(), executor, enactor, List.of());
+    return new ExecutionContext(
+        new Database(), new CommandState(limits), player, player, List.of());
   }
 
   /**
    * The context for a nested evaluation (e.g. {@code u()}): a different executor and arguments, the
-   * same enactor and the same {@link CommandState}.
+   * same enactor, database and {@link CommandState}.
    */
   public ExecutionContext withFrame(MushObject newExecutor, List<Value> newArguments) {
-    return new ExecutionContext(command, newExecutor, enactor, newArguments);
+    return new ExecutionContext(database, command, newExecutor, enactor, newArguments);
+  }
+
+  public Database database() {
+    return database;
   }
 
   public CommandState command() {

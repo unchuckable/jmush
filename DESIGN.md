@@ -225,6 +225,22 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   framework — Quarkus would only pay for itself narrowly, for OpenAPI-doc auto-generation, if
   that specific feature is ever built.
 
+- **Attribute definitions as identity; numbers only for persistence.** C keys every stored
+  attribute value by a global attribute *number* (`attrs.h` built-ins, user-defined names from 256
+  upward). jmush keys values by the `AttributeDefinition` object itself (identity), with each
+  object's values in an insertion-ordered map. That reproduces everything softcode can observe:
+  per-object order is C's `al_add` append order (what `lattr()`/`examine` show), renaming a
+  definition carries all values along, and deleting a name then re-creating it yields a new
+  definition the old values don't belong to -- all as with C's numbers. Plain name-string keys were
+  rejected: they diverge from C on rename and on delete-then-recreate. Each definition still
+  carries a stable `int id` (`attrs.h`'s number for built-ins, the flatfile's for imported user
+  attributes, then a plain counter -- *not* C's allocator, which skips multiples of 128 and
+  renumbers on `@dbclean`), used only as a persistence/import key (snapshots, the persisted
+  invocation counters, future KV stores) and as a debugging bridge to the C server; nothing
+  in-memory keys on it and softcode never sees it. Cost: a C-compatible flatfile *export* would
+  have to assign numbers, which nothing currently needs (the rollback plan keeps the C server's
+  own data).
+
 ## Implementation checklist
 
 ### Phase 0 — Risk spikes (must precede all else)
@@ -357,13 +373,16 @@ differential-testing against it continuously, rather than by reading `eval.c` an
          survive -- oracle-verified), and `iter()` stops looping at the limit as C's loops do.
          The recursion limit is JVM-tested only until `u()` exists: reaching 50 levels inline
          needs more than 33 nested parentheses, which hits `parse_to`'s limit (below) first.
-      3. [ ] Attribute model (pulled ahead of `u()` so it's built on the real lookup path):
-         `attrs.h`'s numbered built-in attribute table plus user-defined names, `Attribute`
-         records (text, owner, flags, cached parse), `@parent` inheritance honoring
-         `AF_PRIVATE`, ports of `See_attr`/`See_attr_explicit`/`check_read_perms`, and the
-         object fields they need (owner, type, parent; God = #1; Wizard/Royalty; a basic
-         control check; `nearby()` stubbed until locations exist). Permission logic is
-         JVM-unit-tested first.
+      3. [x] Attribute model (pulled ahead of `u()` so it's built on the real lookup path; see
+         the "attribute definitions as identity" decision): `BuiltinAttributes` generated from
+         `db.c`/`attrs.h` (159 entries), `AttributeTable` (`atr_str`/`mkattr` name rules,
+         31-char truncation, delete/rename semantics), `AttributeValue` (text, explicit owner,
+         instance flags), objects with type/owner/parent and insertion-ordered values, a minimal
+         `Database`, and `AttributeAccess` porting `atr_get`/`atr_pget` (10-level parent
+         walk, `AF_PRIVATE` both ways, the inherited-value-takes-the-child's-owner quirk) and
+         `See_attr`/`See_attr_explicit`/`check_read_perms`. `nearby()` and zone control locks
+         are stubbed false, `read_rem_desc` fixed off. `%v<letter>` now reads with inheritance,
+         as eval.c's `atr_pget` does. JVM-unit-tested; oracle coverage comes with step 4.
       4. [ ] Oracle harness: corpus `setup` commands, a non-wizard test player (God sees
          everything), and handling for run-dependent dbrefs -- then oracle coverage for 3.
       5. [ ] `u`, `ulocal`, `v`, `get`, `xget`, `eval`, `get_eval`, `map`, `filter`,

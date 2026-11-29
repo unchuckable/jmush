@@ -1,0 +1,157 @@
+package com.github.unchuckable.jmush.model;
+
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * A database's attribute definitions: the {@link BuiltinAttributes} plus user-defined names --
+ * {@code db.c}'s {@code attr_name_htab} and {@code vattr.c}'s table together.
+ *
+ * <p>Lookup ({@link #byName}) uppercases the name (ASCII) and truncates it to 31 characters ({@code
+ * VNAME_SIZE - 1}), as {@code atr_str} does, and checks built-ins before user-defined names. {@link
+ * #getOrCreate} is {@code mkattr}: a name that doesn't resolve becomes a new user-defined attribute
+ * -- stored uppercased, flagged {@link AttributeFlag#ODARK} ({@code mudconf.vattr_flags}' default)
+ * -- provided it's a valid name ({@code ok_attr_name}).
+ *
+ * <p>User-defined ids start at 256 ({@code A_USER_START}) and simply count up. Unlike C, they don't
+ * skip multiples of 128 and are never renumbered: they're only persistence keys (see {@link
+ * AttributeDefinition}), and softcode can't observe them.
+ */
+public final class AttributeTable {
+
+  /** {@code VNAME_SIZE - 1}: the longest attribute name C keeps. */
+  public static final int MAX_NAME_LENGTH = 31;
+
+  /** {@code A_USER_START}: the first user-defined attribute id. */
+  public static final int FIRST_USER_ID = 256;
+
+  /** {@code ok_attr_name}'s punctuation allowed after the first letter. */
+  private static final String NAME_PUNCTUATION = "'?!`/-_.@#$^&~=+<>()%";
+
+  private static final Map<String, AttributeDefinition> BUILTIN_BY_NAME = new HashMap<>();
+
+  static {
+    for (AttributeDefinition definition : BuiltinAttributes.ALL) {
+      BUILTIN_BY_NAME.put(normalize(definition.name()), definition);
+    }
+  }
+
+  private final Map<String, AttributeDefinition> userByName = new HashMap<>();
+  private final Map<Integer, AttributeDefinition> byId = new HashMap<>();
+  private int nextId = FIRST_USER_ID;
+
+  public AttributeTable() {
+    for (AttributeDefinition definition : BuiltinAttributes.ALL) {
+      byId.put(definition.id(), definition);
+    }
+  }
+
+  /** {@code atr_str}: the definition for {@code name}, built-in or user-defined. */
+  public Optional<AttributeDefinition> byName(String name) {
+    String key = normalize(name);
+    AttributeDefinition builtin = BUILTIN_BY_NAME.get(key);
+    return builtin != null ? Optional.of(builtin) : Optional.ofNullable(userByName.get(key));
+  }
+
+  /** For persistence and import only. */
+  public Optional<AttributeDefinition> byId(int id) {
+    return Optional.ofNullable(byId.get(id));
+  }
+
+  /**
+   * {@code mkattr}: the existing definition for {@code name}, or a newly created user-defined one;
+   * empty if {@code name} doesn't resolve and isn't a valid new attribute name.
+   */
+  public Optional<AttributeDefinition> getOrCreate(String name) {
+    Optional<AttributeDefinition> existing = byName(name);
+    if (existing.isPresent()) {
+      return existing;
+    }
+    return define(name, nextId, Set.of(AttributeFlag.ODARK));
+  }
+
+  /**
+   * {@code vattr_define}: defines a user attribute with a given id and flags (for import), or
+   * returns the existing user definition of that name. Empty if the name is invalid.
+   */
+  public Optional<AttributeDefinition> define(String name, int id, Set<AttributeFlag> flags) {
+    String key = normalize(name);
+    if (!isValidName(key)) {
+      return Optional.empty();
+    }
+    AttributeDefinition existing = userByName.get(key);
+    if (existing != null) {
+      return Optional.of(existing);
+    }
+    AttributeDefinition definition = new AttributeDefinition(id, key, flags);
+    userByName.put(key, definition);
+    byId.put(id, definition);
+    nextId = Math.max(nextId, id + 1);
+    return Optional.of(definition);
+  }
+
+  /**
+   * Removes a user-defined attribute's name. Values still stored under it become unreachable by
+   * name, and re-creating the name makes a new definition they don't belong to -- as in C.
+   *
+   * @return whether {@code name} named a user-defined attribute
+   */
+  public boolean delete(String name) {
+    AttributeDefinition removed = userByName.remove(normalize(name));
+    if (removed == null) {
+      return false;
+    }
+    byId.remove(removed.id());
+    return true;
+  }
+
+  /**
+   * Renames a user-defined attribute; every value stored under it follows, since values point at
+   * the definition.
+   *
+   * @return whether the rename happened: {@code oldName} must be user-defined, and {@code newName}
+   *     valid and not already taken
+   */
+  public boolean rename(String oldName, String newName) {
+    String oldKey = normalize(oldName);
+    String newKey = normalize(newName);
+    AttributeDefinition definition = userByName.get(oldKey);
+    if (definition == null || !isValidName(newKey) || byName(newKey).isPresent()) {
+      return false;
+    }
+    userByName.remove(oldKey);
+    definition.rename(newKey);
+    userByName.put(newKey, definition);
+    return true;
+  }
+
+  /** Uppercases (ASCII) and truncates to {@link #MAX_NAME_LENGTH}, as {@code atr_str} does. */
+  static String normalize(String name) {
+    String truncated = name.length() > MAX_NAME_LENGTH ? name.substring(0, MAX_NAME_LENGTH) : name;
+    return truncated.toUpperCase(Locale.ROOT);
+  }
+
+  /**
+   * {@code ok_attr_name}: an ASCII letter first, then ASCII letters, digits and the punctuation in
+   * {@link #NAME_PUNCTUATION}.
+   */
+  static boolean isValidName(String name) {
+    if (name.isEmpty() || !isAsciiLetter(name.charAt(0))) {
+      return false;
+    }
+    for (int i = 0; i < name.length(); i++) {
+      char c = name.charAt(i);
+      if (!isAsciiLetter(c) && !(c >= '0' && c <= '9') && NAME_PUNCTUATION.indexOf(c) < 0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static boolean isAsciiLetter(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+  }
+}
