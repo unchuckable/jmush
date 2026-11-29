@@ -30,6 +30,24 @@ import java.lang.annotation.Target;
  * directly from the parameter count -- these are ignored there, so there's no way for the declared
  * arity and the annotation to drift out of sync.
  *
+ * <p>Arity is checked the way {@code eval.c} does it, in this order: arguments are evaluated first
+ * (so side effects such as {@code setq()} in an argument happen even when the count turns out wrong
+ * -- oracle-verified {@code [sub(setq(0,hi))]%q0} is the error message followed by {@code hi});
+ * then, for a function whose C table entry has {@code nargs == 0} (every variadic/{@code
+ * FN_VARARGS} function, and the genuinely zero-argument ones like {@code pi()}), a single empty
+ * argument collapses to <em>no</em> arguments -- {@code parse_arglist} reports {@code f()} as one
+ * empty argument, and the dispatcher undoes that (oracle-verified {@code max()} and {@code
+ * max(%q9)} with an empty register both report too few arguments); then the count is checked. Here,
+ * "variadic" means the {@code List<Value>} shape, a {@code lazy} method whose {@code minArgs !=
+ * maxArgs}, or the zero-parameter fixed shape.
+ *
+ * <p>{@link #arityMessage} picks how a wrong count is reported: by default {@code eval.c}'s/{@code
+ * fn_range_check}'s generic {@code "#-1 FUNCTION (NAME) EXPECTS ..."} text; {@link
+ * ArityMessage#TOO_FEW_ARGUMENTS} for the {@code FN_VARARGS} functions that instead hand-roll an
+ * {@code nfargs < N} check producing {@code "#-1 TOO FEW ARGUMENTS"} (e.g. {@code add}/{@code
+ * mul}/{@code and}/{@code max}) -- that style requires an unbounded {@link #maxArgs}, since those C
+ * bodies never check an upper bound.
+ *
  * <p>Set {@link #catenateArgs} to {@code true} for a function matching one of the 13 entries in
  * {@code functions.c}'s table with a negative {@code nargs} ({@code CAPSTR}, {@code ESCAPE}, {@code
  * HTML_ESCAPE}, {@code HTML_UNESCAPE}, {@code LCSTR}, {@code REVERSE}, {@code S}, {@code SEARCH},
@@ -57,4 +75,14 @@ public @interface MushFunction {
   boolean lazy() default false;
 
   boolean catenateArgs() default false;
+
+  ArityMessage arityMessage() default ArityMessage.FUNCTION_EXPECTS;
+
+  /** How a wrong argument count is reported; see the class javadoc. */
+  enum ArityMessage {
+    /** {@code "#-1 FUNCTION (NAME) EXPECTS ... ARGUMENTS"}, from the dispatcher/fn_range_check. */
+    FUNCTION_EXPECTS,
+    /** {@code "#-1 TOO FEW ARGUMENTS"}, a variadic body's own minimum check. */
+    TOO_FEW_ARGUMENTS
+  }
 }

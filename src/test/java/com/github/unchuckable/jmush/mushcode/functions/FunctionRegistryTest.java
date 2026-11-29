@@ -53,9 +53,9 @@ public class FunctionRegistryTest {
 
   @Test
   public void testArgCountValidation() {
-    // add is genuinely variadic (FN_VARARGS in functions.c) -- it enforces its own minimum via
-    // a manual body check, not FunctionRegistry's generic wrapper, so the message is the shared
-    // "#-1 TOO FEW ARGUMENTS", not a generic "EXPECTS AT LEAST N ARGUMENTS" (oracle-verified).
+    // add is FN_VARARGS in functions.c with a hand-rolled minimum check, declared here via
+    // arityMessage = TOO_FEW_ARGUMENTS: the shared "#-1 TOO FEW ARGUMENTS", not a generic
+    // "EXPECTS AT LEAST N ARGUMENTS" (oracle-verified). add() collapses to zero arguments.
     assertEquals("#-1 TOO FEW ARGUMENTS", eval("add(1)"));
     assertEquals("#-1 TOO FEW ARGUMENTS", eval("add()"));
     assertEquals("#-1 FUNCTION (SUB) EXPECTS 2 ARGUMENTS", eval("sub(1)"));
@@ -123,6 +123,35 @@ public class FunctionRegistryTest {
   }
 
   @Test
+  public void testTooFewArgumentsRequiresUnboundedMax() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> FunctionRegistry.build(List.of(BoundedTooFewProvider.class)));
+  }
+
+  @Test
+  public void testZeroArityCollapsesLoneEmptyArgument() {
+    FunctionRegistry registry = FunctionRegistry.build(List.of(Provider.class));
+    MushFunctionHandler zero = registry.lookup("zero").handler();
+    ExecutionContext ctx = new ExecutionContext();
+    assertEquals("z", zero.execute(ctx, List.of()).asString());
+    assertEquals("z", zero.execute(ctx, List.of(Value.of(""))).asString());
+    assertEquals(
+        "#-1 FUNCTION (ZERO) EXPECTS 0 ARGUMENTS",
+        zero.execute(ctx, List.of(Value.of("x"))).asString());
+  }
+
+  @Test
+  public void testArgumentsEvaluatedBeforeArityCheck() {
+    // C evaluates the arguments before checking their count, so side effects still land
+    // (oracle-verified: [sub(setq(0,hi))]%q0 is the error followed by "hi")
+    assertEquals("#-1 FUNCTION (SUB) EXPECTS 2 ARGUMENTShi", eval("[sub(setq(0,hi))]%q0"));
+    assertEquals("#-1 FUNCTION (PI) EXPECTS 0 ARGUMENTSyo", eval("[pi(setr(0,yo))]%q0"));
+    // ...whereas setq() returns "", so this is a lone empty argument, which collapses
+    assertEquals("3.141592654yo", eval("[pi(setq(0,yo))]%q0"));
+  }
+
+  @Test
   public void testDuplicateNameAcrossProvidersIsRejected() {
     assertThrows(
         IllegalStateException.class,
@@ -155,6 +184,24 @@ public class FunctionRegistryTest {
     @MushFunction(name = "dup")
     public static Value dup(ExecutionContext ctx, Value a) {
       return a;
+    }
+
+    @MushFunction(name = "zero")
+    public static Value zero(ExecutionContext ctx) {
+      return Value.of("z");
+    }
+  }
+
+  static final class BoundedTooFewProvider {
+    private BoundedTooFewProvider() {}
+
+    @MushFunction(
+        name = "bounded",
+        minArgs = 2,
+        maxArgs = 3,
+        arityMessage = MushFunction.ArityMessage.TOO_FEW_ARGUMENTS)
+    public static Value bounded(ExecutionContext ctx, List<Value> args) {
+      return Value.of("");
     }
   }
 

@@ -252,12 +252,13 @@ expensive to do the longer they wait.
   Extract to a shared utility. (Done: `StringUtils.capitalize`; moves with
   9.4.)
 
-- [ ] **3.6 `MathFunctions` variadic boilerplate.** `add`/`mul`/`and`/`or`/
+- [x] **3.6 `MathFunctions` variadic boilerplate.** `add`/`mul`/`and`/`or`/
   `xor` all open with the identical `args.size() < 2 → TOO_FEW_ARGUMENTS`
   guard, covered by one shared explanatory comment block. A
   `requireAtLeastTwo(args)` helper — or better, an explicit annotation-level
   representation of "variadic with C-style TOO FEW ARGUMENTS error" (see
-  design item 8.3) — centralizes it.
+  design item 8.3) — centralizes it. (Done with 8.3: `arityMessage =
+  TOO_FEW_ARGUMENTS`; the bodies no longer check.)
 
 - [x] **3.7 Split `StringFunctions` before it hits 1000+ lines.** It's 753
   lines and 9+ more functions are slated to port. It's already two categories:
@@ -433,7 +434,7 @@ prophylactics (8.4).
   divergence* from the oracle: one home makes that divergence one `if`, not
   two files. (Also subsumes 2.7.)
 
-- [ ] **8.3 Formalize per-function flags in `FunctionEntry`.** `catenateArgs`
+- [x] **8.3 Formalize per-function flags in `FunctionEntry`.** `catenateArgs`
   currently lives in three places — the annotation declares it, `FunctionEntry`
   carries it, parser + `DynamicFunctionExpression` interpret it. Tolerable at
   one flag, but `functions.c` has a dozen more coming, and one is already
@@ -443,7 +444,11 @@ prophylactics (8.4).
   switch — explained only by a comment block — is a smell; give
   "variadic with C-style min-args error" an explicit representation, and
   decide that `FunctionEntry` is the growth point for future flags before the
-  next one arrives.
+  next one arrives. (Done: `@MushFunction.arityMessage` makes the C-style
+  message explicit and build-checked. It stays out of `FunctionEntry`, which
+  carries only flags the *parser* consumes; flags consumed inside the handler
+  wrapper live on the annotation alone. `FunctionEntry` remains the growth
+  point for parser-facing flags.)
 
 - [ ] **8.4 Give every `Expression` node a `toString()` returning a
   source-ish form.** Today only `Value` has one; a failing corpus test on a

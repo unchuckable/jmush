@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.LBUF_SIZE_MINUS_ONE;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkOneOrTwoArgs;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.pad;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
@@ -152,8 +153,15 @@ public final class StringFunctions {
    * to trim only that end, anything else (including omitted) trims both. {@code char} is a single
    * trim character (see {@link BuiltinSupport#parseFillChar}), defaulting to space.
    */
-  @MushFunction(name = "trim", minArgs = 1, maxArgs = 3)
+  // No annotation arity: C's fun_trim returns "" for zero arguments *before* its own 1-3 range
+  // check (oracle-verified trim() and trim(%q9) are empty), which a registry-level check can't
+  // express.
+  @MushFunction(name = "trim")
   public static Value trim(ExecutionContext ctx, List<Value> args) {
+    if (args.isEmpty()) {
+      return Value.of("");
+    }
+    checkArgRange("TRIM", args, 1, 3);
     String s = args.get(0).asString();
     String side = args.size() > 1 ? args.get(1).asString() : "";
     char trimChar = sepArg(args, 2);

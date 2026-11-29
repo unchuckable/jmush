@@ -1,7 +1,8 @@
 package com.github.unchuckable.jmush.mushcode;
 
 import com.github.unchuckable.jmush.model.DbRef;
-import java.util.Locale;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -239,7 +240,8 @@ public class Value implements Expression {
    * Matches {@code functions.c}'s {@code fval()}: format with 6 decimal places, strip trailing
    * fractional zeros (and a then-dangling '.'), and normalize "-0" to "0". Does not replicate
    * {@code fp_check_weird()}'s bit-level denormal handling -- only the directly observable
-   * NaN/Infinity and "-0" cases.
+   * NaN/Infinity and "-0" cases (a denormal formats to {@code "-0.000000"}/{@code "0.000000"} and
+   * ends up {@code "0"} either way).
    */
   private static String formatDouble(double value) {
     if (Double.isNaN(value)) {
@@ -248,8 +250,13 @@ public class Value implements Expression {
     if (Double.isInfinite(value)) {
       return value < 0 ? "-Inf" : "Inf";
     }
+    // Fast path for the common integral case (exact below 2^53, and the zero-stripping below
+    // would reduce it to exactly this anyway); also folds -0.0 to "0".
+    if (value == Math.rint(value) && Math.abs(value) < 0x1p53) {
+      return Long.toString((long) value);
+    }
 
-    String formatted = String.format(Locale.ROOT, "%.6f", value);
+    String formatted = formatFixed(value, 6);
     if (formatted.charAt(formatted.length() - 1) == '0') {
       int end = formatted.length();
       while (end > 0 && formatted.charAt(end - 1) == '0') {
@@ -264,6 +271,24 @@ public class Value implements Expression {
       formatted = "0";
     }
     return formatted;
+  }
+
+  /**
+   * Formats {@code value} like C's {@code printf("%.Nf")} under glibc: the double's <em>exact</em>
+   * binary value rounded half-to-even at {@code decimals} places, with a leading {@code '-'} for
+   * any negative value (so {@code -0.04} at one place is {@code "-0.0"}, oracle-verified via {@code
+   * round()}). Deliberately not {@code String.format}: Java rounds the shortest decimal
+   * representation half-up, so it disagrees with C wherever that differs from the binary value --
+   * oracle-verified {@code round(2.5,0)} is {@code 2}, {@code round(0.125,2)} is {@code 0.12},
+   * {@code round(1.005,2)} is {@code 1.00} (the double is just below 1.005) and {@code
+   * fdiv(1,2000000)} is {@code 0}, where Java would give {@code 3}/{@code 0.13}/{@code 1.01}/{@code
+   * 0.000001}. Callers handle NaN/infinity themselves (as C's {@code fp_check_weird()} does before
+   * it ever reaches {@code printf}).
+   */
+  public static String formatFixed(double value, int decimals) {
+    String digits =
+        new BigDecimal(Math.abs(value)).setScale(decimals, RoundingMode.HALF_EVEN).toPlainString();
+    return value < 0 ? "-" + digits : digits;
   }
 
   @Override

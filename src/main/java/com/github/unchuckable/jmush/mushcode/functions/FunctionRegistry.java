@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.mushcode.functions;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.MandatoryMatchException;
+import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
 import java.lang.invoke.CallSite;
@@ -156,34 +157,45 @@ public class FunctionRegistry {
           "@MushFunction method's first parameter must be ExecutionContext: " + method);
     }
 
-    // "core" always operates on unevaluated Expressions -- each shape below decides how (and
-    // whether) to evaluate them, so arg-count validation and MushValueException conversion can
-    // be applied uniformly regardless of laziness.
+    // Each shape below evaluates (or, lazily, doesn't), collapses a lone empty argument where C
+    // would, checks the count, and only then calls the body -- see @MushFunction's javadoc for
+    // why that order. MushValueException conversion is applied uniformly afterwards.
     MushFunctionHandler core;
-    int minArgs;
-    int maxArgs;
     if (annotation.lazy()) {
       if (paramTypes.length != 2 || paramTypes[1] != List.class) {
         throw new IllegalArgumentException(
             "lazy @MushFunction method must take (ExecutionContext, List<Expression>): " + method);
       }
-      core = adapt(lookup, method, MushFunctionHandler.class, "execute", LIST_SHAPE);
-      minArgs = annotation.minArgs();
-      maxArgs = annotation.maxArgs();
+      MushFunctionHandler body =
+          adapt(lookup, method, MushFunctionHandler.class, "execute", LIST_SHAPE);
+      ArityCheck arity = arityCheck(method, annotation, annotation.minArgs(), annotation.maxArgs());
+      boolean collapses = annotation.minArgs() != annotation.maxArgs();
+      core =
+          (ctx, args) -> {
+            // FN_NO_EVAL arguments are raw text, so only a literally-empty one collapses; a
+            // constant expression is side-effect-free to evaluate for that check.
+            if (collapses && args.size() == 1 && isEmptyConstant(args.get(0), ctx)) {
+              args = List.of();
+            }
+            Value error = arity.check(args.size());
+            return error != null ? error : body.execute(ctx, args);
+          };
     } else if (paramTypes.length == 2 && paramTypes[1] == List.class) {
       // variadic: arity isn't derivable from the signature, so the annotation must say
-      EagerFunctionHandler eagerHandler =
+      EagerFunctionHandler body =
           adapt(lookup, method, EagerFunctionHandler.class, "execute", LIST_SHAPE);
-      core = (ctx, args) -> eagerHandler.execute(ctx, evaluateAll(args, ctx));
-      minArgs = annotation.minArgs();
-      maxArgs = annotation.maxArgs();
+      ArityCheck arity = arityCheck(method, annotation, annotation.minArgs(), annotation.maxArgs());
+      core =
+          (ctx, args) -> {
+            List<Value> values = collapseLoneEmpty(evaluateAll(args, ctx));
+            Value error = arity.check(values.size());
+            return error != null ? error : body.execute(ctx, values);
+          };
     } else if (allTrailingParamsAreValue(paramTypes)) {
       // fixed-arity: the Value parameter count *is* the arity, so derive it rather than
       // trust the annotation to restate it correctly
       int arity = paramTypes.length - 1;
-      core = adaptFixedArity(lookup, method, arity);
-      minArgs = arity;
-      maxArgs = arity;
+      core = adaptFixedArity(lookup, method, arity, arityCheck(method, annotation, arity, arity));
     } else {
       throw new IllegalArgumentException(
           "@MushFunction method must take (ExecutionContext, Value...), "
@@ -192,24 +204,53 @@ public class FunctionRegistry {
               + method);
     }
 
-    String name = annotation.name();
     return (ctx, argExpressions) -> {
       List<Expression> args =
           argExpressions == null ? Collections.<Expression>emptyList() : argExpressions;
-      if (args.size() < minArgs || args.size() > maxArgs) {
-        return Value.of(
-            "#-1 FUNCTION ("
-                + name.toUpperCase(Locale.ROOT)
-                + ") EXPECTS "
-                + expectedArgsDescription(minArgs, maxArgs)
-                + " ARGUMENTS");
-      }
       try {
         return core.execute(ctx, args);
       } catch (MushValueException e) {
         return Value.of(e.getMessage());
       }
     };
+  }
+
+  /** Returns the error {@link Value} for a wrong argument count, or {@code null} if it's fine. */
+  @FunctionalInterface
+  private interface ArityCheck {
+    Value check(int count);
+  }
+
+  private static ArityCheck arityCheck(
+      Method method, MushFunction annotation, int minArgs, int maxArgs) {
+    if (annotation.arityMessage() == MushFunction.ArityMessage.TOO_FEW_ARGUMENTS) {
+      if (maxArgs != Integer.MAX_VALUE) {
+        throw new IllegalArgumentException(
+            "arityMessage = TOO_FEW_ARGUMENTS requires an unbounded maxArgs: " + method);
+      }
+      Value tooFew = Value.of(MushErrors.TOO_FEW_ARGUMENTS);
+      return count -> count < minArgs ? tooFew : null;
+    }
+    Value expects =
+        Value.of(
+            "#-1 FUNCTION ("
+                + annotation.name().toUpperCase(Locale.ROOT)
+                + ") EXPECTS "
+                + expectedArgsDescription(minArgs, maxArgs)
+                + " ARGUMENTS");
+    return count -> count < minArgs || count > maxArgs ? expects : null;
+  }
+
+  /**
+   * {@code eval.c}'s {@code nargs == 0} special case: {@code parse_arglist} reports {@code f()} as
+   * one empty argument, and the dispatcher turns a lone empty (evaluated) argument back into none.
+   */
+  private static List<Value> collapseLoneEmpty(List<Value> values) {
+    return values.size() == 1 && values.get(0).asString().isEmpty() ? List.of() : values;
+  }
+
+  private static boolean isEmptyConstant(Expression expression, ExecutionContext context) {
+    return expression.isConstant() && expression.evaluateExpression(context).asString().isEmpty();
   }
 
   private static List<Value> evaluateAll(List<Expression> parameters, ExecutionContext context) {
@@ -238,9 +279,6 @@ public class FunctionRegistry {
   }
 
   private static boolean allTrailingParamsAreValue(Class<?>[] paramTypes) {
-    if (paramTypes.length < 2) {
-      return false;
-    }
     for (int i = 1; i < paramTypes.length; i++) {
       if (paramTypes[i] != Value.class) {
         return false;
@@ -267,13 +305,29 @@ public class FunctionRegistry {
 
   /**
    * Wraps a fixed-arity method in a handler that evaluates each argument expression directly into
-   * the {@code MushFunctionN} call -- the arity was already validated by the wrapper in {@link
-   * #buildHandler}, so the positional gets are safe, and no intermediate {@code List<Value>} (as
-   * the variadic shape needs) is built.
+   * the {@code MushFunctionN} call -- no intermediate {@code List<Value>} (as the variadic shape
+   * needs) on the common, right-count path. On a wrong count every argument is still evaluated, for
+   * its side effects, before the error is returned (see {@code @MushFunction}'s javadoc). Arity 0
+   * is C's {@code nargs == 0}, so a lone empty argument collapses to none first.
    */
   private static MushFunctionHandler adaptFixedArity(
-      MethodHandles.Lookup lookup, Method method, int arity) {
+      MethodHandles.Lookup lookup, Method method, int arity, ArityCheck arityCheck) {
+    MushFunctionHandler body;
     switch (arity) {
+      case 0:
+        {
+          MushFunction0 fn =
+              adapt(
+                  lookup,
+                  method,
+                  MushFunction0.class,
+                  "apply",
+                  MethodType.methodType(Value.class, ExecutionContext.class));
+          return (ctx, args) -> {
+            Value error = arityCheck.check(collapseLoneEmpty(evaluateAll(args, ctx)).size());
+            return error != null ? error : fn.apply(ctx);
+          };
+        }
       case 1:
         {
           MushFunction1 fn =
@@ -283,7 +337,8 @@ public class FunctionRegistry {
                   MushFunction1.class,
                   "apply",
                   MethodType.methodType(Value.class, ExecutionContext.class, Value.class));
-          return (ctx, args) -> fn.apply(ctx, evaluateArgument(args.get(0), ctx));
+          body = (ctx, args) -> fn.apply(ctx, evaluateArgument(args.get(0), ctx));
+          break;
         }
       case 2:
         {
@@ -295,8 +350,11 @@ public class FunctionRegistry {
                   "apply",
                   MethodType.methodType(
                       Value.class, ExecutionContext.class, Value.class, Value.class));
-          return (ctx, args) ->
-              fn.apply(ctx, evaluateArgument(args.get(0), ctx), evaluateArgument(args.get(1), ctx));
+          body =
+              (ctx, args) ->
+                  fn.apply(
+                      ctx, evaluateArgument(args.get(0), ctx), evaluateArgument(args.get(1), ctx));
+          break;
         }
       case 3:
         {
@@ -308,12 +366,14 @@ public class FunctionRegistry {
                   "apply",
                   MethodType.methodType(
                       Value.class, ExecutionContext.class, Value.class, Value.class, Value.class));
-          return (ctx, args) ->
-              fn.apply(
-                  ctx,
-                  evaluateArgument(args.get(0), ctx),
-                  evaluateArgument(args.get(1), ctx),
-                  evaluateArgument(args.get(2), ctx));
+          body =
+              (ctx, args) ->
+                  fn.apply(
+                      ctx,
+                      evaluateArgument(args.get(0), ctx),
+                      evaluateArgument(args.get(1), ctx),
+                      evaluateArgument(args.get(2), ctx));
+          break;
         }
       default:
         throw new IllegalArgumentException(
@@ -323,6 +383,14 @@ public class FunctionRegistry {
                 + method
                 + " -- add one, or use the List<Value> variadic form.");
     }
+    return (ctx, args) -> {
+      Value error = arityCheck.check(args.size());
+      if (error != null) {
+        evaluateAll(args, ctx);
+        return error;
+      }
+      return body.execute(ctx, args);
+    };
   }
 
   /**

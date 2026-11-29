@@ -66,6 +66,19 @@ final class BuiltinSupport {
   }
 
   /**
+   * Port of {@code functions.c}'s {@code fn_range_check}, for a body that has to do something
+   * before its range check (e.g. {@code trim()}'s zero-argument early return). Message wording
+   * matches the registry's own check: {@code "N OR M"} for a two-value range, else {@code "BETWEEN
+   * N AND M"}.
+   */
+  static void checkArgRange(String name, List<Value> args, int min, int max) {
+    if (args.size() < min || args.size() > max) {
+      String expects = max == min + 1 ? min + " OR " + max : "BETWEEN " + min + " AND " + max;
+      throw new MushValueException("#-1 FUNCTION (" + name + ") EXPECTS " + expects + " ARGUMENTS");
+    }
+  }
+
+  /**
    * Full list split, choosing the separator-dependent rule oracle-verified across {@code iter()},
    * {@code words()}, {@code first()}, {@code match()}, and {@code revwords()}: the default space
    * separator collapses runs and trims ({@link #splitCompressed}), any other separator does a

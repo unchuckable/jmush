@@ -1,0 +1,752 @@
+{
+  "cases": [
+    {
+      "input": "max()",
+      "expected": "#-1 TOO FEW ARGUMENTS"
+    },
+    {
+      "input": "min()",
+      "expected": "#-1 TOO FEW ARGUMENTS"
+    },
+    {
+      "input": "max(%q9)",
+      "expected": "#-1 TOO FEW ARGUMENTS"
+    },
+    {
+      "input": "add( )",
+      "expected": "#-1 TOO FEW ARGUMENTS"
+    },
+    {
+      "input": "[sub(setq(0,hi))]%q0",
+      "expected": "#-1 FUNCTION (SUB) EXPECTS 2 ARGUMENTShi"
+    },
+    {
+      "input": "[setq(0,)][abs(setq(0,yo))]%q0",
+      "expected": "0yo"
+    },
+    {
+      "input": "[setq(0,)][pi(setq(0,yo))]%q0",
+      "expected": "3.141592654yo"
+    },
+    {
+      "input": "pi()",
+      "expected": "3.141592654"
+    },
+    {
+      "input": "pi(x)",
+      "expected": "#-1 FUNCTION (PI) EXPECTS 0 ARGUMENTS"
+    },
+    {
+      "input": "pi( )",
+      "expected": "3.141592654"
+    },
+    {
+      "input": "pi(%q9)",
+      "expected": "3.141592654"
+    },
+    {
+      "input": "e()",
+      "expected": "2.718281828"
+    },
+    {
+      "input": "e(1)",
+      "expected": "#-1 FUNCTION (E) EXPECTS 0 ARGUMENTS"
+    },
+    {
+      "input": "ljust()",
+      "expected": "#-1 FUNCTION (LJUST) EXPECTS 2 OR 3 ARGUMENTS"
+    },
+    {
+      "input": "rjust()",
+      "expected": "#-1 FUNCTION (RJUST) EXPECTS 2 OR 3 ARGUMENTS"
+    },
+    {
+      "input": "or()",
+      "expected": "#-1 TOO FEW ARGUMENTS"
+    },
+    {
+      "input": "xor()",
+      "expected": "#-1 TOO FEW ARGUMENTS"
+    },
+    {
+      "input": "abs()",
+      "expected": "0"
+    },
+    {
+      "input": "sub()",
+      "expected": "#-1 FUNCTION (SUB) EXPECTS 2 ARGUMENTS"
+    },
+    {
+      "input": "mid()",
+      "expected": "#-1 FUNCTION (MID) EXPECTS 3 ARGUMENTS"
+    },
+    {
+      "input": "space()",
+      "expected": " "
+    },
+    {
+      "input": "setq()",
+      "expected": "#-1 FUNCTION (SETQ) EXPECTS 2 ARGUMENTS"
+    },
+    {
+      "input": "mul(1)",
+      "expected": "#-1 TOO FEW ARGUMENTS"
+    },
+    {
+      "input": "fdiv(1,2000000)",
+      "expected": "0"
+    },
+    {
+      "input": "fdiv(3,2000000)",
+      "expected": "0.000002"
+    },
+    {
+      "input": "fdiv(5,10000000)",
+      "expected": "0"
+    },
+    {
+      "input": "add(0.0000005,0)",
+      "expected": "0"
+    },
+    {
+      "input": "add(2.0000005,0)",
+      "expected": "2.000001"
+    },
+    {
+      "input": "add(1e20,0)",
+      "expected": "100000000000000000000"
+    },
+    {
+      "input": "add(1e23,0)",
+      "expected": "99999999999999991611392"
+    },
+    {
+      "input": "add(-0.0000001,0)",
+      "expected": "0"
+    },
+    {
+      "input": "fdiv(1,3)",
+      "expected": "0.333333"
+    },
+    {
+      "input": "fdiv(2,3)",
+      "expected": "0.666667"
+    },
+    {
+      "input": "mul(1e300,1e300)",
+      "expected": "Inf"
+    },
+    {
+      "input": "mul(-1e300,1e300)",
+      "expected": "-Inf"
+    },
+    {
+      "input": "sub(1e300,1e300)",
+      "expected": "0"
+    },
+    {
+      "input": "inc(5)",
+      "expected": "6"
+    },
+    {
+      "input": "inc(-1)",
+      "expected": "0"
+    },
+    {
+      "input": "inc(abc)",
+      "expected": "1"
+    },
+    {
+      "input": "inc(2.9)",
+      "expected": "3"
+    },
+    {
+      "input": "inc(2147483647)",
+      "expected": "-2147483648"
+    },
+    {
+      "input": "dec(-2147483648)",
+      "expected": "2147483647"
+    },
+    {
+      "input": "dec(0)",
+      "expected": "-1"
+    },
+    {
+      "input": "inc()",
+      "expected": "1"
+    },
+    {
+      "input": "inc(1,2)",
+      "expected": "#-1 FUNCTION (INC) EXPECTS 1 ARGUMENTS"
+    },
+    {
+      "input": "sign(-3)",
+      "expected": "-1"
+    },
+    {
+      "input": "sign(0)",
+      "expected": "0"
+    },
+    {
+      "input": "sign(0.001)",
+      "expected": "1"
+    },
+    {
+      "input": "sign(abc)",
+      "expected": "0"
+    },
+    {
+      "input": "sign(-0)",
+      "expected": "0"
+    },
+    {
+      "input": "sign(-0.0001)",
+      "expected": "-1"
+    },
+    {
+      "input": "max(1,5,3)",
+      "expected": "5"
+    },
+    {
+      "input": "max(-1,-5)",
+      "expected": "-1"
+    },
+    {
+      "input": "max(abc,-1)",
+      "expected": "0"
+    },
+    {
+      "input": "max(1.5)",
+      "expected": "1.5"
+    },
+    {
+      "input": "min(4,2,8)",
+      "expected": "2"
+    },
+    {
+      "input": "min(abc,1)",
+      "expected": "0"
+    },
+    {
+      "input": "min(1e10,2)",
+      "expected": "2"
+    },
+    {
+      "input": "max(1,nan)",
+      "expected": "1"
+    },
+    {
+      "input": "max(nan,1)",
+      "expected": "NaN"
+    },
+    {
+      "input": "min(nan,1)",
+      "expected": "NaN"
+    },
+    {
+      "input": "trunc(3.7)",
+      "expected": "3"
+    },
+    {
+      "input": "trunc(-3.7)",
+      "expected": "-3"
+    },
+    {
+      "input": "trunc(abc)",
+      "expected": "0"
+    },
+    {
+      "input": "trunc(-0.5)",
+      "expected": "0"
+    },
+    {
+      "input": "trunc(1e20)",
+      "expected": "100000000000000000000"
+    },
+    {
+      "input": "floor(3.7)",
+      "expected": "3"
+    },
+    {
+      "input": "floor(-3.2)",
+      "expected": "-4"
+    },
+    {
+      "input": "floor(-0.5)",
+      "expected": "-1"
+    },
+    {
+      "input": "floor(1e20)",
+      "expected": "100000000000000000000"
+    },
+    {
+      "input": "floor(abc)",
+      "expected": "0"
+    },
+    {
+      "input": "floor(inf)",
+      "expected": "Inf"
+    },
+    {
+      "input": "floor(-inf)",
+      "expected": "-Inf"
+    },
+    {
+      "input": "floor(nan)",
+      "expected": "NaN"
+    },
+    {
+      "input": "ceil(3.2)",
+      "expected": "4"
+    },
+    {
+      "input": "ceil(-3.7)",
+      "expected": "-3"
+    },
+    {
+      "input": "ceil(-0.5)",
+      "expected": "0"
+    },
+    {
+      "input": "ceil(abc)",
+      "expected": "0"
+    },
+    {
+      "input": "round(2.5,0)",
+      "expected": "2"
+    },
+    {
+      "input": "round(3.5,0)",
+      "expected": "4"
+    },
+    {
+      "input": "round(-2.5,0)",
+      "expected": "-2"
+    },
+    {
+      "input": "round(0.125,2)",
+      "expected": "0.12"
+    },
+    {
+      "input": "round(1.005,2)",
+      "expected": "1.00"
+    },
+    {
+      "input": "round(-0.04,1)",
+      "expected": "-0.0"
+    },
+    {
+      "input": "round(-0.0001,0)",
+      "expected": "0"
+    },
+    {
+      "input": "round(3.14159,2)",
+      "expected": "3.14"
+    },
+    {
+      "input": "round(3.14159,6)",
+      "expected": "3.141590"
+    },
+    {
+      "input": "round(3.14159,7)",
+      "expected": "3"
+    },
+    {
+      "input": "round(3.14159,-1)",
+      "expected": "3"
+    },
+    {
+      "input": "round(3.14159,abc)",
+      "expected": "3"
+    },
+    {
+      "input": "round(1,2)",
+      "expected": "1.00"
+    },
+    {
+      "input": "round(abc,2)",
+      "expected": "0.00"
+    },
+    {
+      "input": "round(1e20,3)",
+      "expected": "100000000000000000000.000"
+    },
+    {
+      "input": "round(inf,2)",
+      "expected": "Inf"
+    },
+    {
+      "input": "round(2.675,2)",
+      "expected": "2.67"
+    },
+    {
+      "input": "round(0.5,0)",
+      "expected": "0"
+    },
+    {
+      "input": "round(1.5,0)",
+      "expected": "2"
+    },
+    {
+      "input": "round(1)",
+      "expected": "#-1 FUNCTION (ROUND) EXPECTS 2 ARGUMENTS"
+    },
+    {
+      "input": "sqrt(16)",
+      "expected": "4"
+    },
+    {
+      "input": "sqrt(2)",
+      "expected": "1.414214"
+    },
+    {
+      "input": "sqrt(-1)",
+      "expected": "#-1 SQUARE ROOT OF NEGATIVE"
+    },
+    {
+      "input": "sqrt(0)",
+      "expected": "0"
+    },
+    {
+      "input": "sqrt(-0)",
+      "expected": "0"
+    },
+    {
+      "input": "sqrt(abc)",
+      "expected": "0"
+    },
+    {
+      "input": "power(2,10)",
+      "expected": "1024"
+    },
+    {
+      "input": "power(2,0.5)",
+      "expected": "1.414214"
+    },
+    {
+      "input": "power(-2,2)",
+      "expected": "#-1 POWER OF NEGATIVE"
+    },
+    {
+      "input": "power(0,0)",
+      "expected": "1"
+    },
+    {
+      "input": "power(0,-1)",
+      "expected": "Inf"
+    },
+    {
+      "input": "power(10,400)",
+      "expected": "Inf"
+    },
+    {
+      "input": "power(2,-1)",
+      "expected": "0.5"
+    },
+    {
+      "input": "exp(1)",
+      "expected": "2.718282"
+    },
+    {
+      "input": "exp(0)",
+      "expected": "1"
+    },
+    {
+      "input": "exp(1000)",
+      "expected": "Inf"
+    },
+    {
+      "input": "exp(-1000)",
+      "expected": "0"
+    },
+    {
+      "input": "ln(1)",
+      "expected": "0"
+    },
+    {
+      "input": "ln(10)",
+      "expected": "2.302585"
+    },
+    {
+      "input": "ln(0)",
+      "expected": "#-1 LN OF NEGATIVE OR ZERO"
+    },
+    {
+      "input": "ln(-1)",
+      "expected": "#-1 LN OF NEGATIVE OR ZERO"
+    },
+    {
+      "input": "log(100)",
+      "expected": "2"
+    },
+    {
+      "input": "log(8,2)",
+      "expected": "3"
+    },
+    {
+      "input": "log(0)",
+      "expected": "#-1 LOG OF NEGATIVE OR ZERO"
+    },
+    {
+      "input": "log(10,1)",
+      "expected": "#-1 DIVISION BY ZERO"
+    },
+    {
+      "input": "log(10,0)",
+      "expected": "#-1 LOG OF NEGATIVE OR ZERO"
+    },
+    {
+      "input": "log(10,-2)",
+      "expected": "#-1 LOG OF NEGATIVE OR ZERO"
+    },
+    {
+      "input": "log(1000,10)",
+      "expected": "3"
+    },
+    {
+      "input": "log()",
+      "expected": "#-1 FUNCTION (LOG) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "log(1,2,3)",
+      "expected": "#-1 FUNCTION (LOG) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "sin(0)",
+      "expected": "0"
+    },
+    {
+      "input": "sin(1)",
+      "expected": "0.841471"
+    },
+    {
+      "input": "cos(0)",
+      "expected": "1"
+    },
+    {
+      "input": "cos(3.141592654)",
+      "expected": "-1"
+    },
+    {
+      "input": "tan(1)",
+      "expected": "1.557408"
+    },
+    {
+      "input": "asin(1)",
+      "expected": "1.570796"
+    },
+    {
+      "input": "asin(2)",
+      "expected": "#-1 ASIN ARGUMENT OUT OF RANGE"
+    },
+    {
+      "input": "asin(-1.5)",
+      "expected": "#-1 ASIN ARGUMENT OUT OF RANGE"
+    },
+    {
+      "input": "acos(0)",
+      "expected": "1.570796"
+    },
+    {
+      "input": "acos(1.0001)",
+      "expected": "#-1 ACOS ARGUMENT OUT OF RANGE"
+    },
+    {
+      "input": "atan(1)",
+      "expected": "0.785398"
+    },
+    {
+      "input": "atan(abc)",
+      "expected": "0"
+    },
+    {
+      "input": "dist2d(0,0,3,4)",
+      "expected": "5"
+    },
+    {
+      "input": "dist2d(1,1,2,2)",
+      "expected": "1"
+    },
+    {
+      "input": "dist2d(0,0,1,1)",
+      "expected": "1"
+    },
+    {
+      "input": "dist2d(a,b,c,d)",
+      "expected": "0"
+    },
+    {
+      "input": "dist2d(1,2,3)",
+      "expected": "#-1 FUNCTION (DIST2D) EXPECTS 4 ARGUMENTS"
+    },
+    {
+      "input": "dist3d(0,0,0,1,2,2)",
+      "expected": "3"
+    },
+    {
+      "input": "dist3d(0,0,0,1,1,1)",
+      "expected": "2"
+    },
+    {
+      "input": "dist3d(1,2,3)",
+      "expected": "#-1 FUNCTION (DIST3D) EXPECTS 6 ARGUMENTS"
+    },
+    {
+      "input": "dist2d(0,0,100000,0)",
+      "expected": "37551"
+    },
+    {
+      "input": "shl(1,4)",
+      "expected": "16"
+    },
+    {
+      "input": "shl(1,33)",
+      "expected": "2"
+    },
+    {
+      "input": "shl(1,-1)",
+      "expected": "-2147483648"
+    },
+    {
+      "input": "shl(-1,1)",
+      "expected": "-2"
+    },
+    {
+      "input": "shr(16,2)",
+      "expected": "4"
+    },
+    {
+      "input": "shr(-16,2)",
+      "expected": "-4"
+    },
+    {
+      "input": "shr(-1,40)",
+      "expected": "-1"
+    },
+    {
+      "input": "band(12,10)",
+      "expected": "8"
+    },
+    {
+      "input": "bor(12,10)",
+      "expected": "14"
+    },
+    {
+      "input": "bnand(12,10)",
+      "expected": "4"
+    },
+    {
+      "input": "band(-1,abc)",
+      "expected": "0"
+    },
+    {
+      "input": "bor(2147483647,-2147483648)",
+      "expected": "-1"
+    },
+    {
+      "input": "[add(pi(),0)]",
+      "expected": "3.141593"
+    },
+    {
+      "input": "[mul(e(),1)]",
+      "expected": "2.718282"
+    },
+    {
+      "input": "andbool(1,abc)",
+      "expected": "1"
+    },
+    {
+      "input": "andbool(1,0)",
+      "expected": "0"
+    },
+    {
+      "input": "andbool(0.5,1)",
+      "expected": "1"
+    },
+    {
+      "input": "andbool(1)",
+      "expected": "#-1 TOO FEW ARGUMENTS"
+    },
+    {
+      "input": "andbool()",
+      "expected": "#-1 TOO FEW ARGUMENTS"
+    },
+    {
+      "input": "orbool(0,abc)",
+      "expected": "1"
+    },
+    {
+      "input": "orbool(0,0)",
+      "expected": "0"
+    },
+    {
+      "input": "orbool(0,#-1 NO MATCH)",
+      "expected": "0"
+    },
+    {
+      "input": "xorbool(1,abc)",
+      "expected": "0"
+    },
+    {
+      "input": "xorbool(1,0,abc)",
+      "expected": "0"
+    },
+    {
+      "input": "notbool(abc)",
+      "expected": "0"
+    },
+    {
+      "input": "notbool(0)",
+      "expected": "1"
+    },
+    {
+      "input": "notbool()",
+      "expected": "1"
+    },
+    {
+      "input": "notbool(#-1)",
+      "expected": "1"
+    },
+    {
+      "input": "t(abc)",
+      "expected": "1"
+    },
+    {
+      "input": "t(0)",
+      "expected": "0"
+    },
+    {
+      "input": "t()",
+      "expected": "0"
+    },
+    {
+      "input": "t( )",
+      "expected": "0"
+    },
+    {
+      "input": "t(#5)",
+      "expected": "1"
+    },
+    {
+      "input": "and(1,0.5)",
+      "expected": "0"
+    },
+    {
+      "input": "xor(1,1,1)",
+      "expected": "1"
+    },
+    {
+      "input": "trim( )",
+      "expected": ""
+    },
+    {
+      "input": "trim(%q9)",
+      "expected": ""
+    },
+    {
+      "input": "[setq(0,)][pi(setr(0,yo))]%q0",
+      "expected": "#-1 FUNCTION (PI) EXPECTS 0 ARGUMENTSyo"
+    }
+  ]
+}
