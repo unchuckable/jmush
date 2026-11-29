@@ -1,0 +1,344 @@
+{
+  "notes": "get/xget/lattr against a world: read permissions (See_attr/check_read_perms), inheritance, and per-object attribute order. Viewers: mortal owns box/order, stranger owns kid (child of box), wiz is a WIZARD-flagged player.",
+  "world": {
+    "players": {
+      "mortal": {},
+      "stranger": {},
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "attributes": [
+          {
+            "name": "FOO",
+            "text": "plain"
+          },
+          {
+            "name": "VIS",
+            "text": "seen",
+            "flags": [
+              "visual"
+            ]
+          },
+          {
+            "name": "DESC",
+            "text": "a box"
+          },
+          {
+            "name": "SEX",
+            "text": "neuter"
+          },
+          {
+            "name": "COMMENT",
+            "text": "wiz note",
+            "setBy": "god"
+          },
+          {
+            "name": "HID",
+            "text": "hidden one",
+            "flags": [
+              "mdark"
+            ],
+            "setBy": "god"
+          },
+          {
+            "name": "VA",
+            "text": "va value"
+          }
+        ]
+      },
+      "order": {
+        "owner": "mortal",
+        "attributes": [
+          {
+            "name": "B",
+            "text": "1"
+          },
+          {
+            "name": "A",
+            "text": "2"
+          },
+          {
+            "name": "C",
+            "text": "3"
+          },
+          {
+            "name": "B",
+            "text": ""
+          },
+          {
+            "name": "B",
+            "text": "again"
+          },
+          {
+            "name": "A",
+            "text": "changed"
+          }
+        ]
+      },
+      "kid": {
+        "owner": "stranger",
+        "parent": "box",
+        "attributes": [
+          {
+            "name": "OWN",
+            "text": "kid own"
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "get(<<box>>/FOO)",
+      "expected": "plain",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<box>>/foo)",
+      "expected": "plain",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<box>>/VIS)",
+      "expected": "seen",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<box>>/DESC)",
+      "expected": "a box",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<box>>/COMMENT)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<box>>/HID)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<box>>/NOSUCH)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<box>>)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "get(nosuchthing/FOO)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "get(#999999/FOO)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<box>>/)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(/FOO)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "get( <<box>> /FOO)",
+      "expected": "plain",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<box>>/FOO/BAR)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<box>>/DefaultLock)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(me/FOO)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(*JmushStranger/FOO)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(<<box>>)",
+      "expected": "FOO VIS Desc Sex VA",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(<<box>>/V*)",
+      "expected": "VIS VA",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(<<box>>/zzz)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(<<order>>)",
+      "expected": "A C B",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(nosuchthing)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(<<box>>/?ID)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "xget(<<box>>,FOO)",
+      "expected": "plain",
+      "as": "mortal"
+    },
+    {
+      "input": "xget(,FOO)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "xget(<<box>>,)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<box>>/%vz)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<box>>/FOO)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "get(<<box>>/VIS)",
+      "expected": "seen",
+      "as": "stranger"
+    },
+    {
+      "input": "get(<<box>>/DESC)",
+      "expected": "#-1 TOO FAR AWAY TO SEE",
+      "as": "stranger"
+    },
+    {
+      "input": "get(<<box>>/SEX)",
+      "expected": "neuter",
+      "as": "stranger"
+    },
+    {
+      "input": "get(<<box>>/COMMENT)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "get(<<box>>/HID)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "lattr(<<box>>)",
+      "expected": "VIS Sex",
+      "as": "stranger"
+    },
+    {
+      "input": "get(<<kid>>/FOO)",
+      "expected": "plain",
+      "as": "stranger"
+    },
+    {
+      "input": "get(<<kid>>/VIS)",
+      "expected": "seen",
+      "as": "stranger"
+    },
+    {
+      "input": "get(<<kid>>/OWN)",
+      "expected": "kid own",
+      "as": "stranger"
+    },
+    {
+      "input": "get(<<kid>>/DESC)",
+      "expected": "a box",
+      "as": "stranger"
+    },
+    {
+      "input": "lattr(<<kid>>)",
+      "expected": "OWN",
+      "as": "stranger"
+    },
+    {
+      "input": "get(<<kid>>/FOO)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<kid>>/OWN)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<box>>/FOO)",
+      "expected": "plain",
+      "as": "wiz"
+    },
+    {
+      "input": "get(<<box>>/COMMENT)",
+      "expected": "wiz note",
+      "as": "wiz"
+    },
+    {
+      "input": "get(<<box>>/HID)",
+      "expected": "hidden one",
+      "as": "wiz"
+    },
+    {
+      "input": "get(<<box>>/DESC)",
+      "expected": "a box",
+      "as": "wiz"
+    },
+    {
+      "input": "lattr(<<box>>)",
+      "expected": "FOO VIS Desc Sex Comment HID VA",
+      "as": "wiz"
+    },
+    {
+      "input": "get(<<box>>/COMMENT)",
+      "expected": "wiz note"
+    },
+    {
+      "input": "get(<<box>>/HID)",
+      "expected": "hidden one"
+    },
+    {
+      "input": "lattr(<<box>>)",
+      "expected": "FOO VIS Desc Sex Comment HID VA"
+    },
+    {
+      "input": "lattr(<<order>>)",
+      "expected": "A C B"
+    }
+  ]
+}

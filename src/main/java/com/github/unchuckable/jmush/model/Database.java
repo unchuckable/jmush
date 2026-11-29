@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.model;
 
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -24,6 +26,11 @@ public final class Database {
   /** The object with {@code ref}, or {@code null}. */
   public MushObject get(DbRef ref) {
     return objects.get(ref);
+  }
+
+  /** All objects, in no particular order. */
+  public Collection<MushObject> objects() {
+    return Collections.unmodifiableCollection(objects.values());
   }
 
   /** C's {@code Good_obj}: an existing object whose type isn't garbage. */
