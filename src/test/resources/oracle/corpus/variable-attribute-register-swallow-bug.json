@@ -1,5 +1,5 @@
 {
-  "notes": "%v\u003cletter\u003e/%q\u003cdigit\u003e always consume the char immediately after, even when it isn\u0027t a valid letter/digit -- a documented eval.c misfeature.",
+  "notes": "%v<letter>/%q<digit> always consume the char immediately after, even when it isn't a valid letter/digit -- a documented eval.c misfeature.",
   "cases": [
     {
       "input": "a%v1b",

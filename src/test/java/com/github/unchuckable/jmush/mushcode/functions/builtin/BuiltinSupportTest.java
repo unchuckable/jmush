@@ -3,7 +3,6 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.github.unchuckable.jmush.mushcode.MushErrors;
 import org.junit.jupiter.api.Test;
 
 class BuiltinSupportTest {
@@ -15,13 +14,29 @@ class BuiltinSupportTest {
   }
 
   @Test
-  void padRejectsOutputPastLbufWithoutAllocating() {
+  void padTruncatesToLbufWithoutAllocatingPastIt() {
     assertEquals("x".repeat(7999), BuiltinSupport.pad("", 'x', 7999, 0).asString());
-    assertEquals(MushErrors.STRING_TOO_LONG, BuiltinSupport.pad("a", 'x', 7999, 0).asString());
-    // would be a ~9.2e18-char allocation if the cap weren't checked first
+    assertEquals("x".repeat(7999), BuiltinSupport.pad("a", 'x', 7999, 0).asString());
+    assertEquals("a" + "x".repeat(7998), BuiltinSupport.pad("a", 'x', 0, 7999).asString());
+    // would be a ~9.2e18-char allocation if each piece weren't clamped first
     assertEquals(
-        MushErrors.STRING_TOO_LONG,
-        BuiltinSupport.pad("", 'x', Long.MAX_VALUE / 2, Long.MAX_VALUE / 2).asString());
+        7999,
+        BuiltinSupport.pad("", 'x', Long.MAX_VALUE / 2, Long.MAX_VALUE / 2).asString().length());
+  }
+
+  @Test
+  void appendSafeStrDropsAnOverflowingStringWhenSevenOrFewerCharsRemain() {
+    StringBuilder roomFor8 = new StringBuilder(" ".repeat(7991));
+    BuiltinSupport.appendSafeStr(roomFor8, "abcdefghij");
+    assertEquals(" ".repeat(7991) + "abcdefgh", roomFor8.toString());
+
+    StringBuilder roomFor7 = new StringBuilder(" ".repeat(7992));
+    BuiltinSupport.appendSafeStr(roomFor7, "abcdefghij");
+    assertEquals(7992, roomFor7.length());
+
+    StringBuilder fits = new StringBuilder(" ".repeat(7997));
+    BuiltinSupport.appendSafeStr(fits, "ab");
+    assertEquals(7999, fits.length());
   }
 
   @Test

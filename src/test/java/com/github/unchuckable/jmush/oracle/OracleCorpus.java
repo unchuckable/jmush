@@ -21,7 +21,8 @@ import java.util.List;
  */
 public class OracleCorpus {
 
-  private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+  private static final Gson GSON =
+      new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
   public static class Case {
     public String input;

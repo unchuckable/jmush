@@ -13,13 +13,10 @@ import java.util.List;
  */
 final class BuiltinSupport {
 
-  // functions.c's LBUF_SIZE (alloc.h) -- mid() rejects a start/len past this, oracle-verified
-  // (mid(hello,8000,2) errors, mid(hello,7999,2) doesn't). Known, accepted gap: a start/len
-  // literal that overflows a 64-bit long (e.g. a 20-digit number) won't trip this check the same
-  // way the C reference's own (implementation-defined) overflow behavior does -- Value.atoi()
-  // collapses any unparseable-as-long input to 0 rather than replicating C's overflow value,
-  // and reworking that shared, widely-used contract isn't worth it for this vanishingly-unlikely
-  // input shape.
+  // functions.c's LBUF_SIZE (alloc.h) minus the terminating NUL: the longest string any function
+  // can produce. mid() rejects a start/len past this (oracle-verified mid(hello,8000,2) errors,
+  // mid(hello,7999,2) doesn't), repeat() errors past it, and the padding functions truncate to it
+  // (see pad()).
   static final long LBUF_SIZE_MINUS_ONE = 7999;
 
   private BuiltinSupport() {
@@ -122,22 +119,46 @@ final class BuiltinSupport {
 
   /**
    * Returns {@code s} with {@code lead} copies of {@code fill} before it and {@code trail} copies
-   * after it -- the shared body of {@code ljust}/{@code rjust}/{@code center}/{@code space}, and
-   * the single place their output is bounded: a total length past {@link #LBUF_SIZE_MINUS_ONE}
-   * returns {@link MushErrors#STRING_TOO_LONG} instead of building the string (the C server can't
-   * exceed LBUF by construction; here an unchecked width could OOM the JVM). {@code lead}/{@code
-   * trail} must be non-negative.
+   * after it, the whole result silently truncated to {@link #LBUF_SIZE_MINUS_ONE} characters -- the
+   * shared body of {@code ljust}/{@code rjust}/{@code center}/{@code space}. Mirrors functions.c,
+   * where each piece is clamped to the space left in the LBUF-sized output buffer (oracle-verified:
+   * {@code strlen(ljust(x,99999))}, {@code strlen(space(8000))} and {@code
+   * strlen(center(hi,20000))} are all {@code 7999}, never an error -- unlike {@code repeat()},
+   * which does return {@code #-1 STRING TOO LONG}). Each piece is clamped before it's appended, so
+   * an enormous {@code lead}/{@code trail} never allocates more than LBUF.
+   *
+   * <p>Known gap: C clamps against what's already in the <i>enclosing</i> output buffer (functions
+   * write straight into their caller's buffer), so {@code x[space(8000)]} yields 7998 spaces after
+   * the {@code x}. Here the clamp is per function result; modeling the enclosing buffer is the
+   * DESIGN.md "enforce the LBUF output-truncation limit centrally" item.
    */
   static Value pad(String s, char fill, long lead, long trail) {
-    long total = lead + s.length() + trail;
-    if (total > LBUF_SIZE_MINUS_ONE) {
-      return Value.of(MushErrors.STRING_TOO_LONG);
-    }
-    StringBuilder result = new StringBuilder((int) total);
-    appendRepeated(result, fill, lead);
-    result.append(s);
-    appendRepeated(result, fill, trail);
+    StringBuilder result = new StringBuilder();
+    appendRepeated(result, fill, Math.min(lead, LBUF_SIZE_MINUS_ONE));
+    appendSafeStr(result, s);
+    appendRepeated(result, fill, Math.min(trail, LBUF_SIZE_MINUS_ONE - result.length()));
     return Value.of(result.toString());
+  }
+
+  /**
+   * Appends {@code s} to {@code buf} with C {@code safe_str}'s exact overflow behavior against an
+   * LBUF-sized buffer ({@code stringutil.c}'s {@code safe_copy_str}, max {@link
+   * #LBUF_SIZE_MINUS_ONE}): if {@code s} fits, it's appended whole. If it doesn't, the C code first
+   * copies up to 7 chars <i>without</i> advancing the buffer pointer, and only commits them if a
+   * bulk copy follows -- so the truncated prefix survives only when more than 7 chars of room
+   * remain; with 7 or fewer, <i>nothing</i> is written. Oracle-verified via {@code rjust}, which
+   * pads first and then {@code safe_str}s its argument: {@code strlen(rjust(abcdefghij,8001))} is
+   * {@code 7999} (8 chars of room, {@code abcdefgh} kept), {@code strlen(rjust(abcdefghij,8002))}
+   * is {@code 7992} (7 chars of room, string dropped), and {@code rjust(hi,8000)} is 7998 spaces
+   * with no {@code h}.
+   */
+  static void appendSafeStr(StringBuilder buf, String s) {
+    long room = LBUF_SIZE_MINUS_ONE - buf.length();
+    if (s.length() <= room) {
+      buf.append(s);
+    } else if (room > 7) {
+      buf.append(s, 0, (int) room);
+    }
   }
 
   private static void appendRepeated(StringBuilder builder, char c, long count) {

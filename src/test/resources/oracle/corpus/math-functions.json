@@ -111,6 +111,10 @@
     {
       "input": "mod(7,0)",
       "expected": "0"
+    },
+    {
+      "input": "div(4294967298,2)",
+      "expected": "1"
     }
   ]
 }

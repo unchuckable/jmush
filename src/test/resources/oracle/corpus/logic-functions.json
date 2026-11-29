@@ -75,6 +75,10 @@
     {
       "input": "not(1,2)",
       "expected": "#-1 FUNCTION (NOT) EXPECTS 1 ARGUMENTS"
+    },
+    {
+      "input": "not(4294967296)",
+      "expected": "1"
     }
   ]
 }

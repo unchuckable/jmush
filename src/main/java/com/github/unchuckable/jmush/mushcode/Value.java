@@ -177,17 +177,28 @@ public class Value implements Expression {
    * separate from {@link #aton()} (which parses floats): the two disagree on fractional-only input,
    * oracle-verified (e.g. {@code not(0.5)} -> {@code 1}, since {@code atoi("0.5")} is {@code 0}, a
    * different result than {@code aton("0.5") != 0} would give).
+   *
+   * <p>Overflow follows the reference server's glibc/LP64 {@code atoi} exactly, i.e. {@code (int)
+   * strtol(s)}: the digits are read as a 64-bit {@code long}, saturating at {@link
+   * Long#MAX_VALUE}/{@link Long#MIN_VALUE} if out of range, then truncated to a 32-bit {@code int}.
+   * So large inputs wrap rather than clamp -- oracle-verified {@code space(4294967298)} is 2
+   * spaces, {@code space(999999999999)} is 1 (wraps negative), {@code space(99999999999999999999)}
+   * is 1 ({@code LONG_MAX} truncates to {@code -1}), and {@code mid(abcdef,4294967297,2)} is {@code
+   * bc} (start wraps to 1).
    */
-  public long atoi() {
+  public int atoi() {
     Matcher matcher = ATOI_PREFIX.matcher(value);
     if (!matcher.find()) {
       return 0;
     }
+    String digits = matcher.group().trim();
+    long parsed;
     try {
-      return Long.parseLong(matcher.group().trim());
+      parsed = Long.parseLong(digits);
     } catch (NumberFormatException e) {
-      return 0;
+      parsed = digits.startsWith("-") ? Long.MIN_VALUE : Long.MAX_VALUE;
     }
+    return (int) parsed;
   }
 
   /**

@@ -116,9 +116,10 @@ public final class StringFunctions {
   /**
    * {@code mid(str, start, len)}. Both args {@code atoi()}-truncated. Unlike {@link #left}/{@link
    * #right}, negative or too-large (see {@link BuiltinSupport#LBUF_SIZE_MINUS_ONE}) input is an
-   * error ({@link MushErrors#OUT_OF_RANGE}), not silently clamped. Returns "" (not an error) if
-   * {@code start} is past the end of the string or {@code len == 0}; otherwise clamps {@code start
-   * + len} down to the string's length.
+   * error ({@link MushErrors#OUT_OF_RANGE}), not silently clamped -- after {@code atoi()}'s 32-bit
+   * wrap, so {@code mid(abcdef,4294967297,2)} is {@code bc}, not an error (oracle-verified).
+   * Returns "" (not an error) if {@code start} is past the end of the string or {@code len == 0};
+   * otherwise clamps {@code start + len} down to the string's length.
    */
   @MushFunction(name = "mid")
   public static Value mid(ExecutionContext ctx, Value str, Value startArg, Value lenArg) {
@@ -167,9 +168,8 @@ public final class StringFunctions {
    * {@code ljust(str, width[, fillchar])}. {@code width} is {@code atoi()}-truncated. Pads on the
    * right with {@code fillchar} (see {@link BuiltinSupport#parseFillChar}, defaulting to space); if
    * {@code width} doesn't exceed the string's length (including a negative width), the string is
-   * returned unchanged -- this never truncates. {@code width} is bounds-checked against {@link
-   * #LBUF_SIZE_MINUS_ONE} the same way {@link #repeat} checks its operands, erroring {@link
-   * MushErrors#STRING_TOO_LONG} rather than building an unbounded result.
+   * returned unchanged -- this never truncates. Output past LBUF_SIZE-1 is silently truncated, not
+   * an error (see {@link BuiltinSupport#pad}).
    */
   @MushFunction(name = "ljust", minArgs = 2, maxArgs = 3)
   public static Value ljust(ExecutionContext ctx, List<Value> args) {
@@ -185,7 +185,7 @@ public final class StringFunctions {
 
   /**
    * {@code rjust(str, width[, fillchar])} -- like {@link #ljust}, but pads on the left, including
-   * the same {@link BuiltinSupport#LBUF_SIZE_MINUS_ONE} bounds check.
+   * the same LBUF truncation.
    */
   @MushFunction(name = "rjust", minArgs = 2, maxArgs = 3)
   public static Value rjust(ExecutionContext ctx, List<Value> args) {
@@ -293,9 +293,8 @@ public final class StringFunctions {
    * #isStrictInteger}) <b>and</b> that value is exactly {@code 0} -- in which case the result is
    * {@code ""} (zero spaces), not one. So {@code space(0)} is {@code ""}, but {@code
    * space(-5)}/{@code space(abc)}/{@code space(0.0)} (not strictly-formatted, or non-zero) are all
-   * a single space -- all oracle-verified. {@code num} is bounds-checked against {@link
-   * #LBUF_SIZE_MINUS_ONE} the same way {@link #repeat} checks its operands, erroring {@link
-   * MushErrors#STRING_TOO_LONG} rather than building an unbounded result.
+   * a single space -- all oracle-verified. Output past LBUF_SIZE-1 is silently truncated, not an
+   * error (see {@link BuiltinSupport#pad}).
    */
   @MushFunction(name = "space")
   public static Value space(ExecutionContext ctx, Value n) {
@@ -348,9 +347,8 @@ public final class StringFunctions {
    * center(hi,-3)} both {@code "hi"}). Otherwise pads both sides with {@code sep}: {@code leadChars
    * = width/2 - len/2} (plain integer division both terms -- functions.c's literal {@code + .5}
    * float promotion is a no-op once truncated back to an int, so it's dropped here), {@code
-   * trailChars = width - leadChars - len}. {@code width} is bounds-checked against {@link
-   * BuiltinSupport#LBUF_SIZE_MINUS_ONE} the same way {@link #repeat} checks its operands, erroring
-   * {@link MushErrors#STRING_TOO_LONG} rather than building an unbounded result.
+   * trailChars = width - leadChars - len}. Output past LBUF_SIZE-1 is silently truncated, not an
+   * error (see {@link BuiltinSupport#pad}).
    */
   @MushFunction(name = "center", minArgs = 2, maxArgs = 3)
   public static Value center(ExecutionContext ctx, List<Value> args) {
@@ -358,6 +356,9 @@ public final class StringFunctions {
     long width = args.get(1).atoi();
     char sep = sepArg(args, 2);
     long len = s.length();
+    // C clamps width before anything else, so an over-long width shifts the centering point
+    // (oracle-verified: center(hi,8000) puts "hi" at offset 3998, as center(hi,7999) does)
+    width = Math.min(width, LBUF_SIZE_MINUS_ONE);
     if (len >= width) {
       return Value.of(s);
     }

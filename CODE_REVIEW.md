@@ -85,9 +85,13 @@ expensive to do the longer they wait.
   `Long.MAX_VALUE` appending spaces, and `ljust(x,2000000000)` builds a ~2GB
   string. The C server cannot exceed LBUF by construction; here a single
   snippet can OOM the JVM. This is both an oracle divergence and a robustness
-  hole. (Fixed: each function now checks its target width/count against
-  `LBUF_SIZE_MINUS_ONE` before building, returning `MushErrors.STRING_TOO_LONG`
-  — mirrors `repeat()`'s existing idiom exactly. The systemic per-evaluation
+  hole. (Fixed: the first fix, in `ec8a9fb`, returned `STRING_TOO_LONG` by
+  analogy with `repeat()` and recorded that in the fixtures without a live
+  oracle. Re-recording against the real server on 2026-11-29 showed that was
+  wrong: these four functions silently truncate to `LBUF_SIZE - 1`, and only
+  `repeat()` errors. `BuiltinSupport.pad` now truncates, clamping each piece
+  before appending so nothing allocates past LBUF, and `Value.atoi()` now
+  wraps to 32 bits like C. The systemic per-evaluation
   budget and parser recursion-depth guard below remain open, deferred to a
   future batch alongside 8.1.)
 
@@ -236,8 +240,8 @@ expensive to do the longer they wait.
   `space`, `center` each loop appending a fill char. Extract
   `appendRepeated(StringBuilder, char, long)` — which is also the natural
   single enforcement point for the LBUF cap from finding 1.2. (Done as
-  `BuiltinSupport.pad(s, fill, lead, trail)`, which checks the total length
-  against the cap before building.)
+  `BuiltinSupport.pad(s, fill, lead, trail)`, which clamps each piece to
+  LBUF before appending.)
 
 - [x] **3.5 The uppercase-first transform is implemented twice** — `capstr`'s
   body and `UppercaseFirstExpression.evaluateExpression` are the same code.
