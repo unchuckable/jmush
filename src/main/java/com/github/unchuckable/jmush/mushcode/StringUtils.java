@@ -2,13 +2,15 @@ package com.github.unchuckable.jmush.mushcode;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntPredicate;
 
-public class StringUtils {
+/**
+ * Scanning helpers for the mushcode tokenizer: finding a delimiter while skipping over nested
+ * brackets and escapes, the way eval.c's {@code parse_to}/{@code parse_arglist} do.
+ */
+public final class StringUtils {
 
-  public interface CharPredicate {
-    boolean apply(char character);
-  }
-
+  /** The bracket pairs a delimiter search skips over: {@code ()}, {@code []}, {@code {}}. */
   public static final Map<Character, Character> STD_NESTINGS = Map.of('(', ')', '[', ']', '{', '}');
 
   private StringUtils() {
@@ -27,30 +29,45 @@ public class StringUtils {
     return Character.toUpperCase(s.charAt(0)) + s.substring(1);
   }
 
+  /**
+   * Index of the first {@code terminator} in {@code string} at or after {@code start} that isn't
+   * escaped ({@code \\} or {@code %} skips the next character) or inside a nested {@link
+   * #STD_NESTINGS} pair; {@code -1} if there is none.
+   */
   public static int findIndexOf(char terminator, String string, int start) {
     return findIndexOfPredicate(c -> c == terminator, string, start, string.length(), STD_NESTINGS);
   }
 
+  /** Like {@link #findIndexOf(char, String, int)}, but only searches up to {@code end}. */
   public static int findIndexOf(char terminator, String string, int start, int end) {
     return findIndexOfPredicate(c -> c == terminator, string, start, end, STD_NESTINGS);
   }
 
+  /** Like {@link #findIndexOf(char, String, int, int)}, with a custom set of nesting pairs. */
   public static int findIndexOf(
       char terminator, String string, int start, int end, Map<Character, Character> nesting) {
     return findIndexOfPredicate(c -> c == terminator, string, start, end, nesting);
   }
 
+  /**
+   * Like {@link #findIndexOf(char, String, int, int, Map)}, stopping at any of {@code terminators}.
+   */
   public static int findIndexOfSet(
       Set<Character> terminators,
       String string,
       int start,
       int end,
       Map<Character, Character> nesting) {
-    return findIndexOfPredicate(terminators::contains, string, start, end, nesting);
+    return findIndexOfPredicate(c -> terminators.contains((char) c), string, start, end, nesting);
   }
 
+  /**
+   * The general form: index of the first character in {@code [start, end)} matching {@code
+   * predicate} that isn't escaped or inside a nested pair from {@code nesting}; {@code -1} if none
+   * (including when a nested pair is left unclosed).
+   */
   public static int findIndexOfPredicate(
-      CharPredicate predicate,
+      IntPredicate predicate,
       String string,
       int start,
       int end,
@@ -58,7 +75,7 @@ public class StringUtils {
     for (int i = start; i < end; i++) {
       char currentChar = string.charAt(i);
 
-      if (predicate.apply(currentChar)) {
+      if (predicate.test(currentChar)) {
         return i;
       }
 

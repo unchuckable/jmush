@@ -71,10 +71,10 @@ public final class ControlFunctions {
   /**
    * {@code iter(list, body[, sep[, osep]])}. Evaluates {@code list} once, splits it on {@code sep}
    * (default space), then evaluates {@code body} once per element with {@code ##}/{@code #@}/{@code
-   * #!} (see {@link com.github.unchuckable.jmush.mushcode.expressions.LoopTokenExpression} and
-   * friends) resolving to that element/its 1-based index/the enclosing nesting depth -- joining
-   * results with {@code osep} (default space). {@code sep}/{@code osep} are themselves evaluated
-   * and must be exactly one character (see {@link BuiltinSupport#parseFillChar}).
+   * #!} (see {@link com.github.unchuckable.jmush.mushcode.expressions.LoopExpressions}) resolving
+   * to that element/its 1-based index/the enclosing nesting depth -- joining results with {@code
+   * osep} (default space). {@code sep}/{@code osep} are themselves evaluated and must be exactly
+   * one character (see {@link BuiltinSupport#parseFillChar}).
    *
    * <p>The join is oracle-verified to follow a simple "no separator until something's been written"
    * rule -- {@code osep} is prepended before every result *after* the first one actually appended,

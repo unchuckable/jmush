@@ -1,5 +1,13 @@
 package com.github.unchuckable.jmush.model;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * TinyMUSH's single-character object flags (e.g. {@code WIZARD} is {@code W}, {@code DARK} is
+ * {@code D}), as shown in an object's flag list.
+ */
 public enum Flag {
   ABODE('A'),
   BLIND('B'),
@@ -60,22 +68,29 @@ public enum Flag {
   VACATION('|'),
   WATCHER('+');
 
+  private static final Map<Character, Flag> BY_SYMBOL = new HashMap<>();
+
+  static {
+    for (Flag flag : values()) {
+      if (BY_SYMBOL.put(flag.symbol, flag) != null) {
+        throw new IllegalStateException("duplicate flag symbol: " + flag.symbol);
+      }
+    }
+  }
+
   private final char symbol;
 
   Flag(char symbol) {
     this.symbol = symbol;
   }
 
-  char getSymbol() {
+  /** The flag's display character (case-sensitive: {@code W} and {@code w} are different flags). */
+  public char getSymbol() {
     return this.symbol;
   }
 
-  public static Flag forSymbol(char symbol) {
-    for (Flag thisFlag : Flag.values()) {
-      if (thisFlag.getSymbol() == symbol) {
-        return thisFlag;
-      }
-    }
-    return null;
+  /** The flag displayed as {@code symbol}, or empty if no flag uses that character. */
+  public static Optional<Flag> forSymbol(char symbol) {
+    return Optional.ofNullable(BY_SYMBOL.get(symbol));
   }
 }

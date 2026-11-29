@@ -5,6 +5,11 @@ import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Value;
 import java.util.List;
 
+/**
+ * A sequence of sub-expressions whose results are concatenated in order -- what the parser produces
+ * for any text mixing literals with substitutions or function calls. Constant exactly when every
+ * child is.
+ */
 public class ConcatExpression implements Expression {
 
   private final List<Expression> expressions;
@@ -33,6 +38,7 @@ public class ConcatExpression implements Expression {
     return Value.of(builder.toString());
   }
 
+  @Override
   public boolean isConstant() {
     return this.constant;
   }

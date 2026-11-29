@@ -1,5 +1,8 @@
 package com.github.unchuckable.jmush.model;
 
+/**
+ * Administrative powers that can be granted to an object individually, without full wizard status.
+ */
 public enum Power {
   ANNOUNCE,
   BOOT,

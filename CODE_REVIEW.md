@@ -168,14 +168,15 @@ expensive to do the longer they wait.
   the mutating ones to plain setters returning `this`, or adopt a builder.
   (Done: `setX` mutates and returns `this`; `withX` now only means "copy".)
 
-- [ ] **2.5 Document `Expression`'s contract — it's load-bearing.**
+- [x] **2.5 Document `Expression`'s contract — it's load-bearing.**
   `MushcodeParser.handleFunctionCall` (`MushcodeParser.java:252`) calls
   `evaluateExpression(null)` on constant expressions, so
   `isConstant() == true` implicitly promises: *evaluable with a null context,
   no side effects, stable result*. That contract currently lives only in a
   parenthetical comment at the call site, while `Expression.java` — the single
   most important interface in the codebase — is 8 lines with zero javadoc.
-  Document both methods on the interface itself.
+  Document both methods on the interface itself. (Done: the null-context,
+  no-side-effects, stable-result contract is now on `isConstant()`.)
 
 - [ ] **2.6 Constant folding is claimed but never happens.**
   `ConcatExpression` computes and exposes `isConstant`, and CLAUDE.md says the
@@ -196,13 +197,13 @@ expensive to do the longer they wait.
   interface would shrink that coupling. (Both concerns largely dissolve if
   design item 8.2 is done.)
 
-- [ ] **2.8 Stateless expression nodes are re-allocated per parse.**
+- [x] **2.8 Stateless expression nodes are re-allocated per parse.**
   `LoopTokenExpression` / `LoopIndexExpression` / `LoopDepthExpression` are
   immutable and stateless, yet `handleLoopToken` news one up per token.
   `ContextExpressions` already demonstrates the right pattern (enum
   singletons); the loop tokens could join that enum or expose `INSTANCE`
   constants — which would also collapse three near-identical 24-line files.
-  Cosmetic, but free.
+  Cosmetic, but free. (Done: one `LoopExpressions` enum, `TOKEN`/`INDEX`/`DEPTH`.)
 
 - [ ] **2.9 Migrate or delete `ObjectFunctions`.** It predates the registry:
   not `@MushFunction`-annotated, not registered, no private constructor, and
@@ -273,17 +274,18 @@ expensive to do the longer they wait.
 Spotless with `googleJavaFormat` handles layout; these are the things the
 formatter doesn't enforce.
 
-- [ ] **4.1 Missing `@Override`** (GJS 6.1 requires it whenever legal):
+- [x] **4.1 Missing `@Override`** (GJS 6.1 requires it whenever legal):
   `ConcatExpression.isConstant()` (`ConcatExpression.java:36`),
   `FunctionExpression.evaluateExpression`/`isConstant`
   (`FunctionExpression.java:19,23`).
 
-- [ ] **4.2 Javadoc coverage is feast-or-famine.** GJS 7.3 wants javadoc on
+- [x] **4.2 Javadoc coverage is feast-or-famine.** GJS 7.3 wants javadoc on
   every public class and member. `StringFunctions` has 100-line essays, while
   `Expression`, `MushcodeParser`, `ExecutionContext` (class-level),
   `ConcatExpression`, `FunctionExpression`, `MushObject`, `Flag`, `Power`, and
   `StringUtils` + its public methods have none. The undocumented ones are the
-  core interfaces — exactly where a new contributor starts reading.
+  core interfaces — exactly where a new contributor starts reading. (Done for
+  every class listed.)
 
 - [x] **4.3 Utility-class constructor convention is inconsistent.**
   `StringUtils`, `WildcardMatcher`, `RegisterFunctions`, `ControlFunctions`,
@@ -294,16 +296,19 @@ formatter doesn't enforce.
   (Done: all providers are `final` with private constructors, and `build`
   rejects any that aren't.)
 
-- [ ] **4.4 Constants are scattered mid-class.** `ATON_PREFIX`/`NAN_PREFIX`/
+- [x] **4.4 Constants are scattered mid-class.** `ATON_PREFIX`/`NAN_PREFIX`/
   `INFINITY_PREFIX`/`HEX_FLOAT_PREFIX` sit between methods
   (`Value.java:108-119`), `ATOI_PREFIX` further down (`:172`),
   `LBUF_SIZE_MINUS_ONE` mid-file (`StringFunctions.java:105`). GJS only asks
   for "some logical order," but constants placed next to their first use reads
-  as accretion — group them at the top of the class.
+  as accretion — group them at the top of the class. (Done: `Value`'s patterns
+  are at the top; `LBUF_SIZE_MINUS_ONE` already moved to the top of
+  `BuiltinSupport`.)
 
-- [ ] **4.5 `StringUtils.CharPredicate` predates the language level.** On Java
+- [x] **4.5 `StringUtils.CharPredicate` predates the language level.** On Java
   21, use `java.util.function.IntPredicate` (or keep the dedicated interface
-  but name the method `test` to match platform convention).
+  but name the method `test` to match platform convention). (Done:
+  `IntPredicate`.)
 
 - [x] **4.6 `Charset.forName("ISO-8859-1")`** (`OracleClient.java:18`) →
   `StandardCharsets.ISO_8859_1` (no exception path, no string lookup). (Done.)
@@ -314,10 +319,11 @@ formatter doesn't enforce.
   `NONE` base — `NONE.withFunctionCheck(true).withSpaceCompression(true)` —
   makes `DEFAULT` self-documenting.
 
-- [ ] **4.8 `Flag.forSymbol` linear-scans `values()`** — allocating a fresh
+- [x] **4.8 `Flag.forSymbol` linear-scans `values()`** — allocating a fresh
   array per call — and returns `null`. Build a static
   `Map<Character, Flag>` once; consider `Optional<Flag>` or at least document
-  the null return.
+  the null return. (Done: static map built once, `Optional<Flag>`, and a
+  duplicate-symbol check at class load.)
 
 ## 5. Build / tooling (`pom.xml`)
 

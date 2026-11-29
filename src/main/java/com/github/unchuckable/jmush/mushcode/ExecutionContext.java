@@ -26,9 +26,8 @@ public class ExecutionContext {
   /**
    * Active {@code iter()} loop frames, innermost on top -- mirrors eval.c's {@code
    * mudstate.loop_token}/{@code loop_number}, saved/restored around each nested loop call. An empty
-   * stack means "not currently in a loop," which is the runtime signal {@code
-   * LoopTokenExpression}/{@code LoopIndexExpression}/{@code LoopDepthExpression} (the {@code
-   * ##}/{@code #@}/{@code #!} substitutions) use to fall back to literal text.
+   * stack means "not currently in a loop," which is the runtime signal {@code LoopExpressions} (the
+   * {@code ##}/{@code #@}/{@code #!} substitutions) use to fall back to literal text.
    */
   private final Deque<LoopFrame> loopStack = new ArrayDeque<>();
 

@@ -22,6 +22,22 @@ import java.util.regex.Pattern;
  */
 public class Value implements Expression {
 
+  // Leading-numeric-prefix patterns for aton() (C atof/strtod) and atoi().
+  private static final Pattern ATON_PREFIX =
+      Pattern.compile("^\\s*[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?");
+
+  // C99 strtod (which aton()/atof() ultimately delegate to) also recognizes these three leading
+  // forms, none of which the plain decimal ATON_PREFIX above matches -- oracle-verified: e.g.
+  // eq(NaN,0) -> 0 (a real NaN compares unequal to everything, including itself), add(Infinity,1)
+  // -> Inf, add(0x10,1) -> 17 (hex, no exponent required despite the C99 grammar technically
+  // mandating one -- glibc's strtod accepts it).
+  private static final Pattern NAN_PREFIX = Pattern.compile("(?i)^\\s*[+-]?nan(\\([^)]*\\))?");
+  private static final Pattern INFINITY_PREFIX = Pattern.compile("(?i)^\\s*([+-]?)(infinity|inf)");
+  private static final Pattern HEX_FLOAT_PREFIX =
+      Pattern.compile("(?i)^\\s*([+-]?)0x([0-9a-f]*)\\.?([0-9a-f]*)(?:p([+-]?\\d+))?");
+
+  private static final Pattern ATOI_PREFIX = Pattern.compile("^\\s*[+-]?\\d+");
+
   private final String value;
 
   private Long intCache;
@@ -103,19 +119,6 @@ public class Value implements Expression {
     return dbRefCache;
   }
 
-  private static final Pattern ATON_PREFIX =
-      Pattern.compile("^\\s*[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?");
-
-  // C99 strtod (which aton()/atof() ultimately delegate to) also recognizes these three leading
-  // forms, none of which the plain decimal ATON_PREFIX above matches -- oracle-verified: e.g.
-  // eq(NaN,0) -> 0 (a real NaN compares unequal to everything, including itself), add(Infinity,1)
-  // -> Inf, add(0x10,1) -> 17 (hex, no exponent required despite the C99 grammar technically
-  // mandating one -- glibc's strtod accepts it).
-  private static final Pattern NAN_PREFIX = Pattern.compile("(?i)^\\s*[+-]?nan(\\([^)]*\\))?");
-  private static final Pattern INFINITY_PREFIX = Pattern.compile("(?i)^\\s*([+-]?)(infinity|inf)");
-  private static final Pattern HEX_FLOAT_PREFIX =
-      Pattern.compile("(?i)^\\s*([+-]?)0x([0-9a-f]*)\\.?([0-9a-f]*)(?:p([+-]?\\d+))?");
-
   /**
    * Matches {@code functions.c}'s {@code aton()} (which is {@code atof} when compiled with {@code
    * FLOATING_POINTS}, as production is): parses the longest leading numeric prefix and defaults to
@@ -166,8 +169,6 @@ public class Value implements Expression {
     }
     return magnitude + fracValue;
   }
-
-  private static final Pattern ATOI_PREFIX = Pattern.compile("^\\s*[+-]?\\d+");
 
   /**
    * Matches the C library {@code atoi()} that many comparison/logical functions (e.g. {@code

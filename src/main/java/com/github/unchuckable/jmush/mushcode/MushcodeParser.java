@@ -5,9 +5,7 @@ import com.github.unchuckable.jmush.mushcode.expressions.ConcatExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.ContextExpressions;
 import com.github.unchuckable.jmush.mushcode.expressions.DynamicFunctionExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.FunctionExpression;
-import com.github.unchuckable.jmush.mushcode.expressions.LoopDepthExpression;
-import com.github.unchuckable.jmush.mushcode.expressions.LoopIndexExpression;
-import com.github.unchuckable.jmush.mushcode.expressions.LoopTokenExpression;
+import com.github.unchuckable.jmush.mushcode.expressions.LoopExpressions;
 import com.github.unchuckable.jmush.mushcode.expressions.MandatoryMatchExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.RegisterExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.UppercaseFirstExpression;
@@ -16,6 +14,16 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Turns mushcode text into an {@link Expression} tree in one pass, ready to be evaluated any number
+ * of times against different {@link ExecutionContext}s -- the parse-once/evaluate-many core of the
+ * interpreter. Mirrors eval.c's {@code exec()} scanner: backslash escapes, {@code {...}} grouping,
+ * {@code [...]} forced evaluation, {@code name(args)} function calls (resolved against a {@link
+ * FunctionRegistry}, statically where the name is literal and at evaluation time where it comes
+ * from a substitution), {@code %} and {@code #} substitutions, and space compression -- all
+ * governed by {@link EvalFlags}. Stateless between calls: each {@code parse} runs on its own
+ * scanner, so one instance can be shared freely.
+ */
 public class MushcodeParser {
 
   private final FunctionRegistry functionRegistry;
@@ -24,10 +32,12 @@ public class MushcodeParser {
     this.functionRegistry = functionRegistry;
   }
 
+  /** Parses {@code string} with the top-level command flags ({@link EvalFlags#DEFAULT}). */
   public Expression parse(String string) {
     return parse(string, EvalFlags.DEFAULT);
   }
 
+  /** Parses {@code string} under the given eval flags. */
   public Expression parse(String string, EvalFlags flags) {
     return new ParseRun(string, flags).run();
   }
@@ -403,13 +413,13 @@ public class MushcodeParser {
         Expression substitution;
         switch (string.charAt(index + 1)) {
           case '#':
-            substitution = new LoopTokenExpression();
+            substitution = LoopExpressions.TOKEN;
             break;
           case '@':
-            substitution = new LoopIndexExpression();
+            substitution = LoopExpressions.INDEX;
             break;
           case '!':
-            substitution = new LoopDepthExpression();
+            substitution = LoopExpressions.DEPTH;
             break;
           default:
             substitution = null;
