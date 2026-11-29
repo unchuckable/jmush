@@ -8,6 +8,7 @@ import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
+import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import java.net.URISyntaxException;
@@ -25,12 +26,17 @@ import java.util.regex.Pattern;
 /**
  * The jmush side of a corpus file's declarative {@link OracleCorpus.World}, plus the placeholder
  * handling both sides share. The oracle side ({@link OracleFixtureRecorder}) realizes the same
- * declaration with real commands; both apply it in the same order: players, then things (each in
- * declaration order); then object flags, then parents, then every object's attributes in order.
+ * declaration with real commands; both apply it in the same order: players, then rooms, then things
+ * (each in declaration order); then owners, object flags, parents, locations, homes, and every
+ * object's attributes in order.
  *
  * <p>Implicit state the oracle gives these objects is mirrored too: God and world players are
  * CONNECTED (they're logged in while cases run), and a thing owned by anyone but God is HALTED,
- * since {@code @chown} sets that.
+ * since {@code @chown} sets that. Limbo (#0) is a room owned by God; God and the world players are
+ * in it, homed there, world players first in declaration order (the oracle side teleports them
+ * there, so they head its contents -- but Limbo also holds players outside the world on the oracle,
+ * so cases shouldn't list Limbo's contents). Things start in God's inventory, newest first, homed
+ * in Limbo, as {@code create()} leaves them.
  *
  * <p>Dbrefs differ between the two servers and between oracle runs, so cases never contain them:
  * inputs say {@code <<key>>} ({@link #substitute}), and outputs have world objects' dbrefs turned
@@ -132,19 +138,31 @@ final class OracleWorld {
 
   private static final MushConfig ORACLE_CONFIG = oracleConfig();
 
+  /** The oracle's #0, where players start and the default home. */
+  static final DbRef LIMBO = DbRef.of(0);
+
   static Built build(OracleCorpus.World world) {
     Database db = new Database(ORACLE_CONFIG);
     Map<String, MushObject> objects = new LinkedHashMap<>();
     Map<String, DbRef> refs = new LinkedHashMap<>();
+    MushObject limbo =
+        new MushObject()
+            .setDbRef(LIMBO)
+            .setOwner(Database.GOD)
+            .setName("Limbo")
+            .setType(ObjectType.ROOM);
+    db.add(limbo);
     MushObject god =
         new MushObject()
             .setDbRef(Database.GOD)
             .setOwner(Database.GOD)
             .setName(GOD_NAME)
             .setType(ObjectType.PLAYER)
+            .setLink(LIMBO)
             .addFlag(Flag.WIZARD)
             .addFlag(Flag.CONNECTED);
     db.add(god);
+    Locations.move(db, god, LIMBO);
     objects.put(GOD, god);
     refs.put(GOD, god.getDbRef());
     if (world == null) {
@@ -152,6 +170,7 @@ final class OracleWorld {
     }
     int next = 2;
     Map<String, OracleCorpus.ObjectSpec> players = orEmpty(world.players);
+    Map<String, OracleCorpus.ObjectSpec> rooms = orEmpty(world.rooms);
     Map<String, OracleCorpus.ObjectSpec> things = orEmpty(world.things);
     for (String key : players.keySet()) {
       DbRef ref = DbRef.of(next++);
@@ -161,20 +180,39 @@ final class OracleWorld {
               .setOwner(ref)
               .setName(playerName(key))
               .setType(ObjectType.PLAYER)
+              .setLink(LIMBO)
               // logged in while the recorder evaluates, as on the oracle
               .addFlag(Flag.CONNECTED);
       db.add(player);
+      // the oracle side teleports each world player to Limbo, in order, so they head its contents
+      Locations.move(db, player, LIMBO);
       objects.put(key, player);
+      refs.put(key, ref);
+    }
+    for (String key : rooms.keySet()) {
+      DbRef ref = DbRef.of(next++);
+      MushObject room =
+          new MushObject()
+              .setDbRef(ref)
+              .setOwner(Database.GOD)
+              .setName(thingName(key))
+              .setType(ObjectType.ROOM);
+      db.add(room);
+      objects.put(key, room);
       refs.put(key, ref);
     }
     for (String key : things.keySet()) {
       DbRef ref = DbRef.of(next++);
-      MushObject thing = new MushObject().setDbRef(ref).setName(thingName(key));
+      // create() homes a thing at its creator's location and puts it in the creator's inventory
+      MushObject thing = new MushObject().setDbRef(ref).setName(thingName(key)).setLink(LIMBO);
       db.add(thing);
+      Locations.move(db, thing, god.getDbRef());
       objects.put(key, thing);
       refs.put(key, ref);
     }
-    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : things.entrySet()) {
+    Map<String, OracleCorpus.ObjectSpec> owned = new LinkedHashMap<>(rooms);
+    owned.putAll(things);
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : owned.entrySet()) {
       String owner = entry.getValue().owner == null ? GOD : entry.getValue().owner;
       objects.get(entry.getKey()).setOwner(require(objects, owner).getDbRef());
       if (!owner.equals(GOD)) {
@@ -184,6 +222,7 @@ final class OracleWorld {
       }
     }
     Map<String, OracleCorpus.ObjectSpec> all = new LinkedHashMap<>(players);
+    all.putAll(rooms);
     all.putAll(things);
     for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
       for (String flag : orEmpty(entry.getValue().flags)) {
@@ -195,6 +234,29 @@ final class OracleWorld {
         objects.get(entry.getKey()).setParent(require(objects, entry.getValue().parent).getDbRef());
       }
     }
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
+      if (entry.getValue().location != null) {
+        if (rooms.containsKey(entry.getKey())) {
+          throw new IllegalArgumentException("a room has no location: " + entry.getKey());
+        }
+        Locations.move(
+            db,
+            objects.get(entry.getKey()),
+            require(objects, entry.getValue().location).getDbRef());
+      }
+    }
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
+      if (entry.getValue().home != null) {
+        MushObject object = objects.get(entry.getKey());
+        DbRef home = require(objects, entry.getValue().home).getDbRef();
+        if (object.getType() == ObjectType.ROOM) {
+          object.setLocation(home); // a room's dropto
+        } else {
+          object.setLink(home);
+        }
+      }
+    }
+    OracleWorld placeholders = new OracleWorld(refs);
     for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
       MushObject target = objects.get(entry.getKey());
       for (OracleCorpus.AttributeSpec spec : orEmpty(entry.getValue().attributes)) {
@@ -211,14 +273,14 @@ final class OracleWorld {
         target.setAttribute(
             definition,
             AttributeValue.builder()
-                .text(spec.text == null ? "" : spec.text)
+                .text(spec.text == null ? "" : placeholders.substitute(spec.text))
                 .flags(flags)
                 .setterOwner(require(objects, setter).getOwner())
                 .objectOwner(target.getOwner())
                 .build());
       }
     }
-    return new Built(db, objects, new OracleWorld(refs));
+    return new Built(db, objects, placeholders);
   }
 
   /** Who sets an attribute: {@code setBy}, else the object's owner (a player sets its own). */

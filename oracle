@@ -1,6 +1,7 @@
 #!/bin/sh
 # Probes a running TinyMUSH oracle server with one or more mushcode snippets, all in one
 # connection/session. Usage: ./oracle 'add(2,3)' '%n' '[%#]'
+# -c sends a raw command and prints its reply: ./oracle -c '@dig Room' 'loc(me)'
 # Connection defaults to 127.0.0.1:6250 as #1/potrzebie; override via
 # ORACLE_HOST/ORACLE_PORT/ORACLE_USER/ORACLE_PASS.
 set -e

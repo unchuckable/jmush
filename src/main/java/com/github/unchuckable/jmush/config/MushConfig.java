@@ -104,6 +104,7 @@ public final class MushConfig {
           "function_invocation_limit",
           "function_recursion_limit",
           "parent_recursion_limit",
+          "notify_recursion_limit",
           "flag_alias",
           "attr_alias",
           "function_alias",
@@ -116,6 +117,7 @@ public final class MushConfig {
   private int functionInvocationLimit = 2500;
   private int functionRecursionLimit = 50;
   private int parentRecursionLimit = 10;
+  private int notifyRecursionLimit = 20;
 
   private final Map<String, String> flagAliases = new LinkedHashMap<>();
   private final Map<String, String> attributeAliases = new LinkedHashMap<>();
@@ -167,6 +169,14 @@ public final class MushConfig {
   /** {@code parent_recursion_limit}: {@code @parent} levels walked. Default 10. */
   public int parentRecursionLimit() {
     return parentRecursionLimit;
+  }
+
+  /**
+   * {@code notify_recursion_limit} (C's {@code ntfy_nest_lim}): besides notification nesting, how
+   * many locations {@code room()}/{@code rloc()}/{@code where_room} follow outward. Default 20.
+   */
+  public int notifyRecursionLimit() {
+    return notifyRecursionLimit;
   }
 
   /**
@@ -264,6 +274,7 @@ public final class MushConfig {
       case "function_invocation_limit" -> Integer.toString(functionInvocationLimit);
       case "function_recursion_limit" -> Integer.toString(functionRecursionLimit);
       case "parent_recursion_limit" -> Integer.toString(parentRecursionLimit);
+      case "notify_recursion_limit" -> Integer.toString(notifyRecursionLimit);
       default -> "?";
     };
   }
@@ -296,6 +307,8 @@ public final class MushConfig {
           functionRecursionLimit = integer(name, value, source, functionRecursionLimit);
       case "parent_recursion_limit" ->
           parentRecursionLimit = integer(name, value, source, parentRecursionLimit);
+      case "notify_recursion_limit" ->
+          notifyRecursionLimit = integer(name, value, source, notifyRecursionLimit);
       case "flag_alias" -> alias(flagAliases, name, value, source, false);
       case "attr_alias" -> alias(attributeAliases, name, value, source, true);
       case "function_alias" -> alias(functionAliases, name, value, source, false);

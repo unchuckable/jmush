@@ -9,10 +9,9 @@ import java.util.Set;
  * predicates they rely on ({@code God}, {@code Wizard}, {@code Royalty}, {@code See_All}, {@code
  * Examinable}).
  *
- * <p><b>Not modeled yet</b>, stubbed to {@code false} and marked where used: {@code nearby()}
- * (needs locations) and the zone control lock ({@code OnControlLock}/{@code check_zone}, needs
- * zones and locks). {@code read_remote_desc} and {@code parent_recursion_limit} come from the
- * database's {@code MushConfig}.
+ * <p><b>Not modeled yet</b>, stubbed to {@code false} and marked where used: the zone control lock
+ * ({@code OnControlLock}/{@code check_zone}, needs zones and locks). {@code read_remote_desc} and
+ * {@code parent_recursion_limit} come from the database's {@code MushConfig}.
  */
 public final class AttributeAccess {
 
@@ -164,9 +163,82 @@ public final class AttributeAccess {
         || onControlLock(p, x);
   }
 
-  /** {@code nearby_or_control}: {@code p} controls {@code x} or is near it (never, yet). */
+  /** {@code nearby_or_control}: {@code p} controls {@code x} or is near it. */
   public static boolean nearbyOrControl(Database db, MushObject p, MushObject x) {
-    return controls(db, p, x) || nearby(p, x);
+    if (p == null || !p.getType().isGood() || x == null || !x.getType().isGood()) {
+      return false;
+    }
+    return controls(db, p, x) || Locations.nearby(p, x);
+  }
+
+  /**
+   * {@code Dark(x)}: the DARK flag counts only on a wizard or on something not alive ({@code
+   * Alive}: a player, or a PUPPET that holds contents).
+   */
+  public static boolean isDark(Database db, MushObject x) {
+    if (!x.hasFlag(Flag.DARK)) {
+      return false;
+    }
+    boolean alive =
+        x.getType() == ObjectType.PLAYER || (x.hasFlag(Flag.PUPPET) && x.getType().hasContents());
+    return isWizard(db, x) || !alive;
+  }
+
+  /** {@code Light(x)}: the LIGHT flag. */
+  public static boolean isLight(MushObject x) {
+    return x.hasFlag(Flag.LIGHT);
+  }
+
+  /**
+   * {@code exit_visible(exit, player, key)}: whether {@code lexits()} and friends show {@code exit}
+   * to {@code player}. {@code locationExaminable}, {@code locationDark} and {@code baseDark} are
+   * C's {@code VE_LOC_XAM}, {@code VE_LOC_DARK} and {@code VE_BASE_DARK} key bits.
+   */
+  public static boolean exitVisible(
+      Database db,
+      MushObject exit,
+      MushObject player,
+      boolean locationExaminable,
+      boolean locationDark,
+      boolean baseDark) {
+    if (locationExaminable || examinable(db, player, exit) || isLight(exit)) {
+      return true;
+    }
+    if (locationDark || baseDark) {
+      return false;
+    }
+    return !isDark(db, exit);
+  }
+
+  /**
+   * {@code locatable(player, it, cause)}: whether {@code player} may learn where {@code it} is --
+   * {@code loc()}, {@code where()}, {@code room()}, {@code rloc()}. Yes if it can examine {@code
+   * it} or its location, carries it or shares its location, has FIND_UNFINDABLE, a wizard (or
+   * {@code it} itself) caused the lookup, it can examine the room {@code it} is in, or {@code it}
+   * isn't UNFINDABLE and neither is that room.
+   */
+  public static boolean locatable(Database db, MushObject player, MushObject it, MushObject cause) {
+    if (it == null || !it.getType().isGood()) {
+      return false;
+    }
+    DbRef locIt = Locations.whereIs(it);
+    MushObject location = db.get(locIt);
+    if (examinable(db, player, it)
+        || player.hasPower(Power.FIND_UNFINDABLE)
+        || locIt.equals(player.getDbRef())
+        || (!locIt.equals(DbRef.NOTHING)
+            && ((location != null && examinable(db, player, location))
+                || locIt.equals(Locations.whereIs(player))))
+        || (cause != null && isWizard(db, cause))
+        || it == cause) {
+      return true;
+    }
+    MushObject room = db.get(Locations.whereRoom(db, it));
+    boolean findableRoom =
+        room == null || !room.getType().isGood() || !room.hasFlag(Flag.UNFINDABLE);
+    return (room != null && examinable(db, player, room))
+        || player.hasPower(Power.FIND_UNFINDABLE)
+        || (!it.hasFlag(Flag.UNFINDABLE) && findableRoom);
   }
 
   /** {@code Long_Fingers(c)}: the LONG_FINGERS power, or Wizard. */
@@ -236,11 +308,6 @@ public final class AttributeAccess {
     return false;
   }
 
-  /** Not modeled yet (locations): nothing is nearby. */
-  private static boolean nearby(MushObject p, MushObject x) {
-    return false;
-  }
-
   /**
    * {@code See_attr(p,x,a,o,f)}: can {@code p} see {@code attribute} on {@code x}, given the
    * value's owner and instance flags. Internal and lock attributes never; otherwise God, a VISUAL
@@ -304,7 +371,8 @@ public final class AttributeAccess {
       return ReadCheck.ALLOWED;
     }
     boolean seeIt = seeAttr(db, player, thing, attribute, resolved.owner(), resolved.flags());
-    if ((examinable(db, player, thing) || nearby(player, thing) || seeAll(db, player)) && seeIt) {
+    if ((examinable(db, player, thing) || Locations.nearby(player, thing) || seeAll(db, player))
+        && seeIt) {
       return ReadCheck.ALLOWED;
     }
     if (seeIt) {

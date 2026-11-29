@@ -20,6 +20,7 @@ public final class BuiltinFunctions {
           InfoFunctions.class,
           AttributeFunctions.class,
           ObjectFunctions.class,
+          LocationFunctions.class,
           RegisterFunctions.class,
           ControlFunctions.class);
 

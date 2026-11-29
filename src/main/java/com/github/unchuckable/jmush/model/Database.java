@@ -89,6 +89,11 @@ public final class Database {
     return objects.get(ref);
   }
 
+  /** How many objects there are. */
+  public int size() {
+    return objects.size();
+  }
+
   /** All objects, in no particular order. */
   public Collection<MushObject> objects() {
     return Collections.unmodifiableCollection(objects.values());

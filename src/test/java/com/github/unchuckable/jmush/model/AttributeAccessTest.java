@@ -186,11 +186,19 @@ class AttributeAccessTest {
 
   @Test
   void remoteDescIsTooFarAwayButOtherPublicAttributesAreFine() {
+    // apart: other in one room, the thing in another (both nowhere would be "nearby", as in C)
+    MushObject here = new MushObject().setDbRef(DbRef.of(30)).setType(ObjectType.ROOM);
+    MushObject there = new MushObject().setDbRef(DbRef.of(31)).setType(ObjectType.ROOM);
+    db.add(here).add(there);
+    Locations.move(db, other, here.getDbRef());
+    Locations.move(db, thing, there.getDbRef());
     thing.setAttribute(BuiltinAttributes.DESC, "d").setAttribute(BuiltinAttributes.SEX, "s");
     assertEquals(ReadCheck.TOO_FAR_AWAY, read(other, thing, BuiltinAttributes.DESC));
     assertEquals("#-1 TOO FAR AWAY TO SEE", ReadCheck.TOO_FAR_AWAY.message());
     assertEquals(ReadCheck.ALLOWED, read(other, thing, BuiltinAttributes.SEX));
     assertEquals(ReadCheck.ALLOWED, read(mortal, thing, BuiltinAttributes.DESC), "owner: explicit");
+    Locations.move(db, other, there.getDbRef());
+    assertEquals(ReadCheck.ALLOWED, read(other, thing, BuiltinAttributes.DESC), "nearby now");
   }
 
   @Test

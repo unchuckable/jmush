@@ -49,6 +49,9 @@ public class OracleCorpus {
   public static class World {
     public Map<String, ObjectSpec> players;
     public Map<String, ObjectSpec> things;
+
+    /** Rooms, made with {@code @dig} (after the players, before the things). */
+    public Map<String, ObjectSpec> rooms;
   }
 
   public static class ObjectSpec {
@@ -61,12 +64,23 @@ public class OracleCorpus {
     /** Key of the {@code @parent}. */
     public String parent;
 
+    /**
+     * Key of where a player or thing is ({@code @tel}); default: players in Limbo (#0), things in
+     * God's inventory, where {@code create()} puts them.
+     */
+    public String location;
+
+    /** Key of a player's or thing's home, or a room's dropto ({@code @link}); default Limbo. */
+    public String home;
+
     /** Applied in order; an empty text clears. */
     public List<AttributeSpec> attributes;
   }
 
   public static class AttributeSpec {
     public String name;
+
+    /** The value; {@code <<key>>} placeholders in it become the world objects' dbrefs. */
     public String text;
 
     /** Instance flag names ({@code AttributeFlag} constants, e.g. {@code VISUAL}). */

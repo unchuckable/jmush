@@ -1,0 +1,222 @@
+package com.github.unchuckable.jmush.mushcode.functions.builtin;
+
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.ObjectFunctions.matchThing;
+
+import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.DbRef;
+import com.github.unchuckable.jmush.model.Locations;
+import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Value;
+import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+
+/**
+ * Where things are: {@code loc}, {@code where}, {@code rloc}, {@code room}, {@code con}, {@code
+ * next}, {@code lcon}, {@code home} and {@code nearby} -- {@code functions.c}'s bodies over {@link
+ * Locations}, with its permission rules ({@code locatable}, examinable, "you're in it", "it caused
+ * this"). All match their argument noisily, like C's {@code match_thing}.
+ */
+public final class LocationFunctions {
+
+  private LocationFunctions() {
+    // static provider class, do not instantiate
+  }
+
+  private static Value ref(DbRef ref) {
+    return Value.of(ref.toString());
+  }
+
+  private static final Value NOTHING = Value.of(DbRef.NOTHING.toString());
+
+  private static boolean good(MushObject x) {
+    return x != null && x.getType().isGood();
+  }
+
+  private static boolean locatable(ExecutionContext ctx, MushObject it) {
+    return AttributeAccess.locatable(ctx.database(), ctx.getExecutor(), it, ctx.getEnactor());
+  }
+
+  /**
+   * {@code loc(obj)}: C's {@code Location} -- where a thing is, a room's dropto, an exit's
+   * destination.
+   */
+  @MushFunction(name = "loc")
+  public static Value loc(ExecutionContext ctx, Value name) {
+    MushObject it = matchThing(ctx, name.asString());
+    return locatable(ctx, it) ? ref(it.getLocation()) : NOTHING;
+  }
+
+  /** {@code where(obj)}: {@code where_is} -- like {@code loc()}, but an exit's source. */
+  @MushFunction(name = "where")
+  public static Value where(ExecutionContext ctx, Value name) {
+    MushObject it = matchThing(ctx, name.asString());
+    return locatable(ctx, it) ? ref(Locations.whereIs(it)) : NOTHING;
+  }
+
+  /**
+   * {@code rloc(obj, levels)}: {@code Location} followed {@code levels} times (at most {@code
+   * notify_recursion_limit}), stopping at anything without a location.
+   */
+  @MushFunction(name = "rloc")
+  public static Value rloc(ExecutionContext ctx, Value name, Value levelsArg) {
+    Database db = ctx.database();
+    int levels = Math.min(levelsArg.atoi(), db.config().notifyRecursionLimit());
+    MushObject it = matchThing(ctx, name.asString());
+    if (!locatable(ctx, it)) {
+      return NOTHING;
+    }
+    DbRef current = it.getDbRef();
+    for (int i = 0; i < levels; i++) {
+      MushObject object = db.get(current);
+      if (!good(object) || !object.getType().hasLocation()) {
+        break;
+      }
+      current = object.getLocation();
+    }
+    return ref(current);
+  }
+
+  /**
+   * {@code room(obj)}: the first room found following {@code Location} outward (at most {@code
+   * notify_recursion_limit} steps); a room that isn't locatable is still its own answer.
+   */
+  @MushFunction(name = "room")
+  public static Value room(ExecutionContext ctx, Value name) {
+    Database db = ctx.database();
+    MushObject it = matchThing(ctx, name.asString());
+    if (locatable(ctx, it)) {
+      MushObject current = it;
+      for (int count = db.config().notifyRecursionLimit(); count > 0; count--) {
+        current = db.get(current.getLocation());
+        if (!good(current)) {
+          break;
+        }
+        if (current.getType() == ObjectType.ROOM) {
+          return ref(current.getDbRef());
+        }
+      }
+      return NOTHING;
+    }
+    return it != null && it.getType() == ObjectType.ROOM ? ref(it.getDbRef()) : NOTHING;
+  }
+
+  /**
+   * {@code con(obj)}: the first of {@code obj}'s contents, if the executor can examine it, is in
+   * it, or it caused this.
+   */
+  @MushFunction(name = "con")
+  public static Value con(ExecutionContext ctx, Value name) {
+    MushObject it = matchThing(ctx, name.asString());
+    MushObject player = ctx.getExecutor();
+    if (it != null
+        && it.getType().hasContents()
+        && (AttributeAccess.examinable(ctx.database(), player, it)
+            || Locations.whereIs(player).equals(it.getDbRef())
+            || it == ctx.getEnactor())) {
+      return ref(it.getContents());
+    }
+    return NOTHING;
+  }
+
+  /**
+   * {@code lcon(obj)}: all of {@code obj}'s contents, newest first -- under {@code con()}'s rule,
+   * except that "is in it" means C's {@code Location}, not {@code where_is}.
+   */
+  @MushFunction(name = "lcon")
+  public static Value lcon(ExecutionContext ctx, Value name) {
+    Database db = ctx.database();
+    MushObject it = matchThing(ctx, name.asString());
+    MushObject player = ctx.getExecutor();
+    if (it == null
+        || !it.getType().hasContents()
+        || !(AttributeAccess.examinable(db, player, it)
+            || player.getLocation().equals(it.getDbRef())
+            || it == ctx.getEnactor())) {
+      return NOTHING;
+    }
+    StringBuilder out = new StringBuilder();
+    for (MushObject thing : Locations.contents(db, it)) {
+      if (out.length() > 0) {
+        out.append(' ');
+      }
+      out.append(thing.getDbRef());
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code next(obj)}: the next member of the contents or exits list {@code obj} is in, if the
+   * executor can examine that place, is it, or is there too. For an exit, the next one the executor
+   * may see ({@code exit_visible}).
+   */
+  @MushFunction(name = "next")
+  public static Value next(ExecutionContext ctx, Value name) {
+    Database db = ctx.database();
+    MushObject it = matchThing(ctx, name.asString());
+    MushObject player = ctx.getExecutor();
+    if (!good(it) || !it.getType().hasSiblings()) {
+      return NOTHING;
+    }
+    DbRef locRef = Locations.whereIs(it);
+    MushObject loc = db.get(locRef);
+    boolean examinableHere = good(loc) && AttributeAccess.examinable(db, player, loc);
+    if (!(examinableHere
+        || locRef.equals(player.getDbRef())
+        || locRef.equals(Locations.whereIs(player)))) {
+      return NOTHING;
+    }
+    if (it.getType() != ObjectType.EXIT) {
+      return ref(it.getNext());
+    }
+    boolean locationDark = loc != null && AttributeAccess.isDark(db, loc);
+    for (MushObject exit : Locations.list(db, it.getDbRef())) {
+      if (exit != it
+          && AttributeAccess.exitVisible(db, exit, player, examinableHere, locationDark, false)) {
+        return ref(exit.getDbRef());
+      }
+    }
+    return NOTHING;
+  }
+
+  /**
+   * {@code home(obj)}: a player's or thing's home -- for a room its unused home link, so {@code
+   * #-1} even with a dropto (C checks {@code Has_home} before {@code Has_dropto}; oracle-verified)
+   * -- or an exit's source. Only for objects the executor can examine.
+   */
+  @MushFunction(name = "home")
+  public static Value home(ExecutionContext ctx, Value name) {
+    MushObject it = matchThing(ctx, name.asString());
+    if (!good(it) || !AttributeAccess.examinable(ctx.database(), ctx.getExecutor(), it)) {
+      return NOTHING;
+    }
+    if (it.getType().hasHome()) {
+      return ref(Locations.home(it));
+    }
+    if (it.getType().hasDropto()) {
+      return ref(Locations.dropto(it));
+    }
+    if (it.getType() == ObjectType.EXIT) {
+      return ref(Locations.whereIs(it));
+    }
+    return NOTHING;
+  }
+
+  /**
+   * {@code nearby(obj1, obj2)}: {@code 1} if the two are near each other ({@code nearby}), provided
+   * the executor controls or is near at least one of them; else {@code 0}.
+   */
+  @MushFunction(name = "nearby")
+  public static Value nearby(ExecutionContext ctx, Value first, Value second) {
+    Database db = ctx.database();
+    MushObject obj1 = matchThing(ctx, first.asString());
+    MushObject obj2 = matchThing(ctx, second.asString());
+    MushObject player = ctx.getExecutor();
+    if (!(AttributeAccess.nearbyOrControl(db, player, obj1)
+        || AttributeAccess.nearbyOrControl(db, player, obj2))) {
+      return Value.ofInt(0);
+    }
+    return Value.ofInt(Locations.nearby(obj1, obj2) ? 1 : 0);
+  }
+}

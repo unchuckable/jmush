@@ -21,8 +21,9 @@ import java.util.Set;
  * default), named {@code JmushFixture_<key>}, and {@code @destroy}ed on {@link #close}, followed by {@code
  * @dbck} (3.0's {@code @destroy} only marks a thing {@code GOING}; {@code @dbck} purges it). World
  * players are persistent ({@code JmushMortal} etc., created once with {@code @pcreate}, password
- * {@link OracleWorld#PLAYER_PASSWORD}) and reset -- attributes {@code @wipe}d, parent cleared,
- * flags removed -- before and after each file. #1 is never modified.
+ * {@link OracleWorld#PLAYER_PASSWORD}) and reset -- teleported to Limbo (#0) and homed there,
+ * attributes {@code @wipe}d, parent cleared, flags removed -- before and after each file. Rooms are
+ * {@code @dig}ged and destroyed like things. #1 is never modified.
  *
  * <p>Every setup command's response is checked against the replies a successful command gives, and
  * anything else fails the recording, so a world that silently didn't take effect can't produce
@@ -48,6 +49,10 @@ final class OracleWorldSession implements Closeable {
           "VISUAL", "visual",
           "REGEXP", "regexp",
           "HTML", "html");
+
+  /** {@code @dig}'s success reply. */
+  private static final java.util.regex.Pattern DUG =
+      java.util.regex.Pattern.compile(".* created with room number (\\d+)\\.");
 
   private final OracleClient god;
   private final OracleCorpus.World world;
@@ -79,6 +84,7 @@ final class OracleWorldSession implements Closeable {
       return;
     }
     Map<String, OracleCorpus.ObjectSpec> playerSpecs = OracleWorld.orEmpty(world.players);
+    Map<String, OracleCorpus.ObjectSpec> roomSpecs = OracleWorld.orEmpty(world.rooms);
     Map<String, OracleCorpus.ObjectSpec> thingSpecs = OracleWorld.orEmpty(world.things);
     for (OracleCorpus.ObjectSpec spec : playerSpecs.values()) {
       for (String flag : OracleWorld.orEmpty(spec.flags)) {
@@ -97,6 +103,14 @@ final class OracleWorldSession implements Closeable {
       players.put(key, client);
       client.loginPlayer(name, OracleWorld.PLAYER_PASSWORD);
     }
+    for (String key : roomSpecs.keySet()) {
+      String reply = god.command("@dig " + OracleWorld.thingName(key)).trim();
+      java.util.regex.Matcher dug = DUG.matcher(reply);
+      if (!dug.matches()) {
+        throw new IOException("@dig failed for " + key + ": " + reply);
+      }
+      refs.put(key, DbRef.of(Integer.parseInt(dug.group(1))));
+    }
     for (String key : thingSpecs.keySet()) {
       String result = god.eval("create(" + OracleWorld.thingName(key) + ",)").trim();
       if (!result.startsWith("#") || result.startsWith("#-")) {
@@ -104,7 +118,9 @@ final class OracleWorldSession implements Closeable {
       }
       refs.put(key, DbRef.parse(result));
     }
-    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : thingSpecs.entrySet()) {
+    Map<String, OracleCorpus.ObjectSpec> owned = new LinkedHashMap<>(roomSpecs);
+    owned.putAll(thingSpecs);
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : owned.entrySet()) {
       String owner = entry.getValue().owner;
       if (owner != null && !owner.equals(OracleWorld.GOD)) {
         expectOk(
@@ -113,6 +129,7 @@ final class OracleWorldSession implements Closeable {
       }
     }
     Map<String, OracleCorpus.ObjectSpec> all = new LinkedHashMap<>(playerSpecs);
+    all.putAll(roomSpecs);
     all.putAll(thingSpecs);
     for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
       for (String flag : OracleWorld.orEmpty(entry.getValue().flags)) {
@@ -129,12 +146,27 @@ final class OracleWorldSession implements Closeable {
       }
     }
     for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
+      if (entry.getValue().location != null) {
+        expectTeleported(
+            god.command("@tel " + ref(entry.getKey()) + "=" + ref(entry.getValue().location)),
+            "@tel " + entry.getKey());
+      }
+    }
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
+      if (entry.getValue().home != null) {
+        expectOk(
+            god.command("@link " + ref(entry.getKey()) + "=" + ref(entry.getValue().home)),
+            "@link " + entry.getKey());
+      }
+    }
+    placeholders = new OracleWorld(refs);
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
       for (OracleCorpus.AttributeSpec spec : OracleWorld.orEmpty(entry.getValue().attributes)) {
         String setter =
             OracleWorld.setter(
                 spec, entry.getKey(), entry.getValue(), playerSpecs.containsKey(entry.getKey()));
         OracleClient client = client(setter);
-        String text = spec.text == null ? "" : spec.text;
+        String text = spec.text == null ? "" : placeholders.substitute(spec.text);
         String target = ref(entry.getKey()).toString();
         expectOk(
             client.command("&" + spec.name + " " + target + "=" + text),
@@ -150,7 +182,6 @@ final class OracleWorldSession implements Closeable {
         }
       }
     }
-    placeholders = new OracleWorld(refs);
   }
 
   /** Evaluates {@code input} as world player {@code as} (God if {@code null}), normalized. */
@@ -179,6 +210,9 @@ final class OracleWorldSession implements Closeable {
   }
 
   private void resetPlayer(String name) throws IOException {
+    // back to Limbo and homed there; teleporting also puts the player first in Limbo's contents
+    expectTeleported(god.command("@tel *" + name + "=#0"), "@tel " + name + " to Limbo");
+    expectOk(god.command("@link *" + name + "=#0"), "@link " + name + " to Limbo");
     god.command("@wipe *" + name);
     god.command("@parent *" + name + "=");
     for (String flag : playerFlags) {
@@ -192,7 +226,21 @@ final class OracleWorldSession implements Closeable {
     if (!(trimmed.equals("Set.")
         || trimmed.equals("Parent set.")
         || trimmed.startsWith("Owner changed")
+        || trimmed.equals("Home set.")
+        || trimmed.equals("Dropto set.")
         || trimmed.equals("Flag set."))) {
+      throw new IOException("world setup step failed: " + what + " -> " + response);
+    }
+  }
+
+  /** Fails unless {@code response} is {@code @tel}'s success: departure notices, then this. */
+  private static void expectTeleported(String response, String what) throws IOException {
+    List<String> lines = response.trim().lines().toList();
+    boolean ok = !lines.isEmpty() && lines.get(lines.size() - 1).equals("Teleported.");
+    for (int i = 0; ok && i < lines.size() - 1; i++) {
+      ok = lines.get(i).endsWith(" has left.") || lines.get(i).endsWith(" has arrived.");
+    }
+    if (!ok) {
       throw new IOException("world setup step failed: " + what + " -> " + response);
     }
   }
@@ -201,7 +249,17 @@ final class OracleWorldSession implements Closeable {
   public void close() throws IOException {
     List<IOException> failures = new ArrayList<>();
     if (world != null) {
-      for (String key : OracleWorld.orEmpty(world.things).keySet()) {
+      // players first, out of the world's rooms before those go
+      for (String key : OracleWorld.orEmpty(world.players).keySet()) {
+        try {
+          resetPlayer(OracleWorld.playerName(key));
+        } catch (IOException e) {
+          failures.add(e);
+        }
+      }
+      List<String> destroyed = new ArrayList<>(OracleWorld.orEmpty(world.things).keySet());
+      destroyed.addAll(OracleWorld.orEmpty(world.rooms).keySet());
+      for (String key : destroyed) {
         DbRef ref = refs.get(key);
         if (ref != null) {
           try {
@@ -217,13 +275,6 @@ final class OracleWorldSession implements Closeable {
         god.command("@dbck");
       } catch (IOException e) {
         failures.add(e);
-      }
-      for (String key : OracleWorld.orEmpty(world.players).keySet()) {
-        try {
-          resetPlayer(OracleWorld.playerName(key));
-        } catch (IOException e) {
-          failures.add(e);
-        }
       }
     }
     for (OracleClient client : players.values()) {

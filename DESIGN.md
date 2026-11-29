@@ -576,8 +576,21 @@ handful of commands needed for a minimal experience, not the full command table.
       `hasflag`, `andflags`, `orflags`, `haspower`, `hasattr`, `hasattrp`, `controls`, `visible`,
       with C's noisy-match notifications, flag-table order/visibility, and `@chown`'s HALT side
       effect mirrored in test worlds.
-      Port remaining built-in functions that need the object graph (`LOC`, `CONTENTS`, `EXITS`,
-      `LATTR`, lock/permission-checking functions, etc.), verified against the oracle.
+- [ ] **Locations and contents (batch E)**, in four steps:
+  - [x] Step 1 (`world-locations.json`, 269 cases): C's location fields and linked lists on
+        `MushObject`, `Locations` (`DOLIST`, `where_is`/`where_room`/`nearby`,
+        `move_object`), `locatable`/`exit_visible`, the real `nearby()` (no longer stubbed),
+        `notify_recursion_limit`, and `loc`/`where`/`rloc`/`room`/`con`/`lcon`/`next`/`home`/
+        `nearby`. Test worlds gained rooms, `location` and `home`, with the oracle's real
+        placement (Limbo, God's inventory) mirrored.
+  - [ ] Step 2: exits -- `exit`, `lexits` (parent levels), `next` along exits, exit homes;
+        `@open` in the harness.
+  - [ ] Step 3: the rest of `match.c` -- `here`, neighbors, possessions, exits with `;`
+        aliases, `string_match` prefixes, confidence levels, ambiguity (`no_ambiguous_match`);
+        re-verify all world corpora.
+  - [ ] Step 4: `locate()`, `xcon()`.
+      Then the remaining object-graph functions: zones (`zone`, `inzone`), lock functions
+      (need a `boolexp.c` evaluator), verified against the oracle.
 - [ ] `@function` user-defined global functions: a mutable, softcode-managed resolution layer
       on top of the built-in `FunctionRegistry` (the registry must not be designed as
       immutable) — softcode-defined functions resolve alongside the ~300 built-ins.

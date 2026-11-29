@@ -1,0 +1,1334 @@
+{
+  "notes": "Locations and contents: loc/where/rloc/room/con/lcon/next/home/nearby. mortal is in hall with box (holding ball) and the UNFINDABLE ghost; mortal carries pet (home: den); stranger is in den (mortal's room, dropto: hall) and carries coin; gem and the VISUAL vis are in the UNFINDABLE hideout; lamp and rock stay in God's inventory (rock newest); wiz is WIZARD and in Limbo. u() cases exercise the enactor/Wizard(cause) rules: box runs the code, the viewer stays the enactor.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "den"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "location": "hall",
+        "attributes": [
+          {
+            "name": "LOCGEM",
+            "text": "[loc(<<gem>>)]"
+          },
+          {
+            "name": "LCONME",
+            "text": "[lcon(%#)]"
+          },
+          {
+            "name": "CONME",
+            "text": "[con(%#)]"
+          }
+        ]
+      },
+      "ball": {
+        "owner": "mortal",
+        "location": "box"
+      },
+      "coin": {
+        "owner": "stranger",
+        "location": "stranger"
+      },
+      "gem": {
+        "location": "hideout"
+      },
+      "ghost": {
+        "flags": [
+          "UNFINDABLE"
+        ],
+        "location": "hall"
+      },
+      "vis": {
+        "flags": [
+          "VISUAL"
+        ],
+        "location": "hideout"
+      },
+      "pet": {
+        "owner": "mortal",
+        "location": "mortal",
+        "home": "den"
+      },
+      "lamp": {},
+      "rock": {}
+    },
+    "rooms": {
+      "hall": {},
+      "den": {
+        "owner": "mortal",
+        "home": "hall"
+      },
+      "hideout": {
+        "flags": [
+          "UNFINDABLE"
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "loc(<<box>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "loc(<<box>>)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(<<box>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<ball>>)",
+      "expected": "<<box>>"
+    },
+    {
+      "input": "loc(<<ball>>)",
+      "expected": "<<box>>",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(<<ball>>)",
+      "expected": "<<box>>",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<coin>>)",
+      "expected": "<<stranger>>"
+    },
+    {
+      "input": "loc(<<coin>>)",
+      "expected": "<<stranger>>",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(<<coin>>)",
+      "expected": "<<stranger>>",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<gem>>)",
+      "expected": "<<hideout>>"
+    },
+    {
+      "input": "loc(<<gem>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(<<gem>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<ghost>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "loc(<<ghost>>)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(<<ghost>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<vis>>)",
+      "expected": "<<hideout>>"
+    },
+    {
+      "input": "loc(<<vis>>)",
+      "expected": "<<hideout>>",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(<<vis>>)",
+      "expected": "<<hideout>>",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<pet>>)",
+      "expected": "<<mortal>>"
+    },
+    {
+      "input": "loc(<<pet>>)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(<<pet>>)",
+      "expected": "<<mortal>>",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<lamp>>)",
+      "expected": "#1"
+    },
+    {
+      "input": "loc(<<lamp>>)",
+      "expected": "#1",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(<<lamp>>)",
+      "expected": "#1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<mortal>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "loc(<<mortal>>)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(<<mortal>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<stranger>>)",
+      "expected": "<<den>>"
+    },
+    {
+      "input": "loc(<<stranger>>)",
+      "expected": "<<den>>",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(<<stranger>>)",
+      "expected": "<<den>>",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<hall>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "loc(<<hall>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(<<hall>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<den>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "loc(<<den>>)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(<<den>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<hideout>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "loc(<<hideout>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(<<hideout>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<box>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "where(<<box>>)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "where(<<box>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<ball>>)",
+      "expected": "<<box>>"
+    },
+    {
+      "input": "where(<<ball>>)",
+      "expected": "<<box>>",
+      "as": "mortal"
+    },
+    {
+      "input": "where(<<ball>>)",
+      "expected": "<<box>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<gem>>)",
+      "expected": "<<hideout>>"
+    },
+    {
+      "input": "where(<<gem>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "where(<<gem>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<lamp>>)",
+      "expected": "#1"
+    },
+    {
+      "input": "where(<<lamp>>)",
+      "expected": "#1",
+      "as": "mortal"
+    },
+    {
+      "input": "where(<<lamp>>)",
+      "expected": "#1",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<hall>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "where(<<hall>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "where(<<hall>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(me)",
+      "expected": "#0"
+    },
+    {
+      "input": "loc(me)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(me)",
+      "expected": "<<den>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(me)",
+      "expected": "#0"
+    },
+    {
+      "input": "where(me)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "where(me)",
+      "expected": "<<den>>",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(nosuch)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(#-1)",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "loc()",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "rloc(<<ball>>,0)",
+      "expected": "<<ball>>"
+    },
+    {
+      "input": "rloc(<<ball>>,1)",
+      "expected": "<<box>>"
+    },
+    {
+      "input": "rloc(<<ball>>,2)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "rloc(<<ball>>,3)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "rloc(<<ball>>,-1)",
+      "expected": "<<ball>>"
+    },
+    {
+      "input": "rloc(<<ball>>,100)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "rloc(<<ball>>,abc)",
+      "expected": "<<ball>>"
+    },
+    {
+      "input": "rloc(<<ball>>,)",
+      "expected": "<<ball>>"
+    },
+    {
+      "input": "rloc(<<ball>>,2)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "rloc(<<gem>>,1)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "rloc(<<pet>>,5)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "rloc(<<den>>,1)",
+      "expected": "<<den>>"
+    },
+    {
+      "input": "room(<<ball>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "room(<<ball>>)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "room(<<ball>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "room(<<pet>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "room(<<pet>>)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "room(<<pet>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "room(<<lamp>>)",
+      "expected": "#0"
+    },
+    {
+      "input": "room(<<lamp>>)",
+      "expected": "#0",
+      "as": "mortal"
+    },
+    {
+      "input": "room(<<lamp>>)",
+      "expected": "#0",
+      "as": "stranger"
+    },
+    {
+      "input": "room(<<hall>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "room(<<hall>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "room(<<hall>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "room(<<den>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "room(<<den>>)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "room(<<den>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "room(<<hideout>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "room(<<hideout>>)",
+      "expected": "<<hideout>>",
+      "as": "mortal"
+    },
+    {
+      "input": "room(<<hideout>>)",
+      "expected": "<<hideout>>",
+      "as": "stranger"
+    },
+    {
+      "input": "room(<<gem>>)",
+      "expected": "<<hideout>>"
+    },
+    {
+      "input": "room(<<gem>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "room(<<gem>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "room(<<coin>>)",
+      "expected": "<<den>>"
+    },
+    {
+      "input": "room(<<coin>>)",
+      "expected": "<<den>>",
+      "as": "mortal"
+    },
+    {
+      "input": "room(<<coin>>)",
+      "expected": "<<den>>",
+      "as": "stranger"
+    },
+    {
+      "input": "room(<<mortal>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "room(<<mortal>>)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "room(<<mortal>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "room(me)",
+      "expected": "#0"
+    },
+    {
+      "input": "room(nosuch)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "con(<<hall>>)",
+      "expected": "<<ghost>>"
+    },
+    {
+      "input": "con(<<hall>>)",
+      "expected": "<<ghost>>",
+      "as": "mortal"
+    },
+    {
+      "input": "con(<<hall>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lcon(<<hall>>)",
+      "expected": "<<ghost>> <<box>> <<mortal>>"
+    },
+    {
+      "input": "lcon(<<hall>>)",
+      "expected": "<<ghost>> <<box>> <<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lcon(<<hall>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "con(<<den>>)",
+      "expected": "<<stranger>>"
+    },
+    {
+      "input": "con(<<den>>)",
+      "expected": "<<stranger>>",
+      "as": "mortal"
+    },
+    {
+      "input": "con(<<den>>)",
+      "expected": "<<stranger>>",
+      "as": "stranger"
+    },
+    {
+      "input": "lcon(<<den>>)",
+      "expected": "<<stranger>>"
+    },
+    {
+      "input": "lcon(<<den>>)",
+      "expected": "<<stranger>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lcon(<<den>>)",
+      "expected": "<<stranger>>",
+      "as": "stranger"
+    },
+    {
+      "input": "con(<<box>>)",
+      "expected": "<<ball>>"
+    },
+    {
+      "input": "con(<<box>>)",
+      "expected": "<<ball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "con(<<box>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lcon(<<box>>)",
+      "expected": "<<ball>>"
+    },
+    {
+      "input": "lcon(<<box>>)",
+      "expected": "<<ball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lcon(<<box>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "con(<<mortal>>)",
+      "expected": "<<pet>>"
+    },
+    {
+      "input": "con(<<mortal>>)",
+      "expected": "<<pet>>",
+      "as": "mortal"
+    },
+    {
+      "input": "con(<<mortal>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lcon(<<mortal>>)",
+      "expected": "<<pet>>"
+    },
+    {
+      "input": "lcon(<<mortal>>)",
+      "expected": "<<pet>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lcon(<<mortal>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "con(<<stranger>>)",
+      "expected": "<<coin>>"
+    },
+    {
+      "input": "con(<<stranger>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "con(<<stranger>>)",
+      "expected": "<<coin>>",
+      "as": "stranger"
+    },
+    {
+      "input": "lcon(<<stranger>>)",
+      "expected": "<<coin>>"
+    },
+    {
+      "input": "lcon(<<stranger>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lcon(<<stranger>>)",
+      "expected": "<<coin>>",
+      "as": "stranger"
+    },
+    {
+      "input": "con(<<hideout>>)",
+      "expected": "<<vis>>"
+    },
+    {
+      "input": "con(<<hideout>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "con(<<hideout>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lcon(<<hideout>>)",
+      "expected": "<<vis>> <<gem>>"
+    },
+    {
+      "input": "lcon(<<hideout>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lcon(<<hideout>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "con(<<pet>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "con(<<pet>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "con(<<pet>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lcon(<<pet>>)",
+      "expected": ""
+    },
+    {
+      "input": "lcon(<<pet>>)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "lcon(<<pet>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "con(<<ball>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "con(<<ball>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "con(<<ball>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lcon(<<ball>>)",
+      "expected": ""
+    },
+    {
+      "input": "lcon(<<ball>>)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "lcon(<<ball>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lcon(me)",
+      "expected": "<<rock>> <<lamp>>"
+    },
+    {
+      "input": "lcon(me)",
+      "expected": "<<pet>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lcon(me)",
+      "expected": "<<coin>>",
+      "as": "stranger"
+    },
+    {
+      "input": "con(me)",
+      "expected": "<<rock>>"
+    },
+    {
+      "input": "con(me)",
+      "expected": "<<pet>>",
+      "as": "mortal"
+    },
+    {
+      "input": "con(me)",
+      "expected": "<<coin>>",
+      "as": "stranger"
+    },
+    {
+      "input": "lcon(loc(me))",
+      "expected": "<<ghost>> <<box>> <<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lcon(loc(me))",
+      "expected": "<<stranger>>",
+      "as": "stranger"
+    },
+    {
+      "input": "lcon(#0)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lcon(nosuch)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lcon()",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "next(<<box>>)",
+      "expected": "<<mortal>>"
+    },
+    {
+      "input": "next(<<box>>)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<box>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<mortal>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<mortal>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<mortal>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<ghost>>)",
+      "expected": "<<box>>"
+    },
+    {
+      "input": "next(<<ghost>>)",
+      "expected": "<<box>>",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<ghost>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<ball>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<ball>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<ball>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<rock>>)",
+      "expected": "<<lamp>>"
+    },
+    {
+      "input": "next(<<rock>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<rock>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<lamp>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<lamp>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<lamp>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<pet>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<pet>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<pet>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<coin>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<coin>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<coin>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<gem>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<gem>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<gem>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<vis>>)",
+      "expected": "<<gem>>"
+    },
+    {
+      "input": "next(<<vis>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<vis>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<hall>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<hall>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<hall>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "home(<<pet>>)",
+      "expected": "<<den>>"
+    },
+    {
+      "input": "home(<<pet>>)",
+      "expected": "<<den>>",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<pet>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "home(<<box>>)",
+      "expected": "#0"
+    },
+    {
+      "input": "home(<<box>>)",
+      "expected": "#0",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<box>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "home(<<mortal>>)",
+      "expected": "#0"
+    },
+    {
+      "input": "home(<<mortal>>)",
+      "expected": "#0",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<mortal>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "home(<<stranger>>)",
+      "expected": "#0"
+    },
+    {
+      "input": "home(<<stranger>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<stranger>>)",
+      "expected": "#0",
+      "as": "stranger"
+    },
+    {
+      "input": "home(<<hall>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "home(<<hall>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<hall>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "home(<<den>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "home(<<den>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<den>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "home(<<lamp>>)",
+      "expected": "#0"
+    },
+    {
+      "input": "home(<<lamp>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<lamp>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "home(<<coin>>)",
+      "expected": "#0"
+    },
+    {
+      "input": "home(<<coin>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<coin>>)",
+      "expected": "#0",
+      "as": "stranger"
+    },
+    {
+      "input": "home(me)",
+      "expected": "#0"
+    },
+    {
+      "input": "home(me)",
+      "expected": "#0",
+      "as": "mortal"
+    },
+    {
+      "input": "home(me)",
+      "expected": "#0",
+      "as": "stranger"
+    },
+    {
+      "input": "nearby(<<box>>,<<mortal>>)",
+      "expected": "1"
+    },
+    {
+      "input": "nearby(<<box>>,<<mortal>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(<<box>>,<<mortal>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "nearby(<<ball>>,<<box>>)",
+      "expected": "1"
+    },
+    {
+      "input": "nearby(<<ball>>,<<box>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(<<ball>>,<<box>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "nearby(<<ball>>,<<mortal>>)",
+      "expected": "0"
+    },
+    {
+      "input": "nearby(<<ball>>,<<mortal>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(<<ball>>,<<mortal>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "nearby(<<lamp>>,me)",
+      "expected": "1"
+    },
+    {
+      "input": "nearby(<<lamp>>,me)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(<<lamp>>,me)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "nearby(<<coin>>,<<box>>)",
+      "expected": "0"
+    },
+    {
+      "input": "nearby(<<coin>>,<<box>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(<<coin>>,<<box>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "nearby(<<pet>>,<<box>>)",
+      "expected": "0"
+    },
+    {
+      "input": "nearby(<<pet>>,<<box>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(<<pet>>,<<box>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "nearby(<<mortal>>,<<hall>>)",
+      "expected": "1"
+    },
+    {
+      "input": "nearby(<<mortal>>,<<hall>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(<<mortal>>,<<hall>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "nearby(<<hall>>,<<mortal>>)",
+      "expected": "1"
+    },
+    {
+      "input": "nearby(<<hall>>,<<mortal>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(<<hall>>,<<mortal>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "nearby(<<gem>>,<<vis>>)",
+      "expected": "1"
+    },
+    {
+      "input": "nearby(<<gem>>,<<vis>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(<<gem>>,<<vis>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "nearby(<<stranger>>,<<den>>)",
+      "expected": "1"
+    },
+    {
+      "input": "nearby(<<stranger>>,<<den>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(<<stranger>>,<<den>>)",
+      "expected": "1",
+      "as": "stranger"
+    },
+    {
+      "input": "nearby(<<box>>,<<box>>)",
+      "expected": "1"
+    },
+    {
+      "input": "nearby(<<box>>,<<box>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(<<box>>,<<box>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "nearby(<<hall>>,<<den>>)",
+      "expected": "1"
+    },
+    {
+      "input": "nearby(<<hall>>,<<den>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(<<hall>>,<<den>>)",
+      "expected": "1",
+      "as": "stranger"
+    },
+    {
+      "input": "nearby(nosuch,<<box>>)",
+      "expected": "I don't see that here.\r\n0",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(<<box>>,nosuch)",
+      "expected": "I don't see that here.\r\n0",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(nosuch,alsonot)",
+      "expected": "I don't see that here.\r\nI don't see that here.\r\n0",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<box>>/LOCGEM)",
+      "expected": "<<hideout>>"
+    },
+    {
+      "input": "u(<<box>>/LOCGEM)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<box>>/LOCGEM)",
+      "expected": "<<hideout>>",
+      "as": "wiz"
+    },
+    {
+      "input": "u(<<box>>/LCONME)",
+      "expected": "<<pet>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<box>>/CONME)",
+      "expected": "<<pet>>",
+      "as": "mortal"
+    },
+    {
+      "input": "[loc(<<gem>>)] [loc(<<ghost>>)] [where(<<vis>>)]",
+      "expected": "<<hideout>> <<hall>> <<hideout>>",
+      "as": "wiz"
+    },
+    {
+      "input": "[lcon(<<hall>>)] [lcon(<<hideout>>)]",
+      "expected": "<<ghost>> <<box>> <<mortal>> <<vis>> <<gem>>",
+      "as": "wiz"
+    }
+  ]
+}

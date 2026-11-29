@@ -31,6 +31,14 @@ public class MushObject {
   private DbRef owner = DbRef.NOTHING;
   private DbRef parent = DbRef.NOTHING;
 
+  // C's location fields, with C's per-type meanings (db.h's struct object); Locations gives them
+  // their typed names (home, dropto, exit source/destination) and does the list surgery.
+  private DbRef location = DbRef.NOTHING;
+  private DbRef contents = DbRef.NOTHING;
+  private DbRef exits = DbRef.NOTHING;
+  private DbRef next = DbRef.NOTHING;
+  private DbRef link = DbRef.NOTHING;
+
   private final Map<AttributeDefinition, AttributeValue> attributes = new LinkedHashMap<>();
 
   public MushObject setDbRef(DbRef dbRef) {
@@ -121,6 +129,62 @@ public class MushObject {
 
   public MushObject setParent(DbRef parent) {
     this.parent = parent;
+    return this;
+  }
+
+  /**
+   * C's {@code location} field: for a player or thing, where it is; for a room, its dropto; for an
+   * exit, its destination. See {@link Locations} for the typed views.
+   */
+  public DbRef getLocation() {
+    return location;
+  }
+
+  public MushObject setLocation(DbRef location) {
+    this.location = location;
+    return this;
+  }
+
+  /** C's {@code contents}: the head of this room's, thing's or player's contents list. */
+  public DbRef getContents() {
+    return contents;
+  }
+
+  public MushObject setContents(DbRef contents) {
+    this.contents = contents;
+    return this;
+  }
+
+  /**
+   * C's {@code exits}: for a room, thing or player, the head of its exits list; for an exit, the
+   * object it leads out of (its source).
+   */
+  public DbRef getExits() {
+    return exits;
+  }
+
+  public MushObject setExits(DbRef exits) {
+    this.exits = exits;
+    return this;
+  }
+
+  /** C's {@code next}: the following member of the contents or exits list this object is in. */
+  public DbRef getNext() {
+    return next;
+  }
+
+  public MushObject setNext(DbRef next) {
+    this.next = next;
+    return this;
+  }
+
+  /** C's {@code link}: for a player or thing, its home. */
+  public DbRef getLink() {
+    return link;
+  }
+
+  public MushObject setLink(DbRef link) {
+    this.link = link;
     return this;
   }
 

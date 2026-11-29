@@ -6,6 +6,12 @@ public final class DbRef {
   /** {@code NOTHING} in db.h -- the null dbref. */
   public static final DbRef NOTHING = new DbRef(-1);
 
+  /** {@code AMBIGUOUS}: a match with several candidates. */
+  public static final DbRef AMBIGUOUS = new DbRef(-2);
+
+  /** {@code HOME}: the virtual destination "the mover's home". */
+  public static final DbRef HOME = new DbRef(-3);
+
   private final int number;
 
   private DbRef(int number) {
