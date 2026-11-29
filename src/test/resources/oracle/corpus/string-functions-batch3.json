@@ -1,0 +1,852 @@
+{
+  "cases": [
+    {
+      "input": "comp(a,b)",
+      "expected": "-1"
+    },
+    {
+      "input": "comp(b,a)",
+      "expected": "1"
+    },
+    {
+      "input": "comp(a,a)",
+      "expected": "0"
+    },
+    {
+      "input": "comp(A,a)",
+      "expected": "-1"
+    },
+    {
+      "input": "comp(,a)",
+      "expected": "-1"
+    },
+    {
+      "input": "comp(a,)",
+      "expected": "1"
+    },
+    {
+      "input": "comp(,)",
+      "expected": "0"
+    },
+    {
+      "input": "comp(abc,ab)",
+      "expected": "1"
+    },
+    {
+      "input": "comp(10,9)",
+      "expected": "-1"
+    },
+    {
+      "input": "comp(a)",
+      "expected": "#-1 FUNCTION (COMP) EXPECTS 2 ARGUMENTS"
+    },
+    {
+      "input": "streq(abc,ABC)",
+      "expected": "1"
+    },
+    {
+      "input": "streq(abc,abd)",
+      "expected": "0"
+    },
+    {
+      "input": "streq(a b,a  b)",
+      "expected": "1"
+    },
+    {
+      "input": "streq(a\\ \\ b,a b)",
+      "expected": "1"
+    },
+    {
+      "input": "streq(\\ abc,abc)",
+      "expected": "1"
+    },
+    {
+      "input": "streq(abc\\ ,abc)",
+      "expected": "1"
+    },
+    {
+      "input": "streq(abc,abc\\ \\ )",
+      "expected": "1"
+    },
+    {
+      "input": "streq(a%tb,a b)",
+      "expected": "1"
+    },
+    {
+      "input": "streq(,)",
+      "expected": "1"
+    },
+    {
+      "input": "streq(\\ ,)",
+      "expected": "1"
+    },
+    {
+      "input": "streq(ab,a)",
+      "expected": "0"
+    },
+    {
+      "input": "streq(a,ab)",
+      "expected": "0"
+    },
+    {
+      "input": "streq(a\\ ,a\\ b)",
+      "expected": "0"
+    },
+    {
+      "input": "pos(b,abc)",
+      "expected": "2"
+    },
+    {
+      "input": "pos(bc,abcbc)",
+      "expected": "2"
+    },
+    {
+      "input": "pos(x,abc)",
+      "expected": "#-1"
+    },
+    {
+      "input": "pos(,abc)",
+      "expected": "1"
+    },
+    {
+      "input": "pos(,)",
+      "expected": "#-1"
+    },
+    {
+      "input": "pos(a,)",
+      "expected": "#-1"
+    },
+    {
+      "input": "pos(abcd,abc)",
+      "expected": "#-1"
+    },
+    {
+      "input": "pos(B,abc)",
+      "expected": "#-1"
+    },
+    {
+      "input": "lpos(a-b-c,-)",
+      "expected": "1 3"
+    },
+    {
+      "input": "lpos(abcabc,a)",
+      "expected": "0 3"
+    },
+    {
+      "input": "lpos(abc,x)",
+      "expected": ""
+    },
+    {
+      "input": "lpos(,a)",
+      "expected": ""
+    },
+    {
+      "input": "lpos(a\\ b\\ c,)",
+      "expected": "1 3"
+    },
+    {
+      "input": "lpos(a-b,-x)",
+      "expected": "1"
+    },
+    {
+      "input": "lpos(aaa,a)",
+      "expected": "0 1 2"
+    },
+    {
+      "input": "alphamax(b,a,c)",
+      "expected": "c"
+    },
+    {
+      "input": "alphamin(b,a,c)",
+      "expected": "a"
+    },
+    {
+      "input": "alphamax(a)",
+      "expected": "a"
+    },
+    {
+      "input": "alphamax()",
+      "expected": "#-1 TOO FEW ARGUMENTS"
+    },
+    {
+      "input": "alphamin()",
+      "expected": "#-1 TOO FEW ARGUMENTS"
+    },
+    {
+      "input": "alphamax(B,a)",
+      "expected": "a"
+    },
+    {
+      "input": "alphamin(B,a)",
+      "expected": "B"
+    },
+    {
+      "input": "alphamax(10,9)",
+      "expected": "9"
+    },
+    {
+      "input": "alphamax(,a)",
+      "expected": "a"
+    },
+    {
+      "input": "alphamin(,a)",
+      "expected": ""
+    },
+    {
+      "input": "delete(abcdef,2,2)",
+      "expected": "abef"
+    },
+    {
+      "input": "delete(abcdef,0,1)",
+      "expected": "bcdef"
+    },
+    {
+      "input": "delete(abcdef,5,10)",
+      "expected": "abcde"
+    },
+    {
+      "input": "delete(abcdef,6,1)",
+      "expected": "abcdef"
+    },
+    {
+      "input": "delete(abcdef,2,0)",
+      "expected": "abcdef"
+    },
+    {
+      "input": "delete(abcdef,2,-1)",
+      "expected": "abcdef"
+    },
+    {
+      "input": "delete(abcdef,-1,3)",
+      "expected": "cdef"
+    },
+    {
+      "input": "delete(abcdef,-5,3)",
+      "expected": "abcdef"
+    },
+    {
+      "input": "delete(,0,1)",
+      "expected": ""
+    },
+    {
+      "input": "delete(abc,abc,1)",
+      "expected": "bc"
+    },
+    {
+      "input": "delete(abc,1)",
+      "expected": "#-1 FUNCTION (DELETE) EXPECTS 3 ARGUMENTS"
+    },
+    {
+      "input": "edit(hello world,o,0)",
+      "expected": "hell0 w0rld"
+    },
+    {
+      "input": "edit(aaa,a,b)",
+      "expected": "bbb"
+    },
+    {
+      "input": "edit(aaa,aa,b)",
+      "expected": "ba"
+    },
+    {
+      "input": "edit(abc,,x)",
+      "expected": "abc"
+    },
+    {
+      "input": "edit(abc,^,>)",
+      "expected": ">abc"
+    },
+    {
+      "input": "edit(abc,$,<)",
+      "expected": "abc<"
+    },
+    {
+      "input": "edit(a$b,\\\\$,X)",
+      "expected": "aXb"
+    },
+    {
+      "input": "edit(a^b,\\\\^,X)",
+      "expected": "aXb"
+    },
+    {
+      "input": "edit(a$b,%%$,X)",
+      "expected": "aXb"
+    },
+    {
+      "input": "edit(abc,x,y)",
+      "expected": "abc"
+    },
+    {
+      "input": "edit(,a,b)",
+      "expected": ""
+    },
+    {
+      "input": "edit(,^,b)",
+      "expected": "b"
+    },
+    {
+      "input": "edit(abc,b,)",
+      "expected": "ac"
+    },
+    {
+      "input": "edit(Abc,a,x)",
+      "expected": "Abc"
+    },
+    {
+      "input": "edit(abc,abcd,x)",
+      "expected": "abc"
+    },
+    {
+      "input": "edit(ababab,aba,X)",
+      "expected": "Xbab"
+    },
+    {
+      "input": "edit(a$b,\\$,X)",
+      "expected": "a$bX"
+    },
+    {
+      "input": "edit(abc,b)",
+      "expected": "#-1 FUNCTION (EDIT) EXPECTS 3 ARGUMENTS"
+    },
+    {
+      "input": "strlen(edit(lnum(3000),1,1111111111))",
+      "expected": "7999"
+    },
+    {
+      "input": "strcat(a,b,c)",
+      "expected": "abc"
+    },
+    {
+      "input": "strcat(a)",
+      "expected": "a"
+    },
+    {
+      "input": "strcat()",
+      "expected": ""
+    },
+    {
+      "input": "strcat(a,,b)",
+      "expected": "ab"
+    },
+    {
+      "input": "strcat( a , b )",
+      "expected": "ab"
+    },
+    {
+      "input": "strtrunc(abcdef,3)",
+      "expected": "abc"
+    },
+    {
+      "input": "strtrunc(abcdef,0)",
+      "expected": ""
+    },
+    {
+      "input": "strtrunc(abcdef,10)",
+      "expected": "abcdef"
+    },
+    {
+      "input": "strtrunc(abcdef,-1)",
+      "expected": "abcdef"
+    },
+    {
+      "input": "strtrunc(abcdef,abc)",
+      "expected": ""
+    },
+    {
+      "input": "strtrunc(,2)",
+      "expected": ""
+    },
+    {
+      "input": "strtrunc(,-1)",
+      "expected": ""
+    },
+    {
+      "input": "chomp(abc%r)",
+      "expected": "abc"
+    },
+    {
+      "input": "chomp(abc%r%r)",
+      "expected": "abc\r\n"
+    },
+    {
+      "input": "chomp(abc)",
+      "expected": "abc"
+    },
+    {
+      "input": "chomp(%r)",
+      "expected": ""
+    },
+    {
+      "input": "chomp()",
+      "expected": ""
+    },
+    {
+      "input": "chomp(a)",
+      "expected": "a"
+    },
+    {
+      "input": "strlen(chomp(abc%r))",
+      "expected": "3"
+    },
+    {
+      "input": "translate(a\\ \\ b,p)",
+      "expected": "a%b b"
+    },
+    {
+      "input": "translate(a\\ \\ b,s)",
+      "expected": "a  b"
+    },
+    {
+      "input": "translate(a%rb,p)",
+      "expected": "a%rb"
+    },
+    {
+      "input": "translate(a%rb,s)",
+      "expected": "a b"
+    },
+    {
+      "input": "translate(a%rb,0)",
+      "expected": "a b"
+    },
+    {
+      "input": "translate(a%rb,1)",
+      "expected": "a%rb"
+    },
+    {
+      "input": "translate(a%rb,x)",
+      "expected": "a b"
+    },
+    {
+      "input": "translate(a%rb,2)",
+      "expected": "a%rb"
+    },
+    {
+      "input": "translate(\\[x\\]\\(y\\)\\{z\\}\\%\\\\,p)",
+      "expected": "%[x%]%(y%)%{z%}%%%\\"
+    },
+    {
+      "input": "translate(\\[x\\]\\(y\\)\\{z\\}\\%\\\\,s)",
+      "expected": "[x](y){z}%\\"
+    },
+    {
+      "input": "translate(,p)",
+      "expected": ""
+    },
+    {
+      "input": "translate(abc,)",
+      "expected": ""
+    },
+    {
+      "input": "translate(a%tb,p)",
+      "expected": "a\tb"
+    },
+    {
+      "input": "translate(abc,P)",
+      "expected": "abc"
+    },
+    {
+      "input": "escape(abc)",
+      "expected": "\\abc"
+    },
+    {
+      "input": "escape(\\[abc\\])",
+      "expected": "\\[abc\\]"
+    },
+    {
+      "input": "escape(a,b)",
+      "expected": "\\a,b"
+    },
+    {
+      "input": "escape()",
+      "expected": ""
+    },
+    {
+      "input": "escape(\\%x\\;y\\{z\\})",
+      "expected": "\\%x\\;y\\{z\\}"
+    },
+    {
+      "input": "escape(a b)",
+      "expected": "\\a b"
+    },
+    {
+      "input": "escape(\\\\)",
+      "expected": "\\\\"
+    },
+    {
+      "input": "secure(a\\[b\\]c\\(d\\)e\\{f\\}g\\%h\\$i\\\\j\\;k)",
+      "expected": "a b c d e f g h i j k"
+    },
+    {
+      "input": "secure(a,b,c)",
+      "expected": "a b c"
+    },
+    {
+      "input": "secure()",
+      "expected": ""
+    },
+    {
+      "input": "secure(plain text)",
+      "expected": "plain text"
+    },
+    {
+      "input": "reverse(abc)",
+      "expected": "cba"
+    },
+    {
+      "input": "reverse(a,b,c)",
+      "expected": "c,b,a"
+    },
+    {
+      "input": "reverse()",
+      "expected": ""
+    },
+    {
+      "input": "reverse(a b)",
+      "expected": "b a"
+    },
+    {
+      "input": "html_escape(<b>&\"x\"</b>)",
+      "expected": "&lt;b&gt;&amp;&quot;x&quot;&lt;/b&gt;"
+    },
+    {
+      "input": "html_escape(a,b)",
+      "expected": "a,b"
+    },
+    {
+      "input": "html_escape()",
+      "expected": ""
+    },
+    {
+      "input": "url_escape(a b&c=d)",
+      "expected": "a+b%26c%3dd"
+    },
+    {
+      "input": "url_escape(<>#%{}|^~[]';/?:@=\"+)",
+      "expected": "%3c%3e%23%7b%7d%7c%5e%7e%27%3b%2f%3f%3a%40%3d%22%2b"
+    },
+    {
+      "input": "url_escape(abc)",
+      "expected": "abc"
+    },
+    {
+      "input": "url_escape(a,b)",
+      "expected": "a,b"
+    },
+    {
+      "input": "url_escape()",
+      "expected": ""
+    },
+    {
+      "input": "url_unescape(a,b)",
+      "expected": "a,b"
+    },
+    {
+      "input": "isnum(12)",
+      "expected": "1"
+    },
+    {
+      "input": "isnum(-1.5)",
+      "expected": "1"
+    },
+    {
+      "input": "isnum(+3)",
+      "expected": "1"
+    },
+    {
+      "input": "isnum(.5)",
+      "expected": "1"
+    },
+    {
+      "input": "isnum(5.)",
+      "expected": "1"
+    },
+    {
+      "input": "isnum(.)",
+      "expected": "0"
+    },
+    {
+      "input": "isnum(-)",
+      "expected": "0"
+    },
+    {
+      "input": "isnum()",
+      "expected": "0"
+    },
+    {
+      "input": "isnum(1e5)",
+      "expected": "0"
+    },
+    {
+      "input": "isnum(abc)",
+      "expected": "0"
+    },
+    {
+      "input": "isnum(%t5)",
+      "expected": "1"
+    },
+    {
+      "input": "isnum(1 2)",
+      "expected": "0"
+    },
+    {
+      "input": "isword(abc)",
+      "expected": "1"
+    },
+    {
+      "input": "isword(ABC)",
+      "expected": "1"
+    },
+    {
+      "input": "isword(ab1)",
+      "expected": "0"
+    },
+    {
+      "input": "isword()",
+      "expected": "1"
+    },
+    {
+      "input": "isword(a b)",
+      "expected": "0"
+    },
+    {
+      "input": "isword(a-b)",
+      "expected": "0"
+    },
+    {
+      "input": "ladd(1 2 3)",
+      "expected": "6"
+    },
+    {
+      "input": "ladd(1.5 2.5)",
+      "expected": "4"
+    },
+    {
+      "input": "ladd()",
+      "expected": "#-1 FUNCTION (LADD) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "ladd(,)",
+      "expected": "0"
+    },
+    {
+      "input": "ladd(a b 3)",
+      "expected": "3"
+    },
+    {
+      "input": "ladd(1-2-3,-)",
+      "expected": "6"
+    },
+    {
+      "input": "ladd(1--2,-)",
+      "expected": "3"
+    },
+    {
+      "input": "ladd(1 2,-,x)",
+      "expected": "#-1 FUNCTION (LADD) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "lmax(1 5 3)",
+      "expected": "5"
+    },
+    {
+      "input": "lmax(-1 -5)",
+      "expected": "-1"
+    },
+    {
+      "input": "lmax()",
+      "expected": "#-1 FUNCTION (LMAX) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "lmax(abc)",
+      "expected": "0"
+    },
+    {
+      "input": "lmax(1-5-3,-)",
+      "expected": "5"
+    },
+    {
+      "input": "lmin(4 2 8)",
+      "expected": "2"
+    },
+    {
+      "input": "lmin(1.5 abc)",
+      "expected": "0"
+    },
+    {
+      "input": "lmin()",
+      "expected": "#-1 FUNCTION (LMIN) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "land(1 1 1)",
+      "expected": "1"
+    },
+    {
+      "input": "land(1 0 1)",
+      "expected": "0"
+    },
+    {
+      "input": "land(1 abc)",
+      "expected": "0"
+    },
+    {
+      "input": "land(1 0.5)",
+      "expected": "0"
+    },
+    {
+      "input": "land()",
+      "expected": "#-1 FUNCTION (LAND) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "land(,)",
+      "expected": "0"
+    },
+    {
+      "input": "land(1-1,-)",
+      "expected": "1"
+    },
+    {
+      "input": "land(1--1,-)",
+      "expected": "0"
+    },
+    {
+      "input": "lor(0 0 1)",
+      "expected": "1"
+    },
+    {
+      "input": "lor(0 0)",
+      "expected": "0"
+    },
+    {
+      "input": "lor(abc 0)",
+      "expected": "0"
+    },
+    {
+      "input": "lor()",
+      "expected": "#-1 FUNCTION (LOR) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "lor(0-2,-)",
+      "expected": "1"
+    },
+    {
+      "input": "matchall(a b a c,a)",
+      "expected": "1 3"
+    },
+    {
+      "input": "matchall(apple banana apricot,a*)",
+      "expected": "1 3"
+    },
+    {
+      "input": "matchall(a b c,x)",
+      "expected": ""
+    },
+    {
+      "input": "matchall(a-b-a,a,-)",
+      "expected": "1 3"
+    },
+    {
+      "input": "matchall(a-b-a,a,-,+)",
+      "expected": "1+3"
+    },
+    {
+      "input": "matchall(a b a,a,,@@)",
+      "expected": "13"
+    },
+    {
+      "input": "matchall(,*)",
+      "expected": "1"
+    },
+    {
+      "input": "matchall(a b a,a,,)",
+      "expected": "1 3"
+    },
+    {
+      "input": "matchall(a)",
+      "expected": "#-1 FUNCTION (MATCHALL) EXPECTS BETWEEN 2 AND 4 ARGUMENTS"
+    },
+    {
+      "input": "version()",
+      "expected": "TinyMUSH version 3.0 patchlevel 4 #2 [05/08/2002]"
+    },
+    {
+      "input": "version(x)",
+      "expected": "#-1 FUNCTION (VERSION) EXPECTS 0 ARGUMENTS"
+    },
+    {
+      "input": "strlen(version())",
+      "expected": "49"
+    },
+    {
+      "input": "url_unescape(a+b\\%26c)",
+      "expected": "a b&c"
+    },
+    {
+      "input": "url_unescape(\\%41\\%42)",
+      "expected": "AB"
+    },
+    {
+      "input": "url_unescape(\\%4)",
+      "expected": ""
+    },
+    {
+      "input": "url_unescape(\\%)",
+      "expected": ""
+    },
+    {
+      "input": "url_unescape(\\%zz)",
+      "expected": ""
+    },
+    {
+      "input": "url_unescape(\\%0a)",
+      "expected": ""
+    },
+    {
+      "input": "url_unescape(\\%7e\\%7f)",
+      "expected": "~"
+    },
+    {
+      "input": "url_unescape(\\%20x)",
+      "expected": " x"
+    },
+    {
+      "input": "url_unescape(\\%4g)",
+      "expected": ""
+    },
+    {
+      "input": "url_unescape( \\%41)",
+      "expected": "A"
+    },
+    {
+      "input": "url_unescape(\\%+4)",
+      "expected": ""
+    },
+    {
+      "input": "url_unescape(\\%-1)",
+      "expected": ""
+    },
+    {
+      "input": "url_unescape(\\%0x41)",
+      "expected": "41"
+    },
+    {
+      "input": "url_unescape(\\%2C)",
+      "expected": ","
+    },
+    {
+      "input": "url_unescape(\\%6A\\%6a)",
+      "expected": "jj"
+    },
+    {
+      "input": "url_unescape(\\%A9)",
+      "expected": ""
+    },
+    {
+      "input": "url_unescape(\\%41)",
+      "expected": "A"
+    },
+    {
+      "input": "url_unescape(\\%41\\%)",
+      "expected": "A"
+    }
+  ]
+}

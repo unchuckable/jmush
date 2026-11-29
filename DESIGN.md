@@ -398,7 +398,11 @@ differential-testing against it continuously, rather than by reading `eval.c` an
       `before`/`after`, `repeat`, `space`, `strmatch`; list -- `words`, `first`, `rest`,
       `last`, `match`, `extract`, `index`, `revwords`, `member`, `grab`, `wordpos`, `elements`,
       `ldelete`, `replace`, `insert`, `remove`, `splice`, `squish`, `lnum`; sort/set -- `sort`,
-      `setunion`, `setinter`, `setdiff`; registers -- `setq`, `setr`; control --
+      `setunion`, `setinter`, `setdiff`; more string -- `comp`, `streq`, `pos`, `lpos`,
+      `alphamax`, `alphamin`, `delete`, `edit`, `strcat`, `strtrunc`, `chomp`, `translate`,
+      `escape`, `secure`, `reverse`, `html_escape`, `url_escape`, `url_unescape`, `isnum`,
+      `isword`; list arithmetic -- `ladd`, `lmax`, `lmin`, `land`, `lor`, `matchall`; info --
+      `version` (hardcoded to the oracle build's string until the config layer exists); registers -- `setq`, `setr`; control --
       `switch`, `ifelse`, `iter`. The registry replicates `eval.c`'s dispatch order
       (evaluate arguments, collapse a lone empty argument for `nargs == 0` functions, then
       check the count) and both arity-message styles (`@MushFunction.arityMessage`); the
@@ -408,7 +412,12 @@ differential-testing against it continuously, rather than by reading `eval.c` an
       arguments, the 30th taking the rest of the span with its commas
       (`MushcodeParser.MAX_FUNCTION_ARGS`; oracle: `cat(1,...,33)` ends `... 29 30,31,32,33`,
       and a `switch()` with more than 14 case pairs silently turns the overflow into its
-      default). **Sort order caveats** (see `SetFunctions`): equal keys
+      default). **`%0`-`%9` gap**: with no command arguments these
+      evaluate to empty in C, but jmush's parser still copies the digit through (its default
+      case), so e.g. `url_unescape(%41)` differs (C sees `1`); corpus cases escape the `%`
+      to test the function itself. Fix with the `u()`/argument work, which gives them real
+      values. ANSI handling in `pos`/`lpos`/`delete`/`strtrunc`/`edit`/`translate` is
+      likewise deferred to the ANSI item. **Sort order caveats** (see `SetFunctions`): equal keys
       (`1`/`01`/`+1` in numeric mode) keep input order via the stable `List.sort`, matching
       the oracle's glibc 2.39 `qsort` (a stable merge sort) -- but glibc doesn't guarantee
       stability across versions, so check against production's glibc. Float sorting puts NaN

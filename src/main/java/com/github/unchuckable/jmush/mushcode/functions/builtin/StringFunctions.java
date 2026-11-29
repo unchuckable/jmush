@@ -1,10 +1,16 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.functions.MushFunction.ArityMessage.TOO_FEW_ARGUMENTS;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.LBUF_SIZE_MINUS_ONE;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeChar;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkOneOrTwoArgs;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isNumber;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isSpace;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.pad;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.skipSpace;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
@@ -24,6 +30,438 @@ import java.util.Locale;
  * BuiltinSupport}.
  */
 public final class StringFunctions {
+
+  /** {@code comp(a, b)}: C {@code strcmp} sign -- {@code 1}, {@code -1} or {@code 0}. */
+  @MushFunction(name = "comp")
+  public static Value comp(ExecutionContext ctx, Value a, Value b) {
+    int x = a.asString().compareTo(b.asString());
+    return Value.ofInt(Integer.signum(x));
+  }
+
+  /**
+   * {@code streq(a, b)}: {@code 1} if equal under {@code stringutil.c}'s {@code string_compare}
+   * with {@code space_compress} on (the default): ASCII case-insensitive, leading whitespace
+   * ignored, and any run of whitespace in one matching any run in the other.
+   */
+  @MushFunction(name = "streq")
+  public static Value streq(ExecutionContext ctx, Value a, Value b) {
+    return Value.ofInt(stringCompare(a.asString(), b.asString()) ? 1 : 0);
+  }
+
+  /** True if {@code string_compare} (space-compressing variant) returns 0. */
+  private static boolean stringCompare(String s1, String s2) {
+    int i = skipSpace(s1, 0);
+    int j = skipSpace(s2, 0);
+    while (i < s1.length() && j < s2.length()) {
+      char c1 = s1.charAt(i);
+      char c2 = s2.charAt(j);
+      if (isSpace(c1) && isSpace(c2)) {
+        i = skipSpace(s1, i);
+        j = skipSpace(s2, j);
+      } else if (toLowerAscii(c1) == toLowerAscii(c2)) {
+        i++;
+        j++;
+      } else {
+        break;
+      }
+    }
+    if (i < s1.length() && j < s2.length()) {
+      return false;
+    }
+    if (i < s1.length() && isSpace(s1.charAt(i))) {
+      return skipSpace(s1, i) == s1.length();
+    }
+    if (j < s2.length() && isSpace(s2.charAt(j))) {
+      return skipSpace(s2, j) == s2.length();
+    }
+    return i == s1.length() && j == s2.length();
+  }
+
+  private static char toLowerAscii(char c) {
+    return c >= 'A' && c <= 'Z' ? (char) (c + 32) : c;
+  }
+
+  /**
+   * {@code pos(needle, haystack)}: 1-based position of the first occurrence, or {@code #-1} (C's
+   * {@code safe_nothing}). An empty needle is found at 1 in any non-empty haystack. (C strips ANSI
+   * from the haystack first; not modeled yet, see DESIGN.md's ANSI item.)
+   */
+  @MushFunction(name = "pos")
+  public static Value pos(ExecutionContext ctx, Value needle, Value haystack) {
+    String h = haystack.asString();
+    if (h.isEmpty()) {
+      return Value.of("#-1");
+    }
+    int idx = h.indexOf(needle.asString());
+    return idx < 0 ? Value.of("#-1") : Value.ofInt(idx + 1);
+  }
+
+  /**
+   * {@code lpos(str, char)}: the space-separated 0-based positions of {@code char} (only its first
+   * character counts; empty means a space) in {@code str}.
+   */
+  @MushFunction(name = "lpos")
+  public static Value lpos(ExecutionContext ctx, Value str, Value chr) {
+    String s = str.asString();
+    String c = chr.asString();
+    char target = c.isEmpty() ? ' ' : c.charAt(0);
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < s.length(); i++) {
+      if (s.charAt(i) == target) {
+        if (out.length() > 0) {
+          appendSafeChar(out, ' ');
+        }
+        appendSafeStr(out, Integer.toString(i));
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code alphamax(a, ...)}/{@code alphamin(a, ...)}: the {@code strcmp}-greatest/least argument.
+   * Zero arguments is {@code #-1 TOO FEW ARGUMENTS}.
+   */
+  @MushFunction(name = "alphamax", minArgs = 1, arityMessage = TOO_FEW_ARGUMENTS)
+  public static Value alphamax(ExecutionContext ctx, List<Value> args) {
+    String max = args.get(0).asString();
+    for (int i = 1; i < args.size(); i++) {
+      String s = args.get(i).asString();
+      max = max.compareTo(s) > 0 ? max : s;
+    }
+    return Value.of(max);
+  }
+
+  /** See {@link #alphamax}. */
+  @MushFunction(name = "alphamin", minArgs = 1, arityMessage = TOO_FEW_ARGUMENTS)
+  public static Value alphamin(ExecutionContext ctx, List<Value> args) {
+    String min = args.get(0).asString();
+    for (int i = 1; i < args.size(); i++) {
+      String s = args.get(i).asString();
+      min = min.compareTo(s) < 0 ? min : s;
+    }
+    return Value.of(min);
+  }
+
+  /**
+   * {@code delete(str, start, count)}: removes {@code count} characters from 0-based {@code start}.
+   * {@code start} past the end or {@code count <= 0} returns {@code str} unchanged; a negative
+   * {@code start} just shortens the deleted range from the front, as in C. (C passes ANSI codes
+   * through uncounted; not modeled yet.)
+   */
+  @MushFunction(name = "delete")
+  public static Value delete(ExecutionContext ctx, Value str, Value startArg, Value countArg) {
+    String s = str.asString();
+    long start = startArg.atoi();
+    long count = countArg.atoi();
+    if (start >= s.length() || count <= 0) {
+      return str;
+    }
+    StringBuilder out = new StringBuilder(s.length());
+    for (int i = 0; i < s.length(); i++) {
+      if (i < start || i >= start + count) {
+        out.append(s.charAt(i));
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code edit(str, from, to)}: replaces every non-overlapping occurrence of {@code from}, left to
+   * right. {@code from} of exactly {@code ^}/{@code $} prepends/appends {@code to}; a literal
+   * {@code ^}/{@code $} is written {@code \^}/{@code %^} (etc.) <em>after</em> evaluation. An empty
+   * {@code from} changes nothing. Output is capped at LBUF the way C's {@code safe_chr}/{@code
+   * safe_str} do. (C's ANSI handling -- stripping a trailing ANSI-normal from {@code from}/{@code
+   * to}, re-terminating colors -- isn't modeled yet.)
+   */
+  @MushFunction(name = "edit")
+  public static Value edit(ExecutionContext ctx, Value str, Value fromArg, Value toArg) {
+    String src = str.asString();
+    String from = fromArg.asString();
+    String to = toArg.asString();
+    StringBuilder out = new StringBuilder();
+    if (from.equals("^")) {
+      appendSafeStr(out, to);
+      appendSafeStr(out, src);
+      return Value.of(out.toString());
+    }
+    if (from.equals("$")) {
+      appendSafeStr(out, src);
+      appendSafeStr(out, to);
+      return Value.of(out.toString());
+    }
+    if (from.length() == 2
+        && (from.charAt(0) == '\\' || from.charAt(0) == '%')
+        && (from.charAt(1) == '$' || from.charAt(1) == '^')) {
+      from = from.substring(1);
+    }
+    if (from.isEmpty()) {
+      appendSafeStr(out, src);
+      return Value.of(out.toString());
+    }
+    int i = 0;
+    while (i < src.length()) {
+      if (src.startsWith(from, i)) {
+        appendSafeStr(out, to);
+        i += from.length();
+      } else {
+        appendSafeChar(out, src.charAt(i));
+        i++;
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /** {@code strcat(a, ...)}: concatenates its arguments with no separator. */
+  @MushFunction(name = "strcat")
+  public static Value strcat(ExecutionContext ctx, List<Value> args) {
+    StringBuilder out = new StringBuilder();
+    for (Value arg : args) {
+      appendSafeStr(out, arg.asString());
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code strtrunc(str, n)}: the first {@code n} characters ({@code atoi}). A negative {@code n}
+   * gives the whole string: C compares it against {@code strlen()} as unsigned, so it counts as
+   * "longer than the string" and its {@code #-1 OUT OF RANGE} branch is unreachable
+   * (oracle-verified {@code strtrunc(abcdef,-1)} is {@code abcdef}). (C skips ANSI codes without
+   * counting them; not modeled yet.)
+   */
+  @MushFunction(name = "strtrunc")
+  public static Value strtrunc(ExecutionContext ctx, Value str, Value n) {
+    String s = str.asString();
+    int number = n.atoi();
+    if (number < 0 || number > s.length()) {
+      number = s.length();
+    }
+    return Value.of(s.substring(0, number));
+  }
+
+  /** {@code chomp(str)}: removes one trailing CR/LF pair (what {@code %r} produces), if present. */
+  @MushFunction(name = "chomp")
+  public static Value chomp(ExecutionContext ctx, Value str) {
+    String s = str.asString();
+    return s.endsWith("\r\n") ? Value.of(s.substring(0, s.length() - 2)) : str;
+  }
+
+  /**
+   * {@code translate(str, type)}: type {@code s} (or {@code 0}) turns newlines into spaces and
+   * drops carriage returns; {@code p} (or any other non-zero {@code atoi}) rewrites characters into
+   * the {@code %}-substitutions that reproduce them ({@code %r}, {@code %b} for a space followed by
+   * another space, {@code %%}, {@code %[}, ...). Either argument empty gives {@code ""}. (C also
+   * converts ANSI codes to {@code %x} substitutions; not modeled yet.)
+   */
+  @MushFunction(name = "translate")
+  public static Value translate(ExecutionContext ctx, Value str, Value typeArg) {
+    String s = str.asString();
+    String t = typeArg.asString();
+    if (s.isEmpty() || t.isEmpty()) {
+      return Value.of("");
+    }
+    boolean percent = t.charAt(0) == 's' ? false : t.charAt(0) == 'p' || typeArg.atoi() != 0;
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      switch (c) {
+        case ' ':
+          if (percent && i + 1 < s.length() && s.charAt(i + 1) == ' ') {
+            appendSafeStr(out, "%b");
+          } else {
+            appendSafeChar(out, ' ');
+          }
+          break;
+        case '\\':
+        case '%':
+        case '[':
+        case ']':
+        case '{':
+        case '}':
+        case '(':
+        case ')':
+          if (percent) {
+            appendSafeStr(out, "%" + c);
+          } else {
+            appendSafeChar(out, c);
+          }
+          break;
+        case '\r':
+          break;
+        case '\n':
+          if (percent) {
+            appendSafeStr(out, "%r");
+          } else {
+            appendSafeChar(out, ' ');
+          }
+          break;
+        default:
+          appendSafeChar(out, c);
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code escape(str)}: backslash-escapes {@code % \ [ ] { } ;} -- and always puts a backslash in
+   * front of the very first character, special or not (C's {@code switch} falls through into a
+   * "nothing written yet" check), so the result can't start evaluating. Not comma-split.
+   */
+  @MushFunction(name = "escape", catenateArgs = true)
+  public static Value escape(ExecutionContext ctx, Value str) {
+    String s = str.asString();
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      if ("%\\[]{};".indexOf(c) >= 0) {
+        appendSafeChar(out, '\\');
+      }
+      if (out.length() == 0) {
+        appendSafeChar(out, '\\');
+      }
+      appendSafeChar(out, c);
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code secure(str)}: replaces each of {@code % $ \ [ ] ( ) { } , ;} with a space. Not
+   * comma-split, so commas in the argument are kept as text (and then replaced).
+   */
+  @MushFunction(name = "secure", catenateArgs = true)
+  public static Value secure(ExecutionContext ctx, Value str) {
+    String s = str.asString();
+    StringBuilder out = new StringBuilder(s.length());
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      out.append("%$\\[](){},;".indexOf(c) >= 0 ? ' ' : c);
+    }
+    return Value.of(out.toString());
+  }
+
+  /** {@code reverse(str)}: the characters in reverse order. Not comma-split. */
+  @MushFunction(name = "reverse", catenateArgs = true)
+  public static Value reverse(ExecutionContext ctx, Value str) {
+    return Value.of(new StringBuilder(str.asString()).reverse().toString());
+  }
+
+  /** {@code html_escape(str)}: escapes {@code < > & "} as HTML entities. Not comma-split. */
+  @MushFunction(name = "html_escape", catenateArgs = true)
+  public static Value htmlEscape(ExecutionContext ctx, Value str) {
+    String s = str.asString();
+    StringBuilder escaped = new StringBuilder(s.length());
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      switch (c) {
+        case '<':
+          escaped.append("&lt;");
+          break;
+        case '>':
+          escaped.append("&gt;");
+          break;
+        case '&':
+          escaped.append("&amp;");
+          break;
+        case '"':
+          escaped.append("&quot;");
+          break;
+        default:
+          escaped.append(c);
+      }
+    }
+    StringBuilder out = new StringBuilder();
+    appendSafeStr(out, escaped.toString());
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code url_escape(str)}: {@code %xx} (lowercase hex, as C's {@code "%%%2x"}) for each of {@code
+   * < > # % { } | \ ^ ~ [ ] ' ; / ? : @ = & " +}, {@code +} for a space. Not comma-split. Stops at
+   * the first piece that doesn't fit in LBUF.
+   */
+  @MushFunction(name = "url_escape", catenateArgs = true)
+  public static Value urlEscape(ExecutionContext ctx, Value str) {
+    String s = str.asString();
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      boolean over;
+      if ("<>#%{}|\\^~[]';/?:@=&\"+".indexOf(c) >= 0) {
+        over = appendSafeStr(out, String.format(Locale.ROOT, "%%%2x", (int) c));
+      } else {
+        over = out.length() >= LBUF_SIZE_MINUS_ONE;
+        appendSafeChar(out, c == ' ' ? '+' : c);
+      }
+      if (over) {
+        break;
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code url_unescape(str)}: {@code +} becomes a space and {@code %xx} the character it encodes
+   * -- but only printable ASCII ({@code 0x20}-{@code 0x7e}); anything else is dropped. A {@code %}
+   * always consumes the two characters after it (fewer at the end of the string). Not comma-split.
+   */
+  @MushFunction(name = "url_unescape", catenateArgs = true)
+  public static Value urlUnescape(ExecutionContext ctx, Value str) {
+    String s = str.asString();
+    StringBuilder out = new StringBuilder();
+    int i = 0;
+    while (i < s.length() && out.length() < LBUF_SIZE_MINUS_ONE) {
+      char c = s.charAt(i);
+      if (c == '+') {
+        out.append(' ');
+        i++;
+      } else if (c == '%') {
+        int code = parseHexPair(s, i + 1);
+        if (code > 0x1f && code < 0x7f) {
+          out.append((char) code);
+        }
+        i = Math.min(i + 3, s.length());
+      } else {
+        out.append(c);
+        i++;
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * C's {@code sscanf(two_chars, "%x")} reduced to what can reach the printable range: both
+   * characters must be hex digits (a lone digit, a sign or a {@code 0x} prefix all give a value
+   * below {@code 0x20} or a huge unsigned one). Returns -1 if they aren't.
+   */
+  private static int parseHexPair(String s, int at) {
+    if (at + 2 > s.length()) {
+      return -1;
+    }
+    int hi = Character.digit(s.charAt(at), 16);
+    int lo = Character.digit(s.charAt(at + 1), 16);
+    if (hi < 0 || lo < 0 || s.charAt(at) > 'f' || s.charAt(at + 1) > 'f') {
+      return -1;
+    }
+    return hi * 16 + lo;
+  }
+
+  /** {@code isnum(str)}: {@code 1} if {@code predicates.c}'s {@code is_number} accepts it. */
+  @MushFunction(name = "isnum")
+  public static Value isnum(ExecutionContext ctx, Value str) {
+    return Value.ofInt(isNumber(str.asString()) ? 1 : 0);
+  }
+
+  /** {@code isword(str)}: {@code 1} if every character is an ASCII letter (so {@code ""} is 1). */
+  @MushFunction(name = "isword")
+  public static Value isword(ExecutionContext ctx, Value str) {
+    String s = str.asString();
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) {
+        return Value.ofInt(0);
+      }
+    }
+    return Value.ofInt(1);
+  }
 
   private StringFunctions() {
     // static provider class, do not instantiate

@@ -281,4 +281,73 @@ final class BuiltinSupport {
       builder.append(c);
     }
   }
+
+  /** {@code predicates.c}'s {@code is_integer}: optional spaces, sign, digits, spaces. */
+  static boolean isInteger(String s) {
+    int i = skipSpace(s, 0);
+    if (i < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
+      i++;
+      if (i == s.length()) {
+        return false;
+      }
+    }
+    if (i >= s.length() || !isDigit(s.charAt(i))) {
+      return false;
+    }
+    while (i < s.length() && isDigit(s.charAt(i))) {
+      i++;
+    }
+    return skipSpace(s, i) == s.length();
+  }
+
+  /**
+   * {@code predicates.c}'s {@code is_number}: like {@link #isInteger} plus an optional fraction.
+   */
+  static boolean isNumber(String s) {
+    int i = skipSpace(s, 0);
+    if (i < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
+      i++;
+      if (i == s.length()) {
+        return false;
+      }
+    }
+    boolean gotOne = i < s.length() && isDigit(s.charAt(i));
+    while (i < s.length() && isDigit(s.charAt(i))) {
+      i++;
+    }
+    if (i < s.length() && s.charAt(i) == '.') {
+      i++;
+    }
+    if (i < s.length() && isDigit(s.charAt(i))) {
+      gotOne = true;
+    }
+    while (i < s.length() && isDigit(s.charAt(i))) {
+      i++;
+    }
+    return gotOne && skipSpace(s, i) == s.length();
+  }
+
+  private static boolean isDigit(char c) {
+    return c >= '0' && c <= '9';
+  }
+
+  /** C {@code isspace} in the "C" locale: space, or tab through carriage return (codes 9-13). */
+  static boolean isSpace(char c) {
+    return c == ' ' || (c >= 9 && c <= 13);
+  }
+
+  /** Index of the first non-{@link #isSpace} character at or after {@code i}. */
+  static int skipSpace(String s, int i) {
+    while (i < s.length() && isSpace(s.charAt(i))) {
+      i++;
+    }
+    return i;
+  }
+
+  /** C {@code safe_chr}: appends {@code c} only while there's room left in LBUF. */
+  static void appendSafeChar(StringBuilder buf, char c) {
+    if (buf.length() < LBUF_SIZE_MINUS_ONE) {
+      buf.append(c);
+    }
+  }
 }

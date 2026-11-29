@@ -17,6 +17,7 @@ public final class BuiltinFunctions {
           StringFunctions.class,
           ListFunctions.class,
           SetFunctions.class,
+          InfoFunctions.class,
           RegisterFunctions.class,
           ControlFunctions.class);
 

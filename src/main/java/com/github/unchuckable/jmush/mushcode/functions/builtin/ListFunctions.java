@@ -737,4 +737,99 @@ public final class ListFunctions {
     }
     return Value.of(out.toString());
   }
+
+  /**
+   * {@code ladd(list[, sep])}: the {@code aton()} sum of the elements. An empty list is one empty
+   * element, so it sums to {@code 0}.
+   */
+  @MushFunction(name = "ladd", minArgs = 1, maxArgs = 2)
+  public static Value ladd(ExecutionContext ctx, List<Value> args) {
+    char sep = sepArg(args, 1);
+    double sum = 0;
+    for (String token : splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep)) {
+      sum += Value.of(token).aton();
+    }
+    return Value.ofDouble(sum);
+  }
+
+  /** {@code lmax(list[, sep])}: the {@code aton()} maximum of the elements ({@code 0} if empty). */
+  @MushFunction(name = "lmax", minArgs = 1, maxArgs = 2)
+  public static Value lmax(ExecutionContext ctx, List<Value> args) {
+    char sep = sepArg(args, 1);
+    List<String> tokens = splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep);
+    double max = Value.of(tokens.get(0)).aton();
+    for (int i = 1; i < tokens.size(); i++) {
+      double val = Value.of(tokens.get(i)).aton();
+      if (max < val) {
+        max = val;
+      }
+    }
+    return Value.ofDouble(max);
+  }
+
+  /** {@code lmin(list[, sep])}: see {@link #lmax}. */
+  @MushFunction(name = "lmin", minArgs = 1, maxArgs = 2)
+  public static Value lmin(ExecutionContext ctx, List<Value> args) {
+    char sep = sepArg(args, 1);
+    List<String> tokens = splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep);
+    double min = Value.of(tokens.get(0)).aton();
+    for (int i = 1; i < tokens.size(); i++) {
+      double val = Value.of(tokens.get(i)).aton();
+      if (min > val) {
+        min = val;
+      }
+    }
+    return Value.ofDouble(min);
+  }
+
+  /**
+   * {@code land(list[, sep])}: {@code 1} if every element is a non-zero {@code atoi()} (so {@code
+   * 0.5} and {@code abc} are false, like {@code and()}); an empty list is false.
+   */
+  @MushFunction(name = "land", minArgs = 1, maxArgs = 2)
+  public static Value land(ExecutionContext ctx, List<Value> args) {
+    char sep = sepArg(args, 1);
+    for (String token : splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep)) {
+      if (Value.of(token).atoi() == 0) {
+        return Value.ofInt(0);
+      }
+    }
+    return Value.ofInt(1);
+  }
+
+  /** {@code lor(list[, sep])}: {@code 1} if any element is a non-zero {@code atoi()}. */
+  @MushFunction(name = "lor", minArgs = 1, maxArgs = 2)
+  public static Value lor(ExecutionContext ctx, List<Value> args) {
+    char sep = sepArg(args, 1);
+    for (String token : splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep)) {
+      if (Value.of(token).atoi() != 0) {
+        return Value.ofInt(1);
+      }
+    }
+    return Value.ofInt(0);
+  }
+
+  /**
+   * {@code matchall(list, pattern[, sep[, osep]])}: the space-separated 1-based positions of every
+   * element wildcard-matching {@code pattern}. Unlike other {@code osep} functions, a missing
+   * {@code osep} defaults to a space, not to {@code sep}.
+   */
+  @MushFunction(name = "matchall", minArgs = 2, maxArgs = 4)
+  public static Value matchall(ExecutionContext ctx, List<Value> args) {
+    char sep = sepArg(args, 2);
+    String osep = osepArg(args, 3, " ");
+    String pattern = args.get(1).asString();
+    StringBuilder out = new StringBuilder();
+    int wcount = 1;
+    for (String token : splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep)) {
+      if (WildcardMatcher.matches(pattern, token)) {
+        if (out.length() > 0) {
+          appendSafeSep(out, osep);
+        }
+        appendSafeStr(out, Integer.toString(wcount));
+      }
+      wcount++;
+    }
+    return Value.of(out.toString());
+  }
 }

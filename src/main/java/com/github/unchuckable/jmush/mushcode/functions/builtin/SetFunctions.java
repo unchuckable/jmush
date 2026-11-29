@@ -3,6 +3,8 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isInteger;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isNumber;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.osepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
@@ -291,63 +293,6 @@ public final class SetFunctions {
       }
     }
     return type;
-  }
-
-  /** {@code predicates.c}'s {@code is_integer}: optional spaces, sign, digits, spaces. */
-  static boolean isInteger(String s) {
-    int i = skipSpace(s, 0);
-    if (i < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
-      i++;
-      if (i == s.length()) {
-        return false;
-      }
-    }
-    if (i >= s.length() || !isDigit(s.charAt(i))) {
-      return false;
-    }
-    while (i < s.length() && isDigit(s.charAt(i))) {
-      i++;
-    }
-    return skipSpace(s, i) == s.length();
-  }
-
-  /**
-   * {@code predicates.c}'s {@code is_number}: like {@link #isInteger} plus an optional fraction.
-   */
-  static boolean isNumber(String s) {
-    int i = skipSpace(s, 0);
-    if (i < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
-      i++;
-      if (i == s.length()) {
-        return false;
-      }
-    }
-    boolean gotOne = i < s.length() && isDigit(s.charAt(i));
-    while (i < s.length() && isDigit(s.charAt(i))) {
-      i++;
-    }
-    if (i < s.length() && s.charAt(i) == '.') {
-      i++;
-    }
-    if (i < s.length() && isDigit(s.charAt(i))) {
-      gotOne = true;
-    }
-    while (i < s.length() && isDigit(s.charAt(i))) {
-      i++;
-    }
-    return gotOne && skipSpace(s, i) == s.length();
-  }
-
-  private static boolean isDigit(char c) {
-    return c >= '0' && c <= '9';
-  }
-
-  /** C {@code isspace} in the "C" locale: space, or tab through carriage return (codes 9-13). */
-  private static int skipSpace(String s, int i) {
-    while (i < s.length() && (s.charAt(i) == ' ' || (s.charAt(i) >= 9 && s.charAt(i) <= 13))) {
-      i++;
-    }
-    return i;
   }
 
   /**
