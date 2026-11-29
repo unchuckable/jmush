@@ -1,6 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.LBUF_SIZE_MINUS_ONE;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkOneOrTwoArgs;
@@ -710,9 +710,7 @@ public final class ListFunctions {
 
   private static boolean appendNumber(StringBuilder out, String osep, long n) {
     if (out.length() > 0) {
-      for (int c = 0; c < osep.length() && out.length() < LBUF_SIZE_MINUS_ONE; c++) {
-        out.append(osep.charAt(c));
-      }
+      appendSafeSep(out, osep);
     }
     return appendSafeStr(out, Long.toString(n));
   }

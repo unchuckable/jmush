@@ -265,6 +265,17 @@ final class BuiltinSupport {
     return true;
   }
 
+  /**
+   * Appends an output separator the way C's {@code print_sep} does: character by character, each
+   * only while there's room left in LBUF ({@code safe_chr}); an empty separator ({@code @@}) adds
+   * nothing.
+   */
+  static void appendSafeSep(StringBuilder buf, String sep) {
+    for (int c = 0; c < sep.length() && buf.length() < LBUF_SIZE_MINUS_ONE; c++) {
+      buf.append(sep.charAt(c));
+    }
+  }
+
   private static void appendRepeated(StringBuilder builder, char c, long count) {
     for (long i = 0; i < count; i++) {
       builder.append(c);

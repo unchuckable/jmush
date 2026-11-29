@@ -397,7 +397,8 @@ differential-testing against it continuously, rather than by reading `eval.c` an
       `lcstr`/`ucstr`/`capstr`, `left`/`right`/`mid`, `trim`, `ljust`/`rjust`/`center`,
       `before`/`after`, `repeat`, `space`, `strmatch`; list -- `words`, `first`, `rest`,
       `last`, `match`, `extract`, `index`, `revwords`, `member`, `grab`, `wordpos`, `elements`,
-      `ldelete`, `replace`, `insert`, `remove`, `splice`, `squish`, `lnum`; registers -- `setq`, `setr`; control --
+      `ldelete`, `replace`, `insert`, `remove`, `splice`, `squish`, `lnum`; sort/set -- `sort`,
+      `setunion`, `setinter`, `setdiff`; registers -- `setq`, `setr`; control --
       `switch`, `ifelse`, `iter`. The registry replicates `eval.c`'s dispatch order
       (evaluate arguments, collapse a lone empty argument for `nargs == 0` functions, then
       check the count) and both arity-message styles (`@MushFunction.arityMessage`); the
@@ -407,8 +408,14 @@ differential-testing against it continuously, rather than by reading `eval.c` an
       arguments, the 30th taking the rest of the span with its commas
       (`MushcodeParser.MAX_FUNCTION_ARGS`; oracle: `cat(1,...,33)` ends `... 29 30,31,32,33`,
       and a `switch()` with more than 14 case pairs silently turns the overflow into its
-      default). **Not done yet**: `version` and the remaining list functions (`sort`,
-      set operations, `sortby`, ...), vector functions,
+      default). **Sort order caveats** (see `SetFunctions`): equal keys
+      (`1`/`01`/`+1` in numeric mode) keep input order via the stable `List.sort`, matching
+      the oracle's glibc 2.39 `qsort` (a stable merge sort) -- but glibc doesn't guarantee
+      stability across versions, so check against production's glibc. Float sorting puts NaN
+      last, a **deliberate divergence**: C's comparator calls NaN equal to everything, so its
+      output there is a merge-order artifact (oracle `sort(nan 2 1 nan 0,f)` is `nan 1 2 nan
+      0`, jmush `0 1 2 nan nan`); that case is excluded from the corpus and noted in its file.
+      **Not done yet**: `version` and `sortby` (needs `u()`), vector functions,
       and everything else in `functions.c`'s table.
 
 ### Phase 2 — Object model & persistence
