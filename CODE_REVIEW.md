@@ -92,8 +92,9 @@ expensive to do the longer they wait.
   `repeat()` errors. `BuiltinSupport.pad` now truncates, clamping each piece
   before appending so nothing allocates past LBUF, and `Value.atoi()` now
   wraps to 32 bits like C. The systemic per-evaluation
-  budget and parser recursion-depth guard below remain open, deferred to a
-  future batch alongside 8.1.)
+  budget is done too — C's per-command invocation/recursion limits in
+  `CommandState`. The parser recursion-depth guard remains open; see
+  DESIGN.md's `parse_to` nesting-limit note.)
 
   The systemic version of this finding: there is no equivalent of the server's
   global limits anywhere — no output-buffer cap, no function-invocation limit,

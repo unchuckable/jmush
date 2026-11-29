@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.functions;
 
+import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.MandatoryMatchException;
@@ -20,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Reflects over an explicit list of provider classes (for the builtins, {@code
@@ -178,7 +180,11 @@ public class FunctionRegistry {
               args = List.of();
             }
             Value error = arity.check(args.size());
-            return error != null ? error : body.execute(ctx, args);
+            if (error != null) {
+              return error;
+            }
+            List<Expression> finalArgs = args;
+            return dispatch(ctx, () -> body.execute(ctx, finalArgs));
           };
     } else if (paramTypes.length == 2 && paramTypes[1] == List.class) {
       // variadic: arity isn't derivable from the signature, so the annotation must say
@@ -189,7 +195,7 @@ public class FunctionRegistry {
           (ctx, args) -> {
             List<Value> values = collapseLoneEmpty(evaluateAll(args, ctx));
             Value error = arity.check(values.size());
-            return error != null ? error : body.execute(ctx, values);
+            return error != null ? error : dispatch(ctx, () -> body.execute(ctx, values));
           };
     } else if (allTrailingParamsAreValue(paramTypes)) {
       // fixed-arity: the Value parameter count *is* the arity, so derive it rather than
@@ -253,6 +259,35 @@ public class FunctionRegistry {
     return expression.isConstant() && expression.evaluateExpression(context).asString().isEmpty();
   }
 
+  /**
+   * Runs a call whose argument count has checked out, inside the command's invocation/recursion
+   * accounting ({@link CommandState#enterFunction}): the body doesn't run at all once a limit is
+   * reached, and the call yields the limit error instead.
+   */
+  private static Value dispatch(ExecutionContext ctx, Supplier<Value> body) {
+    CommandState state = ctx.command();
+    try {
+      Value limitError = state.enterFunction();
+      return limitError != null ? limitError : body.get();
+    } finally {
+      state.exitFunction();
+    }
+  }
+
+  /**
+   * {@link #dispatch} for the fixed-arity shapes, whose arguments C evaluates <em>before</em>
+   * entering the call -- so they're evaluated first here too, outside the nesting level. (The lazy
+   * and variadic shapes already have their arguments evaluated, or deliberately not.)
+   */
+  private static Value dispatchFixed(
+      ExecutionContext ctx, MushFunctionHandler body, List<Expression> args) {
+    List<Expression> evaluated = new ArrayList<>(args.size());
+    for (Expression arg : args) {
+      evaluated.add(evaluateArgument(arg, ctx));
+    }
+    return dispatch(ctx, () -> body.execute(ctx, evaluated));
+  }
+
   private static List<Value> evaluateAll(List<Expression> parameters, ExecutionContext context) {
     List<Value> values = new ArrayList<>(parameters.size());
     for (Expression parameter : parameters) {
@@ -304,11 +339,11 @@ public class FunctionRegistry {
   }
 
   /**
-   * Wraps a fixed-arity method in a handler that evaluates each argument expression directly into
-   * the {@code MushFunctionN} call -- no intermediate {@code List<Value>} (as the variadic shape
-   * needs) on the common, right-count path. On a wrong count every argument is still evaluated, for
-   * its side effects, before the error is returned (see {@code @MushFunction}'s javadoc). Arity 0
-   * is C's {@code nargs == 0}, so a lone empty argument collapses to none first.
+   * Wraps a fixed-arity method. On the right argument count, {@link #dispatchFixed} evaluates the
+   * arguments and then runs the body inside the invocation/recursion accounting. On a wrong count
+   * every argument is still evaluated, for its side effects, before the error is returned (see
+   * {@code @MushFunction}'s javadoc). Arity 0 is C's {@code nargs == 0}, so a lone empty argument
+   * collapses to none first.
    */
   private static MushFunctionHandler adaptFixedArity(
       MethodHandles.Lookup lookup, Method method, int arity, ArityCheck arityCheck) {
@@ -325,7 +360,7 @@ public class FunctionRegistry {
                   MethodType.methodType(Value.class, ExecutionContext.class));
           return (ctx, args) -> {
             Value error = arityCheck.check(collapseLoneEmpty(evaluateAll(args, ctx)).size());
-            return error != null ? error : fn.apply(ctx);
+            return error != null ? error : dispatch(ctx, () -> fn.apply(ctx));
           };
         }
       case 1:
@@ -389,7 +424,7 @@ public class FunctionRegistry {
         evaluateAll(args, ctx);
         return error;
       }
-      return body.execute(ctx, args);
+      return dispatchFixed(ctx, body, args);
     };
   }
 

@@ -351,8 +351,12 @@ differential-testing against it continuously, rather than by reading `eval.c` an
          (executor `%!`, enactor `%#`, arguments `%0`-`%9`, as `exec(player, cause, cargs)`),
          `CommandState` what's global to a command (registers, `iter()` loop stack); nested
          evaluations share it via `withFrame`. 3.0 has no caller (`%@`).
-      2. [ ] `func_invk_lim`/`func_nest_lim` (2500/50, exact messages) counted centrally at
-         dispatch after the argument-count check, per command (see the limits item below).
+      2. [x] `func_invk_lim`/`func_nest_lim` (2500/50, exact messages) counted in
+         `CommandState`, checked once in `FunctionRegistry`'s wrapper after the argument-count
+         check; exceeding doesn't abort (every later call fails, text and partial loop output
+         survive -- oracle-verified), and `iter()` stops looping at the limit as C's loops do.
+         The recursion limit is JVM-tested only until `u()` exists: reaching 50 levels inline
+         needs more than 33 nested parentheses, which hits `parse_to`'s limit (below) first.
       3. [ ] Attribute model (pulled ahead of `u()` so it's built on the real lookup path):
          `attrs.h`'s numbered built-in attribute table plus user-defined names, `Attribute`
          records (text, owner, flags, cached parse), `@parent` inheritance honoring
@@ -370,7 +374,7 @@ differential-testing against it continuously, rather than by reading `eval.c` an
 - [ ] Enforce the LBUF output-truncation limit (configurable, default 8000 bytes) centrally at
       the same points C enforces it (function output, substitution expansion, concat
       accumulation), verified against the oracle with over-limit softcode.
-- [ ] Implement `func_invk_lim`/`func_nest_lim` invocation/recursion limits with C's exact
+- [x] Implement `func_invk_lim`/`func_nest_lim` invocation/recursion limits with C's exact
       error strings — **per-command scope** shared across nested evaluations (see Decisions),
       with `%q0-9` registers likewise command-global and snapshot/restorable for queueing.
 - [ ] Port `wild.c` wildcard/regex matching semantics (case-insensitivity rules, `*`-group
@@ -433,7 +437,12 @@ differential-testing against it continuously, rather than by reading `eval.c` an
       (`MushcodeParser.MAX_FUNCTION_ARGS`; oracle: `cat(1,...,33)` ends `... 29 30,31,32,33`,
       and a `switch()` with more than 14 case pairs silently turns the overflow into its
       default). ANSI handling in `pos`/`lpos`/`delete`/`strtrunc`/`edit`/`translate` is
-      deferred to the ANSI item. **Sort order caveats** (see `SetFunctions`): equal keys
+      deferred to the ANSI item. **`parse_to` nesting limit** (not modeled): C's argument scanner tracks
+      nested `(`/`[` on a 32-entry stack and silently stops pushing past it, so more than ~33
+      nested calls get mis-split (oracle: `add(1,add(1,...))` 33 deep is `34`, 34 deep is `1)`);
+      jmush's `StringUtils.findIndexOf*` nests without limit. Worth replicating, since it also
+      bounds parser recursion depth (review 1.2's remaining stack-overflow concern).
+      **Sort order caveats** (see `SetFunctions`): equal keys
       (`1`/`01`/`+1` in numeric mode) keep input order via the stable `List.sort`, matching
       the oracle's glibc 2.39 `qsort` (a stable merge sort) -- but glibc doesn't guarantee
       stability across versions, so check against production's glibc. Float sorting puts NaN

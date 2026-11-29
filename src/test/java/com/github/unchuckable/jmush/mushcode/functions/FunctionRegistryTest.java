@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
@@ -119,6 +120,45 @@ public class FunctionRegistryTest {
     assertEquals("5", eval("strlen(hello)"));
     assertEquals("0", eval("strlen()"));
     assertEquals("11", eval("strlen(hello world)"));
+  }
+
+  private String evalWithLimits(String code, int invocations, int nesting) {
+    ExecutionContext ctx =
+        ExecutionContext.forCommand(
+            new MushObject().setName("Vexy").setDbRef(DbRef.parse("#1")),
+            new CommandState.Limits(invocations, nesting));
+    return parse(code).evaluateExpression(ctx).toString();
+  }
+
+  @Test
+  public void testRecursionLimitCountsFunctionBodiesNotArguments() {
+    // nesting limit 3: the third nested *body* evaluation fails (C checks nest_lev >= limit)
+    assertEquals("ok", evalWithLimits("switch(1,1,switch(1,1,ok))", 2500, 3));
+    assertEquals(
+        "#-1 FUNCTION RECURSION LIMIT EXCEEDED",
+        evalWithLimits("switch(1,1,switch(1,1,switch(1,1,ok)))", 2500, 3));
+    // arguments are evaluated before their function nests, so this is nesting level 1 throughout
+    assertEquals("5", evalWithLimits("add(1,add(1,add(1,add(1,1))))", 2500, 3));
+  }
+
+  @Test
+  public void testInvocationLimitFailsEveryLaterCallWithoutAborting() {
+    // limit 3: calls 1 and 2 run, the third and every later one fail; text around them survives
+    assertEquals(
+        "2|2|#-1 FUNCTION INVOCATION LIMIT EXCEEDED|#-1 FUNCTION INVOCATION LIMIT EXCEEDED",
+        evalWithLimits("[add(1,1)]|[add(1,1)]|[add(1,1)]|[add(1,1)]", 3, 50));
+    // a wrong argument count is rejected before counting
+    assertEquals(
+        "#-1 FUNCTION (SUB) EXPECTS 2 ARGUMENTS|2", evalWithLimits("[sub(1)]|[add(1,1)]", 2, 50));
+  }
+
+  @Test
+  public void testIterStopsLoopingAtInvocationLimit() {
+    // iter (call 1) and lnum (call 2) leave room for two body calls before the limit at 5;
+    // the third body call fails and iter then stops instead of running the rest of the list
+    assertEquals(
+        "2 2 #-1 FUNCTION INVOCATION LIMIT EXCEEDED",
+        evalWithLimits("iter(lnum(10),add(1,1))", 5, 50));
   }
 
   @Test

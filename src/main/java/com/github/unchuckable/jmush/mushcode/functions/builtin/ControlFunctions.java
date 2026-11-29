@@ -103,7 +103,7 @@ public final class ControlFunctions {
     String[] elements = splitList(list, sep);
 
     StringBuilder result = new StringBuilder();
-    for (int i = 0; i < elements.length; i++) {
+    for (int i = 0; i < elements.length && !context.command().invocationLimitReached(); i++) {
       context.command().pushLoop(Value.of(elements[i]), i + 1);
       try {
         String elementResult = args.get(1).evaluateExpression(context).asString();

@@ -45,6 +45,11 @@ public final class ExecutionContext {
     return forCommand(player, player);
   }
 
+  /** Like {@link #forCommand(MushObject)}, with non-default function limits. */
+  public static ExecutionContext forCommand(MushObject player, CommandState.Limits limits) {
+    return new ExecutionContext(new CommandState(limits), player, player, List.of());
+  }
+
   /** A top-level context with a fresh {@link CommandState} and no arguments. */
   public static ExecutionContext forCommand(MushObject executor, MushObject enactor) {
     return new ExecutionContext(new CommandState(), executor, enactor, List.of());

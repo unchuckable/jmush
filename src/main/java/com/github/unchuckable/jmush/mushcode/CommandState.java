@@ -10,11 +10,72 @@ import java.util.Deque;
  * u()} is visible to its caller, and an {@code ##} inside a {@code u()} called from {@code iter()}
  * sees the outer loop's element (as in C, where both live in {@code mudstate}).
  *
- * <p>Holds the {@code %q0}-{@code %q9} registers ({@code mudstate.global_regs}) and the {@code
- * iter()} loop-frame stack ({@code mudstate.loop_token}/{@code loop_number}). The per-command
- * function invocation/recursion counters will live here too.
+ * <p>Holds the {@code %q0}-{@code %q9} registers ({@code mudstate.global_regs}), the {@code iter()}
+ * loop-frame stack ({@code mudstate.loop_token}/{@code loop_number}), and the function
+ * invocation/recursion counters ({@code mudstate.func_invk_ctr}/{@code func_nest_lev}), which C
+ * resets once per command in {@code process_command}.
  */
 public final class CommandState {
+
+  /**
+   * {@code mudconf.func_invk_lim}/{@code func_nest_lim}: the most function calls one command may
+   * make, and the deepest function-body nesting. Defaults are {@code conf.c}'s (oracle-verified);
+   * configurable once the {@code netmush.conf} layer exists.
+   */
+  public record Limits(int invocations, int nesting) {
+    public static final Limits DEFAULT = new Limits(2500, 50);
+  }
+
+  static final Value RECURSION_LIMIT_EXCEEDED = Value.of("#-1 FUNCTION RECURSION LIMIT EXCEEDED");
+  static final Value INVOCATION_LIMIT_EXCEEDED = Value.of("#-1 FUNCTION INVOCATION LIMIT EXCEEDED");
+
+  private final Limits limits;
+  private int invocations;
+  private int nesting;
+
+  public CommandState() {
+    this(Limits.DEFAULT);
+  }
+
+  public CommandState(Limits limits) {
+    this.limits = limits;
+  }
+
+  /**
+   * Enters a function dispatch, as {@code eval.c} does once a call's argument count checks out:
+   * bumps both counters, then returns the error the call yields instead of running if the nesting
+   * level or the invocation count has reached its limit (recursion checked first), else {@code
+   * null}. Every call must be paired with {@link #exitFunction}, whether or not it ran.
+   *
+   * <p>Exceeding a limit doesn't abort anything: evaluation carries on, and each further dispatch
+   * just fails the same way, so literal text, substitutions and partial loop output around it
+   * survive (oracle-verified {@code before[iter(...)]after} keeps both words and {@code iter}'s
+   * partial output).
+   */
+  public Value enterFunction() {
+    nesting++;
+    invocations++;
+    if (nesting >= limits.nesting()) {
+      return RECURSION_LIMIT_EXCEEDED;
+    }
+    if (invocations >= limits.invocations()) {
+      return INVOCATION_LIMIT_EXCEEDED;
+    }
+    return null;
+  }
+
+  /** Leaves a dispatch entered with {@link #enterFunction}. */
+  public void exitFunction() {
+    nesting--;
+  }
+
+  /**
+   * Whether the invocation count has reached its limit -- the extra loop condition C's looping
+   * functions ({@code iter}, {@code map}, {@code fold}, ...) check before each iteration.
+   */
+  public boolean invocationLimitReached() {
+    return invocations >= limits.invocations();
+  }
 
   /** Number of {@code %q} registers modeled: the digit registers {@code %q0}-{@code %q9}. */
   public static final int REGISTER_COUNT = 10;
