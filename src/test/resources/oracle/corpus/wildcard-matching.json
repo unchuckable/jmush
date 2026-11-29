@@ -1,0 +1,1285 @@
+{
+  "notes": "strmatch(str,pattern) is a direct quick_wild() wrapper (wild.c), the matcher switch() and match() use too. Glob semantics: * matches any run including none, ? exactly one char, a backslash makes the next pattern char literal, and a trailing unpaired backslash is ignored; case-insensitive for ASCII only (ToLower). Most cases are seeded-random pattern/subject pairs over a/A/b/B/*/?/backslash (about half generated to match), plus targeted escape and trailing-backslash cases. Backslashes are doubled in the inputs because the mushcode evaluator consumes one level of escaping before strmatch sees the arguments. Non-ASCII case-folding is not covered: the oracle server drops non-ASCII input.",
+  "cases": [
+    {
+      "input": "strmatch(a*,a\\\\*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(ab,a\\\\*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a,a\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(ab,a\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(xyz,*\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(,\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(,)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(a,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(,*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(,?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(?,\\\\?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(x,\\\\?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\,\\\\\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(abc,A*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(ABC,a?c)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(aaaa,*a*a*a*a*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(aaab,*a*a*b)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(ab,**?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(b,*?*?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aBB\\\\,ab*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(abB*b,A\\\\\\\\**?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(ab\\\\?aB,?b)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(B\\\\,AbA*aA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Aa,AA)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(?\\\\bB\\\\\\\\b,Aa?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aB,ab)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(a,*a)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*a,\\\\*?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(bB*,aAa?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(B?bAA,**?aa\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*B,AAab\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(A,a)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*b\\\\a,?\\\\b?a)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(aB,*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\b\\\\,bA?*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(B?B,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Ba,ba\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(b*aB,?\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b**?,AA\\\\b?\\\\a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b\\\\*B\\\\,a*A\\\\Ab)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*\\\\?Bbb,\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Bb?*aab,\\\\AA?Aa?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b*B\\\\\\\\\\\\,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(BBB,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(?*BB,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aAAbA,AAAbA)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(?*AA,*aa)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(,AA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*?ab\\\\\\\\,\\\\*?a?*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(AbaAB,a?aAb)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(Ab?,aA\\\\?\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*\\\\?BBAa,***?\\\\Aa)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(,*??)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*,\\\\*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(b*,\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b*Bba??,*?a\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b,a?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\,\\\\?*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*?b*,a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*?,??)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(bb,AA*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(A?A?b,A\\\\AA?*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a,A)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(?,\\\\?*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\B\\\\B\\\\Ba,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(,A*A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b,?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\B?B,*A?*Aa?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*bbA*,?*\\\\A?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(aAba*,*Aa??\\\\*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\\\\\BbB?b,\\\\A?ba)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\,*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(bbBb,bAA\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Aba,a?*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(Bb\\\\?,Aaa\\\\ab)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\b,?\\\\b\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(?BBB*\\\\?,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(BB\\\\\\\\b\\\\*,\\\\?AA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(?,*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(,aaba)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Ba,b\\\\A\\\\?aA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(AA?baA,A\\\\A?b?A)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(a\\\\a?b*B,?\\\\AaaA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(A*aAb,A?*?ab)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*B?BB?\\\\,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b,\\\\b)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(AB,Ab\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(b\\\\*A,b?*?a)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\?*\\\\a,*\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(**,Abb)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Ab,AA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*Bab\\\\*a,?b*?\\\\*a)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(a*,A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Aab,Aa?\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(aB?*b\\\\,b\\\\a\\\\?A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*a*b\\\\\\\\\\\\,A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a??\\\\aB,\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*?*?b,baaAa\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\Aab\\\\bA,*A?*ba\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\a?*A\\\\,?a**a?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(B\\\\bb\\\\,A?\\\\ab)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\B?*,?Ab*\\\\??)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(AAbB,Aa?*b)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(?b,b)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*,a?*??)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b,b)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(bbaA,\\\\bbaA)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*aaB,a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\a,\\\\\\\\*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(a\\\\,**)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(aa?A,Aa*?a\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\b*a\\\\,Aa\\\\**)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(,*?AA?A?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*a**,A*\\\\a*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(??B,??b)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(aaAa,?A\\\\A*a)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(BbbBB,?\\\\bbbb)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\aba,?a\\\\ba)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(?BB,?\\\\bb\\\\??)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(BAbB,?a*b)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(a?\\\\*aa*,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(B,?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(AAbb,\\\\Aabb)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*?b?B\\\\*,aaa)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a\\\\,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Bb,?b)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(bAaa,\\\\aAaa)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(?*\\\\b\\\\B,a\\\\Ab)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(B*?B**,\\\\A??\\\\A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(baBb,ba??)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(B,*?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(AA,Aa)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\A,\\\\a*A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(B*?ba,*?a*a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(AAAB,aAa?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(Aa*,Aa\\\\*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(BA,ba)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(BB,*bb)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(A,a\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*,?*A*\\\\*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aB\\\\a,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(,a?**Ab)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(B\\\\*,\\\\A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a,*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(b,aaa)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(????bb,*\\\\bA*b)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(??,?A*\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(,b\\\\ba?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*AA?,aa*A?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a,\\\\a)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(B\\\\,?*\\\\a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a?**b,b*a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(baa,?a*a)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(B*\\\\\\\\aA,b?*AA)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(A*baAAB,a*a\\\\AA*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(,A?a*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a\\\\,baa?\\\\?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\b?abbb,?bA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b\\\\\\\\?,\\\\*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(?,\\\\?*?*b?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*?b\\\\*,AA?*a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(?****B,*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*?B*BB\\\\,?\\\\****?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(bbbB?,A??*Ab)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(bBB\\\\*,bA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(B,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b?**b,bAA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(baA,\\\\b\\\\aA\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(,aA\\\\a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(?\\\\aa,b\\\\b*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\aB?\\\\b,bbba)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(abA,\\\\aba)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*Ba*B?*,\\\\a**aa)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aABBb\\\\,\\\\aAb?*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\b*b\\\\,?*a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aAA,A\\\\Aa\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(b,Aa?b)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(bAAba*a*,baa**??)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\Bb\\\\*,a*A*?a*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(?,*?*A*A\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a,bA\\\\a\\\\A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(bB?\\\\bb,\\\\?a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*??*?**,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(,\\\\a*?ba?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*A*BAaA,*a?baaa)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(a??*\\\\,bA?\\\\aAb)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(A,*A\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*?*,AA*?Ab)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\A\\\\A,?A\\\\\\\\a)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(B?,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(bB?bAB,??\\\\?bab)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\,aA\\\\bb)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(ab??\\\\A?b,a*?\\\\\\\\A*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\ab\\\\*,\\\\Ab*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(?*?*b,A?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*AaB,baa?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(bA,?a)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(A,A)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(BAAa,bA\\\\AA)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(abaaBa?,Ab*b*\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*BaB,*bA*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(a?,b)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*b?b*\\\\,A\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*Bb*\\\\,?b?**)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*?BBB,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aaaA,aAaa)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(abBa,**baA*b)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(,*baA*a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aA*?B,?A**)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(B?\\\\\\\\,b\\\\?\\\\\\\\*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(aaaA,aaaa)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(b,A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*,\\\\**)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*\\\\\\\\baa?,*\\\\?*ba)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*,\\\\aa??a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(?\\\\,?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Ba,AA\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aa,bb)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a\\\\b*,AA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b*aa?\\\\a,?*\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(Ab*a*Bb,\\\\A**a?*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*,A?*Ab*\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a*aa\\\\,*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(?a?b,a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*b\\\\?b,?*A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a**?\\\\bb,?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*a,A\\\\A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(ab?B*,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\???,\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b*a\\\\,\\\\a*a*\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b?,b?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(?babb,\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a,a)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(abb*bb,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(bb*A,bbba\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\aa,??A\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\,b?b?\\\\b)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Bb,abba?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(bb,*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(aBaaa,A*??A?\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*\\\\?,a*A*aAA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Ab\\\\A,ab\\\\\\\\a\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(?b*\\\\,a*b)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(,Aa\\\\bb)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(B?\\\\b,**b??)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(?**?,a?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*a?*,b*\\\\*?\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a?b*,??b)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(B\\\\,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b?\\\\bb?*,\\\\?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*BB\\\\,?*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(B?*??B,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b*b,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a?A,A?A\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(aA,*Aa)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(a\\\\,A\\\\\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\bb\\\\a,?bb?A)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(aBbb,A*a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aBb*A,??b*?A)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(????Bb,ab??a\\\\b)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Ba*a?,ba\\\\*a*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(Aaaaa,a\\\\aA?a\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(A?*,a*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(**,*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(**\\\\\\\\\\\\a\\\\,\\\\*?*?A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(a?,ba*\\\\\\\\*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(,A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b?,A*\\\\?A*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*?,\\\\*\\\\?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*BB,a?\\\\b)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(A*aa,A\\\\*\\\\aA)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*a,\\\\A?A*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aAB,AAb\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(,??*?\\\\aa)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aB\\\\b,*a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\\\\\,b\\\\\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(A?*,a*\\\\*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(A\\\\a,aaA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(ba\\\\B*A,?a?b?A)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\BaabaB,?Aa?\\\\b*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Aa*A,aA\\\\*A)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(?a**bB,??*\\\\*?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(*,)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(?*,bbA\\\\a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\,\\\\\\\\*AbAa)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(**aBa,\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aa*\\\\A*,aa*A?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*b,b*?Aaa)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\a?,a\\\\aA\\\\\\\\b)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(Aa?AA,AA?aa)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(?b?B*b,bA*?*a\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\,?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(,a?AaA*)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(B,\\\\?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(bB\\\\?,*a*b)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(AaA,aAA\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(AB**,Ab?\\\\*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(*bB,\\\\*b?)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\,*bA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\B,*b\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(ba\\\\\\\\a*B,*\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(?BaB,?b?b*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(\\\\,ba\\\\)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(aa,a\\\\a)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(b,b\\\\a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(b*,b\\\\AAA?a)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(\\\\aA\\\\A,?AA?a)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(bB*a\\\\\\\\,*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(ba,??)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(ba,\\\\bA)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(,*b??\\\\Aa)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(baaA**a,ba*a*A\\\\)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(,?**a?)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(BBbB,b???)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(B,a\\\\b??A)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(abBAaaA,a?bAaAa)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(abBA*,*ba*)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(**Baaa,?***aAa)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(,aA)",
+      "expected": "0"
+    },
+    {
+      "input": "strmatch(BAAB,ba\\\\A?)",
+      "expected": "1"
+    }
+  ]
+}

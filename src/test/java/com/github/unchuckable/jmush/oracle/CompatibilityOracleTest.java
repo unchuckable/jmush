@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.oracle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.DynamicContainer.dynamicContainer;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
 import com.github.unchuckable.jmush.model.DbRef;
@@ -11,18 +12,26 @@ import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinFunctions;
 import java.io.IOException;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.DynamicContainer;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
 
 /**
  * Differential test: evaluates a corpus of mushcode snippets against jmush, asserting the result
  * matches oracle output recorded from a real TinyMUSH server. The corpus lives as JSON fixture
- * files under {@code src/test/resources/oracle/corpus/} (one per category below) and is read
- * straight off the classpath -- no live oracle connection or network access is needed to run this
- * test. When a corpus file gains new snippets, or oracle behavior needs re-verification, run {@link
- * OracleFixtureRecorder} against a live oracle to (re-)populate the {@code expected} fields, then
- * commit the updated fixtures.
+ * files under {@code src/test/resources/oracle/corpus/} (one per category, discovered
+ * automatically) and is read straight off the classpath -- no live oracle connection or network
+ * access is needed to run this test. When a corpus file gains new snippets, or oracle behavior
+ * needs re-verification, run {@link OracleFixtureRecorder} against a live oracle to (re-)populate
+ * the {@code expected} fields, then commit the updated fixtures.
  */
 public class CompatibilityOracleTest {
 
@@ -35,109 +44,30 @@ public class CompatibilityOracleTest {
   private static final MushcodeParser PARSER =
       new MushcodeParser(FunctionRegistry.build(BuiltinFunctions.providers()));
 
+  /**
+   * One test container per corpus file, discovered from the corpus directory on the test classpath
+   * -- adding a category needs only a new JSON file, no code.
+   */
   @TestFactory
-  Stream<DynamicTest> substitutionsMatchOracle() throws IOException {
-    return corpusTests("substitutions.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> variableAttributeAndRegisterSwallowBugMatchOracle() throws IOException {
-    return corpusTests("variable-attribute-register-swallow-bug.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> forcedEvalMatchesOracle() throws IOException {
-    return corpusTests("forced-eval.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> literalGroupingMatchesOracle() throws IOException {
-    return corpusTests("literal-grouping.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> spaceStrippingMatchesOracle() throws IOException {
-    return corpusTests("space-stripping.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> mathFunctionsMatchOracle() throws IOException {
-    return corpusTests("math-functions.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> comparisonFunctionsMatchOracle() throws IOException {
-    return corpusTests("comparison-functions.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> logicFunctionsMatchOracle() throws IOException {
-    return corpusTests("logic-functions.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> stringFunctionsMatchOracle() throws IOException {
-    return corpusTests("string-functions.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> stringFunctionsEdgeCasesMatchOracle() throws IOException {
-    return corpusTests("string-functions-edge-cases.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> switchFunctionMatchesOracle() throws IOException {
-    return corpusTests("switch-function.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> dynamicFunctionNamesMatchOracle() throws IOException {
-    return corpusTests("dynamic-function-names.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> registerFunctionsMatchOracle() throws IOException {
-    return corpusTests("register-functions.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> parserEdgeCasesMatchOracle() throws IOException {
-    return corpusTests("parser-edge-cases.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> ifelseFunctionMatchesOracle() throws IOException {
-    return corpusTests("ifelse-function.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> iterFunctionMatchesOracle() throws IOException {
-    return corpusTests("iter-function.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> wordsFirstRestFunctionsMatchOracle() throws IOException {
-    return corpusTests("words-first-rest-function.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> matchExtractFunctionsMatchOracle() throws IOException {
-    return corpusTests("match-extract-function.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> beforeAfterIndexFunctionsMatchOracle() throws IOException {
-    return corpusTests("before-after-index-function.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> revwordsRepeatSpaceCenterFunctionsMatchOracle() throws IOException {
-    return corpusTests("revwords-repeat-space-center-function.json");
-  }
-
-  @TestFactory
-  Stream<DynamicTest> catenatingFunctionsMatchOracle() throws IOException {
-    return corpusTests("catenating-functions.json");
+  Stream<DynamicContainer> corpusMatchesOracle() throws IOException, URISyntaxException {
+    URL dir = CompatibilityOracleTest.class.getResource("/oracle/corpus");
+    if (dir == null) {
+      throw new IOException("corpus directory not found on the classpath");
+    }
+    List<String> names;
+    try (Stream<Path> files = Files.list(Paths.get(dir.toURI()))) {
+      names =
+          files
+              .map(path -> path.getFileName().toString())
+              .filter(name -> name.endsWith(".json"))
+              .sorted()
+              .toList();
+    }
+    List<DynamicContainer> containers = new ArrayList<>();
+    for (String name : names) {
+      containers.add(dynamicContainer(name, corpusTests(name)));
+    }
+    return containers.stream();
   }
 
   private Stream<DynamicTest> corpusTests(String resourceName) throws IOException {

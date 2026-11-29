@@ -10,6 +10,7 @@ import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.StringUtils;
 import com.github.unchuckable.jmush.mushcode.Value;
+import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.util.List;
 import java.util.Locale;
@@ -83,6 +84,16 @@ public final class StringFunctions {
   @MushFunction(name = "capstr", catenateArgs = true)
   public static Value capstr(ExecutionContext ctx, Value str) {
     return Value.of(StringUtils.capitalize(str.asString()));
+  }
+
+  /**
+   * {@code strmatch(str, pattern)}. {@code "1"} if the whole of {@code str} wildcard-matches {@code
+   * pattern} (see {@link WildcardMatcher}, the same matcher {@code switch()} and {@code match()}
+   * use), else {@code "0"}. Exactly two arguments (functions.c's {@code nargs = 2}).
+   */
+  @MushFunction(name = "strmatch")
+  public static Value strmatch(ExecutionContext ctx, Value str, Value pattern) {
+    return Value.of(WildcardMatcher.matches(pattern.asString(), str.asString()) ? "1" : "0");
   }
 
   /**

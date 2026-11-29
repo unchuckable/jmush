@@ -6,8 +6,8 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
+import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
-import com.github.unchuckable.jmush.util.WildcardMatcher;
 import java.util.List;
 
 /**

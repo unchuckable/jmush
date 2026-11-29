@@ -117,7 +117,7 @@ expensive to do the longer they wait.
   between JVM runs. Throw `IllegalStateException` on a duplicate registration
   so the collision is caught at startup, not by a flaky corpus test.
 
-- [ ] **1.5 `WildcardMatcher` has exponential worst-case backtracking.** The
+- [x] **1.5 `WildcardMatcher` has exponential worst-case backtracking.** The
   recursive `*` handling (`WildcardMatcher.java:26`) tries every split point
   and recurses — O(2^n)-ish for patterns like `*a*a*a*a*a*b` against a long
   non-matching subject. Both pattern and subject are attacker-controlled
@@ -125,7 +125,10 @@ expensive to do the longer they wait.
   vector. It's also recursive per character, so a very long subject can
   overflow the stack. Fix: the standard iterative two-pointer glob algorithm
   (remember the last `*` position and backtrack to it once) is linear, simpler
-  to verify, and closer to what the C `quick_wild` actually does.
+  to verify, and closer to what the C `quick_wild` actually does. (Done:
+  iterative last-`*` backtracking. Comparing with `wild.c` also showed the old
+  matcher ignored `\` escapes entirely; it got 70 of 320 oracle-recorded random
+  cases wrong. The new one matches all of them, see `wildcard-matching.json`.)
 
 ## 2. Encapsulation and API design
 
@@ -302,8 +305,8 @@ formatter doesn't enforce.
   21, use `java.util.function.IntPredicate` (or keep the dedicated interface
   but name the method `test` to match platform convention).
 
-- [ ] **4.6 `Charset.forName("ISO-8859-1")`** (`OracleClient.java:18`) →
-  `StandardCharsets.ISO_8859_1` (no exception path, no string lookup).
+- [x] **4.6 `Charset.forName("ISO-8859-1")`** (`OracleClient.java:18`) →
+  `StandardCharsets.ISO_8859_1` (no exception path, no string lookup). (Done.)
 
 - [ ] **4.7 The `EvalFlags` boolean-trap constructor.**
   `new EvalFlags(true, false, true, false)` (`EvalFlags.java:34`) is
@@ -369,10 +372,11 @@ formatter doesn't enforce.
 
 ## 7. Tests
 
-- [ ] **7.1 Direct unit tests for `WildcardMatcher`.** It currently has no
+- [x] **7.1 Direct unit tests for `WildcardMatcher`.** It currently has no
   test of its own; its backtracking edge cases (pairs with finding 1.5)
   deserve explicit coverage, including a wall-clock sanity bound on the
-  pathological pattern.
+  pathological pattern. (Done: `WildcardMatcherTest`, including a timeout on
+  the pathological pattern and a 1M-character subject.)
 
 - [ ] **7.2 JVM-level regression tests for oracle-invisible bugs.** The corpus
   strategy is sound, but it can't catch what the oracle can't express: the
@@ -493,7 +497,7 @@ is the strongest part; don't touch it. The actual issues are dependency
   living in `mushcode` forces anything model-ish that wants dbrefs to import
   from the interpreter. After the move the arrow is strictly one-way. (Done.)
 
-- [ ] **9.4 Dissolve `util` — it's dishonest about its contents.**
+- [x] **9.4 Dissolve `util` — it's dishonest about its contents.**
   `StringUtils.findIndexOf*` (with `\`/`%`-escape awareness and
   `STD_NESTINGS`) is not a generic string utility; it's the mushcode
   tokenizer's delimiter-matching, oracle-verified semantics and all. Likewise
@@ -503,8 +507,8 @@ is the strongest part; don't touch it. The actual issues are dependency
   they are, e.g. `MushcodeScanning` / `MushGlob`) and delete `util` entirely —
   honest, since there are no *actual* generic utilities yet, and it removes
   the dumping-ground attractor while it only has two files. (Partly done:
-  `StringUtils` moved to `mushcode`; `WildcardMatcher` moves with the 1.5
-  rewrite.)
+  `StringUtils` moved to `mushcode`; `WildcardMatcher` moved with the 1.5
+  rewrite. Done: `util` is gone.)
 
 - [ ] **9.5 (Leave as-is)** `MushErrors` is consumed mostly by function bodies
   and could live in `functions`, but `Value`'s accessors use it too — the root
