@@ -30,6 +30,12 @@ import org.junit.jupiter.api.Test;
  * small edit to just one category), pass their names -- with or without the {@code .json} extension
  * -- as a comma-separated {@code oracle.corpus} system property: {@code mvn test
  * -Dtest=OracleFixtureRecorder -Doracle.corpus=math-functions,logic-functions}.
+ *
+ * <p>By default only <b>unrecorded</b> cases -- ones with no {@code "expected"} key at all (an
+ * empty string is a real recorded result) -- are sent to the oracle; files with nothing new are
+ * left untouched. So adding cases means writing just their {@code "input"} and running the
+ * recorder. To re-verify every case against the oracle (e.g. after a server rebuild), add {@code
+ * -Doracle.rerecord=true}.
  */
 public class OracleFixtureRecorder {
 
@@ -90,11 +96,19 @@ public class OracleFixtureRecorder {
   }
 
   private void record(Path path) throws IOException {
+    boolean rerecord = Boolean.getBoolean("oracle.rerecord");
     OracleCorpus.File corpus = OracleCorpus.loadFromFile(path);
+    int recorded = 0;
     for (OracleCorpus.Case c : corpus.cases) {
-      c.expected = oracle.eval(c.input);
+      if (rerecord || c.expected == null) {
+        c.expected = oracle.eval(c.input);
+        recorded++;
+      }
     }
-    OracleCorpus.save(path, corpus);
+    if (recorded > 0) {
+      OracleCorpus.save(path, corpus);
+      System.out.println("Recorded " + recorded + " case(s) in " + path.getFileName());
+    }
   }
 
   private static boolean isReachable(String host, int port) {

@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.oracle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
 import com.github.unchuckable.jmush.model.DbRef;
@@ -146,9 +147,17 @@ public class CompatibilityOracleTest {
             c ->
                 dynamicTest(
                     "\"" + c.input + "\"",
-                    () ->
-                        assertEquals(
-                            c.expected, evaluate(c.input), () -> "mismatch for: " + c.input)));
+                    () -> {
+                      assertNotNull(
+                          c.expected,
+                          () ->
+                              "unrecorded case (no \"expected\" key) in "
+                                  + resourceName
+                                  + ": "
+                                  + c.input
+                                  + " -- run mvn test -Dtest=OracleFixtureRecorder");
+                      assertEquals(c.expected, evaluate(c.input), () -> "mismatch for: " + c.input);
+                    }));
   }
 
   private String evaluate(String mushcode) {
