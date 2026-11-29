@@ -241,6 +241,46 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   have to assign numbers, which nothing currently needs (the rollback plan keeps the C server's
   own data).
 
+- **Performance: measured, targeted allocation work -- not garbage-free code throughout.** The
+  JVM's young-generation GC makes short-lived garbage cheap, and softcode evaluation produces
+  mostly that, so jmush keeps straightforward immutable `Value`s and only removes allocation
+  where a profile shows it dominating. The JMH suite in `src/bench/java` (`EvalBenchmark`:
+  arithmetic, string, `iter`, `u()`, `map`, recursion, `sort`, a mixed snippet and the
+  parser; run with `mvn -Pbench test-compile exec:exec -Djmh.args="-prof gc"`) is the regression
+  guard, and a JFR allocation profile (`-jvmArgsAppend -XX:StartFlightRecording=...`) finds the
+  hotspots. The first pass (2026-11) found about 90% of all allocation in the regex `Matcher`s of
+  `Value.aton()`/`atoi()`, which run on almost every number argument. It replaced them with
+  hand-written scanners (zero mismatches against the regex versions over 2M random inputs). It
+  also removed the capturing lambda and the per-call argument list from `FunctionRegistry`'s
+  dispatch, and added shared `Value`s for `""` and the integers -128..1024. A second pass looked
+  at the structural paths nearly all softcode goes through, which get special scrutiny because
+  their cost multiplies across every command. It found object matching (`ObjectMatching.mungeSpace`, on every
+  `u()`/`get()`) compiling a regex per call, now a scan that returns its input unchanged in the
+  usual case (again differential-tested over 2M inputs). It also removed the key object from every
+  `parseCached` lookup and sized `ConcatExpression`'s builder from its previous result. Results
+  (the last column is after both passes):
+
+  | Benchmark | ns/op before → after | bytes/op before → after |
+  |---|---|---|
+  | arithmetic | 3386 → 1015 | 10760 → 3112 |
+  | strings | 240 → 105 | 1064 → 608 |
+  | iter (100) | 50577 → 8059 | 169464 → 33360 |
+  | ufun | 796 → 163 | 2960 → 640 |
+  | map (100) | 7412 → 6966 | 24527 → 18112 |
+  | recursion (20) | 9941 → 5400 | 32456 → 11752 |
+  | sort (100) | 79084 → 18657 | 237560 → 45100 |
+  | mixed | 12382 → 3559 | 31016 → 7920 |
+  | parse | 2369 → ~2300 | 6880 → 7128 |
+
+  Cases added in the second pass (no "before"): `switch` 26 ns and allocation-free, registers
+  (`setq`/`setr`/`%q`) 139 ns / 528 B, `get` 156 ns / 336 B, `fold` over 100 elements
+  10.5 µs / 35 KB, `filter` over 100 elements 6.0 µs / 21 KB.
+
+  What remains is mostly the expected output itself: result strings, list splitting, `iter()`
+  loop frames and the per-element `ExecutionContext` plus argument list of `map`/`fold`/`filter`.
+  Those are small, short-lived objects the young generation handles well. Revisit with a profile once commands and
+  networking exist, measuring whole commands, not micro-snippets.
+
 ## Implementation checklist
 
 ### Phase 0 — Risk spikes (must precede all else)

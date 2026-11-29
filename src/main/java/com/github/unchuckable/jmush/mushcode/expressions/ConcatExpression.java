@@ -29,12 +29,20 @@ public class ConcatExpression implements Expression {
     return true;
   }
 
+  /**
+   * The previous result's length, to size the next builder: the same node tends to produce
+   * similar-sized output each time (an attribute body run per list element). Only a hint, so an
+   * unsynchronized race on it is harmless.
+   */
+  private int sizeHint = 16;
+
   @Override
   public Value evaluateExpression(ExecutionContext context) {
-    StringBuilder builder = new StringBuilder();
+    StringBuilder builder = new StringBuilder(sizeHint);
     for (Expression thisExpression : expressions) {
       builder.append(thisExpression.evaluateExpression(context).asString());
     }
+    sizeHint = Math.max(16, builder.length());
     return Value.of(builder.toString());
   }
 

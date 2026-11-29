@@ -22,7 +22,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * Reflects over an explicit list of provider classes (for the builtins, {@code
@@ -213,8 +212,13 @@ public class FunctionRegistry {
             if (error != null) {
               return error;
             }
-            List<Expression> finalArgs = args;
-            return dispatch(ctx, () -> body.execute(ctx, finalArgs));
+            CommandState state = ctx.command();
+            Value limitError = state.enterFunction();
+            try {
+              return limitError != null ? limitError : body.execute(ctx, args);
+            } finally {
+              state.exitFunction();
+            }
           };
     } else if (paramTypes.length == 2 && paramTypes[1] == List.class) {
       // variadic: arity isn't derivable from the signature, so the annotation must say
@@ -225,7 +229,16 @@ public class FunctionRegistry {
           (ctx, args) -> {
             List<Value> values = collapseLoneEmpty(evaluateAll(args, ctx));
             Value error = arity.check(values.size());
-            return error != null ? error : dispatch(ctx, () -> body.execute(ctx, values));
+            if (error != null) {
+              return error;
+            }
+            CommandState state = ctx.command();
+            Value limitError = state.enterFunction();
+            try {
+              return limitError != null ? limitError : body.execute(ctx, values);
+            } finally {
+              state.exitFunction();
+            }
           };
     } else if (allTrailingParamsAreValue(paramTypes)) {
       // fixed-arity: the Value parameter count *is* the arity, so derive it rather than
@@ -289,34 +302,14 @@ public class FunctionRegistry {
     return expression.isConstant() && expression.evaluateExpression(context).asString().isEmpty();
   }
 
-  /**
-   * Runs a call whose argument count has checked out, inside the command's invocation/recursion
-   * accounting ({@link CommandState#enterFunction}): the body doesn't run at all once a limit is
-   * reached, and the call yields the limit error instead.
+  /*
+   * Every shape runs its body inside the command's invocation/recursion accounting ({@link
+   * CommandState#enterFunction}): the body doesn't run at all once a limit is reached, and the call
+   * yields the limit error instead. Written out inline in each shape (enterFunction, try, finally
+   * exitFunction) rather than through a shared helper taking a lambda, since a capturing lambda
+   * would allocate on every function call. Fixed-arity arguments are evaluated before entering,
+   * outside the nesting level, as C evaluates them before the call.
    */
-  private static Value dispatch(ExecutionContext ctx, Supplier<Value> body) {
-    CommandState state = ctx.command();
-    try {
-      Value limitError = state.enterFunction();
-      return limitError != null ? limitError : body.get();
-    } finally {
-      state.exitFunction();
-    }
-  }
-
-  /**
-   * {@link #dispatch} for the fixed-arity shapes, whose arguments C evaluates <em>before</em>
-   * entering the call -- so they're evaluated first here too, outside the nesting level. (The lazy
-   * and variadic shapes already have their arguments evaluated, or deliberately not.)
-   */
-  private static Value dispatchFixed(
-      ExecutionContext ctx, MushFunctionHandler body, List<Expression> args) {
-    List<Expression> evaluated = new ArrayList<>(args.size());
-    for (Expression arg : args) {
-      evaluated.add(evaluateArgument(arg, ctx));
-    }
-    return dispatch(ctx, () -> body.execute(ctx, evaluated));
-  }
 
   private static List<Value> evaluateAll(List<Expression> parameters, ExecutionContext context) {
     List<Value> values = new ArrayList<>(parameters.size());
@@ -369,15 +362,14 @@ public class FunctionRegistry {
   }
 
   /**
-   * Wraps a fixed-arity method. On the right argument count, {@link #dispatchFixed} evaluates the
-   * arguments and then runs the body inside the invocation/recursion accounting. On a wrong count
-   * every argument is still evaluated, for its side effects, before the error is returned (see
+   * Wraps a fixed-arity method. On the right argument count, the wrapper evaluates the arguments
+   * and then runs the body inside the invocation/recursion accounting. On a wrong count every
+   * argument is still evaluated, for its side effects, before the error is returned (see
    * {@code @MushFunction}'s javadoc). Arity 0 is C's {@code nargs == 0}, so a lone empty argument
    * collapses to none first.
    */
   private static MushFunctionHandler adaptFixedArity(
       MethodHandles.Lookup lookup, Method method, int arity, ArityCheck arityCheck) {
-    MushFunctionHandler body;
     switch (arity) {
       case 0:
         {
@@ -389,8 +381,19 @@ public class FunctionRegistry {
                   "apply",
                   MethodType.methodType(Value.class, ExecutionContext.class));
           return (ctx, args) -> {
-            Value error = arityCheck.check(collapseLoneEmpty(evaluateAll(args, ctx)).size());
-            return error != null ? error : dispatch(ctx, () -> fn.apply(ctx));
+            Value error =
+                arityCheck.check(
+                    args.isEmpty() ? 0 : collapseLoneEmpty(evaluateAll(args, ctx)).size());
+            if (error != null) {
+              return error;
+            }
+            CommandState state = ctx.command();
+            Value limitError = state.enterFunction();
+            try {
+              return limitError != null ? limitError : fn.apply(ctx);
+            } finally {
+              state.exitFunction();
+            }
           };
         }
       case 1:
@@ -402,8 +405,19 @@ public class FunctionRegistry {
                   MushFunction1.class,
                   "apply",
                   MethodType.methodType(Value.class, ExecutionContext.class, Value.class));
-          body = (ctx, args) -> fn.apply(ctx, evaluateArgument(args.get(0), ctx));
-          break;
+          return (ctx, args) -> {
+            if (args.size() != 1) {
+              return wrongCount(arityCheck, ctx, args);
+            }
+            Value a0 = evaluateArgument(args.get(0), ctx);
+            CommandState state = ctx.command();
+            Value limitError = state.enterFunction();
+            try {
+              return limitError != null ? limitError : fn.apply(ctx, a0);
+            } finally {
+              state.exitFunction();
+            }
+          };
         }
       case 2:
         {
@@ -415,11 +429,20 @@ public class FunctionRegistry {
                   "apply",
                   MethodType.methodType(
                       Value.class, ExecutionContext.class, Value.class, Value.class));
-          body =
-              (ctx, args) ->
-                  fn.apply(
-                      ctx, evaluateArgument(args.get(0), ctx), evaluateArgument(args.get(1), ctx));
-          break;
+          return (ctx, args) -> {
+            if (args.size() != 2) {
+              return wrongCount(arityCheck, ctx, args);
+            }
+            Value a0 = evaluateArgument(args.get(0), ctx);
+            Value a1 = evaluateArgument(args.get(1), ctx);
+            CommandState state = ctx.command();
+            Value limitError = state.enterFunction();
+            try {
+              return limitError != null ? limitError : fn.apply(ctx, a0, a1);
+            } finally {
+              state.exitFunction();
+            }
+          };
         }
       case 3:
         {
@@ -431,14 +454,21 @@ public class FunctionRegistry {
                   "apply",
                   MethodType.methodType(
                       Value.class, ExecutionContext.class, Value.class, Value.class, Value.class));
-          body =
-              (ctx, args) ->
-                  fn.apply(
-                      ctx,
-                      evaluateArgument(args.get(0), ctx),
-                      evaluateArgument(args.get(1), ctx),
-                      evaluateArgument(args.get(2), ctx));
-          break;
+          return (ctx, args) -> {
+            if (args.size() != 3) {
+              return wrongCount(arityCheck, ctx, args);
+            }
+            Value a0 = evaluateArgument(args.get(0), ctx);
+            Value a1 = evaluateArgument(args.get(1), ctx);
+            Value a2 = evaluateArgument(args.get(2), ctx);
+            CommandState state = ctx.command();
+            Value limitError = state.enterFunction();
+            try {
+              return limitError != null ? limitError : fn.apply(ctx, a0, a1, a2);
+            } finally {
+              state.exitFunction();
+            }
+          };
         }
       default:
         throw new IllegalArgumentException(
@@ -448,14 +478,13 @@ public class FunctionRegistry {
                 + method
                 + " -- add one, or use the List<Value> variadic form.");
     }
-    return (ctx, args) -> {
-      Value error = arityCheck.check(args.size());
-      if (error != null) {
-        evaluateAll(args, ctx);
-        return error;
-      }
-      return dispatchFixed(ctx, body, args);
-    };
+  }
+
+  /** A wrong count for a fixed arity: every argument is still evaluated, for its side effects. */
+  private static Value wrongCount(
+      ArityCheck arityCheck, ExecutionContext ctx, List<Expression> args) {
+    evaluateAll(args, ctx);
+    return arityCheck.check(args.size());
   }
 
   /**

@@ -3,8 +3,6 @@ package com.github.unchuckable.jmush.mushcode;
 import com.github.unchuckable.jmush.model.DbRef;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Immutable wrapper around mushcode's string-typed values -- matching the C reference, where every
@@ -23,33 +21,39 @@ import java.util.regex.Pattern;
  */
 public class Value implements Expression {
 
-  // Leading-numeric-prefix patterns for aton() (C atof/strtod) and atoi().
-  private static final Pattern ATON_PREFIX =
-      Pattern.compile("^\\s*[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?");
-
-  // C99 strtod (which aton()/atof() ultimately delegate to) also recognizes these three leading
-  // forms, none of which the plain decimal ATON_PREFIX above matches -- oracle-verified: e.g.
-  // eq(NaN,0) -> 0 (a real NaN compares unequal to everything, including itself), add(Infinity,1)
-  // -> Inf, add(0x10,1) -> 17 (hex, no exponent required despite the C99 grammar technically
-  // mandating one -- glibc's strtod accepts it).
-  private static final Pattern NAN_PREFIX = Pattern.compile("(?i)^\\s*[+-]?nan(\\([^)]*\\))?");
-  private static final Pattern INFINITY_PREFIX = Pattern.compile("(?i)^\\s*([+-]?)(infinity|inf)");
-  private static final Pattern HEX_FLOAT_PREFIX =
-      Pattern.compile("(?i)^\\s*([+-]?)0x([0-9a-f]*)\\.?([0-9a-f]*)(?:p([+-]?\\d+))?");
-
-  private static final Pattern ATOI_PREFIX = Pattern.compile("^\\s*[+-]?\\d+");
-
   private final String value;
 
   private Long intCache;
   private Double doubleCache;
   private DbRef dbRefCache;
 
+  /**
+   * Shared instances for the empty string and small integers -- the values evaluation produces most
+   * (empty arguments, unset registers, counters, booleans). Sharing is safe: a {@code Value} is
+   * immutable apart from its parse memos, which are deterministic.
+   */
+  private static final Value EMPTY = new Value("");
+
+  private static final int SMALL_INT_MIN = -128;
+  private static final int SMALL_INT_MAX = 1024;
+  private static final Value[] SMALL_INTS = new Value[SMALL_INT_MAX - SMALL_INT_MIN + 1];
+
+  static {
+    for (int i = SMALL_INT_MIN; i <= SMALL_INT_MAX; i++) {
+      Value cached = new Value(Integer.toString(i));
+      cached.intCache = (long) i;
+      SMALL_INTS[i - SMALL_INT_MIN] = cached;
+    }
+  }
+
   public static Value of(String value) {
-    return new Value(value);
+    return value.isEmpty() ? EMPTY : new Value(value);
   }
 
   public static Value ofInt(long value) {
+    if (value >= SMALL_INT_MIN && value <= SMALL_INT_MAX) {
+      return SMALL_INTS[(int) value - SMALL_INT_MIN];
+    }
     Value result = new Value(Long.toString(value));
     result.intCache = value;
     return result;
@@ -129,46 +133,133 @@ public class Value implements Expression {
    * add(12abc,3)} -> {@code 15}, {@code add(abc,3)} -> {@code 3}).
    */
   public double aton() {
-    if (NAN_PREFIX.matcher(value).find()) {
+    // C99 strtod (which aton()/atof() ultimately delegate to) also recognizes NaN, Inf[inity] and
+    // hex-float leading forms -- oracle-verified: e.g. eq(NaN,0) -> 0 (a real NaN compares unequal
+    // to everything, including itself), add(Infinity,1) -> Inf, add(0x10,1) -> 17 (hex, no exponent
+    // required despite the C99 grammar technically mandating one -- glibc's strtod accepts it).
+    // A hand-written scanner for strtod's leading forms (whitespace, sign, then NaN, Inf[inity],
+    // 0x hex float or decimal); no regex, and no allocation on the common plain-integer path.
+    String s = value;
+    int n = s.length();
+    int i = skipSpaces(s, 0);
+    boolean negative = false;
+    if (i < n && (s.charAt(i) == '+' || s.charAt(i) == '-')) {
+      negative = s.charAt(i) == '-';
+      i++;
+    }
+    if (s.regionMatches(true, i, "nan", 0, 3)) {
       return Double.NaN;
     }
-    Matcher infinityMatcher = INFINITY_PREFIX.matcher(value);
-    if (infinityMatcher.find()) {
-      return "-".equals(infinityMatcher.group(1))
-          ? Double.NEGATIVE_INFINITY
-          : Double.POSITIVE_INFINITY;
+    if (s.regionMatches(true, i, "inf", 0, 3)) {
+      return negative ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
     }
-    Matcher hexMatcher = HEX_FLOAT_PREFIX.matcher(value);
-    if (hexMatcher.find() && (!hexMatcher.group(2).isEmpty() || !hexMatcher.group(3).isEmpty())) {
-      double magnitude = hexDigitsToDouble(hexMatcher.group(2), hexMatcher.group(3));
-      if (hexMatcher.group(4) != null) {
-        magnitude *= Math.pow(2, Integer.parseInt(hexMatcher.group(4)));
+    if (i + 1 < n && s.charAt(i) == '0' && (s.charAt(i + 1) == 'x' || s.charAt(i + 1) == 'X')) {
+      double hex = scanHexFloat(s, i + 2);
+      if (!Double.isNaN(hex)) {
+        return negative ? -hex : hex;
       }
-      return "-".equals(hexMatcher.group(1)) ? -magnitude : magnitude;
     }
-    Matcher matcher = ATON_PREFIX.matcher(value);
-    if (!matcher.find()) {
+    int numberStart = i;
+    long mantissa = 0;
+    int digits = 0;
+    while (i < n && isDigit(s.charAt(i))) {
+      if (digits < 18) {
+        mantissa = mantissa * 10 + (s.charAt(i) - '0');
+      }
+      digits++;
+      i++;
+    }
+    boolean simple = digits > 0 && digits <= 15;
+    if (i < n && s.charAt(i) == '.') {
+      int fractionStart = ++i;
+      while (i < n && isDigit(s.charAt(i))) {
+        i++;
+      }
+      if (digits == 0 && i == fractionStart) {
+        return 0.0; // a lone "." is no number
+      }
+      simple &= i == fractionStart;
+    } else if (digits == 0) {
       return 0.0;
     }
-    try {
-      return Double.parseDouble(matcher.group().trim());
-    } catch (NumberFormatException e) {
-      return 0.0;
+    if (i < n && (s.charAt(i) == 'e' || s.charAt(i) == 'E')) {
+      int j = i + 1;
+      if (j < n && (s.charAt(j) == '+' || s.charAt(j) == '-')) {
+        j++;
+      }
+      if (j < n && isDigit(s.charAt(j))) {
+        while (j < n && isDigit(s.charAt(j))) {
+          j++;
+        }
+        i = j;
+        simple = false;
+      }
     }
+    if (simple) {
+      // Up to 15 digits are exact in a double: no need for the decimal parser.
+      return negative ? -(double) mantissa : (double) mantissa;
+    }
+    double magnitude = Double.parseDouble(s.substring(numberStart, i));
+    return negative ? -magnitude : magnitude;
   }
 
-  private static double hexDigitsToDouble(String intDigits, String fracDigits) {
+  /**
+   * The hex-float body after {@code 0x}: hex digits, an optional {@code .} and fraction digits, an
+   * optional binary exponent {@code p[+-]digits}. NaN if there's no digit at all (then strtod reads
+   * just the {@code 0}).
+   */
+  private static double scanHexFloat(String s, int i) {
+    int n = s.length();
     double magnitude = 0;
-    for (int i = 0; i < intDigits.length(); i++) {
-      magnitude = magnitude * 16 + Character.digit(intDigits.charAt(i), 16);
+    boolean any = false;
+    while (i < n && Character.digit(s.charAt(i), 16) >= 0 && s.charAt(i) < 128) {
+      magnitude = magnitude * 16 + Character.digit(s.charAt(i++), 16);
+      any = true;
     }
-    double fracValue = 0;
-    double place = 1.0 / 16;
-    for (int i = 0; i < fracDigits.length(); i++) {
-      fracValue += Character.digit(fracDigits.charAt(i), 16) * place;
-      place /= 16;
+    if (i < n && s.charAt(i) == '.') {
+      i++;
+      double place = 1.0 / 16;
+      while (i < n && Character.digit(s.charAt(i), 16) >= 0 && s.charAt(i) < 128) {
+        magnitude += Character.digit(s.charAt(i++), 16) * place;
+        place /= 16;
+        any = true;
+      }
     }
-    return magnitude + fracValue;
+    if (!any) {
+      return Double.NaN;
+    }
+    if (i < n && (s.charAt(i) == 'p' || s.charAt(i) == 'P')) {
+      int j = i + 1;
+      boolean negativeExponent = false;
+      if (j < n && (s.charAt(j) == '+' || s.charAt(j) == '-')) {
+        negativeExponent = s.charAt(j) == '-';
+        j++;
+      }
+      if (j < n && isDigit(s.charAt(j))) {
+        int exponent = 0;
+        while (j < n && isDigit(s.charAt(j))) {
+          exponent = Math.min(exponent * 10 + (s.charAt(j++) - '0'), 100_000);
+        }
+        magnitude *= Math.pow(2, negativeExponent ? -exponent : exponent);
+      }
+    }
+    return magnitude;
+  }
+
+  /** C-locale {@code isspace}, as the regex {@code \s} the scanners replaced. */
+  private static boolean isSpace(char c) {
+    return c == ' ' || (c >= '\t' && c <= '\r');
+  }
+
+  private static boolean isDigit(char c) {
+    return c >= '0' && c <= '9';
+  }
+
+  private static int skipSpaces(String s, int i) {
+    while (i < s.length() && isSpace(s.charAt(i))) {
+      i++;
+    }
+    return i;
   }
 
   /**
@@ -189,16 +280,32 @@ public class Value implements Expression {
    * bc} (start wraps to 1).
    */
   public int atoi() {
-    Matcher matcher = ATOI_PREFIX.matcher(value);
-    if (!matcher.find()) {
-      return 0;
+    String s = value;
+    int n = s.length();
+    int i = skipSpaces(s, 0);
+    boolean negative = false;
+    if (i < n && (s.charAt(i) == '+' || s.charAt(i) == '-')) {
+      negative = s.charAt(i) == '-';
+      i++;
     }
-    String digits = matcher.group().trim();
-    long parsed;
-    try {
-      parsed = Long.parseLong(digits);
-    } catch (NumberFormatException e) {
-      parsed = digits.startsWith("-") ? Long.MIN_VALUE : Long.MAX_VALUE;
+    long parsed = 0;
+    boolean overflow = false;
+    while (i < n && isDigit(s.charAt(i))) {
+      int digit = s.charAt(i++) - '0';
+      // Accumulate negatively, so Long.MIN_VALUE itself is representable.
+      if (!overflow) {
+        if (parsed < (Long.MIN_VALUE + digit) / 10) {
+          overflow = true;
+        } else {
+          parsed = parsed * 10 - digit;
+        }
+      }
+    }
+    if (overflow) {
+      return (int) (negative ? Long.MIN_VALUE : Long.MAX_VALUE);
+    }
+    if (!negative) {
+      parsed = parsed == Long.MIN_VALUE ? Long.MAX_VALUE : -parsed;
     }
     return (int) parsed;
   }

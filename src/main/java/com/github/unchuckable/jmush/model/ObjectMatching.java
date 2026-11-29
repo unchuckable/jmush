@@ -43,18 +43,19 @@ public final class ObjectMatching {
     if (string.length() < 2 || string.charAt(0) != '#') {
       return null;
     }
-    String digits = string.substring(1);
-    for (int i = 0; i < digits.length(); i++) {
-      if (digits.charAt(i) < '0' || digits.charAt(i) > '9') {
+    long number = 0;
+    for (int i = 1; i < string.length(); i++) {
+      char c = string.charAt(i);
+      if (c < '0' || c > '9') {
         return null;
       }
+      number = number * 10 + (c - '0');
+      if (number > Integer.MAX_VALUE) {
+        return null; // what Integer.parseInt rejected
+      }
     }
-    try {
-      DbRef ref = DbRef.of(Integer.parseInt(digits));
-      return db.isGood(ref) ? db.get(ref) : null;
-    } catch (NumberFormatException e) {
-      return null;
-    }
+    DbRef ref = DbRef.of((int) number);
+    return db.isGood(ref) ? db.get(ref) : null;
   }
 
   /**
@@ -76,8 +77,49 @@ public final class ObjectMatching {
     return null;
   }
 
-  /** {@code munge_space_for_match}: trims and collapses whitespace runs to single spaces. */
+  /**
+   * {@code munge_space_for_match}: trims and collapses whitespace runs to single spaces. Runs on
+   * every object lookup ({@code u()}, {@code get()}, ...), so it's a scan that returns {@code name}
+   * itself when there's nothing to change -- the usual case -- rather than a regex split. Exactly
+   * the former {@code String.join(" ", name.strip().split("\\s+"))}: {@link String#strip} trims
+   * {@link Character#isWhitespace} characters, then runs of {@code \s} (ASCII 9-13 and space)
+   * collapse.
+   */
   static String mungeSpace(String name) {
-    return String.join(" ", name.strip().split("\\s+"));
+    int start = 0;
+    int end = name.length();
+    while (start < end && Character.isWhitespace(name.charAt(start))) {
+      start++;
+    }
+    while (end > start && Character.isWhitespace(name.charAt(end - 1))) {
+      end--;
+    }
+    boolean clean = start == 0 && end == name.length();
+    for (int i = start; clean && i < end; i++) {
+      char c = name.charAt(i);
+      if (isRegexSpace(c) && (c != ' ' || isRegexSpace(name.charAt(i + 1)))) {
+        clean = false;
+      }
+    }
+    if (clean) {
+      return name;
+    }
+    StringBuilder result = new StringBuilder(end - start);
+    for (int i = start; i < end; i++) {
+      char c = name.charAt(i);
+      if (isRegexSpace(c)) {
+        while (i + 1 < end && isRegexSpace(name.charAt(i + 1))) {
+          i++;
+        }
+        result.append(' ');
+      } else {
+        result.append(c);
+      }
+    }
+    return result.toString();
+  }
+
+  private static boolean isRegexSpace(char c) {
+    return c == ' ' || (c >= '\t' && c <= '\r');
   }
 }

@@ -14,6 +14,7 @@ import com.github.unchuckable.jmush.mushcode.expressions.UppercaseFirstExpressio
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,18 +47,23 @@ public class MushcodeParser {
     return new ParseRun(string, flags).run();
   }
 
-  /** How many parsed attribute texts {@link #parseCached} keeps. */
+  /** How many parsed attribute texts {@link #parseCached} keeps, per flag combination. */
   private static final int CACHE_SIZE = 4096;
 
-  private record CacheKey(String text, EvalFlags flags) {}
+  /**
+   * One LRU map per flag combination, keyed by text: a lookup then allocates no key object (there
+   * are only a handful of distinct {@code EvalFlags} in use).
+   */
+  private final Map<EvalFlags, Map<String, Expression>> cache = new HashMap<>();
 
-  private final Map<CacheKey, Expression> cache =
-      new LinkedHashMap<>(256, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<CacheKey, Expression> eldest) {
-          return size() > CACHE_SIZE;
-        }
-      };
+  private static Map<String, Expression> newLruMap() {
+    return new LinkedHashMap<>(256, 0.75f, true) {
+      @Override
+      protected boolean removeEldestEntry(Map.Entry<String, Expression> eldest) {
+        return size() > CACHE_SIZE;
+      }
+    };
+  }
 
   /**
    * {@link #parse(String, EvalFlags)} through a bounded, least-recently-used cache -- for attribute
@@ -67,11 +73,15 @@ public class MushcodeParser {
    * state it serves (single game thread, see DESIGN.md).
    */
   public Expression parseCached(String string, EvalFlags flags) {
-    CacheKey key = new CacheKey(string, flags);
-    Expression cached = cache.get(key);
+    Map<String, Expression> byText = cache.get(flags);
+    if (byText == null) {
+      byText = newLruMap();
+      cache.put(flags, byText);
+    }
+    Expression cached = byText.get(string);
     if (cached == null) {
       cached = parse(string, flags);
-      cache.put(key, cached);
+      byText.put(string, cached);
     }
     return cached;
   }
