@@ -1,0 +1,189 @@
+package com.github.unchuckable.jmush.bench;
+
+import com.github.unchuckable.jmush.model.AttributeDefinition;
+import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.DbRef;
+import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Expression;
+import com.github.unchuckable.jmush.mushcode.MushcodeParser;
+import com.github.unchuckable.jmush.mushcode.Value;
+import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
+import com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinFunctions;
+import java.util.concurrent.TimeUnit;
+import org.openjdk.jmh.annotations.Benchmark;
+import org.openjdk.jmh.annotations.BenchmarkMode;
+import org.openjdk.jmh.annotations.Fork;
+import org.openjdk.jmh.annotations.Measurement;
+import org.openjdk.jmh.annotations.Mode;
+import org.openjdk.jmh.annotations.OutputTimeUnit;
+import org.openjdk.jmh.annotations.Scope;
+import org.openjdk.jmh.annotations.Setup;
+import org.openjdk.jmh.annotations.State;
+import org.openjdk.jmh.annotations.Warmup;
+
+/**
+ * Evaluating representative softcode, as one command each: a fresh {@code ExecutionContext}
+ * (command state, limits) around a pre-parsed expression -- jmush's parse-once/evaluate-many
+ * path. {@link #parse} measures the parser on its own. Run with {@code -prof gc} to see bytes
+ * allocated per evaluation ({@code gc.alloc.rate.norm}).
+ *
+ * <p>The world: a player #1 and an object #2 holding the attribute "functions" the u()/map()/
+ * fold()/filter() cases call. The structural functions nearly all softcode runs through (dispatch,
+ * iter/map/fold/filter, u(), switch, registers, get) each have a case here: they get special
+ * scrutiny, since their cost multiplies across every command.
+ */
+@State(Scope.Benchmark)
+@BenchmarkMode(Mode.AverageTime)
+@OutputTimeUnit(TimeUnit.NANOSECONDS)
+@Warmup(iterations = 3, time = 1)
+@Measurement(iterations = 5, time = 1)
+@Fork(1)
+public class EvalBenchmark {
+
+  private static final String ARITHMETIC = "add(mul(3,4),sub(10,2),div(9,3),fdiv(1,3))";
+  private static final String STRINGS = "cat(ucstr(abc),strlen(hello world),mid(abcdef,2,3))";
+  private static final String ITER = "iter(lnum(100),add(##,1))";
+  private static final String UFUN = "u(#2/ADD2,1,2)";
+  private static final String MAP = "map(#2/WRAP,lnum(100))";
+  private static final String RECURSION = "u(#2/REC,20)";
+  private static final String SORT = "sort(iter(lnum(100),mod(mul(##,37),101)))";
+  private static final String SWITCH = "switch(%n,bar,1,baz,2,B*,3,4)";
+  private static final String REGISTERS = "[setq(1,abc)][setr(2,%q1%q1)]-%q2-[strlen(%q2)]";
+  private static final String GET = "get(#2/WRAP)[get(me/NOTHING)]";
+  private static final String FOLD = "fold(#2/ADD2,lnum(100),0)";
+  private static final String FILTER = "filter(#2/ODD,lnum(100))";
+  private static final String MIXED =
+      "[setq(0,lnum(20))][iter(%q0,switch(mod(##,3),0,fizz,1,[u(#2/ADD2,##,%q0)],##))]";
+
+  private MushcodeParser parser;
+  private Database db;
+  private MushObject player;
+  private Expression arithmetic;
+  private Expression strings;
+  private Expression iter;
+  private Expression ufun;
+  private Expression map;
+  private Expression recursion;
+  private Expression sort;
+  private Expression mixed;
+  private Expression switchExpr;
+  private Expression registers;
+  private Expression get;
+  private Expression fold;
+  private Expression filter;
+
+  @Setup
+  public void setUp() {
+    parser = new MushcodeParser(FunctionRegistry.build(BuiltinFunctions.providers()));
+    db = new Database();
+    player =
+        new MushObject()
+            .setDbRef(DbRef.of(1))
+            .setOwner(DbRef.of(1))
+            .setName("Bench")
+            .setType(ObjectType.PLAYER);
+    MushObject lib =
+        new MushObject().setDbRef(DbRef.of(2)).setOwner(DbRef.of(1)).setName("lib");
+    db.add(player).add(lib);
+    set(lib, "ADD2", "[add(%0,%1)]");
+    set(lib, "WRAP", "<%0>");
+    set(lib, "REC", "[ifelse(%0,[u(#2/REC,dec(%0))]-%0,done)]");
+    set(lib, "ODD", "[mod(%0,2)]");
+    arithmetic = parser.parse(ARITHMETIC);
+    strings = parser.parse(STRINGS);
+    iter = parser.parse(ITER);
+    ufun = parser.parse(UFUN);
+    map = parser.parse(MAP);
+    recursion = parser.parse(RECURSION);
+    sort = parser.parse(SORT);
+    mixed = parser.parse(MIXED);
+    switchExpr = parser.parse(SWITCH);
+    registers = parser.parse(REGISTERS);
+    get = parser.parse(GET);
+    fold = parser.parse(FOLD);
+    filter = parser.parse(FILTER);
+  }
+
+  private void set(MushObject object, String name, String text) {
+    AttributeDefinition attribute = db.attributes().getOrCreate(name).orElseThrow();
+    object.setAttribute(attribute, text);
+  }
+
+  private Value run(Expression expression) {
+    ExecutionContext ctx =
+        ExecutionContext.builder().parser(parser).database(db).player(player).build();
+    return expression.evaluateExpression(ctx);
+  }
+
+  @Benchmark
+  public Value arithmetic() {
+    return run(arithmetic);
+  }
+
+  @Benchmark
+  public Value strings() {
+    return run(strings);
+  }
+
+  @Benchmark
+  public Value iter() {
+    return run(iter);
+  }
+
+  @Benchmark
+  public Value ufun() {
+    return run(ufun);
+  }
+
+  @Benchmark
+  public Value map() {
+    return run(map);
+  }
+
+  @Benchmark
+  public Value recursion() {
+    return run(recursion);
+  }
+
+  @Benchmark
+  public Value sort() {
+    return run(sort);
+  }
+
+  @Benchmark
+  public Value mixed() {
+    return run(mixed);
+  }
+
+  @Benchmark
+  public Value switchCase() {
+    return run(switchExpr);
+  }
+
+  @Benchmark
+  public Value registers() {
+    return run(registers);
+  }
+
+  @Benchmark
+  public Value get() {
+    return run(get);
+  }
+
+  @Benchmark
+  public Value fold() {
+    return run(fold);
+  }
+
+  @Benchmark
+  public Value filter() {
+    return run(filter);
+  }
+
+  @Benchmark
+  public Expression parse() {
+    return parser.parse(MIXED);
+  }
+}

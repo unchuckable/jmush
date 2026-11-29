@@ -77,4 +77,81 @@
 	  </plugins>
   </build>
 
+  <profiles>
+	<!--
+	  Benchmarks (JMH), kept out of normal builds and CI. Sources live in src/bench/java.
+	  Run: mvn -Pbench test-compile exec:exec
+	  With allocation figures: mvn -Pbench test-compile exec:exec -Djmh.args="-prof gc"
+	  A subset: -Djmh.args="EvalBenchmark.ufun -prof gc"
+	-->
+	<profile>
+		<id>bench</id>
+		<properties>
+			<jmh.version>1.37</jmh.version>
+			<jmh.args></jmh.args>
+		</properties>
+		<dependencies>
+			<dependency>
+				<groupId>org.openjdk.jmh</groupId>
+				<artifactId>jmh-core</artifactId>
+				<version>${jmh.version}</version>
+				<scope>test</scope>
+			</dependency>
+			<dependency>
+				<groupId>org.openjdk.jmh</groupId>
+				<artifactId>jmh-generator-annprocess</artifactId>
+				<version>${jmh.version}</version>
+				<scope>test</scope>
+			</dependency>
+		</dependencies>
+		<build>
+			<plugins>
+				<plugin>
+					<groupId>org.codehaus.mojo</groupId>
+					<artifactId>build-helper-maven-plugin</artifactId>
+					<version>3.6.0</version>
+					<executions>
+						<execution>
+							<id>add-bench-sources</id>
+							<phase>generate-test-sources</phase>
+							<goals>
+								<goal>add-test-source</goal>
+							</goals>
+							<configuration>
+								<sources>
+									<source>src/bench/java</source>
+								</sources>
+							</configuration>
+						</execution>
+					</executions>
+				</plugin>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-compiler-plugin</artifactId>
+					<version>3.13.0</version>
+					<configuration>
+						<annotationProcessorPaths>
+							<path>
+								<groupId>org.openjdk.jmh</groupId>
+								<artifactId>jmh-generator-annprocess</artifactId>
+								<version>${jmh.version}</version>
+							</path>
+						</annotationProcessorPaths>
+					</configuration>
+				</plugin>
+				<plugin>
+					<groupId>org.codehaus.mojo</groupId>
+					<artifactId>exec-maven-plugin</artifactId>
+					<version>3.5.0</version>
+					<configuration>
+						<executable>java</executable>
+						<classpathScope>test</classpathScope>
+						<commandlineArgs>-cp %classpath org.openjdk.jmh.Main ${jmh.args}</commandlineArgs>
+					</configuration>
+				</plugin>
+			</plugins>
+		</build>
+	</profile>
+  </profiles>
+
 </project>
