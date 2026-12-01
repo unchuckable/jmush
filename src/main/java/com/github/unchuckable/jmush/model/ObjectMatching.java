@@ -41,46 +41,41 @@ public final class ObjectMatching {
   private static final int CON_TOKEN = 0x10;
   private static final int CON_DBREF = 0x20;
 
+  private final Perspective pv;
   private final Database db;
   private final MushObject player;
   private final String string;
   private final ObjectType preferredType;
   private final MushObject absoluteForm;
-  private LockCheck lockCheck;
+  private boolean checkKeys;
   private int confidence = -1;
   private int count;
   private MushObject match;
   private boolean matchIsHome;
 
-  private ObjectMatching(Database db, MushObject player, String name, ObjectType preferredType) {
-    this.db = db;
+  private ObjectMatching(Perspective pv, MushObject player, String name, ObjectType preferredType) {
+    this.pv = pv;
+    this.db = pv.database();
     this.player = player;
     this.string = mungeSpace(name);
     this.preferredType = preferredType;
-    this.absoluteForm = absolute(db, string);
+    this.absoluteForm = absolute(this.db, string);
   }
 
   /** {@code init_match(player, name, type)}; {@code preferredType} may be {@code null} (NOTYPE). */
   public static ObjectMatching init(
-      Database db, MushObject player, String name, ObjectType preferredType) {
-    return new ObjectMatching(db, player, name, preferredType);
-  }
-
-  /** Whether {@code player} passes {@code thing}'s default lock ({@code could_doit}). */
-  @FunctionalInterface
-  public interface LockCheck {
-    boolean couldDoit(MushObject player, MushObject thing);
+      Perspective pv, MushObject player, String name, ObjectType preferredType) {
+    return new ObjectMatching(pv, player, name, preferredType);
   }
 
   /**
    * {@code init_match_check_keys}: {@link #init}, and candidates the player passes the default lock
-   * of are more confident -- {@code locate()}'s {@code L}. Evaluating locks runs softcode, so the
-   * caller supplies it.
+   * of are more confident -- {@code locate()}'s {@code L}.
    */
   public static ObjectMatching initCheckKeys(
-      Database db, MushObject player, String name, ObjectType preferredType, LockCheck locks) {
-    ObjectMatching md = new ObjectMatching(db, player, name, preferredType);
-    md.lockCheck = locks;
+      Perspective pv, MushObject player, String name, ObjectType preferredType) {
+    ObjectMatching md = new ObjectMatching(pv, player, name, preferredType);
+    md.checkKeys = true;
     return md;
   }
 
@@ -122,12 +117,12 @@ public final class ObjectMatching {
    * {@code parse_thing_slash}'s {@code Good_obj} check makes of it). Callers that report failures
    * ({@code match_status}) use {@link #shortcut} and an instance, which tells the two apart.
    */
-  public static MushObject match(Database db, MushObject player, String name) {
-    MushObject quick = shortcut(db, player, name);
+  public static MushObject match(Perspective pv, MushObject player, String name) {
+    MushObject quick = shortcut(pv.database(), player, name);
     if (quick != null) {
       return quick;
     }
-    ObjectMatching md = new ObjectMatching(db, player, name, null);
+    ObjectMatching md = new ObjectMatching(pv, player, name, null);
     md.matchEverything(EXIT_PARENTS);
     MushObject found = md.result();
     return md.good(found) ? found : null;
@@ -137,7 +132,7 @@ public final class ObjectMatching {
     if (preferredType != null && good(what) && what.getType() == preferredType) {
       conf |= CON_TYPE;
     }
-    if (lockCheck != null && good(what) && lockCheck.couldDoit(player, what)) {
+    if (checkKeys && good(what) && pv.couldDoit(player, what, BuiltinAttributes.LOCK)) {
       conf |= CON_LOCK;
     }
     offer(what, false, conf);
@@ -315,10 +310,10 @@ public final class ObjectMatching {
       if (exit == absoluteForm) {
         boolean visible =
             AttributeAccess.exitVisible(
-                db,
+                pv,
                 exit,
                 player,
-                AttributeAccess.examinable(db, player, loc),
+                AttributeAccess.examinable(pv, player, loc),
                 AttributeAccess.isDark(db, loc),
                 AttributeAccess.isDark(db, baseloc));
         if (visible) {

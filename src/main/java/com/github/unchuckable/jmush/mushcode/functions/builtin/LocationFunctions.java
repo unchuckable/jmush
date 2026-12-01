@@ -3,7 +3,6 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.ObjectFunctions.matchThing;
 
 import com.github.unchuckable.jmush.model.AttributeAccess;
-import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Locations;
@@ -11,7 +10,6 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
-import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 
@@ -39,7 +37,7 @@ public final class LocationFunctions {
   }
 
   private static boolean locatable(ExecutionContext ctx, MushObject it) {
-    return AttributeAccess.locatable(ctx.database(), ctx.getExecutor(), it, ctx.getEnactor());
+    return AttributeAccess.locatable(ctx, ctx.getExecutor(), it, ctx.getEnactor());
   }
 
   /**
@@ -116,7 +114,7 @@ public final class LocationFunctions {
     MushObject player = ctx.getExecutor();
     if (it != null
         && it.getType().hasContents()
-        && (AttributeAccess.examinable(ctx.database(), player, it)
+        && (AttributeAccess.examinable(ctx, player, it)
             || Locations.whereIs(player).equals(it.getDbRef())
             || it == ctx.getEnactor())) {
       return ref(it.getContents());
@@ -135,7 +133,7 @@ public final class LocationFunctions {
     MushObject player = ctx.getExecutor();
     if (it == null
         || !it.getType().hasContents()
-        || !(AttributeAccess.examinable(db, player, it)
+        || !(AttributeAccess.examinable(ctx, player, it)
             || player.getLocation().equals(it.getDbRef())
             || it == ctx.getEnactor())) {
       return NOTHING;
@@ -163,10 +161,10 @@ public final class LocationFunctions {
       return NOTHING;
     }
     MushObject player = ctx.getExecutor();
-    boolean examinable = AttributeAccess.examinable(db, player, it);
+    boolean examinable = AttributeAccess.examinable(ctx, player, it);
     boolean dark = AttributeAccess.isDark(db, it);
     for (MushObject exit : Locations.exits(db, it)) {
-      if (AttributeAccess.exitVisible(db, exit, player, examinable, dark, false)) {
+      if (AttributeAccess.exitVisible(ctx, exit, player, examinable, dark, false)) {
         return ref(exit.getDbRef());
       }
     }
@@ -188,7 +186,7 @@ public final class LocationFunctions {
       return NOTHING;
     }
     MushObject player = ctx.getExecutor();
-    if (!AttributeAccess.examinable(db, player, it)
+    if (!AttributeAccess.examinable(ctx, player, it)
         && !Locations.whereIs(player).equals(it.getDbRef())
         && it != ctx.getEnactor()) {
       return NOTHING;
@@ -202,10 +200,10 @@ public final class LocationFunctions {
       if (!parent.getType().hasExits()) {
         continue;
       }
-      boolean examinable = AttributeAccess.examinable(db, player, parent);
+      boolean examinable = AttributeAccess.examinable(ctx, player, parent);
       boolean dark = AttributeAccess.isDark(db, parent);
       for (MushObject exit : Locations.exits(db, parent)) {
-        if (AttributeAccess.exitVisible(db, exit, player, examinable, dark, baseDark)) {
+        if (AttributeAccess.exitVisible(ctx, exit, player, examinable, dark, baseDark)) {
           if (out.length() > 0) {
             out.append(' ');
           }
@@ -230,7 +228,7 @@ public final class LocationFunctions {
     MushObject player = ctx.getExecutor();
     if (it == null
         || !it.getType().hasContents()
-        || !(AttributeAccess.examinable(db, player, it)
+        || !(AttributeAccess.examinable(ctx, player, it)
             || player.getLocation().equals(it.getDbRef())
             || it == ctx.getEnactor())) {
       return NOTHING;
@@ -304,13 +302,8 @@ public final class LocationFunctions {
     String target = name.asString();
     ObjectMatching md =
         checkLocks
-            ? ObjectMatching.initCheckKeys(
-                db,
-                looker,
-                target,
-                preferred,
-                (p, t) -> Locks.couldDoit(ctx, p, t, BuiltinAttributes.LOCK))
-            : ObjectMatching.init(db, looker, target, preferred);
+            ? ObjectMatching.initCheckKeys(ctx, looker, target, preferred)
+            : ObjectMatching.init(ctx, looker, target, preferred);
     for (int i = 0; i < flags.length(); i++) {
       switch (flags.charAt(i)) {
         case 'a' -> md.matchAbsolute();
@@ -356,7 +349,7 @@ public final class LocationFunctions {
     }
     DbRef locRef = Locations.whereIs(it);
     MushObject loc = db.get(locRef);
-    boolean examinableHere = good(loc) && AttributeAccess.examinable(db, player, loc);
+    boolean examinableHere = good(loc) && AttributeAccess.examinable(ctx, player, loc);
     if (!(examinableHere
         || locRef.equals(player.getDbRef())
         || locRef.equals(Locations.whereIs(player)))) {
@@ -368,7 +361,7 @@ public final class LocationFunctions {
     boolean locationDark = loc != null && AttributeAccess.isDark(db, loc);
     for (MushObject exit : Locations.list(db, it.getDbRef())) {
       if (exit != it
-          && AttributeAccess.exitVisible(db, exit, player, examinableHere, locationDark, false)) {
+          && AttributeAccess.exitVisible(ctx, exit, player, examinableHere, locationDark, false)) {
         return ref(exit.getDbRef());
       }
     }
@@ -383,7 +376,7 @@ public final class LocationFunctions {
   @MushFunction(name = "home")
   public static Value home(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
-    if (!good(it) || !AttributeAccess.examinable(ctx.database(), ctx.getExecutor(), it)) {
+    if (!good(it) || !AttributeAccess.examinable(ctx, ctx.getExecutor(), it)) {
       return NOTHING;
     }
     if (it.getType().hasHome()) {
@@ -408,8 +401,8 @@ public final class LocationFunctions {
     MushObject obj1 = matchThing(ctx, first.asString());
     MushObject obj2 = matchThing(ctx, second.asString());
     MushObject player = ctx.getExecutor();
-    if (!(AttributeAccess.nearbyOrControl(db, player, obj1)
-        || AttributeAccess.nearbyOrControl(db, player, obj2))) {
+    if (!(AttributeAccess.nearbyOrControl(ctx, player, obj1)
+        || AttributeAccess.nearbyOrControl(ctx, player, obj2))) {
       return Value.ofInt(0);
     }
     return Value.ofInt(Locations.nearby(obj1, obj2) ? 1 : 0);

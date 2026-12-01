@@ -1,0 +1,606 @@
+{
+  "notes": "Zones: zone/inzone/zwho/zfun and control through zones (check_zone inside Controls and Examinable). zmo's ControlLock passes stranger, so stranger controls the CONTROL_OK objects zoned to it (widget), directly or through a CONTROL_OK zone object (nested via innerzmo) -- not without CONTROL_OK (plain), not through a zone object lacking it (broken via deadzmo), not through a zone without a ControlLock (openthing via openzmo). evalzmo's ControlLock is ok/1, an evaluated attribute, which passes mortal: a permission check that runs softcode. hall and annex are zoned to zmo, cellar to innerzmo; mortal (a player) is zoned to zmo, which zfun uses. One deliberate divergence is left out: C's get(<<evalthing>>/DATA) as mortal is empty although mortal may read it (lattr lists it) -- get() fetches the value before its permission check, and that check's zone lock (ok/1) fetches and frees another attribute buffer, clobbering the first; jmush returns the value.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall",
+        "zone": "zmo"
+      },
+      "stranger": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      }
+    },
+    "things": {
+      "zmo": {
+        "locks": {
+          "controllock": "<<stranger>>"
+        },
+        "attributes": [
+          {
+            "name": "ZF",
+            "text": "[add(%0,%1)]:%!:%#"
+          },
+          {
+            "name": "PRIV",
+            "text": "secret",
+            "flags": [
+              "MDARK"
+            ],
+            "setBy": "wiz"
+          },
+          {
+            "name": "ZV",
+            "text": "[mul(%0,%1)]:%!:%#:%2",
+            "flags": [
+              "VISUAL"
+            ]
+          }
+        ]
+      },
+      "innerzmo": {
+        "flags": [
+          "CONTROL_OK"
+        ],
+        "zone": "zmo"
+      },
+      "deadzmo": {
+        "zone": "zmo"
+      },
+      "openzmo": {},
+      "evalzmo": {
+        "locks": {
+          "controllock": "ok/1"
+        },
+        "attributes": [
+          {
+            "name": "OK",
+            "text": "[strmatch(name(%#),*Mortal)]"
+          }
+        ]
+      },
+      "widget": {
+        "flags": [
+          "CONTROL_OK"
+        ],
+        "location": "hall",
+        "zone": "zmo",
+        "attributes": [
+          {
+            "name": "DATA",
+            "text": "widgetdata"
+          }
+        ]
+      },
+      "plain": {
+        "location": "hall",
+        "zone": "zmo",
+        "attributes": [
+          {
+            "name": "DATA",
+            "text": "plaindata"
+          }
+        ]
+      },
+      "nested": {
+        "flags": [
+          "CONTROL_OK"
+        ],
+        "location": "hall",
+        "zone": "innerzmo"
+      },
+      "broken": {
+        "flags": [
+          "CONTROL_OK"
+        ],
+        "location": "hall",
+        "zone": "deadzmo"
+      },
+      "openthing": {
+        "flags": [
+          "CONTROL_OK"
+        ],
+        "location": "hall",
+        "zone": "openzmo"
+      },
+      "evalthing": {
+        "flags": [
+          "CONTROL_OK"
+        ],
+        "location": "hall",
+        "zone": "evalzmo",
+        "attributes": [
+          {
+            "name": "DATA",
+            "text": "evaldata"
+          }
+        ]
+      }
+    },
+    "rooms": {
+      "hall": {
+        "zone": "zmo"
+      },
+      "annex": {
+        "zone": "zmo"
+      },
+      "cellar": {
+        "zone": "innerzmo"
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "controls(me,<<widget>>)",
+      "expected": "1",
+      "as": "stranger"
+    },
+    {
+      "input": "controls(me,<<widget>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(me,<<plain>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "controls(me,<<plain>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(me,<<nested>>)",
+      "expected": "1",
+      "as": "stranger"
+    },
+    {
+      "input": "controls(me,<<nested>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(me,<<broken>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "controls(me,<<broken>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(me,<<openthing>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "controls(me,<<openthing>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(me,<<evalthing>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "controls(me,<<evalthing>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(me,<<zmo>>)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "controls(me,<<zmo>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(me,<<innerzmo>>)",
+      "expected": "1",
+      "as": "stranger"
+    },
+    {
+      "input": "controls(me,<<innerzmo>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(<<stranger>>,<<widget>>)",
+      "expected": "1"
+    },
+    {
+      "input": "controls(<<mortal>>,<<evalthing>>)",
+      "expected": "1"
+    },
+    {
+      "input": "controls(<<wiz>>,<<widget>>)",
+      "expected": "1"
+    },
+    {
+      "input": "zone(<<widget>>)",
+      "expected": "<<zmo>>"
+    },
+    {
+      "input": "zone(<<widget>>)",
+      "expected": "<<zmo>>",
+      "as": "stranger"
+    },
+    {
+      "input": "zone(<<widget>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "zone(<<plain>>)",
+      "expected": "<<zmo>>"
+    },
+    {
+      "input": "zone(<<plain>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "zone(<<plain>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "zone(<<nested>>)",
+      "expected": "<<innerzmo>>"
+    },
+    {
+      "input": "zone(<<nested>>)",
+      "expected": "<<innerzmo>>",
+      "as": "stranger"
+    },
+    {
+      "input": "zone(<<nested>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "zone(<<evalthing>>)",
+      "expected": "<<evalzmo>>"
+    },
+    {
+      "input": "zone(<<evalthing>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "zone(<<evalthing>>)",
+      "expected": "<<evalzmo>>",
+      "as": "mortal"
+    },
+    {
+      "input": "zone(<<hall>>)",
+      "expected": "<<zmo>>"
+    },
+    {
+      "input": "zone(<<hall>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "zone(<<hall>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "zone(<<zmo>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "zone(<<zmo>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "zone(<<zmo>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "zone(<<mortal>>)",
+      "expected": "<<zmo>>"
+    },
+    {
+      "input": "zone(<<mortal>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "zone(<<mortal>>)",
+      "expected": "<<zmo>>",
+      "as": "mortal"
+    },
+    {
+      "input": "zone(me)",
+      "expected": "<<zmo>>",
+      "as": "mortal"
+    },
+    {
+      "input": "zone(me)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "zone(nosuch)",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "zone()",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "lattr(<<widget>>)",
+      "expected": "DATA",
+      "as": "stranger"
+    },
+    {
+      "input": "get(<<widget>>/DATA)",
+      "expected": "widgetdata",
+      "as": "stranger"
+    },
+    {
+      "input": "lattr(<<widget>>)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<widget>>/DATA)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(<<plain>>)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "get(<<plain>>/DATA)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "lattr(<<plain>>)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(<<plain>>/DATA)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(<<evalthing>>)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "get(<<evalthing>>/DATA)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "lattr(<<evalthing>>)",
+      "expected": "DATA",
+      "as": "mortal"
+    },
+    {
+      "input": "inzone(<<zmo>>)",
+      "expected": "<<hall>> <<annex>>"
+    },
+    {
+      "input": "inzone(<<zmo>>)",
+      "expected": "#-1 NO PERMISSION TO USE",
+      "as": "stranger"
+    },
+    {
+      "input": "inzone(<<zmo>>)",
+      "expected": "#-1 NO PERMISSION TO USE",
+      "as": "mortal"
+    },
+    {
+      "input": "inzone(<<zmo>>)",
+      "expected": "<<hall>> <<annex>>",
+      "as": "wiz"
+    },
+    {
+      "input": "inzone(<<innerzmo>>)",
+      "expected": "<<cellar>>"
+    },
+    {
+      "input": "inzone(<<innerzmo>>)",
+      "expected": "<<cellar>>",
+      "as": "stranger"
+    },
+    {
+      "input": "inzone(<<innerzmo>>)",
+      "expected": "#-1 NO PERMISSION TO USE",
+      "as": "mortal"
+    },
+    {
+      "input": "inzone(<<innerzmo>>)",
+      "expected": "<<cellar>>",
+      "as": "wiz"
+    },
+    {
+      "input": "zwho(<<zmo>>)",
+      "expected": "<<mortal>>"
+    },
+    {
+      "input": "zwho(<<zmo>>)",
+      "expected": "#-1 NO PERMISSION TO USE",
+      "as": "stranger"
+    },
+    {
+      "input": "zwho(<<zmo>>)",
+      "expected": "#-1 NO PERMISSION TO USE",
+      "as": "mortal"
+    },
+    {
+      "input": "zwho(<<zmo>>)",
+      "expected": "<<mortal>>",
+      "as": "wiz"
+    },
+    {
+      "input": "inzone(<<widget>>)",
+      "expected": ""
+    },
+    {
+      "input": "inzone(<<widget>>)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "inzone(<<widget>>)",
+      "expected": "#-1 NO PERMISSION TO USE",
+      "as": "mortal"
+    },
+    {
+      "input": "inzone(<<widget>>)",
+      "expected": "",
+      "as": "wiz"
+    },
+    {
+      "input": "zwho(<<openzmo>>)",
+      "expected": ""
+    },
+    {
+      "input": "zwho(<<openzmo>>)",
+      "expected": "#-1 NO PERMISSION TO USE",
+      "as": "stranger"
+    },
+    {
+      "input": "zwho(<<openzmo>>)",
+      "expected": "#-1 NO PERMISSION TO USE",
+      "as": "mortal"
+    },
+    {
+      "input": "zwho(<<openzmo>>)",
+      "expected": "",
+      "as": "wiz"
+    },
+    {
+      "input": "inzone(nosuch)",
+      "expected": "I don't see that here.\r\n#-1 NO PERMISSION TO USE",
+      "as": "mortal"
+    },
+    {
+      "input": "zwho(nosuch)",
+      "expected": "I don't see that here.\r\n#-1 NO PERMISSION TO USE",
+      "as": "stranger"
+    },
+    {
+      "input": "zfun(ZF,2,3)",
+      "expected": "#-1 NO PERMISSION TO GET ATTRIBUTE",
+      "as": "mortal"
+    },
+    {
+      "input": "zfun(ZF,2,3)",
+      "expected": "#-1 INVALID ZONE",
+      "as": "stranger"
+    },
+    {
+      "input": "zfun(ZF,2,3)",
+      "expected": "#-1 INVALID ZONE"
+    },
+    {
+      "input": "zfun()",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "zfun(NOSUCHATTRIBUTE)",
+      "expected": "#-1 NO SUCH USER FUNCTION",
+      "as": "mortal"
+    },
+    {
+      "input": "zfun(DESC)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "zfun(PRIV)",
+      "expected": "#-1 NO PERMISSION TO GET ATTRIBUTE",
+      "as": "mortal"
+    },
+    {
+      "input": "zfun(PRIV)",
+      "expected": "#-1 INVALID ZONE",
+      "as": "wiz"
+    },
+    {
+      "input": "zfun(zf,1,1)",
+      "expected": "#-1 NO PERMISSION TO GET ATTRIBUTE",
+      "as": "mortal"
+    },
+    {
+      "input": "zfun(ZF)",
+      "expected": "#-1 NO PERMISSION TO GET ATTRIBUTE",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<widget>>,here,h)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "locate(<<widget>>,here,h)",
+      "expected": "Permission denied.\r\n#-1 PERMISSION DENIED",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<evalthing>>,me,m)",
+      "expected": "<<evalthing>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lparent(<<widget>>)",
+      "expected": "<<widget>>",
+      "as": "stranger"
+    },
+    {
+      "input": "flags(<<widget>>)",
+      "expected": "z",
+      "as": "stranger"
+    },
+    {
+      "input": "hasflag(<<widget>>,CONTROL_OK)",
+      "expected": "1",
+      "as": "stranger"
+    },
+    {
+      "input": "zfun(ZV,2,3,x)",
+      "expected": "6:<<zmo>>:<<mortal>>:x",
+      "as": "mortal"
+    },
+    {
+      "input": "zfun(ZV,2,3,x)",
+      "expected": "#-1 INVALID ZONE",
+      "as": "stranger"
+    },
+    {
+      "input": "zfun(zv,4,5)",
+      "expected": "20:<<zmo>>:<<mortal>>:",
+      "as": "mortal"
+    },
+    {
+      "input": "[setq(0,q)]zfun(ZV,1,1)%q0",
+      "expected": "1:<<zmo>>:<<mortal>>:q",
+      "as": "mortal"
+    }
+  ]
+}

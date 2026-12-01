@@ -1,7 +1,9 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.Perspective;
 import java.util.List;
 
 /**
@@ -23,7 +25,7 @@ import java.util.List;
  * <p>Immutable: {@link #withFrame} makes the context for a nested evaluation, sharing this one's
  * {@code CommandState}.
  */
-public final class ExecutionContext {
+public final class ExecutionContext implements Perspective {
 
   private final MushcodeParser parser;
   private final Database database;
@@ -150,6 +152,13 @@ public final class ExecutionContext {
     return parser;
   }
 
+  /** {@code could_doit} evaluated in this command (see {@link Locks#couldDoit}). */
+  @Override
+  public boolean couldDoit(MushObject player, MushObject thing, AttributeDefinition lock) {
+    return Locks.couldDoit(this, player, thing, lock);
+  }
+
+  @Override
   public Database database() {
     return database;
   }

@@ -642,8 +642,14 @@ handful of commands needed for a minimal experience, not the full command table.
         parse modes, stored and function unparse), `mushcode.Locks` (`eval_boolexp` with
         `lock_recursion_limit` and register-preserving `attr/value` keys, `could_doit`),
         `lock()`/`elock()`, and real locks in `locate()`'s `L`. Test worlds can `@lock`.
-  - [ ] Zones: `zone`, `inzone`, `zwho`, `zfun`, and zone control (`check_zone` in
-        `Controls`, CONTROL_OK plus the zone's ControlLock); `@chzone` in the harness.
+  - [x] Zones (`world-zones.json`, 97 cases): `zone`, `inzone`, `zwho`, `zfun`, and zone
+        control (`check_zone` in `Controls`/`Examinable`: CONTROL_OK plus the zone's
+        ControlLock, up the zone chain), honoring `have_zones`/`zone_recursion_limit`.
+        Permission checks take a `model.Perspective` (`ExecutionContext` is one), since a
+        ControlLock can run softcode. Two deliberate divergences: the zone-depth counter is per
+        check, not C's sometimes-unreset global; and C's `get()` loses a readable value when its
+        permission check evaluates an `attr/value` zone lock (a buffer-aliasing bug), which
+        jmush doesn't copy. `@chzone` in the harness.
 - [ ] `@function` user-defined global functions: a mutable, softcode-managed resolution layer
       on top of the built-in `FunctionRegistry` (the registry must not be designed as
       immutable) — softcode-defined functions resolve alongside the ~300 built-ins.

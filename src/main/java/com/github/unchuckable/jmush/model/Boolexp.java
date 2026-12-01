@@ -57,11 +57,11 @@ public sealed interface Boolexp {
    * player} about objects that don't match (typed keys only).
    */
   static Boolexp parse(
-      Database db, MushObject player, String text, boolean stored, Consumer<String> notify) {
+      Perspective pv, MushObject player, String text, boolean stored, Consumer<String> notify) {
     if (text == null || text.isEmpty()) {
       return null;
     }
-    return new Parser(db, player, text, stored, notify).parseE();
+    return new Parser(pv, player, text, stored, notify).parseE();
   }
 
   /** The stored form, as {@code unparse_boolexp_quiet} writes it into a lock attribute. */
@@ -162,6 +162,7 @@ public sealed interface Boolexp {
 
   /** C's recursive-descent parser over one key; {@code null} results are {@code TRUE_BOOLEXP}. */
   final class Parser {
+    private final Perspective pv;
     private final Database db;
     private final MushObject player;
     private final String text;
@@ -170,8 +171,9 @@ public sealed interface Boolexp {
     private int pos;
 
     private Parser(
-        Database db, MushObject player, String text, boolean stored, Consumer<String> notify) {
-      this.db = db;
+        Perspective pv, MushObject player, String text, boolean stored, Consumer<String> notify) {
+      this.pv = pv;
+      this.db = pv.database();
       this.player = player;
       this.text = text;
       this.stored = stored;
@@ -282,7 +284,7 @@ public sealed interface Boolexp {
         found = db.get(atoi(name, 1));
         return found != null && found.getType().isGood() ? new Const(found.getDbRef()) : null;
       }
-      ObjectMatching md = ObjectMatching.init(db, player, name, ObjectType.THING);
+      ObjectMatching md = ObjectMatching.init(pv, player, name, ObjectType.THING);
       md.matchEverything(ObjectMatching.EXIT_PARENTS);
       found = md.result();
       if (md.isAmbiguous()) {

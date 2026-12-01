@@ -99,6 +99,12 @@ public class OracleCorpus {
      */
     public Map<String, String> locks;
 
+    /**
+     * Key of the zone object ({@code @chzone}, by God, right after ownership -- before any world
+     * flag, which {@code @chzone} would otherwise strip).
+     */
+    public String zone;
+
     /** Applied in order; an empty text clears. */
     public List<AttributeSpec> attributes;
   }

@@ -38,6 +38,7 @@ public class MushObject {
   private DbRef exits = DbRef.NOTHING;
   private DbRef next = DbRef.NOTHING;
   private DbRef link = DbRef.NOTHING;
+  private DbRef zone = DbRef.NOTHING;
 
   private final Map<AttributeDefinition, AttributeValue> attributes = new LinkedHashMap<>();
 
@@ -179,6 +180,16 @@ public class MushObject {
   }
 
   /** C's {@code link}: for a player or thing, its home. */
+  /** {@code Zone(x)}: the zone object ({@code @chzone}), {@code NOTHING} if none. */
+  public DbRef getZone() {
+    return zone;
+  }
+
+  public MushObject setZone(DbRef zone) {
+    this.zone = zone;
+    return this;
+  }
+
   public DbRef getLink() {
     return link;
   }

@@ -138,6 +138,16 @@ final class OracleWorldSession implements Closeable {
     all.putAll(roomSpecs);
     all.putAll(thingSpecs);
     for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
+      // @chzone, before the flags: nothing a world sets is stripped then
+      if (entry.getValue().zone != null) {
+        String command = "@chzone " + ref(entry.getKey()) + "=" + ref(entry.getValue().zone);
+        String reply = god.command(command).trim();
+        if (!reply.equals("Zone changed.")) {
+          throw new IOException("world setup step failed: " + command + " -> " + reply);
+        }
+      }
+    }
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
       for (String flag : OracleWorld.orEmpty(entry.getValue().flags)) {
         expectOk(
             god.command("@set " + ref(entry.getKey()) + "=" + flag),
@@ -311,6 +321,7 @@ final class OracleWorldSession implements Closeable {
       god.command("@unlock/" + lockType + " *" + name);
     }
     god.command("@parent *" + name + "=");
+    god.command("@chzone *" + name + "=");
     for (String flag : playerFlags) {
       god.command("@set *" + name + "=!" + flag);
     }

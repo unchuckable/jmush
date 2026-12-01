@@ -49,7 +49,7 @@ public final class ObjectFunctions {
     if (quick != null) {
       return quick;
     }
-    ObjectMatching md = ObjectMatching.init(ctx.database(), player, name, null);
+    ObjectMatching md = ObjectMatching.init(ctx, player, name, null);
     md.matchEverything(ObjectMatching.EXIT_PARENTS);
     MushObject found = md.result();
     if (found == null) {
@@ -67,7 +67,7 @@ public final class ObjectFunctions {
     MushObject found = matchThing(ctx, name);
     if (found != null
         && found.getType().isGood()
-        && !AttributeAccess.controls(ctx.database(), ctx.getExecutor(), found)) {
+        && !AttributeAccess.controls(ctx, ctx.getExecutor(), found)) {
       ctx.command().notify(ctx.getExecutor().getDbRef(), NOPERM_MESSAGE);
       return null;
     }
@@ -102,7 +102,7 @@ public final class ObjectFunctions {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
     if (!db.config().readRemoteName()
-        && !AttributeAccess.nearbyOrControl(db, player, it)
+        && !AttributeAccess.nearbyOrControl(ctx, player, it)
         && it.getType() != ObjectType.PLAYER
         && !AttributeAccess.longFingers(db, player)) {
       return Value.of("#-1 TOO FAR AWAY TO SEE");
@@ -124,7 +124,7 @@ public final class ObjectFunctions {
       return Value.of("");
     }
     if (!ctx.database().config().readRemoteName()
-        && !AttributeAccess.nearbyOrControl(ctx.database(), ctx.getExecutor(), it)
+        && !AttributeAccess.nearbyOrControl(ctx, ctx.getExecutor(), it)
         && it.getType() != ObjectType.PLAYER) {
       return Value.of("#-1 TOO FAR AWAY TO SEE");
     }
@@ -221,8 +221,7 @@ public final class ObjectFunctions {
     MushObject it = matchThing(ctx, name.asString());
     if (it != null
         && it.getType().isGood()
-        && (AttributeAccess.examinable(ctx.database(), ctx.getExecutor(), it)
-            || it == ctx.getEnactor())) {
+        && (AttributeAccess.examinable(ctx, ctx.getExecutor(), it) || it == ctx.getEnactor())) {
       return ref(it.getParent());
     }
     return ref(DbRef.NOTHING);
@@ -240,7 +239,7 @@ public final class ObjectFunctions {
     if (it == null || !it.getType().isGood()) {
       return Value.of("#-1 NO MATCH");
     }
-    if (!AttributeAccess.examinable(db, player, it)) {
+    if (!AttributeAccess.examinable(ctx, player, it)) {
       return Value.of("#-1 PERMISSION DENIED");
     }
     StringBuilder out = new StringBuilder(it.getDbRef().toString());
@@ -249,7 +248,7 @@ public final class ObjectFunctions {
     for (int i = 1;
         parent != null
             && parent.getType().isGood()
-            && AttributeAccess.examinable(db, player, current)
+            && AttributeAccess.examinable(ctx, player, current)
             && i < db.config().parentRecursionLimit();
         i++) {
       parent.getDbRef().appendTo(out.append(' '));
@@ -269,7 +268,7 @@ public final class ObjectFunctions {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
     MushObject it = matchThing(ctx, name.asString());
-    if (!AttributeAccess.controls(db, player, it) && !AttributeAccess.seeAll(db, player)) {
+    if (!AttributeAccess.controls(ctx, player, it) && !AttributeAccess.seeAll(db, player)) {
       return Value.of("#-1 NO PERMISSION TO USE");
     }
     DbRef target = it == null ? DbRef.NOTHING : it.getDbRef();
@@ -301,7 +300,7 @@ public final class ObjectFunctions {
    */
   private static boolean flagsPublicTo(ExecutionContext ctx, MushObject it) {
     return ctx.database().config().publicFlags()
-        || AttributeAccess.examinable(ctx.database(), ctx.getExecutor(), it)
+        || AttributeAccess.examinable(ctx, ctx.getExecutor(), it)
         || it == ctx.getEnactor();
   }
 
@@ -324,7 +323,7 @@ public final class ObjectFunctions {
       MushObject thing = target.thing();
       Resolved resolved = target.resolved();
       boolean has =
-          AttributeAccess.seeAttr(db, player, thing, attribute, resolved.owner(), resolved.flags())
+          AttributeAccess.seeAttr(ctx, player, thing, attribute, resolved.owner(), resolved.flags())
               && attributeFlag(flagName.asString())
                   .map(flag -> resolved.flags().contains(flag))
                   .orElse(false);
@@ -505,7 +504,7 @@ public final class ObjectFunctions {
     if (thing == null) {
       return Value.of("#-1 NO MATCH");
     }
-    if (!AttributeAccess.examinable(db, player, thing)) {
+    if (!AttributeAccess.examinable(ctx, player, thing)) {
       return Value.of("#-1 PERMISSION DENIED");
     }
     Optional<AttributeDefinition> attribute = db.attributes().byName(attr.asString());
@@ -518,7 +517,7 @@ public final class ObjectFunctions {
             : AttributeAccess.get(thing, attribute.get());
     boolean visible =
         AttributeAccess.seeAttr(
-            db, player, thing, attribute.get(), resolved.owner(), resolved.flags());
+            ctx, player, thing, attribute.get(), resolved.owner(), resolved.flags());
     return Value.ofInt(visible && !resolved.isEmpty() ? 1 : 0);
   }
 
@@ -533,7 +532,7 @@ public final class ObjectFunctions {
     if (y == null) {
       return Value.of("#-1 ARG2 NOT FOUND");
     }
-    return Value.ofInt(AttributeAccess.controls(ctx.database(), x, y) ? 1 : 0);
+    return Value.ofInt(AttributeAccess.controls(ctx, x, y) ? 1 : 0);
   }
 
   /**
@@ -553,11 +552,11 @@ public final class ObjectFunctions {
       MushObject thing = target.thing();
       AttributeDefinition attribute = target.attribute();
       if (attribute == null) {
-        return Value.ofInt(AttributeAccess.examinable(db, it, thing) ? 1 : 0);
+        return Value.ofInt(AttributeAccess.examinable(ctx, it, thing) ? 1 : 0);
       }
       Resolved resolved = target.resolved();
       return Value.ofInt(
-          AttributeAccess.seeAttr(db, it, thing, attribute, resolved.owner(), resolved.flags())
+          AttributeAccess.seeAttr(ctx, it, thing, attribute, resolved.owner(), resolved.flags())
               ? 1
               : 0);
     }
@@ -565,6 +564,6 @@ public final class ObjectFunctions {
     if (thing == null || !thing.getType().isGood()) {
       return Value.ofInt(0);
     }
-    return Value.ofInt(AttributeAccess.examinable(db, it, thing) ? 1 : 0);
+    return Value.ofInt(AttributeAccess.examinable(ctx, it, thing) ? 1 : 0);
   }
 }

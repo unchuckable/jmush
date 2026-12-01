@@ -12,6 +12,7 @@ import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.Perspective;
 import com.github.unchuckable.jmush.model.TextRules;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import java.net.URISyntaxException;
@@ -260,6 +261,12 @@ final class OracleWorld {
     all.putAll(rooms);
     all.putAll(things);
     for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
+      // @chzone, before the flags: nothing a world sets is stripped then
+      if (entry.getValue().zone != null) {
+        objects.get(entry.getKey()).setZone(require(objects, entry.getValue().zone).getDbRef());
+      }
+    }
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
       for (String flag : orEmpty(entry.getValue().flags)) {
         objects.get(entry.getKey()).addFlag(Flag.valueOf(flag.toUpperCase(Locale.ROOT)));
       }
@@ -294,7 +301,7 @@ final class OracleWorld {
     Map<String, OracleCorpus.ObjectSpec> exits = orEmpty(world.exits);
     for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : exits.entrySet()) {
       OracleCorpus.ObjectSpec spec = entry.getValue();
-      if (spec.location != null || spec.home != null || spec.source == null) {
+      if (spec.location != null || spec.home != null || spec.zone != null || spec.source == null) {
         throw new IllegalArgumentException(
             "an exit has a source (and maybe a destination), no location or home: "
                 + entry.getKey());
@@ -369,7 +376,8 @@ final class OracleWorld {
                 lockSetter(entry.getKey(), entry.getValue(), players.containsKey(entry.getKey())));
         String typed = TextRules.COMPATIBLE.filterInput(placeholders.substitute(lock.getValue()));
         AttributeDefinition lockAttribute = Locks.lockType(lock.getKey());
-        Boolexp key = Boolexp.parse(db, setter, typed, false, message -> {});
+        Boolexp key =
+            Boolexp.parse(Perspective.withoutLocks(db), setter, typed, false, message -> {});
         if (lockAttribute == null || key == null) {
           throw new IllegalArgumentException(
               "lock " + lock.getKey() + " on " + entry.getKey() + " doesn't parse: " + typed);

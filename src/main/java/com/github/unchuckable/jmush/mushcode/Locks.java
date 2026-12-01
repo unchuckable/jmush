@@ -104,7 +104,7 @@ public final class Locks {
   /** {@code eval_boolexp_atr}: a stored key's verdict; unset or unparsable passes. */
   public static boolean evalStored(
       ExecutionContext ctx, MushObject player, MushObject thing, MushObject from, String key) {
-    Boolexp b = Boolexp.parse(ctx.database(), player, key, true, message -> {});
+    Boolexp b = Boolexp.parse(ctx, player, key, true, message -> {});
     return eval(ctx, player, thing, from, b);
   }
 
@@ -132,23 +132,23 @@ public final class Locks {
         if (attr.evaluate()) {
           yield evalAttribute(ctx, player, thing, from, attr);
         }
-        if (checkAttr(db, player, from, attr.attribute(), attr.key())) {
+        if (checkAttr(ctx, player, from, attr.attribute(), attr.key())) {
           yield true;
         }
-        yield anyCarried(db, player, from, attr);
+        yield anyCarried(ctx, player, from, attr);
       }
       case Boolexp.Is is ->
           is.operand() instanceof Boolexp.Const c
               ? c.object().equals(player.getDbRef())
               : is.operand() instanceof Boolexp.Attr a
                   && a.attribute() != null
-                  && checkAttr(db, player, from, a.attribute(), a.key());
+                  && checkAttr(ctx, player, from, a.attribute(), a.key());
       case Boolexp.Carry carry ->
           carry.operand() instanceof Boolexp.Const c
               ? carries(db, player, c.object())
               : carry.operand() instanceof Boolexp.Attr a
                   && a.attribute() != null
-                  && anyCarried(db, player, from, a);
+                  && anyCarried(ctx, player, from, a);
       case Boolexp.Owner owner -> {
         MushObject object = db.get(owner.object().object());
         yield object != null && object.getOwner().equals(player.getOwner());
@@ -199,9 +199,10 @@ public final class Locks {
 
   /** {@code attr:pattern} checked on each of {@code player}'s contents. */
   private static boolean anyCarried(
-      Database db, MushObject player, MushObject from, Boolexp.Attr attr) {
+      ExecutionContext ctx, MushObject player, MushObject from, Boolexp.Attr attr) {
+    Database db = ctx.database();
     for (MushObject content : Locations.contents(db, player)) {
-      if (checkAttr(db, content, from, attr.attribute(), attr.key())) {
+      if (checkAttr(ctx, content, from, attr.attribute(), attr.key())) {
         return true;
       }
     }
@@ -214,7 +215,7 @@ public final class Locks {
    * enter lock and the name are always visible.
    */
   private static boolean checkAttr(
-      Database db,
+      ExecutionContext ctx,
       MushObject player,
       MushObject lockobj,
       AttributeDefinition attribute,
@@ -225,12 +226,12 @@ public final class Locks {
       text = player.getName() == null ? "" : player.getName();
       visible = true;
     } else {
-      Resolved resolved = AttributeAccess.getInherited(db, player, attribute);
+      Resolved resolved = AttributeAccess.getInherited(ctx.database(), player, attribute);
       text = resolved.text();
       visible =
           attribute == BuiltinAttributes.LENTER
               || AttributeAccess.seeAttr(
-                  db, lockobj, player, attribute, resolved.owner(), resolved.flags());
+                  ctx, lockobj, player, attribute, resolved.owner(), resolved.flags());
     }
     return visible && wildMatch(key, text);
   }
@@ -261,7 +262,7 @@ public final class Locks {
         attribute == BuiltinAttributes.NAME
             || attribute == BuiltinAttributes.LENTER
             || AttributeAccess.readAttr(
-                db, source, source, attribute, resolved.owner(), resolved.flags());
+                ctx, source, source, attribute, resolved.owner(), resolved.flags());
     if (!readable) {
       return false;
     }

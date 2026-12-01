@@ -136,11 +136,12 @@ public final class AttributeAccess {
   }
 
   /** {@code Examinable(p,x)}: {@code x} is VISUAL, {@code p} sees all, or they share an owner. */
-  public static boolean examinable(Database db, MushObject p, MushObject x) {
+  public static boolean examinable(Perspective pv, MushObject p, MushObject x) {
+    Database db = pv.database();
     return x.hasFlag(Flag.VISUAL)
         || seeAll(db, p)
         || p.getOwner().equals(x.getOwner())
-        || onControlLock(p, x);
+        || onControlLock(pv, p, x);
   }
 
   /** {@code Control_All(c)}: the CONTROL_ALL power, or Wizard. */
@@ -153,7 +154,8 @@ public final class AttributeAccess {
    * everything, or shares {@code x}'s owner (and {@code p} inherits or {@code x} doesn't), or
    * passes {@code x}'s control lock (not modeled: never).
    */
-  public static boolean controls(Database db, MushObject p, MushObject x) {
+  public static boolean controls(Perspective pv, MushObject p, MushObject x) {
+    Database db = pv.database();
     if (x == null || !x.getType().isGood()) {
       return false;
     }
@@ -162,15 +164,16 @@ public final class AttributeAccess {
     }
     return controlAll(db, p)
         || (p.getOwner().equals(x.getOwner()) && (inherits(db, p) || !inherits(db, x)))
-        || onControlLock(p, x);
+        || onControlLock(pv, p, x);
   }
 
   /** {@code nearby_or_control}: {@code p} controls {@code x} or is near it. */
-  public static boolean nearbyOrControl(Database db, MushObject p, MushObject x) {
+  public static boolean nearbyOrControl(Perspective pv, MushObject p, MushObject x) {
+    Database db = pv.database();
     if (p == null || !p.getType().isGood() || x == null || !x.getType().isGood()) {
       return false;
     }
-    return controls(db, p, x) || Locations.nearby(p, x);
+    return controls(pv, p, x) || Locations.nearby(p, x);
   }
 
   /**
@@ -197,13 +200,14 @@ public final class AttributeAccess {
    * C's {@code VE_LOC_XAM}, {@code VE_LOC_DARK} and {@code VE_BASE_DARK} key bits.
    */
   public static boolean exitVisible(
-      Database db,
+      Perspective pv,
       MushObject exit,
       MushObject player,
       boolean locationExaminable,
       boolean locationDark,
       boolean baseDark) {
-    if (locationExaminable || examinable(db, player, exit) || isLight(exit)) {
+    Database db = pv.database();
+    if (locationExaminable || examinable(pv, player, exit) || isLight(exit)) {
       return true;
     }
     if (locationDark || baseDark) {
@@ -219,16 +223,18 @@ public final class AttributeAccess {
    * {@code it} itself) caused the lookup, it can examine the room {@code it} is in, or {@code it}
    * isn't UNFINDABLE and neither is that room.
    */
-  public static boolean locatable(Database db, MushObject player, MushObject it, MushObject cause) {
+  public static boolean locatable(
+      Perspective pv, MushObject player, MushObject it, MushObject cause) {
+    Database db = pv.database();
     if (it == null || !it.getType().isGood()) {
       return false;
     }
     DbRef locIt = Locations.whereIs(it);
-    if (examinable(db, player, it)
+    if (examinable(pv, player, it)
         || player.hasPower(Power.FIND_UNFINDABLE)
         || locIt.equals(player.getDbRef())
         || (!locIt.equals(DbRef.NOTHING)
-            && (examinableAt(db, player, locIt) || locIt.equals(Locations.whereIs(player))))
+            && (examinableAt(pv, player, locIt) || locIt.equals(Locations.whereIs(player))))
         || (cause != null && isWizard(db, cause))
         || it == cause) {
       return true;
@@ -236,15 +242,15 @@ public final class AttributeAccess {
     MushObject room = Locations.whereRoom(db, it);
     boolean findableRoom =
         room == null || !room.getType().isGood() || !room.hasFlag(Flag.UNFINDABLE);
-    return (room != null && examinable(db, player, room))
+    return (room != null && examinable(pv, player, room))
         || player.hasPower(Power.FIND_UNFINDABLE)
         || (!it.hasFlag(Flag.UNFINDABLE) && findableRoom);
   }
 
   /** {@link #examinable} for the object at {@code ref}; false if there's none. */
-  private static boolean examinableAt(Database db, MushObject p, DbRef ref) {
-    MushObject x = db.get(ref);
-    return x != null && examinable(db, p, x);
+  private static boolean examinableAt(Perspective pv, MushObject p, DbRef ref) {
+    MushObject x = pv.database().get(ref);
+    return x != null && examinable(pv, p, x);
   }
 
   /** {@code Long_Fingers(c)}: the LONG_FINGERS power, or Wizard. */
@@ -309,9 +315,37 @@ public final class AttributeAccess {
     return out.toString();
   }
 
-  /** Not modeled yet (zones/control locks): never grants access. */
-  private static boolean onControlLock(MushObject p, MushObject x) {
-    return false;
+  /**
+   * {@code OnControlLock(p,x)}, i.e. {@code check_zone}: {@code x} (not a player) is CONTROL_OK and
+   * zoned, and {@code p} passes its zone's ControlLock -- an unset one grants nothing -- or,
+   * failing that, control is granted the same way one zone further up, at most {@code
+   * zone_recursion_limit} levels. <b>Deliberate divergence:</b> C counts the levels in a global
+   * ({@code mudstate.zone_nest_num}) that some failing paths don't reset; here each check counts
+   * its own (C resets the global on every check of an unzoned object, which is nearly all of them).
+   */
+  private static boolean onControlLock(Perspective pv, MushObject p, MushObject x) {
+    Database db = pv.database();
+    MushObject thing = x;
+    for (int level = 0; ; level++) {
+      if (!db.config().haveZones()
+          || thing.getZone().equals(DbRef.NOTHING)
+          || thing.getType() == ObjectType.PLAYER
+          || level + 1 == db.config().zoneRecursionLimit()) {
+        return false;
+      }
+      if (!thing.hasFlag(Flag.CONTROL_OK)) {
+        return false;
+      }
+      MushObject zone = db.get(thing.getZone());
+      if (zone == null) {
+        return false;
+      }
+      if (zone.getAttribute(BuiltinAttributes.LCONTROL) != null
+          && pv.couldDoit(p, zone, BuiltinAttributes.LCONTROL)) {
+        return true;
+      }
+      thing = zone;
+    }
   }
 
   /**
@@ -322,13 +356,13 @@ public final class AttributeAccess {
    * definition isn't DARK, MDARK or ODARK.
    */
   public static boolean seeAttr(
-      Database db,
+      Perspective pv,
       MushObject p,
       MushObject x,
       AttributeDefinition attribute,
       DbRef owner,
       Set<AttributeFlag> flags) {
-    return !attribute.hasFlag(AttributeFlag.IS_LOCK) && readAttr(db, p, x, attribute, owner, flags);
+    return !attribute.hasFlag(AttributeFlag.IS_LOCK) && readAttr(pv, p, x, attribute, owner, flags);
   }
 
   /**
@@ -336,12 +370,13 @@ public final class AttributeAccess {
    * ({@code lock()}, {@code elock()} and attribute keys in locks use it).
    */
   public static boolean readAttr(
-      Database db,
+      Perspective pv,
       MushObject p,
       MushObject x,
       AttributeDefinition attribute,
       DbRef owner,
       Set<AttributeFlag> flags) {
+    Database db = pv.database();
     if (attribute.hasFlag(AttributeFlag.INTERNAL)) {
       return false;
     }
@@ -351,7 +386,7 @@ public final class AttributeAccess {
         flags.contains(AttributeFlag.DARK) || flags.contains(AttributeFlag.MDARK);
     return isGod(p)
         || flags.contains(AttributeFlag.VISUAL)
-        || ((p.getOwner().equals(owner) || examinable(db, p, x))
+        || ((p.getOwner().equals(owner) || examinable(pv, p, x))
             && !definitionDark
             && !instanceDark)
         || ((isWizard(db, p) || isRoyalty(p)) && !attribute.hasFlag(AttributeFlag.DARK))
@@ -382,16 +417,17 @@ public final class AttributeAccess {
    * ReadCheck#TOO_FAR_AWAY} ({@code read_rem_desc} off).
    */
   public static ReadCheck checkRead(
-      Database db,
+      Perspective pv,
       MushObject player,
       MushObject thing,
       AttributeDefinition attribute,
       Resolved resolved) {
+    Database db = pv.database();
     if (seeAttrExplicit(player, attribute, resolved.owner(), resolved.flags())) {
       return ReadCheck.ALLOWED;
     }
-    boolean seeIt = seeAttr(db, player, thing, attribute, resolved.owner(), resolved.flags());
-    if ((examinable(db, player, thing) || Locations.nearby(player, thing) || seeAll(db, player))
+    boolean seeIt = seeAttr(pv, player, thing, attribute, resolved.owner(), resolved.flags());
+    if ((examinable(pv, player, thing) || Locations.nearby(player, thing) || seeAll(db, player))
         && seeIt) {
       return ReadCheck.ALLOWED;
     }

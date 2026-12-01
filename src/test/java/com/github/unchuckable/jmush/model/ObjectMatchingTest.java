@@ -41,7 +41,8 @@ class ObjectMatchingTest {
   @Test
   void ambiguousMatchFailsByDefault() {
     Database db = world(MushConfig.defaults());
-    ObjectMatching md = ObjectMatching.init(db, db.get(DbRef.of(1)), "red", null);
+    ObjectMatching md =
+        ObjectMatching.init(Perspective.withoutLocks(db), db.get(DbRef.of(1)), "red", null);
     md.matchEverything(ObjectMatching.EXIT_PARENTS);
     assertNull(md.result());
     assertTrue(md.isAmbiguous());
@@ -54,7 +55,9 @@ class ObjectMatchingTest {
     assertTrue(config.noAmbiguousMatch());
     Database db = world(config);
     // the contents list is walked newest first, so red ball is offered last
-    assertSame(db.get(DbRef.of(2)), ObjectMatching.match(db, db.get(DbRef.of(1)), "red"));
+    assertSame(
+        db.get(DbRef.of(2)),
+        ObjectMatching.match(Perspective.withoutLocks(db), db.get(DbRef.of(1)), "red"));
   }
 
   @Test

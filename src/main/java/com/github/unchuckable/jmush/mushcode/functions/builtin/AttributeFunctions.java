@@ -67,7 +67,7 @@ public final class AttributeFunctions {
     MushObject player = ctx.getExecutor();
     MushObject thing = ObjectMatching.shortcut(db, player, spec, 0, slash);
     if (thing == null) {
-      thing = ObjectMatching.match(db, player, spec.substring(0, slash));
+      thing = ObjectMatching.match(ctx, player, spec.substring(0, slash));
       if (thing == null) {
         return null;
       }
@@ -78,7 +78,7 @@ public final class AttributeFunctions {
     }
     Resolved resolved = AttributeAccess.getInherited(db, thing, attribute);
     if (!AttributeAccess.seeAttr(
-        db, player, thing, attribute, resolved.owner(), resolved.flags())) {
+        ctx, player, thing, attribute, resolved.owner(), resolved.flags())) {
       return new Target(thing, null, null);
     }
     return new Target(thing, attribute, resolved);
@@ -92,6 +92,9 @@ public final class AttributeFunctions {
    * that can't be read from here is {@code check_read_perms}' message ({@code #-1 TOO FAR AWAY TO
    * SEE} for a remote {@code Desc}).
    */
+  // Deliberate divergence: C's fun_get fetches the value before check_read_perms, and when that
+  // check runs a zone ControlLock with an attr/value key, the lock's own attribute fetch clobbers
+  // the held buffer, so C returns "" for a readable value. jmush returns the value.
   @MushFunction(name = "get")
   public static Value get(ExecutionContext ctx, Value spec) {
     return read(ctx, spec.asString());
@@ -117,7 +120,7 @@ public final class AttributeFunctions {
     Resolved resolved = target.resolved();
     ReadCheck check =
         AttributeAccess.checkRead(
-            ctx.database(), ctx.getExecutor(), target.thing(), target.attribute(), resolved);
+            ctx, ctx.getExecutor(), target.thing(), target.attribute(), resolved);
     return Value.of(check == ReadCheck.ALLOWED ? resolved.text() : check.message());
   }
 
@@ -137,7 +140,7 @@ public final class AttributeFunctions {
     String pattern = slash < 0 ? "*" : text.substring(slash + 1);
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
-    MushObject thing = ObjectMatching.match(db, player, objectName);
+    MushObject thing = ObjectMatching.match(ctx, player, objectName);
     if (thing == null) {
       return db.config().lattrOldstyle() ? Value.of("") : NO_MATCH;
     }
@@ -149,11 +152,12 @@ public final class AttributeFunctions {
       }
       Resolved resolved = AttributeAccess.get(thing, attribute);
       boolean ok =
-          AttributeAccess.seeAttr(db, player, thing, attribute, resolved.owner(), resolved.flags());
+          AttributeAccess.seeAttr(
+              ctx, player, thing, attribute, resolved.owner(), resolved.flags());
       if (ok
           && attribute == BuiltinAttributes.DESC
           && !db.config().readRemoteDesc()
-          && !AttributeAccess.examinable(db, player, thing)) {
+          && !AttributeAccess.examinable(ctx, player, thing)) {
         ok = false;
       }
       if (ok && WildcardMatcher.matches(pattern, attribute.name())) {
@@ -213,7 +217,7 @@ public final class AttributeFunctions {
     if (code == null
         || code.resolved().isEmpty()
         || !AttributeAccess.seeAttr(
-            ctx.database(),
+            ctx,
             ctx.getExecutor(),
             code.thing(),
             code.attribute(),
@@ -264,7 +268,7 @@ public final class AttributeFunctions {
     }
     ReadCheck check =
         AttributeAccess.checkRead(
-            ctx.database(), ctx.getExecutor(), code.thing(), code.attribute(), code.resolved());
+            ctx, ctx.getExecutor(), code.thing(), code.attribute(), code.resolved());
     if (check != ReadCheck.ALLOWED) {
       return Value.of(check.message());
     }
@@ -293,7 +297,7 @@ public final class AttributeFunctions {
       Resolved resolved = AttributeAccess.getInherited(db, player, attribute);
       boolean visible =
           AttributeAccess.seeAttr(
-              db, player, player, attribute, resolved.owner(), resolved.flags());
+              ctx, player, player, attribute, resolved.owner(), resolved.flags());
       return Value.of(visible ? resolved.text() : "");
     }
     return evaluate(ctx, "%" + text, FIGNORE_FLAGS, ctx);
@@ -336,8 +340,7 @@ public final class AttributeFunctions {
     MushObject thing = target.thing();
     Resolved resolved = target.resolved();
     ReadCheck check =
-        AttributeAccess.checkRead(
-            ctx.database(), ctx.getExecutor(), thing, target.attribute(), resolved);
+        AttributeAccess.checkRead(ctx, ctx.getExecutor(), thing, target.attribute(), resolved);
     if (check != ReadCheck.ALLOWED) {
       return Value.of(check.message());
     }
@@ -541,8 +544,7 @@ public final class AttributeFunctions {
       Resolved resolved = target.resolved();
       if (!resolved.isEmpty()) {
         ReadCheck check =
-            AttributeAccess.checkRead(
-                ctx.database(), ctx.getExecutor(), thing, target.attribute(), resolved);
+            AttributeAccess.checkRead(ctx, ctx.getExecutor(), thing, target.attribute(), resolved);
         if (check == ReadCheck.ALLOWED) {
           if (!evaluate) {
             return Value.of(resolved.text());
@@ -577,7 +579,7 @@ public final class AttributeFunctions {
     if (code != null && !code.resolved().isEmpty()) {
       ReadCheck check =
           AttributeAccess.checkRead(
-              ctx.database(), ctx.getExecutor(), code.thing(), code.attribute(), code.resolved());
+              ctx, ctx.getExecutor(), code.thing(), code.attribute(), code.resolved());
       if (check == ReadCheck.ALLOWED) {
         List<Value> values = new ArrayList<>();
         for (int i = 2; i < args.size(); i++) {

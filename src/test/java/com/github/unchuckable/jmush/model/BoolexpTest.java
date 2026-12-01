@@ -26,7 +26,7 @@ class BoolexpTest {
   }
 
   private Boolexp typed(String key, List<String> messages) {
-    return Boolexp.parse(db, god, key, false, messages::add);
+    return Boolexp.parse(Perspective.withoutLocks(db), god, key, false, messages::add);
   }
 
   @Test
@@ -40,11 +40,12 @@ class BoolexpTest {
 
   @Test
   void storedKeysRoundTrip() {
-    Boolexp b = Boolexp.parse(db, god, "!(#1)&((#2)|Sex:m*)", true, m -> {});
+    Boolexp b =
+        Boolexp.parse(Perspective.withoutLocks(db), god, "!(#1)&((#2)|Sex:m*)", true, m -> {});
     assertEquals("!(#1)&((#2)|Sex:m*)", Boolexp.unparseStored(db, b));
     assertEquals("!*Wizard&(#2|Sex:m*)", Boolexp.unparseFunction(db, b));
     // stored keys accept dbrefs only
-    assertNull(Boolexp.parse(db, god, "me", true, m -> {}));
+    assertNull(Boolexp.parse(Perspective.withoutLocks(db), god, "me", true, m -> {}));
   }
 
   @Test

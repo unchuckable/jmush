@@ -105,6 +105,8 @@ public final class MushConfig {
           "parent_recursion_limit",
           "notify_recursion_limit",
           "lock_recursion_limit",
+          "have_zones",
+          "zone_recursion_limit",
           "no_ambiguous_match",
           "text_mode",
           "flag_alias",
@@ -122,6 +124,8 @@ public final class MushConfig {
   private int notifyRecursionLimit = 20;
   private boolean noAmbiguousMatch = false;
   private int lockRecursionLimit = 20;
+  private boolean haveZones = true;
+  private int zoneRecursionLimit = 20;
   private TextMode textMode = TextMode.COMPATIBLE;
 
   /**
@@ -192,6 +196,16 @@ public final class MushConfig {
    */
   public int notifyRecursionLimit() {
     return notifyRecursionLimit;
+  }
+
+  /** {@code have_zones}: zones (and control through them) exist at all. Default on. */
+  public boolean haveZones() {
+    return haveZones;
+  }
+
+  /** {@code zone_recursion_limit}: how far up a zone chain control is looked for. Default 20. */
+  public int zoneRecursionLimit() {
+    return zoneRecursionLimit;
   }
 
   /** {@code lock_recursion_limit}: how deep {@code @obj} lock indirection may nest. Default 20. */
@@ -316,6 +330,8 @@ public final class MushConfig {
       case "notify_recursion_limit" -> Integer.toString(notifyRecursionLimit);
       case "no_ambiguous_match" -> Boolean.toString(noAmbiguousMatch);
       case "lock_recursion_limit" -> Integer.toString(lockRecursionLimit);
+      case "have_zones" -> Boolean.toString(haveZones);
+      case "zone_recursion_limit" -> Integer.toString(zoneRecursionLimit);
       case "text_mode" -> asciiLower(textMode.name());
       default -> "?";
     };
@@ -358,6 +374,9 @@ public final class MushConfig {
       case "no_ambiguous_match" -> noAmbiguousMatch = bool(name, value, source);
       case "lock_recursion_limit" ->
           lockRecursionLimit = integer(name, value, source, lockRecursionLimit);
+      case "have_zones" -> haveZones = bool(name, value, source);
+      case "zone_recursion_limit" ->
+          zoneRecursionLimit = integer(name, value, source, zoneRecursionLimit);
       case "flag_alias" -> alias(flagAliases, name, value, source, false);
       case "attr_alias" -> alias(attributeAliases, name, value, source, true);
       case "function_alias" -> alias(functionAliases, name, value, source, false);

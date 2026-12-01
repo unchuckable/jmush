@@ -48,7 +48,7 @@ public final class LockFunctions {
     Database db = ctx.database();
     int slash = spec.indexOf('/');
     if (slash >= 0) {
-      MushObject thing = ObjectMatching.match(db, ctx.getExecutor(), spec.substring(0, slash));
+      MushObject thing = ObjectMatching.match(ctx, ctx.getExecutor(), spec.substring(0, slash));
       if (thing != null) {
         AttributeDefinition lock = Locks.lockType(spec.substring(slash + 1));
         return lock == null ? ObjectLock.failed(LOCK_NOT_FOUND) : new ObjectLock(thing, lock, null);
@@ -75,10 +75,15 @@ public final class LockFunctions {
     Database db = ctx.database();
     Resolved resolved = AttributeAccess.get(target.thing(), target.lock());
     if (!AttributeAccess.readAttr(
-        db, ctx.getExecutor(), target.thing(), target.lock(), resolved.owner(), resolved.flags())) {
+        ctx,
+        ctx.getExecutor(),
+        target.thing(),
+        target.lock(),
+        resolved.owner(),
+        resolved.flags())) {
       return Value.of("");
     }
-    Boolexp key = Boolexp.parse(db, ctx.getExecutor(), resolved.text(), true, message -> {});
+    Boolexp key = Boolexp.parse(ctx, ctx.getExecutor(), resolved.text(), true, message -> {});
     return Value.of(Boolexp.unparseFunction(db, key));
   }
 
@@ -100,20 +105,20 @@ public final class LockFunctions {
     if (victim == null || !victim.getType().isGood()) {
       return NOT_FOUND;
     }
-    if (!AttributeAccess.nearbyOrControl(db, player, victim)
-        && !AttributeAccess.nearbyOrControl(db, player, target.thing())) {
+    if (!AttributeAccess.nearbyOrControl(ctx, player, victim)
+        && !AttributeAccess.nearbyOrControl(ctx, player, target.thing())) {
       return Value.of("#-1 TOO FAR AWAY");
     }
     Resolved resolved = AttributeAccess.get(target.thing(), target.lock());
     if (!target.lock().hasFlag(AttributeFlag.IS_LOCK)
         && !AttributeAccess.readAttr(
-            db, player, target.thing(), target.lock(), resolved.owner(), resolved.flags())) {
+            ctx, player, target.thing(), target.lock(), resolved.owner(), resolved.flags())) {
       return Value.ofInt(0);
     }
     if (victim.hasPower(Power.PASS_LOCKS)) {
       return Value.ofInt(1);
     }
-    Boolexp key = Boolexp.parse(db, player, resolved.text(), true, message -> {});
+    Boolexp key = Boolexp.parse(ctx, player, resolved.text(), true, message -> {});
     return Value.ofInt(Locks.eval(ctx, victim, target.thing(), target.thing(), key) ? 1 : 0);
   }
 }

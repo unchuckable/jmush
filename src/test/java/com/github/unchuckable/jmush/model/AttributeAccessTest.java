@@ -49,7 +49,8 @@ class AttributeAccessTest {
 
   private ReadCheck read(MushObject player, MushObject target, AttributeDefinition attribute) {
     Resolved resolved = AttributeAccess.getInherited(db, target, attribute);
-    return AttributeAccess.checkRead(db, player, target, attribute, resolved);
+    return AttributeAccess.checkRead(
+        Perspective.withoutLocks(db), player, target, attribute, resolved);
   }
 
   // --- inheritance (atr_pget) ---
@@ -217,10 +218,20 @@ class AttributeAccessTest {
     assertEquals(ReadCheck.ALLOWED, read(mortal, thing, userAttr));
     assertFalse(
         AttributeAccess.seeAttr(
-            db, other, thing, userAttr, mortal.getDbRef(), Set.of(AttributeFlag.DARK)));
+            Perspective.withoutLocks(db),
+            other,
+            thing,
+            userAttr,
+            mortal.getDbRef(),
+            Set.of(AttributeFlag.DARK)));
     assertTrue(
         AttributeAccess.seeAttr(
-            db, wizard, thing, userAttr, mortal.getDbRef(), Set.of(AttributeFlag.DARK)));
+            Perspective.withoutLocks(db),
+            wizard,
+            thing,
+            userAttr,
+            mortal.getDbRef(),
+            Set.of(AttributeFlag.DARK)));
   }
 
   @Test
