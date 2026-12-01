@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.model;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -7,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.config.TextMode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -57,11 +59,42 @@ class ObjectMatchingTest {
 
   @Test
   void nameHelpers() {
-    assertTrue(NameMatching.matchesExitFromList("o", "Out;o; exit"));
-    assertTrue(NameMatching.matchesExitFromList("EXIT", "Out;o; exit"));
-    assertFalse(NameMatching.matchesExitFromList("ou", "Out;o; exit"));
-    assertTrue(NameMatching.stringMatch("JmushFixture_box", "bo"));
-    assertFalse(NameMatching.stringMatch("JmushFixture_box", ""));
-    assertFalse(NameMatching.stringMatch("old-coin", "-coin"));
+    assertTrue(NameMatching.matchesExitFromList(TextRules.COMPATIBLE, "o", "Out;o; exit"));
+    assertTrue(NameMatching.matchesExitFromList(TextRules.COMPATIBLE, "EXIT", "Out;o; exit"));
+    assertFalse(NameMatching.matchesExitFromList(TextRules.COMPATIBLE, "ou", "Out;o; exit"));
+    assertTrue(NameMatching.stringMatch(TextRules.COMPATIBLE, "JmushFixture_box", "bo"));
+    assertFalse(NameMatching.stringMatch(TextRules.COMPATIBLE, "JmushFixture_box", ""));
+    assertFalse(NameMatching.stringMatch(TextRules.COMPATIBLE, "old-coin", "-coin"));
+    // compatible mode: only ASCII has case, and accented letters aren't word characters
+    assertFalse(NameMatching.stringCompare(TextRules.COMPATIBLE, "Éclair", "éclair"));
+    assertTrue(NameMatching.stringMatch(TextRules.COMPATIBLE, "Éclair", "cl"));
+  }
+
+  @Test
+  void cLocaleLeavesNonAsciiAlone() {
+    assertEquals("àÉ SS ß", CLocale.toUpper("àÉ ss ß"));
+    assertEquals("àé ss", CLocale.toLower("àé SS"));
+    assertSame("ABC", CLocale.toUpper("ABC"));
+    char fileSeparator = (char) 28; // whitespace to Java, not to C's isspace
+    assertFalse(CLocale.isSpace(fileSeparator));
+    assertTrue(CLocale.isSpace((char) 11));
+    assertFalse(CLocale.equalsIgnoreCase("É", "é"));
+    assertEquals("x", CLocale.strip(" \tx\r\n"));
+    assertEquals(fileSeparator + "x", CLocale.strip(fileSeparator + "x"));
+  }
+
+  @Test
+  void textModeDirective() throws IOException {
+    Files.writeString(dir.resolve("netmush.conf"), "text_mode compatible\n");
+    MushConfig compatible = ConfigLoader.load(dir.resolve("netmush.conf"));
+    assertEquals(TextMode.COMPATIBLE, compatible.textMode());
+    assertTrue(compatible.diagnostics().isEmpty());
+    assertSame(TextRules.COMPATIBLE, new Database(compatible).text());
+
+    Files.writeString(dir.resolve("netmush.conf"), "text_mode unicode\n");
+    MushConfig unicode = ConfigLoader.load(dir.resolve("netmush.conf"));
+    assertEquals(TextMode.COMPATIBLE, unicode.textMode());
+    assertEquals(1, unicode.diagnostics().size());
+    assertEquals(MushConfig.Diagnostic.Kind.INVALID_VALUE, unicode.diagnostics().get(0).kind());
   }
 }

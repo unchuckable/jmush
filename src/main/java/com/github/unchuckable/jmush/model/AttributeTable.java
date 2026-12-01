@@ -1,7 +1,6 @@
 package com.github.unchuckable.jmush.model;
 
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -166,7 +165,7 @@ public final class AttributeTable {
   /** Uppercases (ASCII) and truncates to {@link #MAX_NAME_LENGTH}, as {@code atr_str} does. */
   static String normalize(String name) {
     String truncated = name.length() > MAX_NAME_LENGTH ? name.substring(0, MAX_NAME_LENGTH) : name;
-    return truncated.toUpperCase(Locale.ROOT);
+    return CLocale.toUpper(truncated); // ASCII-only, as C's: Java's maps ß to SS
   }
 
   /**

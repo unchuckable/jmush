@@ -1,6 +1,5 @@
 package com.github.unchuckable.jmush.model;
 
-import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -47,7 +46,7 @@ public enum Power {
   /** {@code find_power}: exact C name, case-insensitive. */
   public static Optional<Power> forName(String name) {
     try {
-      return Optional.of(valueOf(name.toUpperCase(Locale.ROOT)));
+      return Optional.of(valueOf(CLocale.toUpper(name)));
     } catch (IllegalArgumentException e) {
       return Optional.empty();
     }

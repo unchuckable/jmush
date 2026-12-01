@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -333,7 +334,7 @@ final class BuiltinSupport {
 
   /** C {@code isspace} in the "C" locale: space, or tab through carriage return (codes 9-13). */
   static boolean isSpace(char c) {
-    return c == ' ' || (c >= 9 && c <= 13);
+    return CLocale.isSpace(c);
   }
 
   /** Index of the first non-{@link #isSpace} character at or after {@code i}. */

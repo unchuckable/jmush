@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.functions;
 
 import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
@@ -20,7 +21,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -115,7 +115,7 @@ public class FunctionRegistry {
         if (annotation == null) {
           continue;
         }
-        String name = annotation.name().toLowerCase(Locale.ROOT);
+        String name = CLocale.toLower(annotation.name());
         Method previous = registeredBy.putIfAbsent(name, method);
         if (previous != null) {
           throw new IllegalStateException(
@@ -174,7 +174,7 @@ public class FunctionRegistry {
 
   /** Returns {@code null} if {@code name} doesn't resolve to a known function. */
   public FunctionEntry lookup(String name) {
-    return functions.get(name.toLowerCase(Locale.ROOT));
+    return functions.get(CLocale.toLower(name));
   }
 
   private static MushFunctionHandler buildHandler(
@@ -283,7 +283,7 @@ public class FunctionRegistry {
     Value expects =
         Value.of(
             "#-1 FUNCTION ("
-                + annotation.name().toUpperCase(Locale.ROOT)
+                + CLocale.toUpper(annotation.name())
                 + ") EXPECTS "
                 + expectedArgsDescription(minArgs, maxArgs)
                 + " ARGUMENTS");

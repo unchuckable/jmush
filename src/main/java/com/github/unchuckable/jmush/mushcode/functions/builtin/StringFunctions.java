@@ -11,11 +11,11 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
+import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
-import com.github.unchuckable.jmush.mushcode.StringUtils;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
@@ -44,7 +44,8 @@ public final class StringFunctions {
    */
   @MushFunction(name = "streq")
   public static Value streq(ExecutionContext ctx, Value a, Value b) {
-    return Value.ofInt(NameMatching.stringCompare(a.asString(), b.asString()) ? 1 : 0);
+    return Value.ofInt(
+        NameMatching.stringCompare(ctx.database().text(), a.asString(), b.asString()) ? 1 : 0);
   }
 
   /**
@@ -495,21 +496,19 @@ public final class StringFunctions {
    * already burned on the failed {@code "a,add"} name candidate), not {@code "a,3"} -- while {@code
    * lcstr(add(1,2))} (no comma) evaluates normally to {@code "3"}.
    *
-   * <p>Uses {@link Locale#ROOT} so behavior doesn't vary with the JVM's default locale (e.g.
-   * Turkish {@code tr} would otherwise map {@code I}/{@code i} unexpectedly). This is deliberately
-   * *not* the same question as whether case-folding should be ASCII-only to match the C reference
-   * exactly (e.g. {@code Locale.ROOT} still folds {@code ß} to {@code SS}, changing string length)
-   * -- that's an open oracle-verification item, tracked separately, not addressed here.
+   * <p>Case mapping follows the server's {@code TextRules}: in compatible mode ASCII letters only,
+   * as C's {@code tolower} in the C locale -- {@code é} and {@code ß} stay as they are. (Typed
+   * input never contains them in C, see {@code TextRules.filterInput}; database text can.)
    */
   @MushFunction(name = "lcstr", catenateArgs = true)
   public static Value lcstr(ExecutionContext ctx, Value str) {
-    return Value.of(str.asString().toLowerCase(Locale.ROOT));
+    return Value.of(ctx.database().text().toLower(str.asString()));
   }
 
   /** {@code ucstr(str)} -- like {@link #lcstr}, but uppercases. */
   @MushFunction(name = "ucstr", catenateArgs = true)
   public static Value ucstr(ExecutionContext ctx, Value str) {
-    return Value.of(str.asString().toUpperCase(Locale.ROOT));
+    return Value.of(ctx.database().text().toUpper(str.asString()));
   }
 
   /**
@@ -521,7 +520,7 @@ public final class StringFunctions {
    */
   @MushFunction(name = "capstr", catenateArgs = true)
   public static Value capstr(ExecutionContext ctx, Value str) {
-    return Value.of(StringUtils.capitalize(str.asString()));
+    return Value.of(ctx.database().text().capitalize(str.asString()));
   }
 
   /**
@@ -602,8 +601,8 @@ public final class StringFunctions {
     String s = args.get(0).asString();
     String side = args.size() > 1 ? args.get(1).asString() : "";
     char trimChar = sepArg(args, 2);
-    boolean trimLeft = !"r".equalsIgnoreCase(side);
-    boolean trimRight = !"l".equalsIgnoreCase(side);
+    boolean trimLeft = !CLocale.equalsIgnoreCase("r", side);
+    boolean trimRight = !CLocale.equalsIgnoreCase("l", side);
 
     int start = 0;
     int end = s.length();
@@ -772,7 +771,7 @@ public final class StringFunctions {
   private static boolean isStrictInteger(String s) {
     int i = 0;
     int n = s.length();
-    while (i < n && Character.isWhitespace(s.charAt(i))) {
+    while (i < n && CLocale.isSpace(s.charAt(i))) {
       i++;
     }
     if (i < n && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
@@ -781,13 +780,13 @@ public final class StringFunctions {
         return false;
       }
     }
-    if (i >= n || !Character.isDigit(s.charAt(i))) {
+    if (i >= n || !CLocale.isDigit(s.charAt(i))) {
       return false;
     }
-    while (i < n && Character.isDigit(s.charAt(i))) {
+    while (i < n && CLocale.isDigit(s.charAt(i))) {
       i++;
     }
-    while (i < n && Character.isWhitespace(s.charAt(i))) {
+    while (i < n && CLocale.isSpace(s.charAt(i))) {
       i++;
     }
     return i == n;

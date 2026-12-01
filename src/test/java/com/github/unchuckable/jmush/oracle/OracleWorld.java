@@ -11,6 +11,7 @@ import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.TextRules;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.EnumSet;
@@ -90,6 +91,15 @@ final class OracleWorld {
       throw new IllegalArgumentException("unusable name for " + key + ": " + spec.name);
     }
     return spec.name;
+  }
+
+  /**
+   * {@link #objectName} as the server ends up with it: the oracle receives names (and attribute
+   * text) over a connection, through {@code process_input}'s filter, so jmush's copy of the world
+   * is built from the filtered text too.
+   */
+  static String typedObjectName(String key, OracleCorpus.ObjectSpec spec) {
+    return TextRules.COMPATIBLE.filterInput(objectName(key, spec));
   }
 
   DbRef ref(String key) {
@@ -214,7 +224,7 @@ final class OracleWorld {
           new MushObject()
               .setDbRef(ref)
               .setOwner(Database.GOD)
-              .setName(objectName(key, rooms.get(key)))
+              .setName(typedObjectName(key, rooms.get(key)))
               .setType(ObjectType.ROOM);
       db.add(room);
       objects.put(key, room);
@@ -224,7 +234,10 @@ final class OracleWorld {
       DbRef ref = DbRef.of(next++);
       // create() homes a thing at its creator's location and puts it in the creator's inventory
       MushObject thing =
-          new MushObject().setDbRef(ref).setName(objectName(key, things.get(key))).setLink(LIMBO);
+          new MushObject()
+              .setDbRef(ref)
+              .setName(typedObjectName(key, things.get(key)))
+              .setLink(LIMBO);
       db.add(thing);
       Locations.move(db, thing, god.getDbRef());
       objects.put(key, thing);
@@ -289,7 +302,7 @@ final class OracleWorld {
           new MushObject()
               .setDbRef(ref)
               .setOwner(Database.GOD)
-              .setName(objectName(entry.getKey(), spec))
+              .setName(typedObjectName(entry.getKey(), spec))
               .setType(ObjectType.EXIT)
               .setLocation(
                   spec.destination == null
@@ -335,7 +348,10 @@ final class OracleWorld {
         target.setAttribute(
             definition,
             AttributeValue.builder()
-                .text(spec.text == null ? "" : placeholders.substitute(spec.text))
+                .text(
+                    spec.text == null
+                        ? ""
+                        : TextRules.COMPATIBLE.filterInput(placeholders.substitute(spec.text)))
                 .flags(flags)
                 .setterOwner(require(objects, setter).getOwner())
                 .objectOwner(target.getOwner())

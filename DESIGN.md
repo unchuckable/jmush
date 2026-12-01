@@ -300,6 +300,25 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   Those are small, short-lived objects the young generation handles well. Revisit with a profile once commands and
   networking exist, measuring whole commands, not micro-snippets.
 
+- **Text: ISO-8859-1 at the boundaries, C-locale syntax, a configurable text mode (2026-12).**
+  Java stores Latin-1-only strings one byte per character anyway (compact strings), so the
+  question is semantics, not storage. MUSH *syntax* -- `%`-letters, digits and numbers,
+  whitespace (`isspace`: space and codes 9-13), flag/attribute/function names -- is C-locale
+  ASCII in every mode (`model.CLocale`); Java's Unicode-aware `Character`/`String` case and
+  whitespace methods are not used for it (`"ß".toUpperCase()` is `"SS"`, which made `get(obj/ßx)`
+  find an `SSX` attribute). *Text* -- case mapping (`ucstr`/`lcstr`/`capstr`, `%N`), name
+  matching (`match.c`, `streq`), the encoding at connections and in the flatfile, and what of a
+  typed line reaches the server -- goes through `model.TextRules`, one instance per server from
+  the jmush-only `text_mode` directive (`Database.text()`). `compatible` (the default) is
+  TinyMUSH: ISO-8859-1 (one byte, one character, lossless), ASCII-only case, and C's input filter
+  -- `bsd.c`'s `process_input` keeps only printable ASCII (32-126) of what a connection sends,
+  with backspace/DEL editing, so in vanilla 3.0 non-ASCII text can only come from the database
+  file (oracle-verified, `text-input-filter.json`; 3.0 has no `chr()`). The oracle harness
+  applies the same filter on the jmush side. `unicode` is planned but not built (the directive
+  reports it and stays compatible); it still needs decisions on what length means (code points
+  or grapheme clusters, and LBUF), case folding in `WildcardMatcher`, collation for
+  `comp`/`sort`, and how a database moves between modes without breaking the rollback plan.
+
 ## Implementation checklist
 
 ### Phase 0 — Risk spikes (must precede all else)
@@ -569,7 +588,10 @@ differential-testing against it continuously, rather than by reading `eval.c` an
 - [ ] Live-database import path: the production server likely stores attributes in GDBM, not
       inline — use the C server's own `dbconvert`/unload tooling to flatten to a pure flatfile
       first, so jmush never reads GDBM.
-- [ ] Confirm/handle live database text encoding (likely Latin-1 or 8-bit ASCII, not UTF-8).
+- [ ] Confirm/handle live database text encoding (likely Latin-1 or 8-bit ASCII, not UTF-8):
+      read and write the flatfile with `TextRules.charset()` (ISO-8859-1 in compatible mode).
+      Check whether production's local patches let 8-bit input through (vanilla 3.0's
+      `process_input` drops it, see the text decision).
 - [ ] Invocation-counter persistence riding along with the snapshot.
 
 ### Milestone 0 — Walking skeleton (minimal connectable demo)
@@ -635,6 +657,8 @@ handful of commands needed for a minimal experience, not the full command table.
       scheduler**, and **`A_STARTUP` attribute execution at boot** — `@cron` and `@startup`
       are confirmed heavily used on the production server, so these are core scope, not
       optional extras.
+- [ ] Connection input through `TextRules.filterInput` (compatible: `process_input`'s printable-ASCII
+      filter, backspace/DEL editing and their echo) and output encoded with `TextRules.charset()`.
 - [ ] Full backend connection handling replacing `bsd.c`'s `select()` loop, owning all telnet
       IAC negotiation/GOAHEAD (see Decisions: the relay stays telnet-agnostic); connect
       screens/text file serving (`file_c.c` equivalent).

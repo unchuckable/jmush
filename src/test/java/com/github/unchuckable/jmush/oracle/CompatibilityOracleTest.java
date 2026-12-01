@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.DynamicContainer.dynamicContainer;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
+import com.github.unchuckable.jmush.model.TextRules;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
@@ -103,7 +104,8 @@ public class CompatibilityOracleTest {
             .database(built.database())
             .player(built.viewer(c.as))
             .build();
-    String input = built.placeholders().substitute(c.input);
+    // the oracle receives the input over a connection, so it passes process_input's filter
+    String input = TextRules.COMPATIBLE.filterInput(built.placeholders().substitute(c.input));
     String result = PARSER.parse(input).evaluateExpression(ctx).toString();
     // think shows the messages the evaluation notified the viewer (e.g. "I don't see that here.")
     // before its result, each on its own line -- and an empty result prints no line at all

@@ -10,6 +10,7 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
+import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
@@ -242,7 +243,7 @@ public final class SetFunctions {
       if (type.isEmpty()) {
         return autodetect(items);
       }
-      switch (Character.toLowerCase(type.charAt(0))) {
+      switch (CLocale.toLower(type.charAt(0))) {
         case 'd':
           return ListType.DBREF;
         case 'n':

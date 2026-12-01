@@ -43,18 +43,18 @@ public final class ConfigLoader {
       if (line.startsWith("#")) {
         continue;
       }
-      String trimmed = line.stripLeading();
+      String trimmed = line.substring(skipSpace(line, 0));
       int space = 0;
-      while (space < trimmed.length() && !Character.isWhitespace(trimmed.charAt(space))) {
+      while (space < trimmed.length() && !isSpace(trimmed.charAt(space))) {
         space++;
       }
       String directive = trimmed.substring(0, space);
-      String value = trimmed.substring(space).stripLeading();
+      String value = trimmed.substring(skipSpace(trimmed, space));
       int comment = value.indexOf('#');
       if (comment >= 0) {
         value = value.substring(0, comment);
       }
-      value = value.stripTrailing();
+      value = value.substring(0, endWithoutSpace(value));
       if (directive.isEmpty()) {
         continue; // C would log a "not found" for the empty directive; nothing to record
       }
@@ -69,5 +69,25 @@ public final class ConfigLoader {
       }
       config.set(directive, value, source);
     }
+  }
+
+  /** C's {@code isspace} in the C locale (Java's whitespace rules also take codes 28-31). */
+  private static boolean isSpace(char c) {
+    return c == ' ' || (c >= '\t' && c <= '\r');
+  }
+
+  private static int skipSpace(String s, int i) {
+    while (i < s.length() && isSpace(s.charAt(i))) {
+      i++;
+    }
+    return i;
+  }
+
+  private static int endWithoutSpace(String s) {
+    int end = s.length();
+    while (end > 0 && isSpace(s.charAt(end - 1))) {
+      end--;
+    }
+    return end;
   }
 }

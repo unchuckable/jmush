@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.DbRef;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -86,7 +87,7 @@ public class Value implements Expression {
   public long asInt(String errorMessage) {
     if (intCache == null) {
       try {
-        intCache = Long.parseLong(value.trim());
+        intCache = Long.parseLong(CLocale.strip(value));
       } catch (NumberFormatException e) {
         throw new MushValueException(errorMessage);
       }
@@ -101,7 +102,7 @@ public class Value implements Expression {
   public double asDouble(String errorMessage) {
     if (doubleCache == null) {
       try {
-        doubleCache = Double.parseDouble(value.trim());
+        doubleCache = Double.parseDouble(CLocale.strip(value));
       } catch (NumberFormatException e) {
         throw new MushValueException(errorMessage);
       }
@@ -116,7 +117,7 @@ public class Value implements Expression {
   public DbRef asDbRef(String errorMessage) {
     if (dbRefCache == null) {
       try {
-        dbRefCache = DbRef.parse(value.trim());
+        dbRefCache = DbRef.parse(CLocale.strip(value));
       } catch (IllegalArgumentException e) {
         throw new MushValueException(errorMessage);
       }
@@ -147,10 +148,10 @@ public class Value implements Expression {
       negative = s.charAt(i) == '-';
       i++;
     }
-    if (s.regionMatches(true, i, "nan", 0, 3)) {
+    if (CLocale.regionMatchesIgnoreCase(s, i, "nan", 0, 3)) {
       return Double.NaN;
     }
-    if (s.regionMatches(true, i, "inf", 0, 3)) {
+    if (CLocale.regionMatchesIgnoreCase(s, i, "inf", 0, 3)) {
       return negative ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
     }
     if (i + 1 < n && s.charAt(i) == '0' && (s.charAt(i + 1) == 'x' || s.charAt(i + 1) == 'X')) {
@@ -324,7 +325,7 @@ public class Value implements Expression {
    * text is true).
    */
   public boolean isTruthy() {
-    String trimmed = value.trim();
+    String trimmed = CLocale.strip(value);
     if (trimmed.startsWith("#")) {
       String rest = trimmed.substring(1);
       try {

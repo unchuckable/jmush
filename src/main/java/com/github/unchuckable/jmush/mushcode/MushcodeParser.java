@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.mushcode;
 
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
+import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.mushcode.expressions.ArgumentExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.AttributeExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.ConcatExpression;
@@ -401,9 +402,9 @@ public class MushcodeParser {
         return;
       }
       char nextChar = string.charAt(index);
-      boolean upper = Character.isUpperCase(nextChar);
+      boolean upper = CLocale.isUpper(nextChar);
       Expression substitution = null;
-      switch (Character.toLowerCase(nextChar)) {
+      switch (CLocale.toLower(nextChar)) {
         case '%':
           builder.append('%');
           break;
@@ -444,14 +445,14 @@ public class MushcodeParser {
           if (index + 1 < string.length()) {
             char registerChar = string.charAt(index + 1);
             index++;
-            if (Character.isDigit(registerChar)) {
+            if (CLocale.isDigit(registerChar)) {
               substitution = new RegisterExpression(registerChar - '0');
             }
           }
           break;
         case 'v':
           if (index + 1 < string.length()) {
-            char attributeLetter = Character.toUpperCase(string.charAt(index + 1));
+            char attributeLetter = CLocale.toUpper(string.charAt(index + 1));
             index++;
             if (attributeLetter >= 'A' && attributeLetter <= 'Z') {
               substitution = new AttributeExpression(BuiltinAttributes.variable(attributeLetter));

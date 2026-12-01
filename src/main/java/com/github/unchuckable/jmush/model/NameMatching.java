@@ -3,8 +3,9 @@ package com.github.unchuckable.jmush.model;
 /**
  * {@code stringutil.c}'s name comparisons, as object matching uses them: {@code string_compare}
  * (with {@code space_compress} on, the default), {@code string_prefix}, {@code string_match} and
- * {@code matches_exit_from_list}. Case folding and character classes are ASCII-only, like C's in
- * the C locale.
+ * {@code matches_exit_from_list}. Names are text, so case folding and word characters follow the
+ * server's {@link TextRules} (ASCII-only in compatible mode, as in C); whitespace is syntax and
+ * always C's {@code isspace}.
  */
 public final class NameMatching {
 
@@ -20,7 +21,7 @@ public final class NameMatching {
    * whitespace ignored, any run of whitespace in one matching any run in the other, trailing
    * whitespace on either side ignored.
    */
-  public static boolean stringCompare(String s1, String s2) {
+  public static boolean stringCompare(TextRules text, String s1, String s2) {
     int i = skipSpace(s1, 0);
     int j = skipSpace(s2, 0);
     while (i < s1.length() && j < s2.length()) {
@@ -29,7 +30,7 @@ public final class NameMatching {
       if (isSpace(c1) && isSpace(c2)) {
         i = skipSpace(s1, i);
         j = skipSpace(s2, j);
-      } else if (toLower(c1) == toLower(c2)) {
+      } else if (text.fold(c1) == text.fold(c2)) {
         i++;
         j++;
       } else {
@@ -53,13 +54,13 @@ public final class NameMatching {
    * case-insensitive prefix of {@code string} starting at {@code from} (C returns the matched
    * length, so an empty prefix counts as no match).
    */
-  public static boolean stringPrefix(String string, int from, String prefix) {
+  public static boolean stringPrefix(TextRules text, String string, int from, String prefix) {
     int n = prefix.length();
     if (n == 0 || string.length() - from < n) {
       return false;
     }
     for (int k = 0; k < n; k++) {
-      if (toLower(string.charAt(from + k)) != toLower(prefix.charAt(k))) {
+      if (text.fold(string.charAt(from + k)) != text.fold(prefix.charAt(k))) {
         return false;
       }
     }
@@ -71,20 +72,20 @@ public final class NameMatching {
    * words starting after any run of non-alphanumeric characters (so {@code box} matches {@code
    * Fixture_box} and {@code red ball}'s {@code ba}).
    */
-  public static boolean stringMatch(String src, String sub) {
+  public static boolean stringMatch(TextRules text, String src, String sub) {
     if (sub.isEmpty()) {
       return false;
     }
     int i = 0;
     int n = src.length();
     while (i < n) {
-      if (stringPrefix(src, i, sub)) {
+      if (stringPrefix(text, src, i, sub)) {
         return true;
       }
-      while (i < n && isAlnum(src.charAt(i))) {
+      while (i < n && text.isWordChar(src.charAt(i))) {
         i++;
       }
-      while (i < n && !isAlnum(src.charAt(i))) {
+      while (i < n && !text.isWordChar(src.charAt(i))) {
         i++;
       }
     }
@@ -96,14 +97,14 @@ public final class NameMatching {
    * {@code ;}-separated names in {@code pattern} (an exit's full name), whitespace after each name
    * ignored. Names are matched whole, never as prefixes.
    */
-  public static boolean matchesExitFromList(String str, String pattern) {
+  public static boolean matchesExitFromList(TextRules text, String str, String pattern) {
     int p = 0;
     int n = pattern.length();
     while (p < n) {
       int s = 0;
       while (s < str.length()
           && p < n
-          && toLower(str.charAt(s)) == toLower(pattern.charAt(p))
+          && text.fold(str.charAt(s)) == text.fold(pattern.charAt(p))
           && pattern.charAt(p) != EXIT_DELIMITER) {
         s++;
         p++;
@@ -127,9 +128,8 @@ public final class NameMatching {
     return false;
   }
 
-  /** C-locale {@code isspace}. */
-  static boolean isSpace(char c) {
-    return c == ' ' || (c >= '\t' && c <= '\r');
+  private static boolean isSpace(char c) {
+    return CLocale.isSpace(c);
   }
 
   private static int skipSpace(String s, int i) {
@@ -137,13 +137,5 @@ public final class NameMatching {
       i++;
     }
     return i;
-  }
-
-  private static boolean isAlnum(char c) {
-    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
-  }
-
-  private static char toLower(char c) {
-    return c >= 'A' && c <= 'Z' ? (char) (c + 32) : c;
   }
 }

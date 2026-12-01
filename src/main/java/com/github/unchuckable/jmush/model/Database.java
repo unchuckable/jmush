@@ -28,6 +28,7 @@ public final class Database {
   private int count;
   private final AttributeTable attributes = new AttributeTable();
   private final MushConfig config;
+  private final TextRules text;
   private final Map<String, Flag> flagAliases = new HashMap<>();
 
   /** A database running with C's default configuration. */
@@ -37,6 +38,12 @@ public final class Database {
 
   public Database(MushConfig config) {
     this.config = config;
+    this.text =
+        switch (config.textMode()) {
+          case COMPATIBLE -> TextRules.COMPATIBLE;
+          case UNICODE ->
+              throw new UnsupportedOperationException("text_mode unicode isn't implemented yet");
+        };
     for (Map.Entry<String, String> alias : config.attributeAliases().entrySet()) {
       if (!attributes.addAlias(alias.getKey(), alias.getValue())) {
         config.report(
@@ -69,6 +76,14 @@ public final class Database {
     }
   }
 
+  /**
+   * How text behaves on this server ({@code text_mode}): {@link TextRules#COMPATIBLE} unless
+   * configured otherwise.
+   */
+  public TextRules text() {
+    return text;
+  }
+
   public MushConfig config() {
     return config;
   }
@@ -76,9 +91,7 @@ public final class Database {
   /** {@code find_flag}: a flag by exact C name or {@code flag_alias}, case-insensitive. */
   public Optional<Flag> flagByName(String name) {
     Optional<Flag> flag = Flag.forName(name);
-    return flag.isPresent()
-        ? flag
-        : Optional.ofNullable(flagAliases.get(name.toLowerCase(java.util.Locale.ROOT)));
+    return flag.isPresent() ? flag : Optional.ofNullable(flagAliases.get(CLocale.toLower(name)));
   }
 
   /** Adds (or replaces) {@code object} under its dbref, which must not be negative. */

@@ -1,7 +1,6 @@
 package com.github.unchuckable.jmush.model;
 
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -107,7 +106,7 @@ public enum Flag {
       if (BY_SYMBOL.put(flag.symbol, flag) != null) {
         throw new IllegalStateException("duplicate flag symbol: " + flag.symbol);
       }
-      BY_NAME.put(flag.name().toLowerCase(Locale.ROOT), flag);
+      BY_NAME.put(CLocale.toLower(flag.name()), flag);
     }
   }
 
@@ -147,6 +146,6 @@ public enum Flag {
 
   /** {@code find_flag}: exact C name, case-insensitive (no prefix matching, no type names). */
   public static Optional<Flag> forName(String name) {
-    return Optional.ofNullable(BY_NAME.get(name.toLowerCase(Locale.ROOT)));
+    return Optional.ofNullable(BY_NAME.get(CLocale.toLower(name)));
   }
 }

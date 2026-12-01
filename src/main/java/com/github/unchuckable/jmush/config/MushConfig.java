@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -106,6 +105,7 @@ public final class MushConfig {
           "parent_recursion_limit",
           "notify_recursion_limit",
           "no_ambiguous_match",
+          "text_mode",
           "flag_alias",
           "attr_alias",
           "function_alias",
@@ -120,6 +120,17 @@ public final class MushConfig {
   private int parentRecursionLimit = 10;
   private int notifyRecursionLimit = 20;
   private boolean noAmbiguousMatch = false;
+  private TextMode textMode = TextMode.COMPATIBLE;
+
+  /**
+   * Directives jmush adds beyond TinyMUSH's (C would report them as unknown), with their
+   * descriptions -- {@link ConfigDirectives}' catalog only holds C's.
+   */
+  static final Map<String, String> JMUSH_DIRECTIVES =
+      Map.of(
+          "text_mode",
+          "jmush only: compatible (ISO-8859-1, C-locale character rules, as TinyMUSH) or unicode"
+              + " (planned)");
 
   private final Map<String, String> flagAliases = new LinkedHashMap<>();
   private final Map<String, String> attributeAliases = new LinkedHashMap<>();
@@ -191,6 +202,14 @@ public final class MushConfig {
   }
 
   /**
+   * {@code text_mode} (jmush only): how text behaves -- see {@link TextMode}. Default {@link
+   * TextMode#COMPATIBLE}.
+   */
+  public TextMode textMode() {
+    return textMode;
+  }
+
+  /**
    * {@code flag_alias}: lowercase alias to the flag name it was given for (as written, lowercased).
    */
   public Map<String, String> flagAliases() {
@@ -244,6 +263,8 @@ public final class MushConfig {
       sourceOf(name).ifPresent(s -> out.append(" [").append(s).append(']'));
       if (directive != null && !directive.description().isEmpty()) {
         out.append(" -- ").append(directive.description());
+      } else if (JMUSH_DIRECTIVES.containsKey(name)) {
+        out.append(" -- ").append(JMUSH_DIRECTIVES.get(name));
       }
       out.append('\n');
     }
@@ -287,6 +308,7 @@ public final class MushConfig {
       case "parent_recursion_limit" -> Integer.toString(parentRecursionLimit);
       case "notify_recursion_limit" -> Integer.toString(notifyRecursionLimit);
       case "no_ambiguous_match" -> Boolean.toString(noAmbiguousMatch);
+      case "text_mode" -> asciiLower(textMode.name());
       default -> "?";
     };
   }
@@ -297,6 +319,10 @@ public final class MushConfig {
    * {@code cf_set}: applies one directive, recording its source; {@code include} is the loader's.
    */
   void set(String name, String value, Source source) {
+    if (JMUSH_DIRECTIVES.containsKey(name)) {
+      setJmush(name, value, source);
+      return;
+    }
     Optional<ConfigDirective> directive = ConfigDirectives.byName(name);
     if (directive.isEmpty()) {
       diagnostics.add(
@@ -354,13 +380,56 @@ public final class MushConfig {
   private static final String[] BOOL_NAMES = {"true", "false", "yes", "no", "1", "0"};
   private static final boolean[] BOOL_VALUES = {true, false, true, false, true, false};
 
+  /** A {@link #JMUSH_DIRECTIVES} entry. */
+  private void setJmush(String name, String value, Source source) {
+    if (name.equals("text_mode")) {
+      String v = asciiLower(value);
+      if (v.equals("compatible")) {
+        textMode = TextMode.COMPATIBLE;
+      } else {
+        diagnostics.add(
+            Diagnostic.builder()
+                .kind(Diagnostic.Kind.INVALID_VALUE)
+                .directive(name)
+                .detail(
+                    v.equals("unicode")
+                        ? "unicode isn't implemented yet; staying compatible"
+                        : "expected compatible or unicode: " + value)
+                .source(source)
+                .build());
+        return;
+      }
+    }
+    sources.put(name, source);
+  }
+
+  /** ASCII-only lowercase, as C's {@code tolower} in the C locale (Java's folds Latin-1 too). */
+  static String asciiLower(String s) {
+    StringBuilder out = new StringBuilder(s.length());
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      out.append(c >= 'A' && c <= 'Z' ? (char) (c + 32) : c);
+    }
+    return out.toString();
+  }
+
+  /** ASCII-only uppercase, as C's {@code toupper} in the C locale ({@code ß} stays {@code ß}). */
+  static String asciiUpper(String s) {
+    StringBuilder out = new StringBuilder(s.length());
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      out.append(c >= 'a' && c <= 'z' ? (char) (c - 32) : c);
+    }
+    return out.toString();
+  }
+
   /**
    * {@code cf_bool}: {@code search_nametab} over {@code true}/{@code false}/{@code yes}/{@code
    * no}/{@code 1}/{@code 0}, accepting any non-empty case-insensitive prefix; anything else is
    * false (reported as invalid).
    */
   private boolean bool(String name, String value, Source source) {
-    String v = value.toLowerCase(Locale.ROOT);
+    String v = asciiLower(value);
     if (!v.isEmpty()) {
       for (int i = 0; i < BOOL_NAMES.length; i++) {
         if (BOOL_NAMES[i].startsWith(v)) {
@@ -423,8 +492,8 @@ public final class MushConfig {
               .build());
       return;
     }
-    String alias = upper ? parts[0].toUpperCase(Locale.ROOT) : parts[0].toLowerCase(Locale.ROOT);
-    String original = upper ? parts[1].toUpperCase(Locale.ROOT) : parts[1].toLowerCase(Locale.ROOT);
+    String alias = upper ? asciiUpper(parts[0]) : asciiLower(parts[0]);
+    String original = upper ? asciiUpper(parts[1]) : asciiLower(parts[1]);
     if (table.putIfAbsent(alias, original) == null) {
       sources.put(name + " " + alias, source);
     } else {

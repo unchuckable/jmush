@@ -676,7 +676,7 @@ public final class BuiltinAttributes {
    * @throws IllegalArgumentException if {@code letter} isn't an ASCII letter
    */
   public static AttributeDefinition variable(char letter) {
-    char upper = Character.toUpperCase(letter);
+    char upper = CLocale.toUpper(letter);
     if (upper < 'A' || upper > 'Z') {
       throw new IllegalArgumentException("Not a variable-attribute letter: " + letter);
     }

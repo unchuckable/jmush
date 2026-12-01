@@ -1,0 +1,360 @@
+{
+  "notes": "Text at the connection boundary and C-locale ctype, in compatible mode. The C server keeps only printable ASCII (codes 32-126) of what a connection sends (bsd.c's process_input): accented letters, tab and other control characters are dropped, -- so typed non-ASCII never reaches softcode (even object names given to create(): Éclair becomes clair), and the harness applies the same filter on the jmush side (TextRules.filterInput). Inside the server only %t/%r make non-printable characters, so whitespace rules are checked with those. C-locale rules for bytes 128-255 (which only a database file could hold) can't be checked against this oracle and are unit-tested instead. Backspace/DEL line editing (and its echo) is a connection concern, unit-tested in TextRulesTest.",
+  "world": {
+    "things": {
+      "eclair": {
+        "name": "Éclair"
+      },
+      "strasse": {
+        "name": "Straße"
+      },
+      "box": {
+        "name": "box",
+        "attributes": [
+          {
+            "name": "SSX",
+            "text": "found"
+          },
+          {
+            "name": "FIND",
+            "text": "[num(%0)]"
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "ucstr(àéîõü þðß µ abc)",
+      "expected": "ABC"
+    },
+    {
+      "input": "lcstr(ÀÉÎÕÜ Þ ABC)",
+      "expected": "abc"
+    },
+    {
+      "input": "capstr(éa)",
+      "expected": "A"
+    },
+    {
+      "input": "capstr(ab)",
+      "expected": "Ab"
+    },
+    {
+      "input": "capstr(Éa)",
+      "expected": "A"
+    },
+    {
+      "input": "[setq(0,éa)]%Q0",
+      "expected": "A"
+    },
+    {
+      "input": "[setq(0,ab)]%Q0",
+      "expected": "Ab"
+    },
+    {
+      "input": "strlen(àéîõü)",
+      "expected": "0"
+    },
+    {
+      "input": "mid(àéîõü,1,2)",
+      "expected": ""
+    },
+    {
+      "input": "left(àé,1)",
+      "expected": ""
+    },
+    {
+      "input": "reverse(àéî)",
+      "expected": ""
+    },
+    {
+      "input": "words(é é)",
+      "expected": "0"
+    },
+    {
+      "input": "first(é b)",
+      "expected": "b"
+    },
+    {
+      "input": "comp(É,é)",
+      "expected": "0"
+    },
+    {
+      "input": "comp(é,z)",
+      "expected": "-1"
+    },
+    {
+      "input": "streq(É,é)",
+      "expected": "1"
+    },
+    {
+      "input": "streq(É,É)",
+      "expected": "1"
+    },
+    {
+      "input": "streq(ABC,abc)",
+      "expected": "1"
+    },
+    {
+      "input": "sort(é e É z a)",
+      "expected": "a e z"
+    },
+    {
+      "input": "sort(b é a,a)",
+      "expected": "a b"
+    },
+    {
+      "input": "strmatch(É,é)",
+      "expected": "1"
+    },
+    {
+      "input": "strmatch(É,É)",
+      "expected": "1"
+    },
+    {
+      "input": "match(É b,é)",
+      "expected": "0"
+    },
+    {
+      "input": "edit(ÉéE,é,x)",
+      "expected": "E"
+    },
+    {
+      "input": "secure(é)",
+      "expected": ""
+    },
+    {
+      "input": "escape(é)",
+      "expected": ""
+    },
+    {
+      "input": "url_escape(é ü)",
+      "expected": ""
+    },
+    {
+      "input": "pos(é,aéb)",
+      "expected": "1"
+    },
+    {
+      "input": "after(aéb,é)",
+      "expected": ""
+    },
+    {
+      "input": "lpos(aéb,é)",
+      "expected": ""
+    },
+    {
+      "input": "translate(é%b,p)",
+      "expected": " "
+    },
+    {
+      "input": "[ÉADD(1)]",
+      "expected": "#-1 TOO FEW ARGUMENTS"
+    },
+    {
+      "input": "[addé(1)]",
+      "expected": "#-1 TOO FEW ARGUMENTS"
+    },
+    {
+      "input": "isnum(5é)",
+      "expected": "1"
+    },
+    {
+      "input": "add(5é,1)",
+      "expected": "6"
+    },
+    {
+      "input": "isword(é)",
+      "expected": "1"
+    },
+    {
+      "input": "strlen(\u001c)",
+      "expected": "0"
+    },
+    {
+      "input": "words(a\u001cb)",
+      "expected": "1"
+    },
+    {
+      "input": "trim(\u001ca\u001c)",
+      "expected": "a"
+    },
+    {
+      "input": "isnum(\u001c5)",
+      "expected": "1"
+    },
+    {
+      "input": "isnum(\u000b5)",
+      "expected": "1"
+    },
+    {
+      "input": "add(\u001c5,1)",
+      "expected": "6"
+    },
+    {
+      "input": "space(\u001c3)",
+      "expected": "   "
+    },
+    {
+      "input": "space(\u000b3)",
+      "expected": "   "
+    },
+    {
+      "input": "num(\u001cme)",
+      "expected": "#1"
+    },
+    {
+      "input": "num(me\u001c)",
+      "expected": "#1"
+    },
+    {
+      "input": "num(\u000bme)",
+      "expected": "#1"
+    },
+    {
+      "input": "get(<<box>>/SSX)",
+      "expected": "found"
+    },
+    {
+      "input": "get(<<box>>/ßX)",
+      "expected": ""
+    },
+    {
+      "input": "get(<<box>>/ssx)",
+      "expected": "found"
+    },
+    {
+      "input": "lattr(<<box>>/ß*)",
+      "expected": "SSX FIND"
+    },
+    {
+      "input": "num(Éclair)",
+      "expected": "<<eclair>>"
+    },
+    {
+      "input": "num(ÉCLAIR)",
+      "expected": "<<eclair>>"
+    },
+    {
+      "input": "num(éclair)",
+      "expected": "<<eclair>>"
+    },
+    {
+      "input": "num(clair)",
+      "expected": "<<eclair>>"
+    },
+    {
+      "input": "num(cl)",
+      "expected": "<<eclair>>"
+    },
+    {
+      "input": "num(Straße)",
+      "expected": "<<strasse>>"
+    },
+    {
+      "input": "num(STRAßE)",
+      "expected": "<<strasse>>"
+    },
+    {
+      "input": "num(strasse)",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "num(straß)",
+      "expected": "<<strasse>>"
+    },
+    {
+      "input": "num(stra)",
+      "expected": "<<strasse>>"
+    },
+    {
+      "input": "u(<<box>>/FIND,éclair)",
+      "expected": "<<eclair>>"
+    },
+    {
+      "input": "name(clair)",
+      "expected": "clair"
+    },
+    {
+      "input": "words(a\tb)",
+      "expected": "1"
+    },
+    {
+      "input": "strlen(a\tb)",
+      "expected": "2"
+    },
+    {
+      "input": "words(a%tb)",
+      "expected": "1"
+    },
+    {
+      "input": "words(%t a)",
+      "expected": "2"
+    },
+    {
+      "input": "trim(%ta%t)",
+      "expected": "\ta\t"
+    },
+    {
+      "input": "strlen(trim(%ta%t))",
+      "expected": "3"
+    },
+    {
+      "input": "num(%tme)",
+      "expected": "#1"
+    },
+    {
+      "input": "num(me%r)",
+      "expected": "#1"
+    },
+    {
+      "input": "num(%rme)",
+      "expected": "#1"
+    },
+    {
+      "input": "isnum(%t5)",
+      "expected": "1"
+    },
+    {
+      "input": "isnum(5%r)",
+      "expected": "1"
+    },
+    {
+      "input": "space(%t3)",
+      "expected": "   "
+    },
+    {
+      "input": "add(%t5,1)",
+      "expected": "6"
+    },
+    {
+      "input": "strlen(%t)",
+      "expected": "1"
+    },
+    {
+      "input": "strlen(%r)",
+      "expected": "2"
+    },
+    {
+      "input": "strmatch(%t,?)",
+      "expected": "1"
+    },
+    {
+      "input": "comp(%t,%b)",
+      "expected": "-1"
+    },
+    {
+      "input": "first(%ta b)",
+      "expected": "\ta"
+    },
+    {
+      "input": "lcstr(%tA)",
+      "expected": "\ta"
+    },
+    {
+      "input": "capstr(%ta)",
+      "expected": "\ta"
+    }
+  ]
+}

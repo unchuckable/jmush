@@ -18,18 +18,6 @@ public final class StringUtils {
   }
 
   /**
-   * Uppercases only the first character of {@code s} (a no-op via {@link Character#toUpperCase} if
-   * it isn't a cased letter), leaving the rest unchanged; {@code ""} stays {@code ""}. Shared by
-   * {@code capstr()} and the uppercase-substitution-letter convention ({@code %N} vs {@code %n}).
-   */
-  public static String capitalize(String s) {
-    if (s.isEmpty()) {
-      return s;
-    }
-    return Character.toUpperCase(s.charAt(0)) + s.substring(1);
-  }
-
-  /**
    * Index of the first {@code terminator} in {@code string} at or after {@code start} that isn't
    * escaped ({@code \\} or {@code %} skips the next character) or inside a nested {@link
    * #STD_NESTINGS} pair; {@code -1} if there is none.

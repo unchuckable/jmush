@@ -4,6 +4,7 @@ import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
+import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
@@ -146,7 +147,7 @@ public final class ObjectFunctions {
       return Value.of("#-1 NO SUCH TYPE");
     }
     ObjectType wanted =
-        switch (Character.toLowerCase(t.charAt(0))) {
+        switch (CLocale.toLower(t.charAt(0))) {
           case 'r' -> ObjectType.ROOM;
           case 'e' -> ObjectType.EXIT;
           case 'p' -> ObjectType.PLAYER;
@@ -358,7 +359,7 @@ public final class ObjectFunctions {
     for (int i = 0; i < ATTRIBUTE_FLAG_NAMES.length; i++) {
       String candidate = ATTRIBUTE_FLAG_NAMES[i];
       if (candidate.length() >= given.length()
-          && candidate.regionMatches(true, 0, given, 0, given.length())) {
+          && CLocale.regionMatchesIgnoreCase(candidate, 0, given, 0, given.length())) {
         return Optional.of(ATTRIBUTE_FLAGS[i]);
       }
     }

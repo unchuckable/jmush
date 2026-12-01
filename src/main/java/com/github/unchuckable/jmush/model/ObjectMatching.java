@@ -81,16 +81,16 @@ public final class ObjectMatching {
    * munge_space_for_match} can change for the two forms decided here (neither has inner spaces).
    */
   public static MushObject shortcut(Database db, MushObject player, String name, int from, int to) {
-    while (from < to && Character.isWhitespace(name.charAt(from))) {
+    while (from < to && CLocale.isSpace(name.charAt(from))) {
       from++;
     }
-    while (to > from && Character.isWhitespace(name.charAt(to - 1))) {
+    while (to > from && CLocale.isSpace(name.charAt(to - 1))) {
       to--;
     }
     if (to - from >= 2 && name.charAt(from) == '#') {
       return parseDbref(db, name, from + 1, to);
     }
-    if (to - from == 2 && name.regionMatches(true, from, "me", 0, 2)) {
+    if (to - from == 2 && CLocale.regionMatchesIgnoreCase(name, from, "me", 0, 2)) {
       return player;
     }
     return null;
@@ -149,7 +149,7 @@ public final class ObjectMatching {
     }
     if (!string.isEmpty() && string.charAt(0) == '*') {
       int p = 1;
-      while (p < string.length() && NameMatching.isSpace(string.charAt(p))) {
+      while (p < string.length() && CLocale.isSpace(string.charAt(p))) {
         p++;
       }
       MushObject found = lookupPlayer(string.substring(p));
@@ -189,7 +189,7 @@ public final class ObjectMatching {
       promote(player, CON_DBREF | CON_LOCAL);
       return;
     }
-    if (NameMatching.stringCompare(string, "me")) {
+    if (NameMatching.stringCompare(db.text(), string, "me")) {
       promote(player, CON_TOKEN | CON_LOCAL);
     }
   }
@@ -199,7 +199,7 @@ public final class ObjectMatching {
     if (confidence >= CON_DBREF) {
       return;
     }
-    if (NameMatching.stringCompare(string, "home")) {
+    if (NameMatching.stringCompare(db.text(), string, "home")) {
       offer(null, true, CON_TOKEN);
     }
   }
@@ -214,9 +214,9 @@ public final class ObjectMatching {
       if (good(loc)) {
         if (loc == absoluteForm) {
           promote(loc, CON_DBREF | CON_LOCAL);
-        } else if (NameMatching.stringCompare(string, "here")) {
+        } else if (NameMatching.stringCompare(db.text(), string, "here")) {
           promote(loc, CON_TOKEN | CON_LOCAL);
-        } else if (NameMatching.stringCompare(string, name(loc))) {
+        } else if (NameMatching.stringCompare(db.text(), string, name(loc))) {
           promote(loc, CON_COMPLETE | CON_LOCAL);
         }
       }
@@ -241,9 +241,9 @@ public final class ObjectMatching {
         return;
       }
       String name = name(member);
-      if (NameMatching.stringCompare(name, string)) {
+      if (NameMatching.stringCompare(db.text(), name, string)) {
         promote(member, CON_COMPLETE | local);
-      } else if (NameMatching.stringMatch(name, string)) {
+      } else if (NameMatching.stringMatch(db.text(), name, string)) {
         promote(member, local);
       }
     }
@@ -303,7 +303,7 @@ public final class ObjectMatching {
           return true;
         }
       }
-      if (NameMatching.matchesExitFromList(string, name(exit))) {
+      if (NameMatching.matchesExitFromList(db.text(), string, name(exit))) {
         promote(exit, CON_COMPLETE | local);
         result = true;
       }
@@ -460,7 +460,7 @@ public final class ObjectMatching {
    * ({@code Hidden}). With no doer, {@code me} is no one.
    */
   private MushObject lookupPlayer(String name) {
-    if (NameMatching.stringCompare(name, "me")) {
+    if (NameMatching.stringCompare(db.text(), name, "me")) {
       return null;
     }
     if (name.startsWith("#")) {
@@ -477,10 +477,11 @@ public final class ObjectMatching {
       if (object.getType() != ObjectType.PLAYER || object.getName() == null) {
         continue;
       }
-      if (object.getName().equalsIgnoreCase(name)) {
+      if (db.text().equalsIgnoreCase(object.getName(), name)) {
         return good(object) ? object : null;
       }
-      if (object.hasFlag(Flag.CONNECTED) && NameMatching.stringPrefix(object.getName(), 0, name)) {
+      if (object.hasFlag(Flag.CONNECTED)
+          && NameMatching.stringPrefix(db.text(), object.getName(), 0, name)) {
         // a second prefix match: find_connected_name says NOTHING
         ambiguous |= connected != null;
         connected = object;
@@ -496,7 +497,7 @@ public final class ObjectMatching {
   private static boolean isNumber(String s) {
     int i = 0;
     int n = s.length();
-    while (i < n && NameMatching.isSpace(s.charAt(i))) {
+    while (i < n && CLocale.isSpace(s.charAt(i))) {
       i++;
     }
     if (i < n && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
@@ -518,7 +519,7 @@ public final class ObjectMatching {
     while (i < n && isDigit(s.charAt(i))) {
       i++;
     }
-    while (i < n && NameMatching.isSpace(s.charAt(i))) {
+    while (i < n && CLocale.isSpace(s.charAt(i))) {
       i++;
     }
     return gotOne && i == n;
@@ -527,7 +528,7 @@ public final class ObjectMatching {
   /** C's {@code atoi} on an {@link #isNumber} string: the integer part, wrapping like a C int. */
   private static int atoi(String s) {
     int i = 0;
-    while (NameMatching.isSpace(s.charAt(i))) {
+    while (CLocale.isSpace(s.charAt(i))) {
       i++;
     }
     boolean negative = s.charAt(i) == '-';
@@ -546,26 +547,23 @@ public final class ObjectMatching {
   }
 
   /**
-   * {@code munge_space_for_match}: trims and collapses whitespace runs to single spaces. Runs on
-   * every object lookup ({@code u()}, {@code get()}, ...), so it's a scan that returns {@code name}
-   * itself when there's nothing to change -- the usual case -- rather than a regex split. Exactly
-   * the former {@code String.join(" ", name.strip().split("\\s+"))}: {@link String#strip} trims
-   * {@link Character#isWhitespace} characters, then runs of {@code \s} (ASCII 9-13 and space)
-   * collapse.
+   * {@code munge_space_for_match}: trims C-locale whitespace ({@code isspace}) and collapses inner
+   * runs of it to single spaces. Runs on every object lookup ({@code u()}, {@code get()}, ...), so
+   * it's a scan that returns {@code name} itself when there's nothing to change -- the usual case.
    */
   static String mungeSpace(String name) {
     int start = 0;
     int end = name.length();
-    while (start < end && Character.isWhitespace(name.charAt(start))) {
+    while (start < end && CLocale.isSpace(name.charAt(start))) {
       start++;
     }
-    while (end > start && Character.isWhitespace(name.charAt(end - 1))) {
+    while (end > start && CLocale.isSpace(name.charAt(end - 1))) {
       end--;
     }
     boolean clean = start == 0 && end == name.length();
     for (int i = start; clean && i < end; i++) {
       char c = name.charAt(i);
-      if (isRegexSpace(c) && (c != ' ' || isRegexSpace(name.charAt(i + 1)))) {
+      if (CLocale.isSpace(c) && (c != ' ' || CLocale.isSpace(name.charAt(i + 1)))) {
         clean = false;
       }
     }
@@ -575,8 +573,8 @@ public final class ObjectMatching {
     StringBuilder result = new StringBuilder(end - start);
     for (int i = start; i < end; i++) {
       char c = name.charAt(i);
-      if (isRegexSpace(c)) {
-        while (i + 1 < end && isRegexSpace(name.charAt(i + 1))) {
+      if (CLocale.isSpace(c)) {
+        while (i + 1 < end && CLocale.isSpace(name.charAt(i + 1))) {
           i++;
         }
         result.append(' ');
@@ -585,9 +583,5 @@ public final class ObjectMatching {
       }
     }
     return result.toString();
-  }
-
-  private static boolean isRegexSpace(char c) {
-    return c == ' ' || (c >= '\t' && c <= '\r');
   }
 }

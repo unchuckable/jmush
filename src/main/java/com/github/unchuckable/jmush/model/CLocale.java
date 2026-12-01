@@ -1,0 +1,124 @@
+package com.github.unchuckable.jmush.model;
+
+/**
+ * C's {@code <ctype.h>} in the "C" locale, which TinyMUSH runs in: only ASCII letters have case,
+ * only ASCII digits are digits, and {@code isspace} is space plus tab through carriage return
+ * (codes 9-13). Every other character -- including Latin-1's accented letters -- is none of these,
+ * and case mapping leaves it alone. Java's own {@link Character} and {@link String} case methods
+ * follow Unicode instead ({@code "ß".toUpperCase()} is {@code "SS"}, {@code 'é'} is a letter, codes
+ * 28-31 are whitespace), so MUSH syntax and compatible-mode text use these.
+ *
+ * <p>The string methods return their argument itself when nothing changes, so the usual all-ASCII,
+ * already-normalized case allocates nothing.
+ */
+public final class CLocale {
+
+  private CLocale() {
+    // static helpers, do not instantiate
+  }
+
+  /** {@code isspace}: space, or tab through carriage return (codes 9-13). */
+  public static boolean isSpace(char c) {
+    return c == ' ' || (c >= '\t' && c <= '\r');
+  }
+
+  /** {@code isdigit}: {@code 0}-{@code 9}. */
+  public static boolean isDigit(char c) {
+    return c >= '0' && c <= '9';
+  }
+
+  /** {@code isupper}: {@code A}-{@code Z}. */
+  public static boolean isUpper(char c) {
+    return c >= 'A' && c <= 'Z';
+  }
+
+  /** {@code isalpha}: ASCII letters. */
+  public static boolean isAlpha(char c) {
+    return (c >= 'a' && c <= 'z') || isUpper(c);
+  }
+
+  /** {@code isalnum}: ASCII letters and digits. */
+  public static boolean isAlnum(char c) {
+    return isAlpha(c) || isDigit(c);
+  }
+
+  /** {@code toupper}: ASCII lowercase letters only. */
+  public static char toUpper(char c) {
+    return c >= 'a' && c <= 'z' ? (char) (c - 32) : c;
+  }
+
+  /** {@code tolower}: ASCII uppercase letters only. */
+  public static char toLower(char c) {
+    return isUpper(c) ? (char) (c + 32) : c;
+  }
+
+  /** {@link #toUpper(char)} over {@code s}; {@code s} itself if nothing changes. */
+  public static String toUpper(String s) {
+    int i = 0;
+    while (i < s.length() && !(s.charAt(i) >= 'a' && s.charAt(i) <= 'z')) {
+      i++;
+    }
+    if (i == s.length()) {
+      return s;
+    }
+    char[] chars = s.toCharArray();
+    for (; i < chars.length; i++) {
+      chars[i] = toUpper(chars[i]);
+    }
+    return new String(chars);
+  }
+
+  /** {@link #toLower(char)} over {@code s}; {@code s} itself if nothing changes. */
+  public static String toLower(String s) {
+    int i = 0;
+    while (i < s.length() && !isUpper(s.charAt(i))) {
+      i++;
+    }
+    if (i == s.length()) {
+      return s;
+    }
+    char[] chars = s.toCharArray();
+    for (; i < chars.length; i++) {
+      chars[i] = toLower(chars[i]);
+    }
+    return new String(chars);
+  }
+
+  /** Equal ignoring ASCII case only ({@code strcasecmp} in the C locale). */
+  public static boolean equalsIgnoreCase(String a, String b) {
+    return a.length() == b.length() && regionMatchesIgnoreCase(a, 0, b, 0, a.length());
+  }
+
+  /**
+   * {@link String#regionMatches(boolean, int, String, int, int)} ignoring ASCII case only: false if
+   * either region runs past its string.
+   */
+  public static boolean regionMatchesIgnoreCase(
+      String s, int offset, String other, int otherOffset, int length) {
+    if (offset < 0
+        || otherOffset < 0
+        || offset > s.length() - length
+        || otherOffset > other.length() - length) {
+      return false;
+    }
+    for (int k = 0; k < length; k++) {
+      if (toLower(s.charAt(offset + k)) != toLower(other.charAt(otherOffset + k))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** {@code s} without leading and trailing {@link #isSpace} characters. */
+  public static String strip(String s) {
+    int start = 0;
+    int end = s.length();
+    while (start < end && isSpace(s.charAt(start))) {
+      start++;
+    }
+    while (end > start && isSpace(s.charAt(end - 1))) {
+      end--;
+    }
+    return start == 0 && end == s.length() ? s : s.substring(start, end);
+  }
+}

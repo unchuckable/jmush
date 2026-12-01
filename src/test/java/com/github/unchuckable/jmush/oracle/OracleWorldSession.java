@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.oracle;
 
 import com.github.unchuckable.jmush.model.DbRef;
+import com.github.unchuckable.jmush.model.TextRules;
 import java.io.Closeable;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -233,7 +234,8 @@ final class OracleWorldSession implements Closeable {
     }
     String exit = god.eval("exit(" + source + ")").trim();
     String exitName = god.eval("name(" + exit + ")").trim();
-    if (!exitName.equals(name.split(";", -1)[0].strip())) {
+    String typed = TextRules.COMPATIBLE.filterInput(name);
+    if (!exitName.equals(typed.split(";", -1)[0].strip())) {
       throw new IOException("can't find the new exit " + key + ": " + exit + " " + exitName);
     }
     refs.put(key, DbRef.parse(exit));

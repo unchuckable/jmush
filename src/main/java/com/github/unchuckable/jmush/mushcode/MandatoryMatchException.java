@@ -1,6 +1,6 @@
 package com.github.unchuckable.jmush.mushcode;
 
-import java.util.Locale;
+import com.github.unchuckable.jmush.model.CLocale;
 
 /**
  * Signals eval.c's {@code EV_FMAND} failure: a function-name candidate inside {@code [...]}
@@ -26,7 +26,6 @@ public class MandatoryMatchException extends RuntimeException {
    * above.
    */
   public static MandatoryMatchException functionNotFound(String name) {
-    return new MandatoryMatchException(
-        "#-1 FUNCTION (" + name.toLowerCase(Locale.ROOT) + ") NOT FOUND");
+    return new MandatoryMatchException("#-1 FUNCTION (" + CLocale.toLower(name) + ") NOT FOUND");
   }
 }
