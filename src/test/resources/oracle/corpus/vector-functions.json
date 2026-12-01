@@ -1,0 +1,197 @@
+{
+  "notes": "Batch F group B: vadd/vsub/vmul/vdot/vmag/vunit/vdim (functions.c's handle_vectors and friends): aton for elements, fval for results, vmul's scalar form, separators and output separators, dimension errors.",
+  "cases": [
+    {
+      "input": "vadd(1 2 3,4 5 6)",
+      "expected": "5 7 9"
+    },
+    {
+      "input": "vadd(1 2,1)",
+      "expected": "#-1 VECTORS MUST BE SAME DIMENSIONS"
+    },
+    {
+      "input": "vadd(,1)",
+      "expected": ""
+    },
+    {
+      "input": "vadd(1,)",
+      "expected": ""
+    },
+    {
+      "input": "vadd(1.5 x,2 3)",
+      "expected": "3.5 3"
+    },
+    {
+      "input": "vadd(1|2,3|4,|)",
+      "expected": "4|6"
+    },
+    {
+      "input": "vadd(1|2,3|4,|,-)",
+      "expected": "4-6"
+    },
+    {
+      "input": "vadd(1|2,3|4,|,@@)",
+      "expected": "46"
+    },
+    {
+      "input": "vadd(1)",
+      "expected": "#-1 FUNCTION (VADD) EXPECTS BETWEEN 2 AND 4 ARGUMENTS"
+    },
+    {
+      "input": "vadd(1,2,3,4,5)",
+      "expected": "#-1 FUNCTION (VADD) EXPECTS BETWEEN 2 AND 4 ARGUMENTS"
+    },
+    {
+      "input": "vadd(  1   2 , 3 4 )",
+      "expected": "4 6"
+    },
+    {
+      "input": "vsub(5 5,1 2)",
+      "expected": "4 3"
+    },
+    {
+      "input": "vsub(0.1 0.2,0.3 0.3)",
+      "expected": "-0.2 -0.1"
+    },
+    {
+      "input": "vmul(1 2 3,2)",
+      "expected": "2 4 6"
+    },
+    {
+      "input": "vmul(2,1 2 3)",
+      "expected": "2 4 6"
+    },
+    {
+      "input": "vmul(1 2,3 4)",
+      "expected": "3 8"
+    },
+    {
+      "input": "vmul(1 2,3 4 5)",
+      "expected": "#-1 VECTORS MUST BE SAME DIMENSIONS"
+    },
+    {
+      "input": "vmul(1e3,2)",
+      "expected": "2000"
+    },
+    {
+      "input": "vmul(2,2)",
+      "expected": "4"
+    },
+    {
+      "input": "vdot(1 2 3,4 5 6)",
+      "expected": "32"
+    },
+    {
+      "input": "vdot(1 2,3)",
+      "expected": "#-1 VECTORS MUST BE SAME DIMENSIONS"
+    },
+    {
+      "input": "vdot(0.5,0.5)",
+      "expected": "0.25"
+    },
+    {
+      "input": "vdot(a b,1 2)",
+      "expected": "0"
+    },
+    {
+      "input": "vmag(3 4)",
+      "expected": "5"
+    },
+    {
+      "input": "vmag(0 0)",
+      "expected": "0"
+    },
+    {
+      "input": "vmag()",
+      "expected": "#-1 FUNCTION (VMAG) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "vmag(1 1 1)",
+      "expected": "1.732051"
+    },
+    {
+      "input": "vmag(3|4,|)",
+      "expected": "5"
+    },
+    {
+      "input": "vmag(-3 -4)",
+      "expected": "5"
+    },
+    {
+      "input": "vmag(x)",
+      "expected": "0"
+    },
+    {
+      "input": "vunit(3 4)",
+      "expected": "0.6 0.8"
+    },
+    {
+      "input": "vunit(0 0)",
+      "expected": "#-1 CAN'T MAKE UNIT VECTOR FROM ZERO-LENGTH VECTOR"
+    },
+    {
+      "input": "vunit(1)",
+      "expected": "1"
+    },
+    {
+      "input": "vunit(3|4,|,-)",
+      "expected": "0.6-0.8"
+    },
+    {
+      "input": "vunit()",
+      "expected": "#-1 FUNCTION (VUNIT) EXPECTS BETWEEN 1 AND 3 ARGUMENTS"
+    },
+    {
+      "input": "vunit(1 1)",
+      "expected": "0.707107 0.707107"
+    },
+    {
+      "input": "vunit(-2)",
+      "expected": "-1"
+    },
+    {
+      "input": "vdim(1 2 3)",
+      "expected": "3"
+    },
+    {
+      "input": "vdim()",
+      "expected": "0"
+    },
+    {
+      "input": "vdim(  )",
+      "expected": "0"
+    },
+    {
+      "input": "vdim(a|b,|)",
+      "expected": "2"
+    },
+    {
+      "input": "vdim(a||b,|)",
+      "expected": "3"
+    },
+    {
+      "input": "vdim(a,b,c)",
+      "expected": "#-1 FUNCTION (VDIM) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "vdim(1e10 nan inf)",
+      "expected": "3"
+    },
+    {
+      "input": "vadd(1e308,1e308)",
+      "expected": "Inf"
+    },
+    {
+      "input": "vmul(-0,1)",
+      "expected": "0"
+    },
+    {
+      "input": "vsub(1,1)",
+      "expected": "0"
+    },
+    {
+      "input": "vadd(9999999999,1)",
+      "expected": "10000000000"
+    }
+  ]
+}

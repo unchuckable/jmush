@@ -680,7 +680,8 @@ handful of commands needed for a minimal experience, not the full command table.
         body: `rawArgs` functions see their arguments' `parse_to` text), `lit`, `localize`,
         `s`, `subeval` (`EV_NOFCHECK`: `[...]` not evaluated), `null`, `objeval`, `while`,
         `step`, `mix`, `munge`, `sortby` (stable, see divergences), `merge`.
-  - [ ] Group B: vector math (`vadd`, `vsub`, `vmul`, `vdot`, `vmag`, `vunit`, `vdim`).
+  - [x] Group B (`vector-functions.json`, 48 cases): vector math (`vadd`, `vsub`, `vmul`,
+        `vdot`, `vmag`, `vunit`, `vdim`) in `VectorFunctions`.
   - [ ] Group C: `ncomp`, `nonzero`, `landbool`, `lorbool`, `art`, pronouns, `findable`,
         `sees`, `valid`, `grep`/`grepi`, `mudname`/`money`/`config`.
   Later batches: stacks and variables, structures, regex, ANSI, random, time.
