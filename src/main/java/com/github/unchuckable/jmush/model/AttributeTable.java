@@ -52,12 +52,20 @@ public final class AttributeTable {
 
   /** {@code atr_str}: the definition for {@code name}, built-in or user-defined. */
   public Optional<AttributeDefinition> byName(String name) {
+    return Optional.ofNullable(lookup(name));
+  }
+
+  /**
+   * {@link #byName} without the {@code Optional}: the definition, or {@code null}. For the lookups
+   * every {@code u()}/{@code get()}/{@code v()} makes.
+   */
+  public AttributeDefinition lookup(String name) {
     String key = normalize(name);
-    AttributeDefinition builtin = BUILTIN_BY_NAME.get(key);
-    if (builtin == null) {
-      builtin = aliases.get(key);
+    AttributeDefinition definition = BUILTIN_BY_NAME.get(key);
+    if (definition == null) {
+      definition = aliases.get(key);
     }
-    return builtin != null ? Optional.of(builtin) : Optional.ofNullable(userByName.get(key));
+    return definition != null ? definition : userByName.get(key);
   }
 
   /**

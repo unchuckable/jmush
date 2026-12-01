@@ -29,7 +29,6 @@ import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * Attribute-reading functions: {@code get}, {@code xget}, {@code lattr}. All read as the
@@ -44,36 +43,45 @@ public final class AttributeFunctions {
     // static provider class, do not instantiate
   }
 
-  /** An {@code obj/attr} reference resolved the way {@code parse_attrib} does. */
-  record Target(MushObject thing, AttributeDefinition attribute) {}
+  /**
+   * An {@code obj/attr} reference resolved the way {@code parse_attrib} does: the object, and the
+   * attribute with its inherited value -- both {@code null} if the name doesn't resolve or the
+   * viewer can't see it ({@code See_attr}), which C then reads as {@code ""}.
+   */
+  record Target(MushObject thing, AttributeDefinition attribute, Resolved resolved) {}
 
   /**
    * {@code parse_attrib}: splits at the first {@code /}, matches the object ({@code
-   * parse_thing_slash}, quietly), and looks the attribute up by name. Empty if there's no {@code /}
-   * or the object doesn't match (C's {@code #-1 NO MATCH}); a target with a {@code null} attribute
-   * if the name doesn't resolve or the viewer can't see it ({@code See_attr}, on the inherited
-   * value) -- C then returns {@code ""}.
+   * parse_thing_slash}, quietly), and looks the attribute up by name. {@code null} if there's no
+   * {@code /} or the object doesn't match (C's {@code #-1 NO MATCH}).
+   *
+   * <p>On every {@code u()}/{@code get()}, so it creates no throwaway objects beyond the result:
+   * the usual {@code #n}/{@code me} object part is matched in place, without a substring.
    */
-  static Optional<Target> parseAttrib(ExecutionContext ctx, String spec) {
+  static Target parseAttrib(ExecutionContext ctx, String spec) {
     int slash = spec.indexOf('/');
     if (slash < 0) {
-      return Optional.empty();
+      return null;
     }
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
-    MushObject thing = ObjectMatching.match(db, player, spec.substring(0, slash));
+    MushObject thing = ObjectMatching.shortcut(db, player, spec, 0, slash);
     if (thing == null) {
-      return Optional.empty();
-    }
-    AttributeDefinition attribute = db.attributes().byName(spec.substring(slash + 1)).orElse(null);
-    if (attribute != null) {
-      Resolved resolved = AttributeAccess.getInherited(db, thing, attribute);
-      if (!AttributeAccess.seeAttr(
-          db, player, thing, attribute, resolved.owner(), resolved.flags())) {
-        attribute = null;
+      thing = ObjectMatching.match(db, player, spec.substring(0, slash));
+      if (thing == null) {
+        return null;
       }
     }
-    return Optional.of(new Target(thing, attribute));
+    AttributeDefinition attribute = db.attributes().lookup(spec.substring(slash + 1));
+    if (attribute == null) {
+      return new Target(thing, null, null);
+    }
+    Resolved resolved = AttributeAccess.getInherited(db, thing, attribute);
+    if (!AttributeAccess.seeAttr(
+        db, player, thing, attribute, resolved.owner(), resolved.flags())) {
+      return new Target(thing, null, null);
+    }
+    return new Target(thing, attribute, resolved);
   }
 
   /**
@@ -99,18 +107,17 @@ public final class AttributeFunctions {
   }
 
   private static Value read(ExecutionContext ctx, String spec) {
-    Optional<Target> target = parseAttrib(ctx, spec);
-    if (target.isEmpty()) {
+    Target target = parseAttrib(ctx, spec);
+    if (target == null) {
       return NO_MATCH;
     }
-    AttributeDefinition attribute = target.get().attribute();
-    if (attribute == null) {
+    if (target.attribute() == null) {
       return Value.of("");
     }
-    Database db = ctx.database();
-    MushObject thing = target.get().thing();
-    Resolved resolved = AttributeAccess.getInherited(db, thing, attribute);
-    ReadCheck check = AttributeAccess.checkRead(db, ctx.getExecutor(), thing, attribute, resolved);
+    Resolved resolved = target.resolved();
+    ReadCheck check =
+        AttributeAccess.checkRead(
+            ctx.database(), ctx.getExecutor(), target.thing(), target.attribute(), resolved);
     return Value.of(check == ReadCheck.ALLOWED ? resolved.text() : check.message());
   }
 
@@ -137,7 +144,7 @@ public final class AttributeFunctions {
     StringBuilder out = new StringBuilder();
     for (Map.Entry<AttributeDefinition, AttributeValue> entry : thing.getAttributes().entrySet()) {
       AttributeDefinition attribute = entry.getKey();
-      if (db.attributes().byName(attribute.name()).orElse(null) != attribute) {
+      if (db.attributes().lookup(attribute.name()) != attribute) {
         continue; // a deleted definition: atr_num finds nothing
       }
       Resolved resolved = AttributeAccess.get(thing, attribute);
@@ -177,47 +184,44 @@ public final class AttributeFunctions {
    */
   private static final EvalFlags FIGNORE_FLAGS = EvalFlags.DEFAULT.withFunctionCheck(false);
 
-  /** A user-function attribute found the way {@code do_ufun} finds it. */
-  private record Code(MushObject thing, AttributeDefinition attribute, Resolved resolved) {}
-
   /**
    * {@code do_ufun}'s lookup, shared by {@code u}/{@code map}/{@code filter}/...: {@code obj/attr}
    * via {@code parse_attrib} (an unknown or invisible attribute finds nothing), or -- when that
    * doesn't parse (no {@code /}, or no such object) -- the whole argument as an attribute name on
-   * the executor itself. Empty if nothing is found.
+   * the executor itself. {@code null} if nothing is found.
    */
-  private static Optional<Code> findCode(ExecutionContext ctx, String spec) {
+  private static Target findCode(ExecutionContext ctx, String spec) {
+    Target target = parseAttrib(ctx, spec);
+    if (target != null) {
+      return target.attribute() == null ? null : target;
+    }
     Database db = ctx.database();
-    MushObject thing;
-    AttributeDefinition attribute;
-    Optional<Target> target = parseAttrib(ctx, spec);
-    if (target.isPresent()) {
-      thing = target.get().thing();
-      attribute = target.get().attribute();
-    } else {
-      thing = ctx.getExecutor();
-      attribute = db.attributes().byName(spec).orElse(null);
-    }
+    MushObject thing = ctx.getExecutor();
+    AttributeDefinition attribute = db.attributes().lookup(spec);
     if (attribute == null) {
-      return Optional.empty();
+      return null;
     }
-    return Optional.of(
-        new Code(thing, attribute, AttributeAccess.getInherited(db, thing, attribute)));
+    return new Target(thing, attribute, AttributeAccess.getInherited(db, thing, attribute));
   }
 
-  /** {@code findCode}, then the {@code map}/{@code filter} gate: non-empty and {@code See_attr}. */
-  private static Optional<Code> findVisibleCode(ExecutionContext ctx, String spec) {
-    return findCode(ctx, spec)
-        .filter(
-            code ->
-                !code.resolved().isEmpty()
-                    && AttributeAccess.seeAttr(
-                        ctx.database(),
-                        ctx.getExecutor(),
-                        code.thing(),
-                        code.attribute(),
-                        code.resolved().owner(),
-                        code.resolved().flags()));
+  /**
+   * {@code findCode}, then the {@code map}/{@code filter} gate: non-empty and {@code See_attr}.
+   * {@code null} otherwise.
+   */
+  private static Target findVisibleCode(ExecutionContext ctx, String spec) {
+    Target code = findCode(ctx, spec);
+    if (code == null
+        || code.resolved().isEmpty()
+        || !AttributeAccess.seeAttr(
+            ctx.database(),
+            ctx.getExecutor(),
+            code.thing(),
+            code.attribute(),
+            code.resolved().owner(),
+            code.resolved().flags())) {
+      return null;
+    }
+    return code;
   }
 
   private static Value evaluate(
@@ -254,11 +258,10 @@ public final class AttributeFunctions {
   }
 
   private static Value ufun(ExecutionContext ctx, List<Value> args) {
-    Optional<Code> found = findCode(ctx, args.get(0).asString());
-    if (found.isEmpty() || found.get().resolved().isEmpty()) {
+    Target code = findCode(ctx, args.get(0).asString());
+    if (code == null || code.resolved().isEmpty()) {
       return Value.of("");
     }
-    Code code = found.get();
     ReadCheck check =
         AttributeAccess.checkRead(
             ctx.database(), ctx.getExecutor(), code.thing(), code.attribute(), code.resolved());
@@ -283,14 +286,14 @@ public final class AttributeFunctions {
     if (text.length() >= 2 && isAsciiLetter(text.charAt(0))) {
       Database db = ctx.database();
       MushObject player = ctx.getExecutor();
-      Optional<AttributeDefinition> attribute = db.attributes().byName(text);
-      if (attribute.isEmpty()) {
+      AttributeDefinition attribute = db.attributes().lookup(text);
+      if (attribute == null) {
         return Value.of("");
       }
-      Resolved resolved = AttributeAccess.getInherited(db, player, attribute.get());
+      Resolved resolved = AttributeAccess.getInherited(db, player, attribute);
       boolean visible =
           AttributeAccess.seeAttr(
-              db, player, player, attribute.get(), resolved.owner(), resolved.flags());
+              db, player, player, attribute, resolved.owner(), resolved.flags());
       return Value.of(visible ? resolved.text() : "");
     }
     return evaluate(ctx, "%" + text, FIGNORE_FLAGS, ctx);
@@ -323,18 +326,18 @@ public final class AttributeFunctions {
    */
   @MushFunction(name = "get_eval")
   public static Value getEval(ExecutionContext ctx, Value spec) {
-    Optional<Target> target = parseAttrib(ctx, spec.asString());
-    if (target.isEmpty()) {
+    Target target = parseAttrib(ctx, spec.asString());
+    if (target == null) {
       return NO_MATCH;
     }
-    AttributeDefinition attribute = target.get().attribute();
-    if (attribute == null) {
+    if (target.attribute() == null) {
       return Value.of("");
     }
-    Database db = ctx.database();
-    MushObject thing = target.get().thing();
-    Resolved resolved = AttributeAccess.getInherited(db, thing, attribute);
-    ReadCheck check = AttributeAccess.checkRead(db, ctx.getExecutor(), thing, attribute, resolved);
+    MushObject thing = target.thing();
+    Resolved resolved = target.resolved();
+    ReadCheck check =
+        AttributeAccess.checkRead(
+            ctx.database(), ctx.getExecutor(), thing, target.attribute(), resolved);
     if (check != ReadCheck.ALLOWED) {
       return Value.of(check.message());
     }
@@ -354,8 +357,8 @@ public final class AttributeFunctions {
     if (args.get(1).asString().isEmpty()) {
       return Value.of("");
     }
-    Optional<Code> code = findVisibleCode(ctx, args.get(0).asString());
-    if (code.isEmpty()) {
+    Target code = findVisibleCode(ctx, args.get(0).asString());
+    if (code == null) {
       return Value.of("");
     }
     StringBuilder out = new StringBuilder();
@@ -369,7 +372,7 @@ public final class AttributeFunctions {
       String result =
           evaluate(
                   ctx,
-                  code.get().resolved().text(),
+                  code.resolved().text(),
                   LIST_FLAGS,
                   ctx.withFrame(ctx.getExecutor(), List.of(Value.of(element))))
               .asString();
@@ -397,8 +400,8 @@ public final class AttributeFunctions {
   private static Value handleFilter(ExecutionContext ctx, List<Value> args, boolean bool) {
     char sep = sepArg(args, 2);
     String osep = osepArg(args, 3, String.valueOf(sep));
-    Optional<Code> code = findVisibleCode(ctx, args.get(0).asString());
-    if (code.isEmpty()) {
+    Target code = findVisibleCode(ctx, args.get(0).asString());
+    if (code == null) {
       return Value.of("");
     }
     StringBuilder out = new StringBuilder();
@@ -406,7 +409,7 @@ public final class AttributeFunctions {
       Value result =
           evaluate(
               ctx,
-              code.get().resolved().text(),
+              code.resolved().text(),
               LIST_FLAGS,
               ctx.withFrame(ctx.getExecutor(), List.of(Value.of(element))));
       boolean keep = bool ? result.isTruthy() : result.asString().startsWith("1");
@@ -429,11 +432,11 @@ public final class AttributeFunctions {
   @MushFunction(name = "fold", minArgs = 2, maxArgs = 4)
   public static Value fold(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 3);
-    Optional<Code> code = findVisibleCode(ctx, args.get(0).asString());
-    if (code.isEmpty()) {
+    Target code = findVisibleCode(ctx, args.get(0).asString());
+    if (code == null) {
       return Value.of("");
     }
-    String text = code.get().resolved().text();
+    String text = code.resolved().text();
     List<String> tokens = splitTokens(args.get(1).asString(), sep);
     int next = 0;
     Value first;
@@ -464,11 +467,11 @@ public final class AttributeFunctions {
    */
   @MushFunction(name = "foreach", minArgs = 2, maxArgs = 4)
   public static Value foreach(ExecutionContext ctx, List<Value> args) {
-    Optional<Code> code = findVisibleCode(ctx, args.get(0).asString());
-    if (code.isEmpty()) {
+    Target code = findVisibleCode(ctx, args.get(0).asString());
+    if (code == null) {
       return Value.of("");
     }
-    String text = code.get().resolved().text();
+    String text = code.resolved().text();
     String s = trimSpaceSep(args.get(1).asString(), ' ');
     boolean inString = args.size() <= 2;
     char start =
@@ -530,17 +533,16 @@ public final class AttributeFunctions {
       ExecutionContext ctx, List<Expression> args, boolean evaluate) {
     String spec = args.get(0).evaluateExpression(ctx).asString();
     StringBuilder out = new StringBuilder();
-    Optional<Target> target = parseAttrib(ctx, spec);
-    if (target.isPresent()
-        && target.get().attribute() != null
-        && !target.get().attribute().hasFlag(AttributeFlag.IS_LOCK)) {
-      Database db = ctx.database();
-      MushObject thing = target.get().thing();
-      AttributeDefinition attribute = target.get().attribute();
-      Resolved resolved = AttributeAccess.getInherited(db, thing, attribute);
+    Target target = parseAttrib(ctx, spec);
+    if (target != null
+        && target.attribute() != null
+        && !target.attribute().hasFlag(AttributeFlag.IS_LOCK)) {
+      MushObject thing = target.thing();
+      Resolved resolved = target.resolved();
       if (!resolved.isEmpty()) {
         ReadCheck check =
-            AttributeAccess.checkRead(db, ctx.getExecutor(), thing, attribute, resolved);
+            AttributeAccess.checkRead(
+                ctx.database(), ctx.getExecutor(), thing, target.attribute(), resolved);
         if (check == ReadCheck.ALLOWED) {
           if (!evaluate) {
             return Value.of(resolved.text());
@@ -571,9 +573,8 @@ public final class AttributeFunctions {
     }
     String spec = args.get(0).evaluateExpression(ctx).asString();
     StringBuilder out = new StringBuilder();
-    Optional<Code> found = findCode(ctx, spec);
-    if (found.isPresent() && !found.get().resolved().isEmpty()) {
-      Code code = found.get();
+    Target code = findCode(ctx, spec);
+    if (code != null && !code.resolved().isEmpty()) {
       ReadCheck check =
           AttributeAccess.checkRead(
               ctx.database(), ctx.getExecutor(), code.thing(), code.attribute(), code.resolved());

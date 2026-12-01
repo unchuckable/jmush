@@ -187,16 +187,9 @@ public final class ObjectFunctions {
    */
   @MushFunction(name = "owner")
   public static Value owner(ExecutionContext ctx, Value spec) {
-    Optional<AttributeFunctions.Target> target =
-        AttributeFunctions.parseAttrib(ctx, spec.asString());
-    if (target.isPresent()) {
-      if (target.get().attribute() == null) {
-        return ref(DbRef.NOTHING);
-      }
-      return ref(
-          AttributeAccess.getInherited(
-                  ctx.database(), target.get().thing(), target.get().attribute())
-              .owner());
+    AttributeFunctions.Target target = AttributeFunctions.parseAttrib(ctx, spec.asString());
+    if (target != null) {
+      return target.attribute() == null ? ref(DbRef.NOTHING) : ref(target.resolved().owner());
     }
     MushObject it = matchThing(ctx, spec.asString());
     return it == null ? ref(DbRef.NOTHING) : ref(it.getOwner());
@@ -305,15 +298,14 @@ public final class ObjectFunctions {
   public static Value hasflag(ExecutionContext ctx, Value spec, Value flagName) {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
-    Optional<AttributeFunctions.Target> target =
-        AttributeFunctions.parseAttrib(ctx, spec.asString());
-    if (target.isPresent()) {
-      AttributeDefinition attribute = target.get().attribute();
+    AttributeFunctions.Target target = AttributeFunctions.parseAttrib(ctx, spec.asString());
+    if (target != null) {
+      AttributeDefinition attribute = target.attribute();
       if (attribute == null) {
         return Value.of("#-1 NOT FOUND");
       }
-      MushObject thing = target.get().thing();
-      Resolved resolved = AttributeAccess.getInherited(db, thing, attribute);
+      MushObject thing = target.thing();
+      Resolved resolved = target.resolved();
       boolean has =
           AttributeAccess.seeAttr(db, player, thing, attribute, resolved.owner(), resolved.flags())
               && attributeFlag(flagName.asString())
@@ -539,15 +531,14 @@ public final class ObjectFunctions {
     if (it == null) {
       return Value.ofInt(0);
     }
-    Optional<AttributeFunctions.Target> target =
-        AttributeFunctions.parseAttrib(ctx, spec.asString());
-    if (target.isPresent()) {
-      MushObject thing = target.get().thing();
-      AttributeDefinition attribute = target.get().attribute();
+    AttributeFunctions.Target target = AttributeFunctions.parseAttrib(ctx, spec.asString());
+    if (target != null) {
+      MushObject thing = target.thing();
+      AttributeDefinition attribute = target.attribute();
       if (attribute == null) {
         return Value.ofInt(AttributeAccess.examinable(db, it, thing) ? 1 : 0);
       }
-      Resolved resolved = AttributeAccess.getInherited(db, thing, attribute);
+      Resolved resolved = target.resolved();
       return Value.ofInt(
           AttributeAccess.seeAttr(db, it, thing, attribute, resolved.owner(), resolved.flags())
               ? 1

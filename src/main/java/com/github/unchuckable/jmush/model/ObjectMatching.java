@@ -72,12 +72,25 @@ public final class ObjectMatching {
    * them the state.
    */
   public static MushObject shortcut(Database db, MushObject player, String name) {
-    String string = mungeSpace(name);
-    MushObject absolute = absolute(db, string);
-    if (absolute != null) {
-      return absolute;
+    return shortcut(db, player, name, 0, name.length());
+  }
+
+  /**
+   * {@link #shortcut} on {@code name.substring(from, to)}, without making that substring -- for the
+   * object part of an {@code obj/attr} reference. Trimming the range is all {@code
+   * munge_space_for_match} can change for the two forms decided here (neither has inner spaces).
+   */
+  public static MushObject shortcut(Database db, MushObject player, String name, int from, int to) {
+    while (from < to && Character.isWhitespace(name.charAt(from))) {
+      from++;
     }
-    if (string.length() == 2 && string.equalsIgnoreCase("me")) {
+    while (to > from && Character.isWhitespace(name.charAt(to - 1))) {
+      to--;
+    }
+    if (to - from >= 2 && name.charAt(from) == '#') {
+      return parseDbref(db, name, from + 1, to);
+    }
+    if (to - from == 2 && name.regionMatches(true, from, "me", 0, 2)) {
       return player;
     }
     return null;
@@ -161,7 +174,7 @@ public final class ObjectMatching {
     if (confidence >= CON_DBREF) {
       return;
     }
-    MushObject found = parseDbref(db, string, 0);
+    MushObject found = parseDbref(db, string, 0, string.length());
     if (found != null) {
       promote(found, CON_DBREF);
     }
@@ -417,16 +430,16 @@ public final class ObjectMatching {
     if (string.length() < 2 || string.charAt(0) != '#') {
       return null;
     }
-    return parseDbref(db, string, 1);
+    return parseDbref(db, string, 1, string.length());
   }
 
-  /** {@code parse_dbref} from {@code from}: all digits, naming a good object. */
-  private static MushObject parseDbref(Database db, String string, int from) {
-    if (from >= string.length()) {
+  /** {@code parse_dbref} on {@code string[from, to)}: all digits, naming a good object. */
+  private static MushObject parseDbref(Database db, String string, int from, int to) {
+    if (from >= to) {
       return null;
     }
     long number = 0;
-    for (int i = from; i < string.length(); i++) {
+    for (int i = from; i < to; i++) {
       char c = string.charAt(i);
       if (c < '0' || c > '9') {
         return null;

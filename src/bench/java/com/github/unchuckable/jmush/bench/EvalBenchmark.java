@@ -35,13 +35,18 @@ import org.openjdk.jmh.annotations.Warmup;
  * way softcode often names objects, through {@code match.c}'s full lookup rather than a dbref. The structural functions nearly all softcode runs through (dispatch,
  * iter/map/fold/filter, u(), switch, registers, get) each have a case here: they get special
  * scrutiny, since their cost multiplies across every command.
+ *
+ * <p>Three forks by default: whether the JIT's escape analysis removes a short-lived object
+ * depends on inlining decisions that can differ between JVM runs of the same code, so one fork
+ * can land on either of two allocation levels. Compare per-fork figures (JMH prints them), not just
+ * the average, before concluding a change made something better or worse.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @Warmup(iterations = 3, time = 1)
 @Measurement(iterations = 5, time = 1)
-@Fork(1)
+@Fork(3)
 public class EvalBenchmark {
 
   private static final String ARITHMETIC = "add(mul(3,4),sub(10,2),div(9,3),fdiv(1,3))";

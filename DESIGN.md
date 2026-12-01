@@ -281,6 +281,20 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   (`setq`/`setr`/`%q`) 139 ns / 528 B, `get` 156 ns / 336 B, `fold` over 100 elements
   10.5 µs / 35 KB, `filter` over 100 elements 6.0 µs / 21 KB.
 
+  **Measuring allocation: JIT and forks (2026-12).** The development JDK is Oracle GraalVM 23,
+  whose default JIT is Graal, not C2. Graal's partial escape analysis removes more short-lived
+  objects than C2 (`map` over 100 elements: ~18-23 KB vs ~36 KB), but whether it removes a given
+  per-call object can differ between JVM runs of the same code: `get` and `map` land on one of
+  two allocation levels per fork, and unrelated changes shift the odds. C2
+  (`-jvmArgsAppend -XX:-UseJVMCICompiler`) is steady across forks. So `EvalBenchmark` runs 3
+  forks; compare per-fork figures, and check an allocation change under C2 too before calling it a
+  win or a regression. async-profiler's `alloc` mode (`-prof async:libPath=...;event=alloc`)
+  attributes allocations reliably where JFR's samples don't; under Graal a reported site can be
+  where a virtual object was materialized, not where it was created. Which JIT production uses is
+  still open. Removing `parseAttrib`'s `Optional`, duplicate `getInherited` and object-part
+  substring, and `findVisibleCode`'s capturing lambda, gave under C2: `get` 648 -> 560 B,
+  `ufun` 720 -> 704 B, `ufunByName` 912 -> 816 B, `map` 35880 -> 35720 B.
+
   What remains is mostly the expected output itself: result strings, list splitting, `iter()`
   loop frames and the per-element `ExecutionContext` plus argument list of `map`/`fold`/`filter`.
   Those are small, short-lived objects the young generation handles well. Revisit with a profile once commands and
