@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.ObjectFunctions.matchThing;
 
 import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Locations;
@@ -10,6 +11,7 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 
@@ -302,7 +304,12 @@ public final class LocationFunctions {
     String target = name.asString();
     ObjectMatching md =
         checkLocks
-            ? ObjectMatching.initCheckKeys(db, looker, target, preferred)
+            ? ObjectMatching.initCheckKeys(
+                db,
+                looker,
+                target,
+                preferred,
+                (p, t) -> Locks.couldDoit(ctx, p, t, BuiltinAttributes.LOCK))
             : ObjectMatching.init(db, looker, target, preferred);
     for (int i = 0; i < flags.length(); i++) {
       switch (flags.charAt(i)) {

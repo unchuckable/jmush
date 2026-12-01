@@ -1,0 +1,311 @@
+package com.github.unchuckable.jmush.mushcode;
+
+import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
+import com.github.unchuckable.jmush.model.AttributeDefinition;
+import com.github.unchuckable.jmush.model.Boolexp;
+import com.github.unchuckable.jmush.model.BuiltinAttributes;
+import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.DbRef;
+import com.github.unchuckable.jmush.model.Flag;
+import com.github.unchuckable.jmush.model.Locations;
+import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.NameMatching;
+import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.Power;
+import java.util.List;
+
+/**
+ * Evaluating locks ({@code boolexp.c}'s {@code eval_boolexp}, {@code could_doit}) -- here rather
+ * than in {@code model}, since an {@code attr/value} key runs softcode. Keys themselves are {@link
+ * Boolexp}.
+ */
+public final class Locks {
+
+  private Locks() {
+    // static helpers, do not instantiate
+  }
+
+  private static final EvalFlags FIGNORE_FLAGS = EvalFlags.DEFAULT.withFunctionCheck(false);
+
+  /** {@code command.c}'s {@code lock_sw}: the lock types by name, with C's minimum abbreviation. */
+  private static final String[] LOCK_NAMES = {
+    "chownlock", "controllock", "defaultlock", "droplock", "enterlock", "givelock", "leavelock",
+    "linklock", "pagelock", "parentlock", "receivelock", "teloutlock", "tportlock", "uselock",
+    "userlock", "speechlock"
+  };
+
+  private static final int[] LOCK_MIN_LENGTHS = {2, 2, 1, 1, 1, 1, 2, 2, 3, 3, 1, 2, 2, 1, 4, 1};
+
+  private static final AttributeDefinition[] LOCK_ATTRIBUTES = {
+    BuiltinAttributes.LCHOWN,
+    BuiltinAttributes.LCONTROL,
+    BuiltinAttributes.LOCK,
+    BuiltinAttributes.LDROP,
+    BuiltinAttributes.LENTER,
+    BuiltinAttributes.LGIVE,
+    BuiltinAttributes.LLEAVE,
+    BuiltinAttributes.LLINK,
+    BuiltinAttributes.LPAGE,
+    BuiltinAttributes.LPARENT,
+    BuiltinAttributes.LRECEIVE,
+    BuiltinAttributes.LTELOUT,
+    BuiltinAttributes.LTPORT,
+    BuiltinAttributes.LUSE,
+    BuiltinAttributes.LUSER,
+    BuiltinAttributes.LSPEECH
+  };
+
+  /**
+   * {@code search_nametab(player, lock_sw, name)}: the lock attribute a lock-type name means
+   * ({@code defaultlock}, {@code enterlock}, ...; any abbreviation down to C's minimum), or {@code
+   * null}.
+   */
+  public static AttributeDefinition lockType(String name) {
+    for (int i = 0; i < LOCK_NAMES.length; i++) {
+      if (minmatch(name, LOCK_NAMES[i], LOCK_MIN_LENGTHS[i])) {
+        return LOCK_ATTRIBUTES[i];
+      }
+    }
+    return null;
+  }
+
+  /** {@code minmatch}: {@code str} is a prefix of {@code target}, at least {@code min} long. */
+  private static boolean minmatch(String str, String target, int min) {
+    if (str.length() > target.length()
+        || !CLocale.regionMatchesIgnoreCase(str, 0, target, 0, str.length())) {
+      return false;
+    }
+    return str.length() == target.length() || str.length() >= min;
+  }
+
+  /** The stored text of {@code thing}'s lock {@code lock} ({@code atr_get}: not inherited). */
+  public static String lockText(MushObject thing, AttributeDefinition lock) {
+    return AttributeAccess.get(thing, lock).text();
+  }
+
+  /**
+   * {@code could_doit(player, thing, lock)}: does {@code player} pass {@code thing}'s lock? Never
+   * for a non-player against a KEY object, always with PASS_LOCKS; otherwise the key decides, and
+   * an unset or unparsable one passes.
+   */
+  public static boolean couldDoit(
+      ExecutionContext ctx, MushObject player, MushObject thing, AttributeDefinition lock) {
+    if (player.getType() != ObjectType.PLAYER && thing.hasFlag(Flag.KEY)) {
+      return false;
+    }
+    if (player.hasPower(Power.PASS_LOCKS)) {
+      return true;
+    }
+    return evalStored(ctx, player, thing, thing, lockText(thing, lock));
+  }
+
+  /** {@code eval_boolexp_atr}: a stored key's verdict; unset or unparsable passes. */
+  public static boolean evalStored(
+      ExecutionContext ctx, MushObject player, MushObject thing, MushObject from, String key) {
+    Boolexp b = Boolexp.parse(ctx.database(), player, key, true, message -> {});
+    return eval(ctx, player, thing, from, b);
+  }
+
+  /**
+   * {@code eval_boolexp(player, thing, from, b)}: whether {@code player} passes key {@code b} on
+   * {@code thing}; {@code from} is the object whose attributes {@code attr/value} keys read first
+   * and whose view {@code attr:pattern} keys check visibility from. {@code null} passes.
+   */
+  public static boolean eval(
+      ExecutionContext ctx, MushObject player, MushObject thing, MushObject from, Boolexp b) {
+    Database db = ctx.database();
+    return switch (b) {
+      case null -> true;
+      case Boolexp.And and ->
+          eval(ctx, player, thing, from, and.left()) && eval(ctx, player, thing, from, and.right());
+      case Boolexp.Or or ->
+          eval(ctx, player, thing, from, or.left()) || eval(ctx, player, thing, from, or.right());
+      case Boolexp.Not not -> !eval(ctx, player, thing, from, not.operand());
+      case Boolexp.Indirect indirect -> evalIndirect(ctx, player, from, indirect);
+      case Boolexp.Const c -> isOrCarries(db, player, c.object());
+      case Boolexp.Attr attr -> {
+        if (attr.attribute() == null) {
+          yield false;
+        }
+        if (attr.evaluate()) {
+          yield evalAttribute(ctx, player, thing, from, attr);
+        }
+        if (checkAttr(db, player, from, attr.attribute(), attr.key())) {
+          yield true;
+        }
+        yield anyCarried(db, player, from, attr);
+      }
+      case Boolexp.Is is ->
+          is.operand() instanceof Boolexp.Const c
+              ? c.object().equals(player.getDbRef())
+              : is.operand() instanceof Boolexp.Attr a
+                  && a.attribute() != null
+                  && checkAttr(db, player, from, a.attribute(), a.key());
+      case Boolexp.Carry carry ->
+          carry.operand() instanceof Boolexp.Const c
+              ? carries(db, player, c.object())
+              : carry.operand() instanceof Boolexp.Attr a
+                  && a.attribute() != null
+                  && anyCarried(db, player, from, a);
+      case Boolexp.Owner owner -> {
+        MushObject object = db.get(owner.object().object());
+        yield object != null && object.getOwner().equals(player.getOwner());
+      }
+    };
+  }
+
+  /**
+   * {@code @obj}: {@code obj}'s default lock, counting nesting across the whole command (C's {@code
+   * lock_nest_lev}); past {@code lock_recursion_limit} the player is told "Sorry, broken lock!" and
+   * fails.
+   */
+  private static boolean evalIndirect(
+      ExecutionContext ctx, MushObject player, MushObject from, Boolexp.Indirect indirect) {
+    CommandState state = ctx.command();
+    try {
+      if (state.enterLock() >= ctx.database().config().lockRecursionLimit()) {
+        state.notify(player.getDbRef(), "Sorry, broken lock!");
+        return false;
+      }
+      DbRef ref = indirect.object().object();
+      MushObject target = ctx.database().get(ref);
+      if (ref.getNumber() < 0) {
+        state.notify(player.getDbRef(), "Sorry, broken lock!");
+        return false;
+      }
+      String key = target == null ? "" : lockText(target, BuiltinAttributes.LOCK);
+      return evalStored(ctx, player, target, from, key);
+    } finally {
+      state.exitLock();
+    }
+  }
+
+  /** {@code b->thing == player || member(b->thing, Contents(player))}. */
+  private static boolean isOrCarries(Database db, MushObject player, DbRef object) {
+    return object.equals(player.getDbRef()) || carries(db, player, object);
+  }
+
+  /** {@code member(object, Contents(player))}. */
+  private static boolean carries(Database db, MushObject player, DbRef object) {
+    for (MushObject content : Locations.contents(db, player)) {
+      if (content.getDbRef().equals(object)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** {@code attr:pattern} checked on each of {@code player}'s contents. */
+  private static boolean anyCarried(
+      Database db, MushObject player, MushObject from, Boolexp.Attr attr) {
+    for (MushObject content : Locations.contents(db, player)) {
+      if (checkAttr(db, content, from, attr.attribute(), attr.key())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * {@code check_attr(player, lockobj, attr, key)}: {@code player}'s (inherited) value of {@code
+   * attribute} matches {@code key} ({@code wild_match}), provided {@code lockobj} may see it -- an
+   * enter lock and the name are always visible.
+   */
+  private static boolean checkAttr(
+      Database db,
+      MushObject player,
+      MushObject lockobj,
+      AttributeDefinition attribute,
+      String key) {
+    String text;
+    boolean visible;
+    if (attribute == BuiltinAttributes.NAME) {
+      text = player.getName() == null ? "" : player.getName();
+      visible = true;
+    } else {
+      Resolved resolved = AttributeAccess.getInherited(db, player, attribute);
+      text = resolved.text();
+      visible =
+          attribute == BuiltinAttributes.LENTER
+              || AttributeAccess.seeAttr(
+                  db, lockobj, player, attribute, resolved.owner(), resolved.flags());
+    }
+    return visible && wildMatch(key, text);
+  }
+
+  /**
+   * {@code attr/value}: {@code from}'s (inherited) value of the attribute -- {@code thing}'s if
+   * {@code from} has none -- evaluated as that object with {@code player} as the enactor, without
+   * function checks, must equal {@code value} ({@code string_compare}). Only if readable there
+   * ({@code Read_attr}), always for the name and enter lock. The registers are left as they were.
+   */
+  private static boolean evalAttribute(
+      ExecutionContext ctx,
+      MushObject player,
+      MushObject thing,
+      MushObject from,
+      Boolexp.Attr attr) {
+    Database db = ctx.database();
+    AttributeDefinition attribute = attr.attribute();
+    MushObject source = from;
+    Resolved resolved = AttributeAccess.getInherited(db, from, attribute);
+    String text = attribute == BuiltinAttributes.NAME ? nameOf(from) : resolved.text();
+    if (text.isEmpty() && thing != null) {
+      source = thing;
+      resolved = AttributeAccess.getInherited(db, thing, attribute);
+      text = attribute == BuiltinAttributes.NAME ? nameOf(thing) : resolved.text();
+    }
+    boolean readable =
+        attribute == BuiltinAttributes.NAME
+            || attribute == BuiltinAttributes.LENTER
+            || AttributeAccess.readAttr(
+                db, source, source, attribute, resolved.owner(), resolved.flags());
+    if (!readable) {
+      return false;
+    }
+    CommandState state = ctx.command();
+    Value[] saved = new Value[CommandState.REGISTER_COUNT];
+    for (int i = 0; i < saved.length; i++) {
+      saved[i] = state.getRegister(i);
+    }
+    String result;
+    try {
+      result =
+          ctx.parser()
+              .parseCached(text, FIGNORE_FLAGS)
+              .evaluateExpression(ctx.withFrame(source, player, List.of()))
+              .asString();
+    } finally {
+      for (int i = 0; i < saved.length; i++) {
+        state.setRegister(i, saved[i]);
+      }
+    }
+    return NameMatching.stringCompare(db.text(), result, attr.key());
+  }
+
+  private static String nameOf(MushObject x) {
+    return x.getName() == null ? "" : x.getName();
+  }
+
+  /**
+   * {@code wild_match(pattern, text)}: {@code >value}/{@code <value} compare (numerically if {@code
+   * value} starts with a digit or {@code -}, else as strings), anything else is a wildcard match
+   * ({@link WildcardMatcher}).
+   */
+  static boolean wildMatch(String pattern, String text) {
+    if (!pattern.isEmpty() && (pattern.charAt(0) == '>' || pattern.charAt(0) == '<')) {
+      boolean greater = pattern.charAt(0) == '>';
+      String value = pattern.substring(1);
+      int cmp;
+      if (!value.isEmpty() && (CLocale.isDigit(value.charAt(0)) || value.charAt(0) == '-')) {
+        cmp = Integer.compare(Value.of(value).atoi(), Value.of(text).atoi());
+      } else {
+        cmp = value.compareTo(text);
+      }
+      return greater ? cmp < 0 : cmp > 0;
+    }
+    return WildcardMatcher.matches(pattern, text);
+  }
+}

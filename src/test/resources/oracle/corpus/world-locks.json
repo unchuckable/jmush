@@ -1,0 +1,727 @@
+{
+  "notes": "Locks (boolexp.c): lock() and elock() over keys of every kind -- object (and its carrier), =is, +carry, $owner, @indirect (and a loop past lock_recursion_limit: 'Sorry, broken lock!'), attr:pattern (wild_match, with > and < compares, the name always visible, a hidden attribute checked from the lock object's view), attr/value (evaluated as the lock object, registers restored), God's numeric attribute form, and/or/not. Locks are set with @lock/<type> by each object's owner (pet's 'me' is mortal). mortal and stranger carry Sex and LEVEL; stranger carries key (TAG yes); lurker and farthing are in den. Also locate()'s L against a real lock.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall",
+        "attributes": [
+          {
+            "name": "Sex",
+            "text": "male"
+          },
+          {
+            "name": "LEVEL",
+            "text": "10"
+          },
+          {
+            "name": "HIDETAG",
+            "text": "yes",
+            "flags": [
+              "MDARK"
+            ],
+            "setBy": "wiz"
+          }
+        ]
+      },
+      "stranger": {
+        "location": "hall",
+        "attributes": [
+          {
+            "name": "Sex",
+            "text": "female"
+          },
+          {
+            "name": "LEVEL",
+            "text": "3"
+          }
+        ]
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      },
+      "lurker": {
+        "location": "den"
+      }
+    },
+    "things": {
+      "key": {
+        "location": "stranger",
+        "attributes": [
+          {
+            "name": "TAG",
+            "text": "yes"
+          }
+        ]
+      },
+      "door": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "<<mortal>>",
+          "enterlock": "=<<stranger>>",
+          "uselock": "!<<mortal>>"
+        }
+      },
+      "keydoor": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "<<key>>"
+        }
+      },
+      "chest": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "+<<key>>"
+        }
+      },
+      "pet": {
+        "owner": "mortal",
+        "location": "hall",
+        "locks": {
+          "defaultlock": "me"
+        }
+      },
+      "gate": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "$<<mortal>>"
+        }
+      },
+      "vault": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "sex:m*"
+        }
+      },
+      "fvault": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "=sex:f*"
+        }
+      },
+      "tagged": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "+tag:yes"
+        }
+      },
+      "tagged2": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "tag:yes"
+        }
+      },
+      "numgate": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "level:>5"
+        }
+      },
+      "lowgate": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "level:<5"
+        }
+      },
+      "namegate": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "name:JmushM*"
+        }
+      },
+      "hidden": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "hidetag:yes"
+        }
+      },
+      "evalgate": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "check/1"
+        },
+        "attributes": [
+          {
+            "name": "CHECK",
+            "text": "[setq(0,zz)][strmatch(name(%#),*Mortal)]"
+          }
+        ]
+      },
+      "indir": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "@<<door>>"
+        }
+      },
+      "loop1": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "@<<loop2>>"
+        }
+      },
+      "loop2": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "@<<loop1>>"
+        }
+      },
+      "complex": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "(<<mortal>>|<<stranger>>)&!<<wiz>>"
+        }
+      },
+      "named": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "*JmushMortal|*JmushStranger"
+        }
+      },
+      "numlock": {
+        "location": "hall",
+        "locks": {
+          "defaultlock": "7:m*"
+        }
+      },
+      "open": {
+        "location": "hall"
+      },
+      "bluebox": {
+        "location": "hall",
+        "name": "blue box",
+        "locks": {
+          "defaultlock": "<<stranger>>"
+        }
+      },
+      "bluecup": {
+        "location": "hall",
+        "name": "blue cup"
+      },
+      "farthing": {
+        "location": "den",
+        "locks": {
+          "defaultlock": "<<lurker>>"
+        }
+      }
+    },
+    "rooms": {
+      "hall": {},
+      "den": {}
+    }
+  },
+  "cases": [
+    {
+      "input": "lock(<<door>>)",
+      "expected": "*JmushMortal"
+    },
+    {
+      "input": "lock(<<keydoor>>)",
+      "expected": "<<key>>"
+    },
+    {
+      "input": "lock(<<chest>>)",
+      "expected": "+<<key>>"
+    },
+    {
+      "input": "lock(<<pet>>)",
+      "expected": "*JmushMortal"
+    },
+    {
+      "input": "lock(<<gate>>)",
+      "expected": "$*JmushMortal"
+    },
+    {
+      "input": "lock(<<vault>>)",
+      "expected": "Sex:m*"
+    },
+    {
+      "input": "lock(<<fvault>>)",
+      "expected": "=Sex:f*"
+    },
+    {
+      "input": "lock(<<tagged>>)",
+      "expected": "+TAG:yes"
+    },
+    {
+      "input": "lock(<<tagged2>>)",
+      "expected": "TAG:yes"
+    },
+    {
+      "input": "lock(<<numgate>>)",
+      "expected": "LEVEL:>5"
+    },
+    {
+      "input": "lock(<<lowgate>>)",
+      "expected": "LEVEL:<5"
+    },
+    {
+      "input": "lock(<<namegate>>)",
+      "expected": "Name:JmushM*"
+    },
+    {
+      "input": "lock(<<hidden>>)",
+      "expected": "HIDETAG:yes"
+    },
+    {
+      "input": "lock(<<evalgate>>)",
+      "expected": "CHECK/1"
+    },
+    {
+      "input": "lock(<<indir>>)",
+      "expected": "@<<door>>"
+    },
+    {
+      "input": "lock(<<complex>>)",
+      "expected": "(*JmushMortal|*JmushStranger)&!*JmushWiz"
+    },
+    {
+      "input": "lock(<<named>>)",
+      "expected": "*JmushMortal|*JmushStranger"
+    },
+    {
+      "input": "lock(<<numlock>>)",
+      "expected": "Sex:m*"
+    },
+    {
+      "input": "lock(<<open>>)",
+      "expected": ""
+    },
+    {
+      "input": "lock(<<bluebox>>)",
+      "expected": "*JmushStranger"
+    },
+    {
+      "input": "lock(<<door>>)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "lock(<<door>>)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "lock(<<pet>>)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "lock(<<door>>/enterlock)",
+      "expected": "=*JmushStranger"
+    },
+    {
+      "input": "lock(<<door>>/e)",
+      "expected": "=*JmushStranger"
+    },
+    {
+      "input": "lock(<<door>>/uselock)",
+      "expected": "!*JmushMortal"
+    },
+    {
+      "input": "lock(<<door>>/u)",
+      "expected": "!*JmushMortal"
+    },
+    {
+      "input": "lock(<<door>>/use)",
+      "expected": "!*JmushMortal"
+    },
+    {
+      "input": "lock(<<door>>/userl)",
+      "expected": ""
+    },
+    {
+      "input": "lock(<<door>>/user)",
+      "expected": ""
+    },
+    {
+      "input": "lock(<<door>>/defaultlock)",
+      "expected": "*JmushMortal"
+    },
+    {
+      "input": "lock(<<door>>/d)",
+      "expected": "*JmushMortal"
+    },
+    {
+      "input": "lock(<<door>>/xyz)",
+      "expected": "#-1 LOCK NOT FOUND"
+    },
+    {
+      "input": "lock(<<door>>/Lock)",
+      "expected": "#-1 LOCK NOT FOUND"
+    },
+    {
+      "input": "lock(<<door>>/ENTER)",
+      "expected": "=*JmushStranger"
+    },
+    {
+      "input": "lock(<<door>>/)",
+      "expected": "#-1 LOCK NOT FOUND"
+    },
+    {
+      "input": "lock(nosuch)",
+      "expected": "I don't see that here.\r\n#-1 NOT FOUND"
+    },
+    {
+      "input": "lock(nosuch/defaultlock)",
+      "expected": "I don't see that here.\r\n#-1 NOT FOUND"
+    },
+    {
+      "input": "lock(<<farthing>>)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "lock()",
+      "expected": "I don't see that here.\r\n#-1 NOT FOUND"
+    },
+    {
+      "input": "elock(<<door>>,<<mortal>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<door>>,<<stranger>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<door>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<keydoor>>,<<mortal>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<keydoor>>,<<stranger>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<keydoor>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<chest>>,<<mortal>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<chest>>,<<stranger>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<chest>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<pet>>,<<mortal>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<pet>>,<<stranger>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<pet>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<gate>>,<<mortal>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<gate>>,<<stranger>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<gate>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<vault>>,<<mortal>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<vault>>,<<stranger>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<vault>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<fvault>>,<<mortal>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<fvault>>,<<stranger>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<fvault>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<tagged>>,<<mortal>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<tagged>>,<<stranger>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<tagged>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<tagged2>>,<<mortal>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<tagged2>>,<<stranger>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<tagged2>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<numgate>>,<<mortal>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<numgate>>,<<stranger>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<numgate>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<lowgate>>,<<mortal>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<lowgate>>,<<stranger>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<lowgate>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<namegate>>,<<mortal>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<namegate>>,<<stranger>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<namegate>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<hidden>>,<<mortal>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<hidden>>,<<stranger>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<hidden>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<evalgate>>,<<mortal>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<evalgate>>,<<stranger>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<evalgate>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<indir>>,<<mortal>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<indir>>,<<stranger>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<indir>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<complex>>,<<mortal>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<complex>>,<<stranger>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<complex>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<named>>,<<mortal>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<named>>,<<stranger>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<named>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<numlock>>,<<mortal>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<numlock>>,<<stranger>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<numlock>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<open>>,<<mortal>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<open>>,<<stranger>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<open>>,<<wiz>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<bluebox>>,<<mortal>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<bluebox>>,<<stranger>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<bluebox>>,<<wiz>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<door>>/enterlock,<<stranger>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<door>>/enterlock,<<key>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<door>>/uselock,<<stranger>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<keydoor>>,<<key>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<chest>>,<<key>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<door>>,<<door>>)",
+      "expected": "0"
+    },
+    {
+      "input": "elock(<<gate>>,<<pet>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<door>>,me)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "elock(<<door>>,me)",
+      "expected": "0",
+      "as": "stranger"
+    },
+    {
+      "input": "elock(<<loop1>>,me)",
+      "expected": "Sorry, broken lock!\r\n0",
+      "as": "mortal"
+    },
+    {
+      "input": "elock(<<loop1>>,<<mortal>>)",
+      "expected": "0"
+    },
+    {
+      "input": "[setq(0,aa)][elock(<<evalgate>>,me)]%q0",
+      "expected": "1aa",
+      "as": "mortal"
+    },
+    {
+      "input": "[setq(0,aa)][elock(<<evalgate>>,me)]%q0",
+      "expected": "0aa",
+      "as": "stranger"
+    },
+    {
+      "input": "elock(<<farthing>>,<<lurker>>)",
+      "expected": "#-1 TOO FAR AWAY",
+      "as": "mortal"
+    },
+    {
+      "input": "elock(<<farthing>>,<<stranger>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "elock(<<door>>,<<lurker>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "elock(<<farthing>>,<<lurker>>)",
+      "expected": "1"
+    },
+    {
+      "input": "elock(<<door>>,nosuch)",
+      "expected": "I don't see that here.\r\n#-1 NOT FOUND"
+    },
+    {
+      "input": "elock(nosuch,me)",
+      "expected": "I don't see that here.\r\n#-1 NOT FOUND"
+    },
+    {
+      "input": "elock(<<door>>/xyz,me)",
+      "expected": "#-1 LOCK NOT FOUND"
+    },
+    {
+      "input": "elock(<<door>>)",
+      "expected": "#-1 FUNCTION (ELOCK) EXPECTS 2 ARGUMENTS"
+    },
+    {
+      "input": "locate(me,blue,nL)",
+      "expected": "<<bluecup>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,blue,nL)",
+      "expected": "#-2",
+      "as": "stranger"
+    },
+    {
+      "input": "locate(me,blue,n)",
+      "expected": "#-2",
+      "as": "mortal"
+    }
+  ]
+}

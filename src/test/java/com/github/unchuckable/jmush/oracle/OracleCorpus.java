@@ -92,6 +92,13 @@ public class OracleCorpus {
     /** Key of an exit's destination ({@code @link}); default unlinked. Only for exits. */
     public String destination;
 
+    /**
+     * Locks by C's lock-type name ({@code defaultlock}, {@code enterlock}, ...) to a key as typed
+     * into {@code @lock} ({@code <<key>>} placeholders allowed), set by the object's owner last,
+     * after every attribute: a key can only name user attributes that already exist.
+     */
+    public Map<String, String> locks;
+
     /** Applied in order; an empty text clears. */
     public List<AttributeSpec> attributes;
   }

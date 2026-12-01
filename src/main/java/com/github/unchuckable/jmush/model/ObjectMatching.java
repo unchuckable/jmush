@@ -46,7 +46,7 @@ public final class ObjectMatching {
   private final String string;
   private final ObjectType preferredType;
   private final MushObject absoluteForm;
-  private boolean checkKeys;
+  private LockCheck lockCheck;
   private int confidence = -1;
   private int count;
   private MushObject match;
@@ -66,14 +66,21 @@ public final class ObjectMatching {
     return new ObjectMatching(db, player, name, preferredType);
   }
 
+  /** Whether {@code player} passes {@code thing}'s default lock ({@code could_doit}). */
+  @FunctionalInterface
+  public interface LockCheck {
+    boolean couldDoit(MushObject player, MushObject thing);
+  }
+
   /**
    * {@code init_match_check_keys}: {@link #init}, and candidates the player passes the default lock
-   * of ({@link AttributeAccess#couldDoit}) are more confident -- {@code locate()}'s {@code L}.
+   * of are more confident -- {@code locate()}'s {@code L}. Evaluating locks runs softcode, so the
+   * caller supplies it.
    */
   public static ObjectMatching initCheckKeys(
-      Database db, MushObject player, String name, ObjectType preferredType) {
+      Database db, MushObject player, String name, ObjectType preferredType, LockCheck locks) {
     ObjectMatching md = new ObjectMatching(db, player, name, preferredType);
-    md.checkKeys = true;
+    md.lockCheck = locks;
     return md;
   }
 
@@ -130,7 +137,7 @@ public final class ObjectMatching {
     if (preferredType != null && good(what) && what.getType() == preferredType) {
       conf |= CON_TYPE;
     }
-    if (checkKeys && good(what) && AttributeAccess.couldDoit(db, player, what)) {
+    if (lockCheck != null && good(what) && lockCheck.couldDoit(player, what)) {
       conf |= CON_LOCK;
     }
     offer(what, false, conf);

@@ -21,6 +21,7 @@ public final class BuiltinFunctions {
           AttributeFunctions.class,
           ObjectFunctions.class,
           LocationFunctions.class,
+          LockFunctions.class,
           RegisterFunctions.class,
           ControlFunctions.class);
 

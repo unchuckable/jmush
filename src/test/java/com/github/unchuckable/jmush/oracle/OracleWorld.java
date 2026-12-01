@@ -5,6 +5,7 @@ import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.AttributeValue;
+import com.github.unchuckable.jmush.model.Boolexp;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
@@ -12,6 +13,7 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.TextRules;
+import com.github.unchuckable.jmush.mushcode.Locks;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.EnumSet;
@@ -358,7 +360,35 @@ final class OracleWorld {
                 .build());
       }
     }
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
+      MushObject target = objects.get(entry.getKey());
+      for (Map.Entry<String, String> lock : orEmpty(entry.getValue().locks).entrySet()) {
+        MushObject setter =
+            require(
+                objects,
+                lockSetter(entry.getKey(), entry.getValue(), players.containsKey(entry.getKey())));
+        String typed = TextRules.COMPATIBLE.filterInput(placeholders.substitute(lock.getValue()));
+        AttributeDefinition lockAttribute = Locks.lockType(lock.getKey());
+        Boolexp key = Boolexp.parse(db, setter, typed, false, message -> {});
+        if (lockAttribute == null || key == null) {
+          throw new IllegalArgumentException(
+              "lock " + lock.getKey() + " on " + entry.getKey() + " doesn't parse: " + typed);
+        }
+        // after the attributes: a key can only name user attributes that exist (atr_str)
+        // @lock stores the key raw (atr_add_raw): no recorded owner, no flags
+        target.setAttribute(
+            lockAttribute, AttributeValue.builder().text(Boolexp.unparseStored(db, key)).build());
+      }
+    }
     return new Built(db, objects, placeholders);
+  }
+
+  /** Who {@code @lock}s an object: its owner (a player locks itself). */
+  static String lockSetter(String objectKey, OracleCorpus.ObjectSpec object, boolean isPlayer) {
+    if (isPlayer) {
+      return objectKey;
+    }
+    return object.owner == null ? GOD : object.owner;
   }
 
   /** Who sets an attribute: {@code setBy}, else the object's owner (a player sets its own). */

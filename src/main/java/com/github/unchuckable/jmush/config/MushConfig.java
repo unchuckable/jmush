@@ -104,6 +104,7 @@ public final class MushConfig {
           "function_recursion_limit",
           "parent_recursion_limit",
           "notify_recursion_limit",
+          "lock_recursion_limit",
           "no_ambiguous_match",
           "text_mode",
           "flag_alias",
@@ -120,6 +121,7 @@ public final class MushConfig {
   private int parentRecursionLimit = 10;
   private int notifyRecursionLimit = 20;
   private boolean noAmbiguousMatch = false;
+  private int lockRecursionLimit = 20;
   private TextMode textMode = TextMode.COMPATIBLE;
 
   /**
@@ -190,6 +192,11 @@ public final class MushConfig {
    */
   public int notifyRecursionLimit() {
     return notifyRecursionLimit;
+  }
+
+  /** {@code lock_recursion_limit}: how deep {@code @obj} lock indirection may nest. Default 20. */
+  public int lockRecursionLimit() {
+    return lockRecursionLimit;
   }
 
   /**
@@ -308,6 +315,7 @@ public final class MushConfig {
       case "parent_recursion_limit" -> Integer.toString(parentRecursionLimit);
       case "notify_recursion_limit" -> Integer.toString(notifyRecursionLimit);
       case "no_ambiguous_match" -> Boolean.toString(noAmbiguousMatch);
+      case "lock_recursion_limit" -> Integer.toString(lockRecursionLimit);
       case "text_mode" -> asciiLower(textMode.name());
       default -> "?";
     };
@@ -348,6 +356,8 @@ public final class MushConfig {
       case "notify_recursion_limit" ->
           notifyRecursionLimit = integer(name, value, source, notifyRecursionLimit);
       case "no_ambiguous_match" -> noAmbiguousMatch = bool(name, value, source);
+      case "lock_recursion_limit" ->
+          lockRecursionLimit = integer(name, value, source, lockRecursionLimit);
       case "flag_alias" -> alias(flagAliases, name, value, source, false);
       case "attr_alias" -> alias(attributeAliases, name, value, source, true);
       case "function_alias" -> alias(functionAliases, name, value, source, false);

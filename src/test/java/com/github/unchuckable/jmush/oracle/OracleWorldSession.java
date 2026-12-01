@@ -62,6 +62,7 @@ final class OracleWorldSession implements Closeable {
   private final Map<String, OracleClient> players = new LinkedHashMap<>();
   private final Map<String, DbRef> refs = new LinkedHashMap<>();
   private final Set<String> playerFlags = new LinkedHashSet<>(RESET_FLAGS);
+  private final Set<String> playerLockTypes = new LinkedHashSet<>();
   private OracleWorld placeholders;
 
   private OracleWorldSession(OracleClient god, OracleCorpus.World world) {
@@ -93,6 +94,7 @@ final class OracleWorldSession implements Closeable {
       for (String flag : OracleWorld.orEmpty(spec.flags)) {
         playerFlags.add(flag.toUpperCase(Locale.ROOT));
       }
+      playerLockTypes.addAll(OracleWorld.orEmpty(spec.locks).keySet());
     }
 
     for (String key : playerSpecs.keySet()) {
@@ -207,6 +209,27 @@ final class OracleWorldSession implements Closeable {
         }
       }
     }
+    // after the attributes: a key can only name user attributes that exist (atr_str)
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
+      for (Map.Entry<String, String> lock :
+          OracleWorld.orEmpty(entry.getValue().locks).entrySet()) {
+        OracleClient client =
+            client(
+                OracleWorld.lockSetter(
+                    entry.getKey(), entry.getValue(), playerSpecs.containsKey(entry.getKey())));
+        String command =
+            "@lock/"
+                + lock.getKey()
+                + " "
+                + ref(entry.getKey())
+                + "="
+                + placeholders.substitute(lock.getValue());
+        String reply = client.command(command).trim();
+        if (!reply.equals("Locked.")) {
+          throw new IOException("world setup step failed: " + command + " -> " + reply);
+        }
+      }
+    }
   }
 
   /**
@@ -283,6 +306,10 @@ final class OracleWorldSession implements Closeable {
     expectTeleported(god.command("@tel *" + name + "=#0"), "@tel " + name + " to Limbo");
     expectOk(god.command("@link *" + name + "=#0"), "@link " + name + " to Limbo");
     god.command("@wipe *" + name);
+    // @wipe leaves locks alone (lock attributes aren't Set_attr-able), so unlock what worlds set
+    for (String lockType : playerLockTypes) {
+      god.command("@unlock/" + lockType + " *" + name);
+    }
     god.command("@parent *" + name + "=");
     for (String flag : playerFlags) {
       god.command("@set *" + name + "=!" + flag);

@@ -101,6 +101,22 @@ public final class CommandState {
     return invocations >= limits.invocations();
   }
 
+  /**
+   * C's {@code mudstate.lock_nest_lev}: how many {@code @obj} lock indirections are being evaluated
+   * right now, across every nested evaluation of this command.
+   */
+  private int lockNestLevel;
+
+  /** Enters one more lock indirection; returns the new depth. */
+  public int enterLock() {
+    return ++lockNestLevel;
+  }
+
+  /** Leaves a lock indirection. */
+  public void exitLock() {
+    lockNestLevel--;
+  }
+
   /** Number of {@code %q} registers modeled: the digit registers {@code %q0}-{@code %q9}. */
   public static final int REGISTER_COUNT = 10;
 

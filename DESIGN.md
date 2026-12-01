@@ -637,8 +637,13 @@ handful of commands needed for a minimal experience, not the full command table.
   - [x] Step 4 (`world-locate.json`, 92 cases): `locate()` (looker under `match_controlled`
         unless See_All; all search letters and modifiers; `L` via `could_doit`'s KEY and
         PASS_LOCKS rules, set locks counted as passed until the boolexp evaluator) and `xcon()`.
-      Then the remaining object-graph functions: zones (`zone`, `inzone`), lock functions
-      (need a `boolexp.c` evaluator), verified against the oracle.
+- [ ] Locks and zones, in two steps:
+  - [x] Locks (`world-locks.json`, 124 cases): `boolexp.c` -- `model.Boolexp` (stored and typed
+        parse modes, stored and function unparse), `mushcode.Locks` (`eval_boolexp` with
+        `lock_recursion_limit` and register-preserving `attr/value` keys, `could_doit`),
+        `lock()`/`elock()`, and real locks in `locate()`'s `L`. Test worlds can `@lock`.
+  - [ ] Zones: `zone`, `inzone`, `zwho`, `zfun`, and zone control (`check_zone` in
+        `Controls`, CONTROL_OK plus the zone's ControlLock); `@chzone` in the harness.
 - [ ] `@function` user-defined global functions: a mutable, softcode-managed resolution layer
       on top of the built-in `FunctionRegistry` (the registry must not be designed as
       immutable) — softcode-defined functions resolve alongside the ~300 built-ins.
