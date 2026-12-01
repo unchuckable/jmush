@@ -30,8 +30,9 @@ import java.util.Optional;
  */
 public final class ObjectFunctions {
 
-  private static final String NOMATCH_MESSAGE = "I don't see that here.";
-  private static final String AMBIGUOUS_MESSAGE = "I don't know which one you mean!";
+  static final String NOMATCH_MESSAGE = "I don't see that here.";
+  static final String AMBIGUOUS_MESSAGE = "I don't know which one you mean!";
+  static final String NOPERM_MESSAGE = "Permission denied.";
 
   private ObjectFunctions() {
     // static provider class, do not instantiate
@@ -54,6 +55,21 @@ public final class ObjectFunctions {
     if (found == null) {
       ctx.command()
           .notify(player.getDbRef(), md.isAmbiguous() ? AMBIGUOUS_MESSAGE : NOMATCH_MESSAGE);
+    }
+    return found;
+  }
+
+  /**
+   * {@code match_controlled}: {@link #matchThing}, and then -- for an object the executor doesn't
+   * control -- {@value #NOPERM_MESSAGE} and {@code null}.
+   */
+  static MushObject matchControlled(ExecutionContext ctx, String name) {
+    MushObject found = matchThing(ctx, name);
+    if (found != null
+        && found.getType().isGood()
+        && !AttributeAccess.controls(ctx.database(), ctx.getExecutor(), found)) {
+      ctx.command().notify(ctx.getExecutor().getDbRef(), NOPERM_MESSAGE);
+      return null;
     }
     return found;
   }

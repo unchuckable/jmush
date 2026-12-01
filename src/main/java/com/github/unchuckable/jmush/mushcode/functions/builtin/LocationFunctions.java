@@ -7,6 +7,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -14,10 +15,10 @@ import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 
 /**
  * Where things are: {@code loc}, {@code where}, {@code rloc}, {@code room}, {@code con}, {@code
- * next}, {@code lcon}, {@code exit}, {@code lexits}, {@code home} and {@code nearby} -- {@code
- * functions.c}'s bodies over {@link Locations}, with its permission rules ({@code locatable},
- * examinable, "you're in it", "it caused this", {@code exit_visible}). All match their argument
- * noisily, like C's {@code match_thing}.
+ * next}, {@code lcon}, {@code xcon}, {@code exit}, {@code lexits}, {@code home}, {@code nearby} and
+ * {@code locate} -- {@code functions.c}'s bodies over {@link Locations}, with its permission rules
+ * ({@code locatable}, examinable, "you're in it", "it caused this", {@code exit_visible}). All
+ * match their argument noisily, like C's {@code match_thing}.
  */
 public final class LocationFunctions {
 
@@ -211,6 +212,126 @@ public final class LocationFunctions {
       }
     }
     return Value.of(out.toString());
+  }
+
+  /**
+   * {@code xcon(obj, first, last)}: {@code obj}'s contents from the {@code first}-th (1-based), at
+   * most {@code last} of them -- under {@code lcon()}'s permission rule (examine it, be located in
+   * it, or it caused this). Empty if {@code first} or {@code last} isn't positive. Like {@code
+   * DOLIST}, the walk stops at a member linked to itself; unlike C, a longer cycle in a corrupt
+   * database ends after as many steps as there are objects.
+   */
+  @MushFunction(name = "xcon")
+  public static Value xcon(ExecutionContext ctx, Value name, Value firstArg, Value lastArg) {
+    Database db = ctx.database();
+    MushObject it = matchThing(ctx, name.asString());
+    MushObject player = ctx.getExecutor();
+    if (it == null
+        || !it.getType().hasContents()
+        || !(AttributeAccess.examinable(db, player, it)
+            || player.getLocation().equals(it.getDbRef())
+            || it == ctx.getEnactor())) {
+      return NOTHING;
+    }
+    int first = firstArg.atoi();
+    int last = lastArg.atoi();
+    StringBuilder out = new StringBuilder();
+    if (first > 0 && last > 0) {
+      int limit = db.size();
+      MushObject thing = db.get(it.getContents());
+      for (int i = 1; i < first && i <= limit && linked(thing); i++) {
+        thing = db.get(thing.getNext());
+      }
+      for (int i = 0; i < last && i <= limit && linked(thing); i++) {
+        if (out.length() > 0) {
+          out.append(' ');
+        }
+        thing.getDbRef().appendTo(out);
+        thing = db.get(thing.getNext());
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /** In a contents walk: {@code thing} exists and isn't linked to itself (C's DOLIST stop). */
+  private static boolean linked(MushObject thing) {
+    return thing != null && !thing.getNext().equals(thing.getDbRef());
+  }
+
+  /**
+   * {@code locate(looker, name, flags)}: {@code name} matched from {@code looker}'s perspective
+   * ({@link ObjectMatching} with {@code looker} as the player). The looker must be controlled by
+   * the executor, unless that sees all ({@code #-1 PERMISSION DENIED} otherwise). {@code flags}:
+   * lowercase letters choose the searches, in order -- {@code a}bsolute, {@code c}arried exits,
+   * {@code e}xits, {@code h}ere, {@code i}nventory, {@code m}e, {@code n}eighbors, {@code p}layer,
+   * {@code *} everything; uppercase ones modify -- prefer {@code E}xits, {@code P}layers, {@code
+   * R}ooms or {@code T}hings, check {@code L}ocks, {@code V}erbose (the executor is told why
+   * nothing matched), {@code X} take one of several ties (C picks at random, jmush the last). An
+   * ambiguous result is {@code #-2}, as C prints it.
+   */
+  @MushFunction(name = "locate")
+  public static Value locate(ExecutionContext ctx, Value lookerArg, Value name, Value flagsArg) {
+    Database db = ctx.database();
+    MushObject player = ctx.getExecutor();
+    MushObject looker =
+        AttributeAccess.seeAll(db, player)
+            ? matchThing(ctx, lookerArg.asString())
+            : ObjectFunctions.matchControlled(ctx, lookerArg.asString());
+    if (!good(looker)) {
+      return Value.of("#-1 PERMISSION DENIED");
+    }
+    String flags = flagsArg.asString();
+    ObjectType preferred = null;
+    boolean checkLocks = false;
+    boolean verbose = false;
+    boolean multiple = false;
+    for (int i = 0; i < flags.length(); i++) {
+      switch (flags.charAt(i)) {
+        case 'E' -> preferred = ObjectType.EXIT;
+        case 'L' -> checkLocks = true;
+        case 'P' -> preferred = ObjectType.PLAYER;
+        case 'R' -> preferred = ObjectType.ROOM;
+        case 'T' -> preferred = ObjectType.THING;
+        case 'V' -> verbose = true;
+        case 'X' -> multiple = true;
+        default -> {
+          // searches, below
+        }
+      }
+    }
+    String target = name.asString();
+    ObjectMatching md =
+        checkLocks
+            ? ObjectMatching.initCheckKeys(db, looker, target, preferred)
+            : ObjectMatching.init(db, looker, target, preferred);
+    for (int i = 0; i < flags.length(); i++) {
+      switch (flags.charAt(i)) {
+        case 'a' -> md.matchAbsolute();
+        case 'c' -> md.matchCarriedExitWithParents();
+        case 'e' -> md.matchExitWithParents();
+        case 'h' -> md.matchHere();
+        case 'i' -> md.matchPossession();
+        case 'm' -> md.matchMe();
+        case 'n' -> md.matchNeighbor();
+        case 'p' -> md.matchPlayer();
+        case '*' -> md.matchEverything(ObjectMatching.EXIT_PARENTS);
+        default -> {
+          // modifiers, above
+        }
+      }
+    }
+    boolean ambiguous = !multiple && md.isAmbiguous();
+    MushObject what = multiple ? md.lastResult() : md.result();
+    if (verbose && (ambiguous || what == null)) {
+      ctx.command()
+          .notify(
+              player.getDbRef(),
+              ambiguous ? ObjectFunctions.AMBIGUOUS_MESSAGE : ObjectFunctions.NOMATCH_MESSAGE);
+    }
+    if (ambiguous) {
+      return Value.of(DbRef.AMBIGUOUS.toString());
+    }
+    return what == null ? NOTHING : ref(what.getDbRef());
   }
 
   /**

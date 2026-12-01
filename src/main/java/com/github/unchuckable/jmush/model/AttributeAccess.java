@@ -241,6 +241,20 @@ public final class AttributeAccess {
         || (!it.hasFlag(Flag.UNFINDABLE) && findableRoom);
   }
 
+  /**
+   * {@code could_doit(player, thing, A_LOCK)}: may {@code player} pass {@code thing}'s default
+   * lock? No if {@code player} isn't a player and {@code thing} is KEY; yes with the PASS_LOCKS
+   * power; otherwise the lock decides -- and an unset lock passes. <b>Not modeled yet:</b>
+   * evaluating a set lock (that needs {@code boolexp.c}'s evaluator); until then every lock counts
+   * as passed.
+   */
+  public static boolean couldDoit(Database db, MushObject player, MushObject thing) {
+    if (player.getType() != ObjectType.PLAYER && thing.hasFlag(Flag.KEY)) {
+      return false;
+    }
+    return true; // PASS_LOCKS passes, and so does every lock until locks are evaluated
+  }
+
   /** {@link #examinable} for the object at {@code ref}; false if there's none. */
   private static boolean examinableAt(Database db, MushObject p, DbRef ref) {
     MushObject x = db.get(ref);

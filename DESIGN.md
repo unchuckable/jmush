@@ -634,7 +634,9 @@ handful of commands needed for a minimal experience, not the full command table.
         ambiguity (`no_ambiguous_match`, deterministic where C is random); all world corpora
         re-verified unchanged. Test worlds can name objects. Player aliases (`@alias`) and lock
         checks (`init_match_check_keys`) are still to come.
-  - [ ] Step 4: `locate()`, `xcon()`.
+  - [x] Step 4 (`world-locate.json`, 92 cases): `locate()` (looker under `match_controlled`
+        unless See_All; all search letters and modifiers; `L` via `could_doit`'s KEY and
+        PASS_LOCKS rules, set locks counted as passed until the boolexp evaluator) and `xcon()`.
       Then the remaining object-graph functions: zones (`zone`, `inzone`), lock functions
       (need a `boolexp.c` evaluator), verified against the oracle.
 - [ ] `@function` user-defined global functions: a mutable, softcode-managed resolution layer

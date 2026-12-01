@@ -36,6 +36,7 @@ public final class ObjectMatching {
 
   private static final int CON_LOCAL = 0x01;
   private static final int CON_TYPE = 0x02;
+  private static final int CON_LOCK = 0x04;
   private static final int CON_COMPLETE = 0x08;
   private static final int CON_TOKEN = 0x10;
   private static final int CON_DBREF = 0x20;
@@ -45,6 +46,7 @@ public final class ObjectMatching {
   private final String string;
   private final ObjectType preferredType;
   private final MushObject absoluteForm;
+  private boolean checkKeys;
   private int confidence = -1;
   private int count;
   private MushObject match;
@@ -62,6 +64,17 @@ public final class ObjectMatching {
   public static ObjectMatching init(
       Database db, MushObject player, String name, ObjectType preferredType) {
     return new ObjectMatching(db, player, name, preferredType);
+  }
+
+  /**
+   * {@code init_match_check_keys}: {@link #init}, and candidates the player passes the default lock
+   * of ({@link AttributeAccess#couldDoit}) are more confident -- {@code locate()}'s {@code L}.
+   */
+  public static ObjectMatching initCheckKeys(
+      Database db, MushObject player, String name, ObjectType preferredType) {
+    ObjectMatching md = new ObjectMatching(db, player, name, preferredType);
+    md.checkKeys = true;
+    return md;
   }
 
   /**
@@ -116,6 +129,9 @@ public final class ObjectMatching {
   private void promote(MushObject what, int conf) {
     if (preferredType != null && good(what) && what.getType() == preferredType) {
       conf |= CON_TYPE;
+    }
+    if (checkKeys && good(what) && AttributeAccess.couldDoit(db, player, what)) {
+      conf |= CON_LOCK;
     }
     offer(what, false, conf);
   }

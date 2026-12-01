@@ -1,0 +1,617 @@
+{
+  "notes": "locate() and xcon(), in the matching world of world-matching.json plus a KEY-flagged 'blue cup' in hall. locate's looker must be controlled by the executor unless that sees all (wiz); searches a/c/e/h/i/m/n/p/*, preferences E/P/R/T, L (lock check: a KEY object fails it for a non-player looker such as gadget), V, X (only with unique results: C picks ties at random). xcon slices lcon under its permission rule; gadget's XC/LOC run as gadget with the caller as %#.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "den"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      },
+      "lurker": {
+        "flags": [
+          "DARK"
+        ],
+        "location": "den"
+      }
+    },
+    "things": {
+      "redball": {
+        "location": "hall",
+        "name": "red ball"
+      },
+      "redbox": {
+        "location": "hall",
+        "name": "red box"
+      },
+      "bluebox": {
+        "location": "hall",
+        "name": "blue box"
+      },
+      "hallthing": {
+        "location": "hall",
+        "name": "Great Hall"
+      },
+      "lamp": {
+        "location": "hall",
+        "name": "lamp"
+      },
+      "lamp2": {
+        "location": "mortal",
+        "name": "lamp"
+      },
+      "key": {
+        "location": "mortal",
+        "name": "red key"
+      },
+      "coin": {
+        "location": "mortal",
+        "name": "old-coin"
+      },
+      "gadget": {
+        "owner": "mortal",
+        "location": "hall",
+        "name": "gadget",
+        "attributes": [
+          {
+            "name": "FIND",
+            "text": "[num(%0)]"
+          },
+          {
+            "name": "XC",
+            "text": "[xcon(%#,1,5)]"
+          },
+          {
+            "name": "LOC",
+            "text": "[locate(%#,%0,*)]"
+          }
+        ]
+      },
+      "widget": {
+        "location": "gadget",
+        "name": "widget"
+      },
+      "trinket": {
+        "name": "trinket"
+      },
+      "denrug": {
+        "location": "den",
+        "name": "rug"
+      },
+      "bluecup": {
+        "flags": [
+          "KEY"
+        ],
+        "location": "hall",
+        "name": "blue cup"
+      }
+    },
+    "rooms": {
+      "proto": {
+        "name": "Prototype"
+      },
+      "hall": {
+        "parent": "proto",
+        "name": "Great Hall",
+        "attributes": [
+          {
+            "name": "FIND",
+            "text": "[num(%0)]"
+          }
+        ]
+      },
+      "den": {
+        "name": "Den"
+      }
+    },
+    "exits": {
+      "north": {
+        "name": "north;n;no",
+        "source": "hall",
+        "destination": "den"
+      },
+      "out": {
+        "name": "Out;o; exit",
+        "source": "hall",
+        "destination": "den"
+      },
+      "secret": {
+        "flags": [
+          "DARK"
+        ],
+        "name": "secret passage;sp",
+        "source": "hall",
+        "destination": "den"
+      },
+      "redboxexit": {
+        "name": "red box",
+        "source": "hall",
+        "destination": "den"
+      },
+      "protonorth": {
+        "name": "north",
+        "source": "proto",
+        "destination": "den"
+      },
+      "protodown": {
+        "name": "down;d",
+        "source": "proto",
+        "destination": "den"
+      },
+      "back": {
+        "name": "back;b",
+        "source": "den",
+        "destination": "hall"
+      },
+      "gizmo": {
+        "name": "gizmo door;gd",
+        "source": "gadget",
+        "destination": "den"
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "locate(me,red ball,*)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red,*)",
+      "expected": "#-2",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red,*V)",
+      "expected": "I don't know which one you mean!\r\n#-2",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,nothing,*)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,nothing,*V)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red ball,n)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red ball,i)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red key,i)",
+      "expected": "<<key>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red key,n)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,n,e)",
+      "expected": "<<north>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,n,c)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,n,*)",
+      "expected": "<<north>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,d,e)",
+      "expected": "<<protodown>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,here,h)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,here,n)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,me,m)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,me,n)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,JmushMortal,n)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,*JmushStranger,p)",
+      "expected": "<<stranger>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,*JmushStranger,n)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,<<redball>>,a)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,<<redball>>,n)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,<<redball>>,i)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red box,*)",
+      "expected": "#-2",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red box,*E)",
+      "expected": "<<redboxexit>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red box,*T)",
+      "expected": "<<redbox>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red box,nE)",
+      "expected": "<<redbox>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red box,eT)",
+      "expected": "<<redboxexit>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red ball,*X)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,gd,*)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,blue,n)",
+      "expected": "#-2",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,blue,nL)",
+      "expected": "#-2",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,blue cup,nL)",
+      "expected": "<<bluecup>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,lamp,ni)",
+      "expected": "#-2",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,lamp,n)",
+      "expected": "<<lamp>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,lamp,i)",
+      "expected": "<<lamp2>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red ball,)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red ball,zq*)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,red ball,v*)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,Great Hall,h)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,Great Hall,hn)",
+      "expected": "#-2",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,Great Hall,hnR)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,Great Hall,hnT)",
+      "expected": "<<hallthing>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<gadget>>,gd,c)",
+      "expected": "<<gizmo>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<gadget>>,gd,*)",
+      "expected": "<<gizmo>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<gadget>>,here,h)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<gadget>>,me,m)",
+      "expected": "<<gadget>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<gadget>>,widget,i)",
+      "expected": "<<widget>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<gadget>>,blue,n)",
+      "expected": "#-2",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<gadget>>,blue,nL)",
+      "expected": "<<bluebox>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<gadget>>,blue cup,nL)",
+      "expected": "<<bluecup>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<gadget>>,blue,nLV)",
+      "expected": "<<bluebox>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<gadget>>,red ball,*)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<gadget>>,n,e)",
+      "expected": "<<north>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<gadget>>,JmushMortal,n)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<redball>>,here,h)",
+      "expected": "Permission denied.\r\n#-1 PERMISSION DENIED",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<redball>>,here,h)",
+      "expected": "<<hall>>",
+      "as": "wiz"
+    },
+    {
+      "input": "locate(<<hall>>,red ball,*)",
+      "expected": "Permission denied.\r\n#-1 PERMISSION DENIED",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(<<hall>>,red ball,*)",
+      "expected": "<<redball>>",
+      "as": "wiz"
+    },
+    {
+      "input": "locate(nosuch,x,*)",
+      "expected": "I don't see that here.\r\n#-1 PERMISSION DENIED",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(nosuch,x,*)",
+      "expected": "I don't see that here.\r\n#-1 PERMISSION DENIED",
+      "as": "wiz"
+    },
+    {
+      "input": "locate(<<gadget>>,widget,i)",
+      "expected": "Permission denied.\r\n#-1 PERMISSION DENIED",
+      "as": "stranger"
+    },
+    {
+      "input": "locate(<<hall>>,red ball,i)",
+      "expected": "<<redball>>"
+    },
+    {
+      "input": "locate(<<hall>>,n,c)",
+      "expected": "<<north>>"
+    },
+    {
+      "input": "locate(<<hall>>,here,h)",
+      "expected": "#-1"
+    },
+    {
+      "input": "locate(<<hall>>,me,m)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "locate(me,x)",
+      "expected": "#-1 FUNCTION (LOCATE) EXPECTS 3 ARGUMENTS",
+      "as": "mortal"
+    },
+    {
+      "input": "locate(me,x,y,z)",
+      "expected": "#-1 FUNCTION (LOCATE) EXPECTS 3 ARGUMENTS",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/LOC,red ball)",
+      "expected": "#-1 PERMISSION DENIED",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/LOC,red ball)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "xcon(here,1,3)",
+      "expected": "<<bluecup>> <<gadget>> <<lamp>>",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(here,2,2)",
+      "expected": "<<gadget>> <<lamp>>",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(here,9,5)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(here,0,1)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(here,1,0)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(here,-1,2)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(here,1,100)",
+      "expected": "<<bluecup>> <<gadget>> <<lamp>> <<hallthing>> <<bluebox>> <<redbox>> <<redball>> <<wiz>> <<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(here,x,y)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(here,3,1)",
+      "expected": "<<lamp>>",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(me,1,5)",
+      "expected": "<<coin>> <<key>> <<lamp2>>",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(<<gadget>>,1,1)",
+      "expected": "<<widget>>",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(<<den>>,1,2)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(<<hall>>,1,2)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "xcon(here,1,5)",
+      "expected": "<<denrug>> <<lurker>> <<stranger>>",
+      "as": "stranger"
+    },
+    {
+      "input": "xcon(<<north>>,1,1)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(nosuch,1,1)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(here,1)",
+      "expected": "#-1 FUNCTION (XCON) EXPECTS 3 ARGUMENTS",
+      "as": "mortal"
+    },
+    {
+      "input": "xcon(<<hall>>,1,3)",
+      "expected": "<<bluecup>> <<gadget>> <<lamp>>",
+      "as": "wiz"
+    },
+    {
+      "input": "u(<<gadget>>/XC)",
+      "expected": "<<coin>> <<key>> <<lamp2>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/XC)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "words(xcon(here,1,100))",
+      "expected": "9",
+      "as": "mortal"
+    },
+    {
+      "input": "words(lcon(here))",
+      "expected": "9",
+      "as": "mortal"
+    }
+  ]
+}
