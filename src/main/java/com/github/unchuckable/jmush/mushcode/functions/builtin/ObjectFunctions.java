@@ -235,7 +235,7 @@ public final class ObjectFunctions {
             && AttributeAccess.examinable(db, player, current)
             && i < db.config().parentRecursionLimit();
         i++) {
-      out.append(' ').append(parent.getDbRef());
+      parent.getDbRef().appendTo(out.append(' '));
       current = parent;
       parent = db.get(current.getParent());
     }
@@ -262,7 +262,7 @@ public final class ObjectFunctions {
         if (out.length() > 0) {
           out.append(' ');
         }
-        out.append(object.getDbRef());
+        object.getDbRef().appendTo(out);
       }
     }
     return Value.of(out.toString());

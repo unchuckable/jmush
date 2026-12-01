@@ -218,6 +218,24 @@ public final class StringFunctions {
    * another space, {@code %%}, {@code %[}, ...). Either argument empty gives {@code ""}. (C also
    * converts ANSI codes to {@code %x} substitutions; not modeled yet.)
    */
+  /**
+   * {@code translate()}'s {@code %}-escape of one special character, as the constant string C's
+   * {@code safe_str} appends (so a piece that doesn't fit is dropped whole, as in C).
+   */
+  private static String percentEscape(char c) {
+    return switch (c) {
+      case '\\' -> "%\\";
+      case '%' -> "%%";
+      case '[' -> "%[";
+      case ']' -> "%]";
+      case '{' -> "%{";
+      case '}' -> "%}";
+      case '(' -> "%(";
+      case ')' -> "%)";
+      default -> throw new IllegalArgumentException("not escaped by translate(): " + c);
+    };
+  }
+
   @MushFunction(name = "translate")
   public static Value translate(ExecutionContext ctx, Value str, Value typeArg) {
     String s = str.asString();
@@ -246,7 +264,7 @@ public final class StringFunctions {
         case '(':
         case ')':
           if (percent) {
-            appendSafeStr(out, "%" + c);
+            appendSafeStr(out, percentEscape(c));
           } else {
             appendSafeChar(out, c);
           }
@@ -344,6 +362,20 @@ public final class StringFunctions {
    * < > # % { } | \ ^ ~ [ ] ' ; / ? : @ = & " +}, {@code +} for a space. Not comma-split. Stops at
    * the first piece that doesn't fit in LBUF.
    */
+  private static final String URL_ESCAPED_CHARS = "<>#%{}|\\^~[]';/?:@=&\"+";
+
+  /**
+   * C's {@code sprintf("%%%2x")} of each {@link #URL_ESCAPED_CHARS} character, made once: {@code
+   * url_escape} appends these per character, so it shouldn't format (or allocate) each time.
+   */
+  private static final String[] URL_ESCAPES = new String[128];
+
+  static {
+    for (char c : URL_ESCAPED_CHARS.toCharArray()) {
+      URL_ESCAPES[c] = String.format(Locale.ROOT, "%%%2x", (int) c);
+    }
+  }
+
   @MushFunction(name = "url_escape", catenateArgs = true)
   public static Value urlEscape(ExecutionContext ctx, Value str) {
     String s = str.asString();
@@ -351,8 +383,8 @@ public final class StringFunctions {
     for (int i = 0; i < s.length(); i++) {
       char c = s.charAt(i);
       boolean over;
-      if ("<>#%{}|\\^~[]';/?:@=&\"+".indexOf(c) >= 0) {
-        over = appendSafeStr(out, String.format(Locale.ROOT, "%%%2x", (int) c));
+      if (URL_ESCAPED_CHARS.indexOf(c) >= 0) {
+        over = appendSafeStr(out, URL_ESCAPES[c]);
       } else {
         over = out.length() >= LBUF_SIZE_MINUS_ONE;
         appendSafeChar(out, c == ' ' ? '+' : c);

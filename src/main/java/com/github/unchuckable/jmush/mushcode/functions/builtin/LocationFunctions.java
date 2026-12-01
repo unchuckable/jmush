@@ -142,7 +142,7 @@ public final class LocationFunctions {
       if (out.length() > 0) {
         out.append(' ');
       }
-      out.append(thing.getDbRef());
+      thing.getDbRef().appendTo(out);
     }
     return Value.of(out.toString());
   }
@@ -206,7 +206,7 @@ public final class LocationFunctions {
           if (out.length() > 0) {
             out.append(' ');
           }
-          out.append(exit.getDbRef());
+          exit.getDbRef().appendTo(out);
         }
       }
     }

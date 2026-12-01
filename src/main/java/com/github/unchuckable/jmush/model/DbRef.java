@@ -49,6 +49,14 @@ public final class DbRef {
     return "#" + number;
   }
 
+  /**
+   * Appends the {@code #<number>} form to {@code out} directly, without the temporary string {@link
+   * #toString()} makes -- for building dbref lists.
+   */
+  public StringBuilder appendTo(StringBuilder out) {
+    return out.append('#').append(number);
+  }
+
   @Override
   public boolean equals(Object other) {
     return (other instanceof DbRef) && ((DbRef) other).number == number;
