@@ -92,23 +92,23 @@ public final class Locations {
 
   /**
    * {@code where_room}: the room {@code what} ultimately is in (itself, if a room), following
-   * locations up to {@code notify_recursion_limit} levels; {@code NOTHING} if there's none.
+   * locations up to {@code notify_recursion_limit} levels; {@code null} if there's none.
    */
-  public static DbRef whereRoom(Database db, MushObject what) {
+  public static MushObject whereRoom(Database db, MushObject what) {
     MushObject current = what;
     for (int count = db.config().notifyRecursionLimit(); count > 0; count--) {
       if (current == null || !current.getType().isGood()) {
         break;
       }
       if (current.getType() == ObjectType.ROOM) {
-        return current.getDbRef();
+        return current;
       }
       if (!current.getType().hasLocation()) {
         break;
       }
       current = db.get(current.getLocation());
     }
-    return DbRef.NOTHING;
+    return null;
   }
 
   /**

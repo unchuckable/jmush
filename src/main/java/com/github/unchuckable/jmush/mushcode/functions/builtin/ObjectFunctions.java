@@ -14,9 +14,6 @@ import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -238,15 +235,16 @@ public final class ObjectFunctions {
     }
     StringBuilder out = new StringBuilder(it.getDbRef().toString());
     MushObject current = it;
-    DbRef parent = it.getParent();
+    MushObject parent = db.get(it.getParent());
     for (int i = 1;
-        db.isGood(parent)
+        parent != null
+            && parent.getType().isGood()
             && AttributeAccess.examinable(db, player, current)
             && i < db.config().parentRecursionLimit();
         i++) {
-      out.append(' ').append(parent);
-      current = db.get(parent);
-      parent = current.getParent();
+      out.append(' ').append(parent.getDbRef());
+      current = parent;
+      parent = db.get(current.getParent());
     }
     return Value.of(out.toString());
   }
@@ -265,10 +263,8 @@ public final class ObjectFunctions {
       return Value.of("#-1 NO PERMISSION TO USE");
     }
     DbRef target = it == null ? DbRef.NOTHING : it.getDbRef();
-    List<MushObject> all = new ArrayList<>(db.objects());
-    all.sort(Comparator.comparingInt(o -> o.getDbRef().getNumber()));
     StringBuilder out = new StringBuilder();
-    for (MushObject object : all) {
+    for (MushObject object : db.objects()) { // ascending dbref
       if (object.getParent().equals(target)) {
         if (out.length() > 0) {
           out.append(' ');

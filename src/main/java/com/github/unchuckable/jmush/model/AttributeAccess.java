@@ -81,12 +81,14 @@ public final class AttributeAccess {
           return resolve(value, thing);
         }
       }
+      MushObject parent = db.get(current.getParent());
       if (level == 0
-          && db.isGood(current.getParent())
+          && parent != null
+          && parent.getType().isGood()
           && attribute.hasFlag(AttributeFlag.PRIVATE)) {
         break;
       }
-      current = db.get(current.getParent());
+      current = parent;
     }
     return empty(thing);
   }
@@ -222,23 +224,27 @@ public final class AttributeAccess {
       return false;
     }
     DbRef locIt = Locations.whereIs(it);
-    MushObject location = db.get(locIt);
     if (examinable(db, player, it)
         || player.hasPower(Power.FIND_UNFINDABLE)
         || locIt.equals(player.getDbRef())
         || (!locIt.equals(DbRef.NOTHING)
-            && ((location != null && examinable(db, player, location))
-                || locIt.equals(Locations.whereIs(player))))
+            && (examinableAt(db, player, locIt) || locIt.equals(Locations.whereIs(player))))
         || (cause != null && isWizard(db, cause))
         || it == cause) {
       return true;
     }
-    MushObject room = db.get(Locations.whereRoom(db, it));
+    MushObject room = Locations.whereRoom(db, it);
     boolean findableRoom =
         room == null || !room.getType().isGood() || !room.hasFlag(Flag.UNFINDABLE);
     return (room != null && examinable(db, player, room))
         || player.hasPower(Power.FIND_UNFINDABLE)
         || (!it.hasFlag(Flag.UNFINDABLE) && findableRoom);
+  }
+
+  /** {@link #examinable} for the object at {@code ref}; false if there's none. */
+  private static boolean examinableAt(Database db, MushObject p, DbRef ref) {
+    MushObject x = db.get(ref);
+    return x != null && examinable(db, p, x);
   }
 
   /** {@code Long_Fingers(c)}: the LONG_FINGERS power, or Wizard. */

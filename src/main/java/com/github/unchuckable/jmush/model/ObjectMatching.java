@@ -436,8 +436,8 @@ public final class ObjectMatching {
         return null; // C's atoi saturates and the int cast goes negative: NOTHING
       }
     }
-    DbRef ref = DbRef.of((int) number);
-    return db.isGood(ref) ? db.get(ref) : null;
+    MushObject object = db.get((int) number);
+    return object != null && object.getType().isGood() ? object : null;
   }
 
   /**
@@ -455,7 +455,7 @@ public final class ObjectMatching {
       if (!isNumber(number)) {
         return null;
       }
-      MushObject object = db.get(DbRef.of(atoi(number)));
+      MushObject object = db.get(atoi(number));
       return good(object) && object.getType() == ObjectType.PLAYER ? object : null;
     }
     MushObject connected = null;

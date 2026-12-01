@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -97,7 +98,7 @@ class LocationsTest {
     assertEquals(a.getDbRef(), Locations.whereIs(b));
     assertEquals(other.getDbRef(), Locations.whereIs(exit), "an exit is where it leads out of");
     assertEquals(DbRef.NOTHING, Locations.whereIs(room));
-    assertEquals(room.getDbRef(), Locations.whereRoom(db, b));
+    assertSame(room, Locations.whereRoom(db, b));
     assertTrue(Locations.nearby(a, b), "carried");
     assertTrue(Locations.nearby(b, a), "its location");
     Locations.move(db, c, room.getDbRef());

@@ -2,16 +2,18 @@ package com.github.unchuckable.jmush.model;
 
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.config.MushConfig.Diagnostic;
-import java.util.Collection;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /**
  * The object graph plus its {@link AttributeTable} and the server {@link MushConfig} -- C's {@code
  * db[]}, attribute tables and {@code mudconf}. An in-memory first slice of Phase 2's persistence
- * interface: objects by dbref, nothing more yet.
+ * interface: objects by dbref, nothing more yet. Like C's {@code db[]}, objects sit in an array
+ * indexed by dbref number (dbrefs are dense), so a lookup is an index, with no key object to make
+ * or hash -- it runs on every object reference softcode follows.
  *
  * <p>On construction the config's {@code attr_alias} entries are added to the attribute table and
  * its {@code flag_alias} entries checked; aliases C would reject (unknown target, or a name that's
@@ -22,7 +24,8 @@ public final class Database {
   /** {@code GOD}: object #1, which no permission check restricts. */
   public static final DbRef GOD = DbRef.of(1);
 
-  private final Map<DbRef, MushObject> objects = new HashMap<>();
+  private final ArrayList<MushObject> objects = new ArrayList<>();
+  private int count;
   private final AttributeTable attributes = new AttributeTable();
   private final MushConfig config;
   private final Map<String, Flag> flagAliases = new HashMap<>();
@@ -78,30 +81,50 @@ public final class Database {
         : Optional.ofNullable(flagAliases.get(name.toLowerCase(java.util.Locale.ROOT)));
   }
 
-  /** Adds (or replaces) {@code object} under its dbref. */
+  /** Adds (or replaces) {@code object} under its dbref, which must not be negative. */
   public Database add(MushObject object) {
-    objects.put(object.getDbRef(), object);
+    int number = object.getDbRef().getNumber();
+    if (number < 0) {
+      throw new IllegalArgumentException("not a storable dbref: " + object.getDbRef());
+    }
+    while (objects.size() <= number) {
+      objects.add(null);
+    }
+    if (objects.set(number, object) == null) {
+      count++;
+    }
     return this;
   }
 
   /** The object with {@code ref}, or {@code null}. */
   public MushObject get(DbRef ref) {
-    return objects.get(ref);
+    return get(ref.getNumber());
+  }
+
+  /** The object with dbref number {@code number}, or {@code null} -- no {@link DbRef} needed. */
+  public MushObject get(int number) {
+    return number >= 0 && number < objects.size() ? objects.get(number) : null;
   }
 
   /** How many objects there are. */
   public int size() {
-    return objects.size();
+    return count;
   }
 
-  /** All objects, in no particular order. */
-  public Collection<MushObject> objects() {
-    return Collections.unmodifiableCollection(objects.values());
+  /** All objects, by ascending dbref (a snapshot). */
+  public List<MushObject> objects() {
+    List<MushObject> all = new ArrayList<>(count);
+    for (MushObject object : objects) {
+      if (object != null) {
+        all.add(object);
+      }
+    }
+    return all;
   }
 
   /** C's {@code Good_obj}: an existing object whose type isn't garbage. */
   public boolean isGood(DbRef ref) {
-    MushObject object = objects.get(ref);
+    MushObject object = get(ref);
     return object != null && object.getType().isGood();
   }
 
