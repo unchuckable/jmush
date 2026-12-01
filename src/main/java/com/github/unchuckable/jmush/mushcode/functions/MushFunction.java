@@ -76,6 +76,14 @@ public @interface MushFunction {
 
   boolean catenateArgs() default false;
 
+  /**
+   * With {@code lazy}: each argument also carries the text C hands an {@code FN_NO_EVAL} function
+   * ({@link com.github.unchuckable.jmush.mushcode.expressions.RawArgument}) -- for bodies that work
+   * on their arguments' source, as {@code parse()}/{@code loop()} substitute {@code ##} into theirs
+   * textually before evaluating.
+   */
+  boolean rawArgs() default false;
+
   ArityMessage arityMessage() default ArityMessage.FUNCTION_EXPECTS;
 
   /** How a wrong argument count is reported; see the class javadoc. */

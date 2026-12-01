@@ -93,7 +93,8 @@ public class DynamicFunctionExpression implements Expression {
         // the raw span with fmand off to get this right (oracle-verified:
         // [setq(0,switch)][%q0(1,1,badname(1),2)] literal-falls-back to "badname(1)").
         resolvedArguments =
-            parser.getParameters(rawArguments, 0, rawArguments.length(), argumentFlags);
+            parser.getParameters(
+                rawArguments, 0, rawArguments.length(), argumentFlags, entry.rawArgs());
       } else {
         resolvedArguments = arguments;
       }

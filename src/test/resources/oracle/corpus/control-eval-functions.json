@@ -1,0 +1,586 @@
+{
+  "notes": "Batch F group A: case, switchall (and switch's #$/#! tokens), list/loop/parse (parse and loop substitute ## and #@ into the body's text, as C's perform_loop does, so elements are spliced into code), lit, localize, s, subeval, null, objeval, while, step, mix, munge, sortby, merge. lib holds the attributes the list functions call; pet is mortal's, for objeval. sortby inputs avoid ties: C orders equal elements randomly, jmush stably (a documented divergence).",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      }
+    },
+    "things": {
+      "lib": {
+        "attributes": [
+          {
+            "name": "ID",
+            "text": "%0"
+          },
+          {
+            "name": "UP",
+            "text": "[ucstr(%0)]"
+          },
+          {
+            "name": "ISX",
+            "text": "[strmatch(%0,x*)]"
+          },
+          {
+            "name": "PAIR",
+            "text": "%0+%1"
+          },
+          {
+            "name": "TRIPLE",
+            "text": "%0%1%2"
+          },
+          {
+            "name": "REV",
+            "text": "[revwords(%0)]"
+          },
+          {
+            "name": "SORT",
+            "text": "[sort(%0)]"
+          },
+          {
+            "name": "NUMCMP",
+            "text": "[sub(%0,%1)]"
+          },
+          {
+            "name": "LENCMP",
+            "text": "[sub(strlen(%0),strlen(%1))]"
+          },
+          {
+            "name": "EXE",
+            "text": "[sub(%0,%1)][null(setq(0,%!))]"
+          },
+          {
+            "name": "WHO",
+            "text": "%!/%#"
+          }
+        ]
+      },
+      "pet": {
+        "owner": "mortal",
+        "location": "hall"
+      }
+    },
+    "rooms": {
+      "hall": {}
+    }
+  },
+  "cases": [
+    {
+      "input": "case(b,a,1,b,2,3)",
+      "expected": "2"
+    },
+    {
+      "input": "case(B,b,1,2)",
+      "expected": "2"
+    },
+    {
+      "input": "case(x,a,1)",
+      "expected": ""
+    },
+    {
+      "input": "case(x,a,1,def)",
+      "expected": "def"
+    },
+    {
+      "input": "case(a)",
+      "expected": ""
+    },
+    {
+      "input": "case()",
+      "expected": ""
+    },
+    {
+      "input": "case(a,b)",
+      "expected": "b"
+    },
+    {
+      "input": "case([add(1,1)],2,two,other)",
+      "expected": "two"
+    },
+    {
+      "input": "case(a,*,star,none)",
+      "expected": "none"
+    },
+    {
+      "input": "case([setq(0,x)]a,a,%q0)",
+      "expected": "x"
+    },
+    {
+      "input": "switchall(abc,a*,1,*c,2,x,3,def)",
+      "expected": "12"
+    },
+    {
+      "input": "switchall(zz,a,1,def)",
+      "expected": "def"
+    },
+    {
+      "input": "switchall(a,a,#$,b,2)",
+      "expected": "a"
+    },
+    {
+      "input": "switchall(a,a,#$,a,#!)",
+      "expected": "a1"
+    },
+    {
+      "input": "switchall(a)",
+      "expected": ""
+    },
+    {
+      "input": "switchall(a,b)",
+      "expected": "b"
+    },
+    {
+      "input": "switch(foo,f*,#$-#!)",
+      "expected": "foo-1"
+    },
+    {
+      "input": "switch(foo,x,1,#$)",
+      "expected": "foo"
+    },
+    {
+      "input": "switch(a,a,switch(b,b,#$#!))",
+      "expected": "b2"
+    },
+    {
+      "input": "iter(1 2,switch(x,x,#!))",
+      "expected": "0 0"
+    },
+    {
+      "input": "#$",
+      "expected": "#$"
+    },
+    {
+      "input": "#!",
+      "expected": "#!"
+    },
+    {
+      "input": "switch(a,a,[iter(x,#$)])",
+      "expected": "a"
+    },
+    {
+      "input": "switch(a,a,#$,b)",
+      "expected": "a"
+    },
+    {
+      "input": "[switch(a,a,#$)]#$",
+      "expected": "a#$"
+    },
+    {
+      "input": "list(a b c,##)",
+      "expected": "a\r\nb\r\nc"
+    },
+    {
+      "input": "list(a b,[add(#@,1)])",
+      "expected": "2\r\n3"
+    },
+    {
+      "input": "list(a-b,##,-)",
+      "expected": "a\r\nb"
+    },
+    {
+      "input": "list(,x)",
+      "expected": ""
+    },
+    {
+      "input": "list(a b)",
+      "expected": "#-1 FUNCTION (LIST) EXPECTS 2 OR 3 ARGUMENTS"
+    },
+    {
+      "input": "loop(a b,##-#@)",
+      "expected": "a-1\r\nb-2"
+    },
+    {
+      "input": "loop(a+b,##,+)",
+      "expected": "a\r\nb"
+    },
+    {
+      "input": "parse(a b c,##-#@)",
+      "expected": "a-1 b-2 c-3"
+    },
+    {
+      "input": "parse(1 2 3,add(##,10))",
+      "expected": "11 12 13"
+    },
+    {
+      "input": "parse(a b,parse(x y,##))",
+      "expected": "a a b b"
+    },
+    {
+      "input": "parse(a|b,##,|)",
+      "expected": "a b"
+    },
+    {
+      "input": "parse(a|b,##,|,-)",
+      "expected": "a-b"
+    },
+    {
+      "input": "parse(lit([add(1,2)]) z,##)",
+      "expected": "3 z"
+    },
+    {
+      "input": "parse(a b,{##})",
+      "expected": "a b"
+    },
+    {
+      "input": "parse(1 2,\\[add(##,1)\\])",
+      "expected": "2 3"
+    },
+    {
+      "input": "parse(a b,#!)",
+      "expected": "#! #!"
+    },
+    {
+      "input": "iter(a b,parse(x,##))",
+      "expected": "x x"
+    },
+    {
+      "input": "parse(,x)",
+      "expected": ""
+    },
+    {
+      "input": "parse(a #@ b,##)",
+      "expected": "a 2 b"
+    },
+    {
+      "input": "parse(## x,[strlen(##)])",
+      "expected": "2 1"
+    },
+    {
+      "input": "parse(a b,##,,@@)",
+      "expected": "ab"
+    },
+    {
+      "input": "lit(abc)",
+      "expected": "abc"
+    },
+    {
+      "input": "lit([add(1,2)])",
+      "expected": "[add(1,2)]"
+    },
+    {
+      "input": "lit(a{b}c)",
+      "expected": "a{b}c"
+    },
+    {
+      "input": "lit(\\[x\\])",
+      "expected": "[x]"
+    },
+    {
+      "input": "lit(%q0)",
+      "expected": "%q0"
+    },
+    {
+      "input": "lit(  a   b  )",
+      "expected": "a b"
+    },
+    {
+      "input": "lit(a,b)",
+      "expected": "#-1 FUNCTION (LIT) EXPECTS 1 ARGUMENTS"
+    },
+    {
+      "input": "lit({a,b})",
+      "expected": "{a,b}"
+    },
+    {
+      "input": "lit()",
+      "expected": ""
+    },
+    {
+      "input": "[lit(\\[x\\])]",
+      "expected": "[x]"
+    },
+    {
+      "input": "[setq(0,a)][localize(setq(0,b)%q0)]%q0",
+      "expected": "ba"
+    },
+    {
+      "input": "localize(add(1,2))",
+      "expected": "3"
+    },
+    {
+      "input": "localize()",
+      "expected": ""
+    },
+    {
+      "input": "[setq(0,hi)]s(%%q0)",
+      "expected": "hi"
+    },
+    {
+      "input": "s(add(1,2))",
+      "expected": "3"
+    },
+    {
+      "input": "s(\\[add(1,2)\\])",
+      "expected": "3"
+    },
+    {
+      "input": "s(lit(add(1,2)))",
+      "expected": "add(1,2)"
+    },
+    {
+      "input": "s(a,b)",
+      "expected": "a,b"
+    },
+    {
+      "input": "s()",
+      "expected": ""
+    },
+    {
+      "input": "subeval(\\[add(1,2)\\])",
+      "expected": "[add(1,2)]"
+    },
+    {
+      "input": "subeval(lit(add(1,2)))",
+      "expected": "add(1,2)"
+    },
+    {
+      "input": "[setq(0,z)]subeval(%%q0)",
+      "expected": "z"
+    },
+    {
+      "input": "null(setq(0,x))%q0",
+      "expected": "x"
+    },
+    {
+      "input": "null(a,b)",
+      "expected": "#-1 FUNCTION (NULL) EXPECTS 1 ARGUMENTS"
+    },
+    {
+      "input": "null()",
+      "expected": ""
+    },
+    {
+      "input": "objeval(<<pet>>,%!)",
+      "expected": "<<pet>>",
+      "as": "mortal"
+    },
+    {
+      "input": "objeval(<<pet>>,%!)",
+      "expected": "<<stranger>>",
+      "as": "stranger"
+    },
+    {
+      "input": "objeval(<<pet>>,%!)",
+      "expected": "<<pet>>"
+    },
+    {
+      "input": "objeval(<<pet>>,%!)",
+      "expected": "<<pet>>",
+      "as": "wiz"
+    },
+    {
+      "input": "objeval(<<pet>>,%#)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "objeval(#1,%!)",
+      "expected": "<<wiz>>",
+      "as": "wiz"
+    },
+    {
+      "input": "objeval(,%!)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "objeval(nosuch,%!)",
+      "expected": "I don't see that here.\r\n<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "objeval(me,%!)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "objeval(<<pet>>)",
+      "expected": "#-1 FUNCTION (OBJEVAL) EXPECTS 2 ARGUMENTS",
+      "as": "mortal"
+    },
+    {
+      "input": "while(<<lib>>/UP,<<lib>>/ISX,a b xa c,1)",
+      "expected": "A B XA"
+    },
+    {
+      "input": "while(<<lib>>/UP,<<lib>>/UP,a b c,B)",
+      "expected": "A B"
+    },
+    {
+      "input": "while(<<lib>>/UP,<<lib>>/ISX,,1)",
+      "expected": ""
+    },
+    {
+      "input": "while(<<lib>>/NOSUCH,<<lib>>/ISX,a,1)",
+      "expected": ""
+    },
+    {
+      "input": "while(<<lib>>/UP,<<lib>>/ISX,a|xb|c,1,|)",
+      "expected": "A|XB"
+    },
+    {
+      "input": "while(<<lib>>/UP,<<lib>>/ISX,a|xb|c,1,|,-)",
+      "expected": "A-XB"
+    },
+    {
+      "input": "while(<<lib>>/UP,<<lib>>/ISX,a b,1)",
+      "expected": "A B"
+    },
+    {
+      "input": "while(<<lib>>/UP,<<lib>>/ISX,a)",
+      "expected": "#-1 FUNCTION (WHILE) EXPECTS BETWEEN 4 AND 6 ARGUMENTS"
+    },
+    {
+      "input": "step(<<lib>>/PAIR,a b c d e,2)",
+      "expected": "a+b c+d e+"
+    },
+    {
+      "input": "step(<<lib>>/TRIPLE,1 2 3 4,3,,-)",
+      "expected": "123-4"
+    },
+    {
+      "input": "step(<<lib>>/ID,a b,0)",
+      "expected": "Illegal step size."
+    },
+    {
+      "input": "step(<<lib>>/ID,a b,11)",
+      "expected": "Illegal step size."
+    },
+    {
+      "input": "step(<<lib>>/ID,,1)",
+      "expected": ""
+    },
+    {
+      "input": "step(<<lib>>/WHO,a,1)",
+      "expected": "#1/#1"
+    },
+    {
+      "input": "step(<<lib>>/ID,a b c,1,,@@)",
+      "expected": "abc"
+    },
+    {
+      "input": "mix(<<lib>>/PAIR,a b c,1 2)",
+      "expected": "a+1 b+2 c+"
+    },
+    {
+      "input": "mix(<<lib>>/TRIPLE,a b,1 2,x y,)",
+      "expected": "a1x b2y"
+    },
+    {
+      "input": "mix(<<lib>>/PAIR,a-b,1-2,-)",
+      "expected": "a+1-b+2"
+    },
+    {
+      "input": "mix(<<lib>>/PAIR,,)",
+      "expected": ""
+    },
+    {
+      "input": "mix(<<lib>>/PAIR,a)",
+      "expected": "#-1 FUNCTION (MIX) EXPECTS BETWEEN 3 AND 12 ARGUMENTS"
+    },
+    {
+      "input": "mix(<<lib>>/WHO,a,b)",
+      "expected": "#1/#1"
+    },
+    {
+      "input": "munge(<<lib>>/REV,a b c,1 2 3)",
+      "expected": "3 2 1"
+    },
+    {
+      "input": "munge(<<lib>>/SORT,c a b,3 1 2)",
+      "expected": "1 2 3"
+    },
+    {
+      "input": "munge(<<lib>>/REV,a b,1 2 3)",
+      "expected": "#-1 LISTS MUST BE OF EQUAL SIZE"
+    },
+    {
+      "input": "munge(,x)",
+      "expected": ""
+    },
+    {
+      "input": "munge()",
+      "expected": ""
+    },
+    {
+      "input": "munge(<<lib>>/REV,a a b,1 2 3)",
+      "expected": "3 1 2"
+    },
+    {
+      "input": "munge(<<lib>>/ID,a b,1 2,,-)",
+      "expected": "1-2"
+    },
+    {
+      "input": "munge(<<lib>>/REV,a)",
+      "expected": "#-1 FUNCTION (MUNGE) EXPECTS BETWEEN 3 AND 5 ARGUMENTS"
+    },
+    {
+      "input": "munge(<<lib>>/ID,a b,1 2,x)",
+      "expected": "1 2"
+    },
+    {
+      "input": "sortby(<<lib>>/NUMCMP,3 1 2)",
+      "expected": "1 2 3"
+    },
+    {
+      "input": "sortby(<<lib>>/LENCMP,ccc a bb)",
+      "expected": "a bb ccc"
+    },
+    {
+      "input": "sortby(<<lib>>/NUMCMP,3|1|2,|,-)",
+      "expected": "1-2-3"
+    },
+    {
+      "input": "sortby(,x)",
+      "expected": ""
+    },
+    {
+      "input": "sortby(<<lib>>/NUMCMP,5)",
+      "expected": "5"
+    },
+    {
+      "input": "sortby(<<lib>>/NUMCMP)",
+      "expected": "#-1 FUNCTION (SORTBY) EXPECTS BETWEEN 2 AND 4 ARGUMENTS"
+    },
+    {
+      "input": "[sortby(<<lib>>/EXE,2 1)]-%q0",
+      "expected": "1 2-<<lib>>"
+    },
+    {
+      "input": "sortby(<<lib>>/NOSUCH,b a)",
+      "expected": ""
+    },
+    {
+      "input": "sortby(<<lib>>/NUMCMP,10 -2 7 0 3)",
+      "expected": "-2 0 3 7 10"
+    },
+    {
+      "input": "merge(a-b-c,x y z,-)",
+      "expected": "a b c"
+    },
+    {
+      "input": "merge(abc,xy,-)",
+      "expected": "#-1 STRING LENGTHS MUST BE EQUAL"
+    },
+    {
+      "input": "merge(a b,x y,)",
+      "expected": "a b"
+    },
+    {
+      "input": "merge(ab,xy,--)",
+      "expected": "#-1 TOO MANY CHARACTERS"
+    },
+    {
+      "input": "merge(aaa,xyz,a)",
+      "expected": "xyz"
+    }
+  ]
+}

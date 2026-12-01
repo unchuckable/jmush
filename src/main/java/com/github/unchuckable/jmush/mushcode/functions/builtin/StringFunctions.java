@@ -237,6 +237,32 @@ public final class StringFunctions {
     };
   }
 
+  /**
+   * {@code merge(s1, s2, c)}: {@code s1} with each occurrence of the character {@code c} (empty: a
+   * space) replaced by the character at the same position in {@code s2}. The strings must be the
+   * same length ({@code #-1 STRING LENGTHS MUST BE EQUAL}) and {@code c} at most one character
+   * ({@code #-1 TOO MANY CHARACTERS}).
+   */
+  @MushFunction(name = "merge")
+  public static Value merge(ExecutionContext ctx, Value first, Value second, Value character) {
+    String s1 = first.asString();
+    String s2 = second.asString();
+    String c = character.asString();
+    if (s1.length() != s2.length()) {
+      return Value.of("#-1 STRING LENGTHS MUST BE EQUAL");
+    }
+    if (c.length() > 1) {
+      return Value.of("#-1 TOO MANY CHARACTERS");
+    }
+    char target = c.isEmpty() ? ' ' : c.charAt(0);
+    int n = (int) Math.min(s1.length(), LBUF_SIZE_MINUS_ONE);
+    StringBuilder out = new StringBuilder(n);
+    for (int i = 0; i < n; i++) {
+      out.append(s1.charAt(i) == target ? s2.charAt(i) : s1.charAt(i));
+    }
+    return Value.of(out.toString());
+  }
+
   @MushFunction(name = "translate")
   public static Value translate(ExecutionContext ctx, Value str, Value typeArg) {
     String s = str.asString();

@@ -4,7 +4,9 @@ import static com.github.unchuckable.jmush.mushcode.functions.MushFunction.Arity
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.osepArg;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
@@ -460,6 +462,260 @@ public final class AttributeFunctions {
               ctx, text, LIST_FLAGS, ctx.withFrame(ctx.getExecutor(), List.of(result, element)));
     }
     return result;
+  }
+
+  /**
+   * {@code while(evalattr, condattr, list, stop[, sep[, osep]])}: {@link #map}-like over {@code
+   * list}, evaluating {@code evalattr} with the element as {@code %0} -- as the executor, not the
+   * attribute's object -- until {@code condattr} (with the same {@code %0}) yields exactly {@code
+   * stop}; that element's result is still included. When both attributes have the same text, the
+   * result itself is compared. Stops at the invocation limit.
+   */
+  @MushFunction(name = "while", minArgs = 4, maxArgs = 6)
+  public static Value whileFunction(ExecutionContext ctx, List<Value> args) {
+    char sep = sepArg(args, 4);
+    String osep = osepArg(args, 5, String.valueOf(sep));
+    if (args.get(2).asString().isEmpty()) {
+      return Value.of("");
+    }
+    Target body = findVisibleCode(ctx, args.get(0).asString());
+    if (body == null) {
+      return Value.of("");
+    }
+    Target condition = findVisibleCode(ctx, args.get(1).asString());
+    if (condition == null) {
+      return Value.of("");
+    }
+    String bodyText = body.resolved().text();
+    String conditionText = condition.resolved().text();
+    boolean same = bodyText.equals(conditionText);
+    String stop = args.get(3).asString();
+    StringBuilder out = new StringBuilder();
+    for (String element : splitTokens(trimSpaceSep(args.get(2).asString(), sep), sep)) {
+      if (ctx.command().invocationLimitReached()) {
+        break;
+      }
+      if (out.length() > 0) {
+        appendSafeSep(out, osep);
+      }
+      List<Value> frameArgs = List.of(Value.of(element));
+      String result =
+          evaluate(ctx, bodyText, LIST_FLAGS, ctx.withFrame(ctx.getExecutor(), frameArgs))
+              .asString();
+      appendSafeStr(out, result);
+      String verdict =
+          same
+              ? result
+              : evaluate(
+                      ctx, conditionText, LIST_FLAGS, ctx.withFrame(ctx.getExecutor(), frameArgs))
+                  .asString();
+      if (verdict.equals(stop)) {
+        break;
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code step(attr, list, n[, sep[, osep]])}: evaluates {@code attr} (as the executor) on {@code
+   * list} {@code n} elements at a time, as {@code %0}-{@code %(n-1)} -- the last group may be
+   * short. {@code n} must be 1-10 ("Illegal step size." to the executor, and nothing, otherwise).
+   */
+  @MushFunction(name = "step", minArgs = 3, maxArgs = 5)
+  public static Value step(ExecutionContext ctx, List<Value> args) {
+    char sep = sepArg(args, 3);
+    String osep = osepArg(args, 4, String.valueOf(sep));
+    int size = args.get(2).atoi();
+    if (size < 1 || size > 10) {
+      ctx.command().notify(ctx.getExecutor().getDbRef(), "Illegal step size.");
+      return Value.of("");
+    }
+    Target code = findVisibleCode(ctx, args.get(0).asString());
+    if (code == null) {
+      return Value.of("");
+    }
+    String text = code.resolved().text();
+    List<String> tokens = splitTokens(trimSpaceSep(args.get(1).asString(), sep), sep);
+    StringBuilder out = new StringBuilder();
+    for (int next = 0; next < tokens.size() && !ctx.command().invocationLimitReached(); ) {
+      if (out.length() > 0) {
+        appendSafeSep(out, osep);
+      }
+      List<Value> group = new ArrayList<>(size);
+      for (int i = 0; i < size && next < tokens.size(); i++) {
+        group.add(Value.of(tokens.get(next++)));
+      }
+      appendSafeStr(
+          out, evaluate(ctx, text, LIST_FLAGS, ctx.withFrame(ctx.getExecutor(), group)).asString());
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code mix(attr, list1, list2[, ..., list10][, sep])}: evaluates {@code attr} (as the executor)
+   * once per position, with the lists' elements there as {@code %0}, {@code %1}, ... -- a shorter
+   * list gives {@code ""} past its end. With more than two lists the last argument is always the
+   * separator, which also joins the results.
+   */
+  @MushFunction(name = "mix", minArgs = 3, maxArgs = 12)
+  public static Value mix(ExecutionContext ctx, List<Value> args) {
+    char sep = args.size() < 4 ? ' ' : parseFillChar(args.get(args.size() - 1), ' ');
+    int lists = args.size() < 4 ? args.size() - 1 : args.size() - 2;
+    Target code = findVisibleCode(ctx, args.get(0).asString());
+    if (code == null) {
+      return Value.of("");
+    }
+    List<List<String>> columns = new ArrayList<>(lists);
+    int words = 0;
+    for (int i = 1; i <= lists; i++) {
+      String trimmed = trimSpaceSep(args.get(i).asString(), sep);
+      List<String> tokens = trimmed.isEmpty() ? List.of() : splitTokens(trimmed, sep);
+      columns.add(tokens);
+      words = Math.max(words, tokens.size());
+    }
+    String text = code.resolved().text();
+    StringBuilder out = new StringBuilder();
+    for (int w = 0; w < words && !ctx.command().invocationLimitReached(); w++) {
+      List<Value> row = new ArrayList<>(lists);
+      for (List<String> column : columns) {
+        row.add(Value.of(w < column.size() ? column.get(w) : ""));
+      }
+      if (out.length() > 0) {
+        appendSafeChar(out, sep);
+      }
+      appendSafeStr(
+          out, evaluate(ctx, text, LIST_FLAGS, ctx.withFrame(ctx.getExecutor(), row)).asString());
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code munge(attr, list1, list2[, sep[, osep]])}: evaluates {@code attr} (as the executor) with
+   * all of {@code list1} as {@code %0}, then reads its result as a reordering of {@code list1} and
+   * returns {@code list2}'s elements in that order (each {@code list1} element used at most once;
+   * result elements not in {@code list1} are dropped). {@code #-1 LISTS MUST BE OF EQUAL SIZE}
+   * otherwise. No attribute name at all is {@code ""}, before any argument check.
+   */
+  @MushFunction(name = "munge")
+  public static Value munge(ExecutionContext ctx, List<Value> args) {
+    if (args.isEmpty() || args.get(0).asString().isEmpty()) {
+      return Value.of("");
+    }
+    checkArgRange("MUNGE", args, 3, 5);
+    char sep = sepArg(args, 3);
+    String osep = osepArg(args, 4, String.valueOf(sep));
+    Target code = findVisibleCode(ctx, args.get(0).asString());
+    if (code == null) {
+      return Value.of("");
+    }
+    List<String> first = splitTokens(trimSpaceSep(args.get(1).asString(), sep), sep);
+    List<String> second = splitTokens(trimSpaceSep(args.get(2).asString(), sep), sep);
+    if (first.size() != second.size()) {
+      return Value.of("#-1 LISTS MUST BE OF EQUAL SIZE");
+    }
+    String result =
+        evaluate(
+                ctx,
+                code.resolved().text(),
+                LIST_FLAGS,
+                ctx.withFrame(ctx.getExecutor(), List.of(args.get(1))))
+            .asString();
+    String[] keys = first.toArray(new String[0]);
+    StringBuilder out = new StringBuilder();
+    for (String wanted : splitTokens(trimSpaceSep(result, sep), sep)) {
+      for (int j = 0; j < keys.length; j++) {
+        if (wanted.equals(keys[j])) {
+          if (out.length() > 0) {
+            appendSafeSep(out, osep);
+          }
+          appendSafeStr(out, second.get(j));
+          keys[j] = ""; // C blanks a used element, so it can only match "" afterwards
+          break;
+        }
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code sortby(attr, list[, sep[, osep]])}: {@code list} sorted by {@code attr}, evaluated as
+   * the attribute's object with two elements as {@code %0} and {@code %1}: negative means the first
+   * goes first ({@code atoi} of the result). No attribute name at all is {@code ""}, before any
+   * argument check.
+   *
+   * <p><b>Deliberate divergence:</b> C sorts with {@code sane_qsort}, which picks a random pivot,
+   * so how it orders elements the comparison calls equal varies from run to run; jmush sorts stably
+   * (equal elements keep their order). Like C's, the sort tolerates a comparison that isn't
+   * consistent (it never fails, it just orders somehow), and a comparison past the invocation limit
+   * counts as equal.
+   */
+  @MushFunction(name = "sortby")
+  public static Value sortby(ExecutionContext ctx, List<Value> args) {
+    if (args.isEmpty() || args.get(0).asString().isEmpty()) {
+      return Value.of("");
+    }
+    checkArgRange("SORTBY", args, 2, 4);
+    char sep = sepArg(args, 2);
+    String osep = osepArg(args, 3, String.valueOf(sep));
+    Target code = findVisibleCode(ctx, args.get(0).asString());
+    if (code == null) {
+      return Value.of("");
+    }
+    String text = code.resolved().text();
+    String[] items =
+        splitTokens(trimSpaceSep(args.get(1).asString(), sep), sep).toArray(new String[0]);
+    if (items.length > 1) {
+      mergeSort(
+          items,
+          (a, b) -> {
+            if (ctx.command().invocationLimitReached()) {
+              return 0;
+            }
+            List<Value> pair = List.of(Value.of(a), Value.of(b));
+            return evaluate(ctx, text, LIST_FLAGS, ctx.withFrame(code.thing(), pair)).atoi();
+          });
+    }
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < items.length; i++) {
+      if (i > 0) {
+        appendSafeSep(out, osep);
+      }
+      appendSafeStr(out, items[i]);
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * A stable top-down merge sort that only ever asks "does the right one go first?" -- so an
+   * inconsistent comparison can't make it fail (unlike {@link java.util.List#sort}, which may throw
+   * on one).
+   */
+  private static void mergeSort(String[] items, java.util.Comparator<String> order) {
+    String[] buffer = new String[items.length];
+    mergeSort(items, buffer, 0, items.length, order);
+  }
+
+  private static void mergeSort(
+      String[] items, String[] buffer, int from, int to, java.util.Comparator<String> order) {
+    if (to - from < 2) {
+      return;
+    }
+    int mid = (from + to) >>> 1;
+    mergeSort(items, buffer, from, mid, order);
+    mergeSort(items, buffer, mid, to, order);
+    int left = from;
+    int right = mid;
+    int k = from;
+    while (left < mid && right < to) {
+      buffer[k++] = order.compare(items[right], items[left]) < 0 ? items[right++] : items[left++];
+    }
+    while (left < mid) {
+      buffer[k++] = items[left++];
+    }
+    while (right < to) {
+      buffer[k++] = items[right++];
+    }
+    System.arraycopy(buffer, from, items, from, to - from);
   }
 
   /**

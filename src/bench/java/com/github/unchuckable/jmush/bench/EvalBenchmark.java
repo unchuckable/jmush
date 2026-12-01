@@ -58,6 +58,8 @@ public class EvalBenchmark {
   private static final String RECURSION = "u(#2/REC,20)";
   private static final String SORT = "sort(iter(lnum(100),mod(mul(##,37),101)))";
   private static final String SWITCH = "switch(%n,bar,1,baz,2,B*,3,4)";
+  private static final String CASE_SWITCHALL = "[case(%n,bar,1,Bench,2,3)][switchall(%n,B*,x,*h,#$,z)]";
+  private static final String PARSE = "parse(lnum(20),add(##,#@))";
   private static final String REGISTERS = "[setq(1,abc)][setr(2,%q1%q1)]-%q2-[strlen(%q2)]";
   private static final String GET = "get(#2/WRAP)[get(me/NOTHING)]";
   private static final String FOLD = "fold(#2/ADD2,lnum(100),0)";
@@ -78,6 +80,8 @@ public class EvalBenchmark {
   private Expression sort;
   private Expression mixed;
   private Expression switchExpr;
+  private Expression caseSwitchall;
+  private Expression parseLoop;
   private Expression registers;
   private Expression get;
   private Expression fold;
@@ -118,6 +122,8 @@ public class EvalBenchmark {
     sort = parser.parse(SORT);
     mixed = parser.parse(MIXED);
     switchExpr = parser.parse(SWITCH);
+    caseSwitchall = parser.parse(CASE_SWITCHALL);
+    parseLoop = parser.parse(PARSE);
     registers = parser.parse(REGISTERS);
     get = parser.parse(GET);
     fold = parser.parse(FOLD);
@@ -183,6 +189,17 @@ public class EvalBenchmark {
   @Benchmark
   public Value switchCase() {
     return run(switchExpr);
+  }
+
+  @Benchmark
+  public Value caseSwitchall() {
+    return run(caseSwitchall);
+  }
+
+  /** {@code parse()} parses its body afresh per element: C substitutes {@code ##} textually. */
+  @Benchmark
+  public Value parseLoop() {
+    return run(parseLoop);
   }
 
   @Benchmark

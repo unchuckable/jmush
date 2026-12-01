@@ -10,6 +10,7 @@ import com.github.unchuckable.jmush.mushcode.expressions.DynamicFunctionExpressi
 import com.github.unchuckable.jmush.mushcode.expressions.FunctionExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.LoopExpressions;
 import com.github.unchuckable.jmush.mushcode.expressions.MandatoryMatchExpression;
+import com.github.unchuckable.jmush.mushcode.expressions.RawArgument;
 import com.github.unchuckable.jmush.mushcode.expressions.RegisterExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.UppercaseFirstExpression;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
@@ -101,16 +102,116 @@ public class MushcodeParser {
    */
   public List<Expression> getParameters(
       String string, int startIndex, int endIndex, EvalFlags flags) {
+    return getParameters(string, startIndex, endIndex, flags, false);
+  }
+
+  /**
+   * {@link #getParameters(String, int, int, EvalFlags)}, with each argument wrapped in a {@link
+   * RawArgument} carrying its {@link #noEvalText} when {@code raw}.
+   */
+  public List<Expression> getParameters(
+      String string, int startIndex, int endIndex, EvalFlags flags, boolean raw) {
     List<Expression> parameters = new ArrayList<>();
     int currentIndex = startIndex;
     int nextIndex = StringUtils.findIndexOf(',', string, currentIndex, endIndex);
     while (nextIndex != -1 && parameters.size() < MAX_FUNCTION_ARGS - 1) {
-      parameters.add(parseArgument(string, currentIndex, nextIndex, flags));
+      parameters.add(argument(string, currentIndex, nextIndex, flags, raw));
       currentIndex = nextIndex + 1;
       nextIndex = StringUtils.findIndexOf(',', string, currentIndex, endIndex);
     }
-    parameters.add(parseArgument(string, currentIndex, endIndex, flags));
+    parameters.add(argument(string, currentIndex, endIndex, flags, raw));
     return parameters;
+  }
+
+  private Expression argument(
+      String string, int startIndex, int endIndex, EvalFlags flags, boolean raw) {
+    Expression parsed = parseArgument(string, startIndex, endIndex, flags);
+    return raw
+        ? new RawArgument(noEvalText(string.substring(startIndex, endIndex), flags), parsed)
+        : parsed;
+  }
+
+  /**
+   * The text C hands an {@code FN_NO_EVAL} function for one argument: {@code parse_to}'s pass over
+   * it with {@code EV_STRIP_ESC} added -- backslash escapes lose their backslash ({@code %} escapes
+   * stay), a {@code {...}} group loses its braces only with {@code EV_STRIP}, and with space
+   * compression leading spaces go, inner runs collapse to one, and a trailing one goes.
+   */
+  public static String noEvalText(String s, EvalFlags flags) {
+    boolean strip = flags.isStripEnabled();
+    boolean compress = flags.isSpaceCompressionEnabled();
+    StringBuilder out = new StringBuilder(s.length());
+    int c = 0;
+    int n = s.length();
+    if (compress) {
+      while (c < n && CLocale.isSpace(s.charAt(c))) {
+        c++;
+      }
+    }
+    boolean first = true;
+    while (c < n) {
+      char ch = s.charAt(c);
+      if (ch == '\\' || ch == '%') {
+        if (ch != '\\') {
+          out.append(ch);
+        }
+        c++;
+        if (c < n) {
+          out.append(s.charAt(c++));
+        }
+        first = false;
+      } else if (ch == '{') {
+        int level = 1;
+        if (!strip) {
+          out.append(ch);
+        }
+        c++;
+        while (c < n && level > 0) {
+          char inner = s.charAt(c);
+          if ((inner == '\\' || inner == '%') && c + 1 < n) {
+            if (inner == '%') {
+              out.append(inner);
+            }
+            c++;
+          } else if (inner == '{') {
+            level++;
+          } else if (inner == '}') {
+            level--;
+          }
+          if (level > 0) {
+            out.append(s.charAt(c));
+            c++;
+          }
+        }
+        if (level == 0) {
+          if (!strip) {
+            out.append('}');
+          }
+          c++;
+        }
+        first = false;
+      } else {
+        if (ch == ' ' && compress) {
+          if (first) {
+            c++;
+            continue;
+          }
+          if (c > 0 && s.charAt(c - 1) == ' ') {
+            c++;
+            continue;
+          }
+        } else if (ch != ' ') {
+          first = false;
+        }
+        out.append(ch);
+        c++;
+      }
+    }
+    // parse_to_cleanup: a trailing (single, after compression) space goes
+    if (compress && !first && n > 0 && s.charAt(n - 1) == ' ' && out.length() > 0) {
+      out.setLength(out.length() - 1);
+    }
+    return out.toString();
   }
 
   /**
@@ -281,6 +382,11 @@ public class MushcodeParser {
      * ambient flags (eval.c:527-551, "eval | EV_FCHECK | EV_FMAND").
      */
     private void handleForcedEval() {
+      if (!flags.isBracketEvalEnabled()) {
+        // EV_NOFCHECK: the bracket is plain text, and scanning carries on inside it
+        builder.append('[');
+        return;
+      }
       int endIndex = StringUtils.findIndexOf(']', string, index + 1);
       if (endIndex == -1) {
         builder.append('[');
@@ -364,8 +470,8 @@ public class MushcodeParser {
         List<Expression> parameters =
             entry.catenateArgs()
                 ? Collections.singletonList(
-                    parseArgument(string, index + 1, endIndex, argumentFlags))
-                : getParameters(string, index + 1, endIndex, argumentFlags);
+                    argument(string, index + 1, endIndex, argumentFlags, entry.rawArgs()))
+                : getParameters(string, index + 1, endIndex, argumentFlags, entry.rawArgs());
         builder.setLength(0);
         finishedExpressions.add(new FunctionExpression(entry.handler(), parameters));
       } else {
@@ -492,6 +598,9 @@ public class MushcodeParser {
             break;
           case '!':
             substitution = LoopExpressions.DEPTH;
+            break;
+          case '$':
+            substitution = LoopExpressions.SWITCH_TOKEN;
             break;
           default:
             substitution = null;

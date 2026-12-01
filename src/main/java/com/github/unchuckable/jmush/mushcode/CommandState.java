@@ -181,4 +181,29 @@ public final class CommandState {
    * One {@code iter()} frame: the current element ({@code ##}) and its 1-based index ({@code #@}).
    */
   public record LoopFrame(Value token, long index) {}
+
+  /**
+   * {@code switch()}/{@code switchall()} subjects, innermost on top: C's {@code
+   * mudstate.switch_token} (read as {@code #$}) with {@code in_switch} as the depth.
+   */
+  private final Deque<Value> switchStack = new ArrayDeque<>();
+
+  /** Enters a switch branch whose {@code #$} is {@code subject}. */
+  public void pushSwitch(Value subject) {
+    switchStack.push(subject);
+  }
+
+  public void popSwitch() {
+    switchStack.pop();
+  }
+
+  /** The innermost switch subject, or {@code null} outside any switch. */
+  public Value peekSwitch() {
+    return switchStack.peek();
+  }
+
+  /** How many switches are active ({@code in_switch}). */
+  public int switchDepth() {
+    return switchStack.size();
+  }
 }

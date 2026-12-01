@@ -319,6 +319,30 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   or grapheme clusters, and LBUF), case folding in `WildcardMatcher`, collation for
   `comp`/`sort`, and how a database moves between modes without breaking the rollback plan.
 
+## Known deliberate divergences
+
+Where jmush intentionally doesn't reproduce the C server, each one documented at its code too.
+Mostly these are places where C's behavior is random, a memory-aliasing accident, or global
+state that leaks between checks; the rule of thumb is that being more deterministic (e.g. a
+stable sort where C's is unstable) is safe to add, while removing determinism isn't.
+
+- **`sortby()` is stable.** C's `sane_qsort` picks a random pivot, so how it orders elements
+  the comparison calls equal varies from run to run; jmush's merge sort keeps their order. Like
+  C's, it tolerates inconsistent comparisons (never fails).
+- **Ties in object matching** (`no_ambiguous_match` on, and `locate()`'s `X`): C picks one of
+  the equally good candidates at random; jmush takes the last one offered.
+- **NaN in `sort()`** sorts last; C's comparator calls NaN equal to everything.
+- **The zone-control depth** (`check_zone`) is counted per check, not in C's
+  `mudstate.zone_nest_num`, which some failing paths don't reset.
+- **`get()` keeps a readable value** when its permission check evaluates a zone ControlLock with
+  an `attr/value` key; C's buffer for the value gets clobbered by the lock's own attribute
+  fetch, so it returns `""`.
+- **A dynamic function name that fails to resolve** doesn't contaminate the scan of its
+  arguments: C carries the failed name's text forward, so `unknownfunc(add(1,2),3)` stays fully
+  literal there.
+- Not modeled at all (rather than divergent): letter-named `%q` registers, player aliases in
+  `*player` lookups, and `objeval_requires_control` (C's default rule applies).
+
 ## Implementation checklist
 
 ### Phase 0 — Risk spikes (must precede all else)
@@ -650,6 +674,16 @@ handful of commands needed for a minimal experience, not the full command table.
         check, not C's sometimes-unreset global; and C's `get()` loses a readable value when its
         permission check evaluates an `attr/value` zone lock (a buffer-aliasing bug), which
         jmush doesn't copy. `@chzone` in the harness.
+- [ ] **More functions (batch F)**, in three groups:
+  - [x] Group A (`control-eval-functions.json`, 125 cases): `case`, `switchall` (and `#$`/`#!`
+        for switches), `list`, `loop`, `parse` (C's textual `##`/`#@` substitution into the
+        body: `rawArgs` functions see their arguments' `parse_to` text), `lit`, `localize`,
+        `s`, `subeval` (`EV_NOFCHECK`: `[...]` not evaluated), `null`, `objeval`, `while`,
+        `step`, `mix`, `munge`, `sortby` (stable, see divergences), `merge`.
+  - [ ] Group B: vector math (`vadd`, `vsub`, `vmul`, `vdot`, `vmag`, `vunit`, `vdim`).
+  - [ ] Group C: `ncomp`, `nonzero`, `landbool`, `lorbool`, `art`, pronouns, `findable`,
+        `sees`, `valid`, `grep`/`grepi`, `mudname`/`money`/`config`.
+  Later batches: stacks and variables, structures, regex, ANSI, random, time.
 - [ ] `@function` user-defined global functions: a mutable, softcode-managed resolution layer
       on top of the built-in `FunctionRegistry` (the registry must not be designed as
       immutable) — softcode-defined functions resolve alongside the ~300 built-ins.

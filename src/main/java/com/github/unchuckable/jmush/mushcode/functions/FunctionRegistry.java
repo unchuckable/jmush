@@ -72,7 +72,8 @@ public class FunctionRegistry {
    * alongside the handler at the same lookup, so bundling them here means one map lookup resolves
    * both, rather than two separate lookups for the same name.
    */
-  public record FunctionEntry(MushFunctionHandler handler, boolean catenateArgs, boolean lazy) {}
+  public record FunctionEntry(
+      MushFunctionHandler handler, boolean catenateArgs, boolean lazy, boolean rawArgs) {}
 
   private final Map<String, FunctionEntry> functions;
 
@@ -89,7 +90,7 @@ public class FunctionRegistry {
   public static FunctionRegistry of(Map<String, MushFunctionHandler> handlers) {
     Map<String, FunctionEntry> functions = new HashMap<>();
     for (Map.Entry<String, MushFunctionHandler> entry : handlers.entrySet()) {
-      functions.put(entry.getKey(), new FunctionEntry(entry.getValue(), false, false));
+      functions.put(entry.getKey(), new FunctionEntry(entry.getValue(), false, false, false));
     }
     return new FunctionRegistry(functions);
   }
@@ -122,8 +123,13 @@ public class FunctionRegistry {
               "Duplicate @MushFunction name '" + name + "': " + previous + " and " + method);
         }
         MushFunctionHandler handler = buildHandler(lookup, method, annotation);
+        if (annotation.rawArgs() && !annotation.lazy()) {
+          throw new IllegalArgumentException("rawArgs needs lazy = true: " + method);
+        }
         registry.put(
-            name, new FunctionEntry(handler, annotation.catenateArgs(), annotation.lazy()));
+            name,
+            new FunctionEntry(
+                handler, annotation.catenateArgs(), annotation.lazy(), annotation.rawArgs()));
       }
     }
     return new FunctionRegistry(registry);

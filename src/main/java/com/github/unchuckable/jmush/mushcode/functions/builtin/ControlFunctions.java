@@ -1,14 +1,22 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseOutputSeparator;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitList;
 
+import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.mushcode.CommandState;
+import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
+import com.github.unchuckable.jmush.mushcode.expressions.RawArgument;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -42,11 +50,72 @@ public final class ControlFunctions {
     if (args == null || args.isEmpty()) {
       return Value.of("");
     }
-    String subject = args.get(0).evaluateExpression(context).asString();
+    Value subjectValue = args.get(0).evaluateExpression(context);
+    String subject = subjectValue.asString();
     int i = 1;
     for (; i + 1 < args.size(); i += 2) {
       String pattern = args.get(i).evaluateExpression(context).asString();
       if (WildcardMatcher.matches(pattern, subject)) {
+        return inSwitch(context, subjectValue, args.get(i + 1));
+      }
+    }
+    if (i < args.size()) {
+      return inSwitch(context, subjectValue, args.get(i));
+    }
+    return Value.of("");
+  }
+
+  /** Evaluates a switch branch with {@code #$} (and {@code #!}'s switch depth) set. */
+  private static Value inSwitch(ExecutionContext context, Value subject, Expression branch) {
+    context.command().pushSwitch(subject);
+    try {
+      return branch.evaluateExpression(context);
+    } finally {
+      context.command().popSwitch();
+    }
+  }
+
+  /**
+   * {@code switchall(subject, pattern1, branch1[, ...][, default])}: {@link #switchFunction}, but
+   * every matching branch is evaluated, their results run together; the default only if none
+   * matched. {@code #$} is the subject in each.
+   */
+  @MushFunction(name = "switchall", lazy = true)
+  public static Value switchall(ExecutionContext context, List<Expression> args) {
+    if (args.size() < 2) {
+      return Value.of("");
+    }
+    Value subjectValue = args.get(0).evaluateExpression(context);
+    String subject = subjectValue.asString();
+    StringBuilder out = new StringBuilder();
+    boolean matched = false;
+    int i = 1;
+    for (; i + 1 < args.size(); i += 2) {
+      String pattern = args.get(i).evaluateExpression(context).asString();
+      if (WildcardMatcher.matches(pattern, subject)) {
+        matched = true;
+        appendSafeStr(out, inSwitch(context, subjectValue, args.get(i + 1)).asString());
+      }
+    }
+    if (!matched && i < args.size()) {
+      appendSafeStr(out, inSwitch(context, subjectValue, args.get(i)).asString());
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code case(subject, value1, branch1[, ...][, default])}: {@link #switchFunction} with exact
+   * (case-sensitive) comparison instead of wildcards, and no {@code #$}.
+   */
+  @MushFunction(name = "case", lazy = true)
+  public static Value caseFunction(ExecutionContext context, List<Expression> args) {
+    if (args.size() < 2) {
+      return Value.of("");
+    }
+    String subject = args.get(0).evaluateExpression(context).asString();
+    int i = 1;
+    for (; i + 1 < args.size(); i += 2) {
+      if (args.get(i).evaluateExpression(context).asString().equals(subject)) {
         return args.get(i + 1).evaluateExpression(context);
       }
     }
@@ -116,6 +185,173 @@ public final class ControlFunctions {
       }
     }
     return Value.of(result.toString());
+  }
+
+  /**
+   * {@code list(list, body[, sep])}: {@link #iterFunction} without a result -- each element's
+   * result is sent to the enactor instead ({@code notify(cause, ...)}). The separator isn't
+   * evaluated ({@code varargs_preamble}).
+   */
+  @MushFunction(name = "list", lazy = true, rawArgs = true, minArgs = 2, maxArgs = 3)
+  public static Value list(ExecutionContext context, List<Expression> args) {
+    String list = args.get(0).evaluateExpression(context).asString();
+    char sep = args.size() > 2 ? parseFillChar(Value.of(rawText(args.get(2))), ' ') : ' ';
+    String[] elements = splitList(list, sep);
+    for (int i = 0; i < elements.length && !context.command().invocationLimitReached(); i++) {
+      context.command().pushLoop(Value.of(elements[i]), i + 1);
+      try {
+        String result = args.get(1).evaluateExpression(context).asString();
+        context.command().notify(context.getEnactor().getDbRef(), result);
+      } finally {
+        context.command().popLoop();
+      }
+    }
+    return Value.of("");
+  }
+
+  /**
+   * {@code parse(list, body[, sep[, osep]])}: like {@code iter()}, but C's {@code perform_loop}:
+   * the body's <em>text</em> has every {@code ##} replaced by the element and then every {@code #@}
+   * by its position, and that text is evaluated (with brace stripping) -- so an element is spliced
+   * into code, and a nested {@code parse()} sees the outer element where it says {@code ##}. No
+   * loop frame is entered: {@code #!} doesn't count it.
+   *
+   * <p>The substituted text differs per element, so it's parsed directly rather than through the
+   * parse cache (it would only evict attribute bodies that do repeat).
+   */
+  @MushFunction(name = "parse", lazy = true, rawArgs = true, minArgs = 2, maxArgs = 4)
+  public static Value parse(ExecutionContext context, List<Expression> args) {
+    char sep = args.size() > 2 ? parseFillChar(args.get(2).evaluateExpression(context), ' ') : ' ';
+    String osep =
+        args.size() > 3 ? parseOutputSeparator(args.get(3).evaluateExpression(context)) : " ";
+    return performLoop(context, args, sep, osep, false);
+  }
+
+  /**
+   * {@code loop(list, body[, sep])}: {@link #parse}'s substitution, with {@link #list}'s output --
+   * each result goes to the enactor, the function returns nothing. The separator isn't evaluated.
+   */
+  @MushFunction(name = "loop", lazy = true, rawArgs = true, minArgs = 2, maxArgs = 3)
+  public static Value loop(ExecutionContext context, List<Expression> args) {
+    char sep = args.size() > 2 ? parseFillChar(Value.of(rawText(args.get(2))), ' ') : ' ';
+    return performLoop(context, args, sep, " ", true);
+  }
+
+  private static final EvalFlags LOOP_BODY_FLAGS = EvalFlags.DEFAULT.withStrip(true);
+
+  private static Value performLoop(
+      ExecutionContext context, List<Expression> args, char sep, String osep, boolean notify) {
+    String list = args.get(0).evaluateExpression(context).asString();
+    String[] elements = splitList(list, sep);
+    String body = rawText(args.get(1));
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < elements.length && !context.command().invocationLimitReached(); i++) {
+      if (!notify && out.length() > 0) {
+        appendSafeSep(out, osep);
+      }
+      String text = body.replace("##", elements[i]).replace("#@", Integer.toString(i + 1));
+      String result =
+          context.parser().parse(text, LOOP_BODY_FLAGS).evaluateExpression(context).asString();
+      if (notify) {
+        context.command().notify(context.getEnactor().getDbRef(), result);
+      } else {
+        appendSafeStr(out, result);
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /** A {@code rawArgs} argument's text, as C hands it to an {@code FN_NO_EVAL} function. */
+  private static String rawText(Expression argument) {
+    return ((RawArgument) argument).text();
+  }
+
+  /**
+   * {@code lit(text)}: the argument as written -- not evaluated, only C's argument pass applied
+   * (escapes and, where stripping is on, outer braces removed; spaces compressed).
+   */
+  @MushFunction(name = "lit", lazy = true, rawArgs = true, minArgs = 1, maxArgs = 1)
+  public static Value lit(ExecutionContext context, List<Expression> args) {
+    return Value.of(rawText(args.get(0)));
+  }
+
+  /**
+   * {@code localize(expr)}: evaluates {@code expr} and then restores the {@code %q} registers to
+   * what they were before -- {@code ulocal()} for inline code.
+   */
+  @MushFunction(name = "localize", lazy = true, minArgs = 1, maxArgs = 1)
+  public static Value localize(ExecutionContext context, List<Expression> args) {
+    CommandState state = context.command();
+    Value[] saved = new Value[CommandState.REGISTER_COUNT];
+    for (int i = 0; i < saved.length; i++) {
+      saved[i] = state.getRegister(i);
+    }
+    try {
+      return args.get(0).evaluateExpression(context);
+    } finally {
+      for (int i = 0; i < saved.length; i++) {
+        state.setRegister(i, saved[i]);
+      }
+    }
+  }
+
+  /**
+   * {@code objeval(object, expr)}: evaluates {@code expr} as {@code object} (the executor), keeping
+   * the enactor and {@code %0}-{@code %9} -- if the executor owns the same as it, or is a Wizard,
+   * and it isn't God; otherwise as the executor itself. Nothing if {@code object} is written empty.
+   * ({@code objeval_requires_control}, which C can set to demand control instead, isn't honored
+   * yet: C's default, the ownership rule, applies.)
+   */
+  @MushFunction(name = "objeval", lazy = true, rawArgs = true, minArgs = 2, maxArgs = 2)
+  public static Value objeval(ExecutionContext context, List<Expression> args) {
+    if (rawText(args.get(0)).isEmpty()) {
+      return Value.of("");
+    }
+    String name = args.get(0).evaluateExpression(context).asString();
+    MushObject player = context.getExecutor();
+    MushObject obj = ObjectFunctions.matchThing(context, name);
+    if (obj == null
+        || AttributeAccess.isGod(obj)
+        || (!obj.getOwner().equals(player.getOwner())
+            && !AttributeAccess.isWizard(context.database(), player))) {
+      obj = player;
+    }
+    List<Value> arguments = new ArrayList<>(context.argumentCount());
+    for (int i = 0; i < context.argumentCount(); i++) {
+      arguments.add(context.getArgument(i));
+    }
+    return args.get(1).evaluateExpression(context.withFrame(obj, context.getEnactor(), arguments));
+  }
+
+  private static final EvalFlags FIGNORE_FLAGS = EvalFlags.DEFAULT.withFunctionCheck(false);
+
+  /**
+   * {@code s(text)}: {@code text} (already evaluated as an argument) evaluated once more, without
+   * function checks -- substitutions and {@code [...]} only. Not comma-split.
+   */
+  @MushFunction(name = "s", catenateArgs = true)
+  public static Value s(ExecutionContext context, Value text) {
+    return context.parser().parseCached(text.asString(), FIGNORE_FLAGS).evaluateExpression(context);
+  }
+
+  /**
+   * {@code subeval(text)}: like {@link #s}, but {@code [...]} isn't evaluated either -- only {@code
+   * %}-substitutions are (C's {@code EV_NOFCHECK}) -- and spaces aren't compressed ({@code
+   * EV_NO_COMPRESS}).
+   */
+  @MushFunction(name = "subeval")
+  public static Value subeval(ExecutionContext context, Value text) {
+    return context
+        .parser()
+        .parseCached(
+            text.asString(), FIGNORE_FLAGS.withSpaceCompression(false).withBracketEval(false))
+        .evaluateExpression(context);
+  }
+
+  /** {@code null(expr)}: nothing -- {@code expr} is evaluated for its side effects only. */
+  @MushFunction(name = "null")
+  public static Value nullFunction(ExecutionContext context, Value ignored) {
+    return Value.of("");
   }
 
   private ControlFunctions() {
