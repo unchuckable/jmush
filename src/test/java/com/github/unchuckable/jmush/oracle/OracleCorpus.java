@@ -52,6 +52,12 @@ public class OracleCorpus {
 
     /** Rooms, made with {@code @dig} (after the players, before the things). */
     public Map<String, ObjectSpec> rooms;
+
+    /**
+     * Exits, made with {@code @open} in their {@code source} once everything else is placed and
+     * homed; each is first in its source's exits list when made, so later ones come first.
+     */
+    public Map<String, ObjectSpec> exits;
   }
 
   public static class ObjectSpec {
@@ -72,6 +78,12 @@ public class OracleCorpus {
 
     /** Key of a player's or thing's home, or a room's dropto ({@code @link}); default Limbo. */
     public String home;
+
+    /** Key of the room or thing an exit leads out of; required for exits, only for them. */
+    public String source;
+
+    /** Key of an exit's destination ({@code @link}); default unlinked. Only for exits. */
+    public String destination;
 
     /** Applied in order; an empty text clears. */
     public List<AttributeSpec> attributes;

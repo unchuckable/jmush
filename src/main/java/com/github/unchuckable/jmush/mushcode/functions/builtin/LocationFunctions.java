@@ -14,9 +14,10 @@ import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 
 /**
  * Where things are: {@code loc}, {@code where}, {@code rloc}, {@code room}, {@code con}, {@code
- * next}, {@code lcon}, {@code home} and {@code nearby} -- {@code functions.c}'s bodies over {@link
- * Locations}, with its permission rules ({@code locatable}, examinable, "you're in it", "it caused
- * this"). All match their argument noisily, like C's {@code match_thing}.
+ * next}, {@code lcon}, {@code exit}, {@code lexits}, {@code home} and {@code nearby} -- {@code
+ * functions.c}'s bodies over {@link Locations}, with its permission rules ({@code locatable},
+ * examinable, "you're in it", "it caused this", {@code exit_visible}). All match their argument
+ * noisily, like C's {@code match_thing}.
  */
 public final class LocationFunctions {
 
@@ -142,6 +143,72 @@ public final class LocationFunctions {
         out.append(' ');
       }
       out.append(thing.getDbRef());
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code exit(obj)}: the first exit of {@code obj}'s exits list the executor may see ({@code
+   * exit_visible}, keyed on whether it can examine {@code obj} and whether {@code obj} is dark).
+   * Unlike {@code lexits()}, no parents and no permission check beyond that.
+   */
+  @MushFunction(name = "exit")
+  public static Value exit(ExecutionContext ctx, Value name) {
+    Database db = ctx.database();
+    MushObject it = matchThing(ctx, name.asString());
+    if (!good(it) || !it.getType().hasExits() || !good(db.get(it.getExits()))) {
+      return NOTHING;
+    }
+    MushObject player = ctx.getExecutor();
+    boolean examinable = AttributeAccess.examinable(db, player, it);
+    boolean dark = AttributeAccess.isDark(db, it);
+    for (MushObject exit : Locations.exits(db, it)) {
+      if (AttributeAccess.exitVisible(db, exit, player, examinable, dark, false)) {
+        return ref(exit.getDbRef());
+      }
+    }
+    return NOTHING;
+  }
+
+  /**
+   * {@code lexits(obj)}: the exits of {@code obj} and of each of its parents (up to {@code
+   * parent_recursion_limit} levels, {@code ITER_PARENTS}), each level newest first, as far as the
+   * executor may see them ({@code exit_visible}: the level's examinability and darkness, plus the
+   * darkness of {@code obj} itself). Only if the executor can examine {@code obj}, is in it, or it
+   * caused this; else {@code #-1}.
+   */
+  @MushFunction(name = "lexits")
+  public static Value lexits(ExecutionContext ctx, Value name) {
+    Database db = ctx.database();
+    MushObject it = matchThing(ctx, name.asString());
+    if (!good(it) || !it.getType().hasExits()) {
+      return NOTHING;
+    }
+    MushObject player = ctx.getExecutor();
+    if (!AttributeAccess.examinable(db, player, it)
+        && !Locations.whereIs(player).equals(it.getDbRef())
+        && it != ctx.getEnactor()) {
+      return NOTHING;
+    }
+    boolean baseDark = AttributeAccess.isDark(db, it);
+    StringBuilder out = new StringBuilder();
+    MushObject parent = it;
+    for (int level = 0;
+        good(parent) && level < db.config().parentRecursionLimit();
+        level++, parent = db.get(parent.getParent())) {
+      if (!parent.getType().hasExits()) {
+        continue;
+      }
+      boolean examinable = AttributeAccess.examinable(db, player, parent);
+      boolean dark = AttributeAccess.isDark(db, parent);
+      for (MushObject exit : Locations.exits(db, parent)) {
+        if (AttributeAccess.exitVisible(db, exit, player, examinable, dark, baseDark)) {
+          if (out.length() > 0) {
+            out.append(' ');
+          }
+          out.append(exit.getDbRef());
+        }
+      }
     }
     return Value.of(out.toString());
   }

@@ -583,8 +583,10 @@ handful of commands needed for a minimal experience, not the full command table.
         `notify_recursion_limit`, and `loc`/`where`/`rloc`/`room`/`con`/`lcon`/`next`/`home`/
         `nearby`. Test worlds gained rooms, `location` and `home`, with the oracle's real
         placement (Limbo, God's inventory) mirrored.
-  - [ ] Step 2: exits -- `exit`, `lexits` (parent levels), `next` along exits, exit homes;
-        `@open` in the harness.
+  - [x] Step 2 (`world-exits.json`, 280 cases): exits -- `exit`, `lexits` (parent levels,
+        `exit_visible`'s `VE_LOC_XAM`/`VE_LOC_DARK`/`VE_BASE_DARK`), `next` along exits, exit
+        homes. Test worlds gained `exits` (source, destination), opened with `@open` by God
+        from inside each source (exits can't be teleported).
   - [ ] Step 3: the rest of `match.c` -- `here`, neighbors, possessions, exits with `;`
         aliases, `string_match` prefixes, confidence levels, ambiguity (`no_ambiguous_match`);
         re-verify all world corpora.

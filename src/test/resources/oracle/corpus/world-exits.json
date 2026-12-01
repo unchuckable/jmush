@@ -1,0 +1,1442 @@
+{
+  "notes": "Exits: exit/lexits/next/home/loc/where. hall (parent proto, whose parent is proto2) has north/south, the DARK secret and the mortal-owned DARK mine (newest first: mine secret south north); the DARK cellar has up, the LIGHT lit and the DARK murky, plus crate; den (mortal's) has back and the unlinked dangling; proto has protoexit and the DARK protodark, proto2 has proto2exit; the thing box (mortal's, in hall) has boxdoor; vault (stranger's, parent proto) has vaultdoor and the DARK vaultsecret. mortal is in hall, stranger in den, wiz is WIZARD. Exits are made last (God goes into each source to @open them), so God heads Limbo's contents.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "den"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "location": "hall",
+        "attributes": [
+          {
+            "name": "LEXITSME",
+            "text": "[lexits(%#)]"
+          },
+          {
+            "name": "EXITME",
+            "text": "[exit(%#)]"
+          }
+        ]
+      },
+      "crate": {
+        "location": "cellar"
+      }
+    },
+    "rooms": {
+      "proto2": {},
+      "proto": {
+        "parent": "proto2"
+      },
+      "hall": {
+        "parent": "proto"
+      },
+      "den": {
+        "owner": "mortal"
+      },
+      "cellar": {
+        "flags": [
+          "DARK"
+        ]
+      },
+      "vault": {
+        "owner": "stranger",
+        "parent": "proto"
+      }
+    },
+    "exits": {
+      "north": {
+        "source": "hall",
+        "destination": "den"
+      },
+      "south": {
+        "source": "hall",
+        "destination": "cellar"
+      },
+      "secret": {
+        "flags": [
+          "DARK"
+        ],
+        "source": "hall",
+        "destination": "den"
+      },
+      "mine": {
+        "owner": "mortal",
+        "flags": [
+          "DARK"
+        ],
+        "source": "hall",
+        "destination": "den"
+      },
+      "up": {
+        "source": "cellar",
+        "destination": "hall"
+      },
+      "lit": {
+        "flags": [
+          "LIGHT"
+        ],
+        "source": "cellar",
+        "destination": "hall"
+      },
+      "murky": {
+        "flags": [
+          "DARK"
+        ],
+        "source": "cellar",
+        "destination": "hall"
+      },
+      "back": {
+        "source": "den",
+        "destination": "hall"
+      },
+      "dangling": {
+        "source": "den"
+      },
+      "protoexit": {
+        "source": "proto",
+        "destination": "hall"
+      },
+      "protodark": {
+        "flags": [
+          "DARK"
+        ],
+        "source": "proto",
+        "destination": "hall"
+      },
+      "proto2exit": {
+        "source": "proto2",
+        "destination": "den"
+      },
+      "boxdoor": {
+        "source": "box",
+        "destination": "hall"
+      },
+      "vaultdoor": {
+        "source": "vault",
+        "destination": "hall"
+      },
+      "vaultsecret": {
+        "flags": [
+          "DARK"
+        ],
+        "source": "vault",
+        "destination": "hall"
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "exit(<<hall>>)",
+      "expected": "<<mine>>"
+    },
+    {
+      "input": "exit(<<hall>>)",
+      "expected": "<<mine>>",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(<<hall>>)",
+      "expected": "<<south>>",
+      "as": "stranger"
+    },
+    {
+      "input": "exit(<<hall>>)",
+      "expected": "<<mine>>",
+      "as": "wiz"
+    },
+    {
+      "input": "lexits(<<hall>>)",
+      "expected": "<<mine>> <<secret>> <<south>> <<north>> <<protodark>> <<protoexit>> <<proto2exit>>"
+    },
+    {
+      "input": "lexits(<<hall>>)",
+      "expected": "<<mine>> <<south>> <<north>> <<protoexit>> <<proto2exit>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lexits(<<hall>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lexits(<<hall>>)",
+      "expected": "<<mine>> <<secret>> <<south>> <<north>> <<protodark>> <<protoexit>> <<proto2exit>>",
+      "as": "wiz"
+    },
+    {
+      "input": "exit(<<den>>)",
+      "expected": "<<dangling>>"
+    },
+    {
+      "input": "exit(<<den>>)",
+      "expected": "<<dangling>>",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(<<den>>)",
+      "expected": "<<dangling>>",
+      "as": "stranger"
+    },
+    {
+      "input": "exit(<<den>>)",
+      "expected": "<<dangling>>",
+      "as": "wiz"
+    },
+    {
+      "input": "lexits(<<den>>)",
+      "expected": "<<dangling>> <<back>>"
+    },
+    {
+      "input": "lexits(<<den>>)",
+      "expected": "<<dangling>> <<back>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lexits(<<den>>)",
+      "expected": "<<dangling>> <<back>>",
+      "as": "stranger"
+    },
+    {
+      "input": "lexits(<<den>>)",
+      "expected": "<<dangling>> <<back>>",
+      "as": "wiz"
+    },
+    {
+      "input": "exit(<<cellar>>)",
+      "expected": "<<murky>>"
+    },
+    {
+      "input": "exit(<<cellar>>)",
+      "expected": "<<lit>>",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(<<cellar>>)",
+      "expected": "<<lit>>",
+      "as": "stranger"
+    },
+    {
+      "input": "exit(<<cellar>>)",
+      "expected": "<<murky>>",
+      "as": "wiz"
+    },
+    {
+      "input": "lexits(<<cellar>>)",
+      "expected": "<<murky>> <<lit>> <<up>>"
+    },
+    {
+      "input": "lexits(<<cellar>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lexits(<<cellar>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lexits(<<cellar>>)",
+      "expected": "<<murky>> <<lit>> <<up>>",
+      "as": "wiz"
+    },
+    {
+      "input": "exit(<<proto>>)",
+      "expected": "<<protodark>>"
+    },
+    {
+      "input": "exit(<<proto>>)",
+      "expected": "<<protoexit>>",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(<<proto>>)",
+      "expected": "<<protoexit>>",
+      "as": "stranger"
+    },
+    {
+      "input": "exit(<<proto>>)",
+      "expected": "<<protodark>>",
+      "as": "wiz"
+    },
+    {
+      "input": "lexits(<<proto>>)",
+      "expected": "<<protodark>> <<protoexit>> <<proto2exit>>"
+    },
+    {
+      "input": "lexits(<<proto>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lexits(<<proto>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lexits(<<proto>>)",
+      "expected": "<<protodark>> <<protoexit>> <<proto2exit>>",
+      "as": "wiz"
+    },
+    {
+      "input": "exit(<<proto2>>)",
+      "expected": "<<proto2exit>>"
+    },
+    {
+      "input": "exit(<<proto2>>)",
+      "expected": "<<proto2exit>>",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(<<proto2>>)",
+      "expected": "<<proto2exit>>",
+      "as": "stranger"
+    },
+    {
+      "input": "exit(<<proto2>>)",
+      "expected": "<<proto2exit>>",
+      "as": "wiz"
+    },
+    {
+      "input": "lexits(<<proto2>>)",
+      "expected": "<<proto2exit>>"
+    },
+    {
+      "input": "lexits(<<proto2>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lexits(<<proto2>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lexits(<<proto2>>)",
+      "expected": "<<proto2exit>>",
+      "as": "wiz"
+    },
+    {
+      "input": "exit(<<vault>>)",
+      "expected": "<<vaultsecret>>"
+    },
+    {
+      "input": "exit(<<vault>>)",
+      "expected": "<<vaultdoor>>",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(<<vault>>)",
+      "expected": "<<vaultsecret>>",
+      "as": "stranger"
+    },
+    {
+      "input": "exit(<<vault>>)",
+      "expected": "<<vaultsecret>>",
+      "as": "wiz"
+    },
+    {
+      "input": "lexits(<<vault>>)",
+      "expected": "<<vaultsecret>> <<vaultdoor>> <<protodark>> <<protoexit>> <<proto2exit>>"
+    },
+    {
+      "input": "lexits(<<vault>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lexits(<<vault>>)",
+      "expected": "<<vaultsecret>> <<vaultdoor>> <<protoexit>> <<proto2exit>>",
+      "as": "stranger"
+    },
+    {
+      "input": "lexits(<<vault>>)",
+      "expected": "<<vaultsecret>> <<vaultdoor>> <<protodark>> <<protoexit>> <<proto2exit>>",
+      "as": "wiz"
+    },
+    {
+      "input": "exit(<<box>>)",
+      "expected": "<<boxdoor>>"
+    },
+    {
+      "input": "exit(<<box>>)",
+      "expected": "<<boxdoor>>",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(<<box>>)",
+      "expected": "<<boxdoor>>",
+      "as": "stranger"
+    },
+    {
+      "input": "exit(<<box>>)",
+      "expected": "<<boxdoor>>",
+      "as": "wiz"
+    },
+    {
+      "input": "lexits(<<box>>)",
+      "expected": "<<boxdoor>>"
+    },
+    {
+      "input": "lexits(<<box>>)",
+      "expected": "<<boxdoor>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lexits(<<box>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lexits(<<box>>)",
+      "expected": "<<boxdoor>>",
+      "as": "wiz"
+    },
+    {
+      "input": "exit(<<crate>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "exit(<<crate>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(<<crate>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "exit(<<crate>>)",
+      "expected": "#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "lexits(<<crate>>)",
+      "expected": ""
+    },
+    {
+      "input": "lexits(<<crate>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lexits(<<crate>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lexits(<<crate>>)",
+      "expected": "",
+      "as": "wiz"
+    },
+    {
+      "input": "exit(<<mortal>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "exit(<<mortal>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(<<mortal>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "exit(<<mortal>>)",
+      "expected": "#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "lexits(<<mortal>>)",
+      "expected": ""
+    },
+    {
+      "input": "lexits(<<mortal>>)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "lexits(<<mortal>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lexits(<<mortal>>)",
+      "expected": "",
+      "as": "wiz"
+    },
+    {
+      "input": "exit(<<north>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "exit(<<north>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(<<north>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "exit(<<north>>)",
+      "expected": "#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "lexits(<<north>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "lexits(<<north>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lexits(<<north>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lexits(<<north>>)",
+      "expected": "#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "next(<<north>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<north>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<north>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<north>>)",
+      "expected": "#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<north>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "home(<<north>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<north>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<north>>)",
+      "expected": "<<den>>"
+    },
+    {
+      "input": "loc(<<north>>)",
+      "expected": "<<den>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<north>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "where(<<north>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<south>>)",
+      "expected": "<<north>>"
+    },
+    {
+      "input": "next(<<south>>)",
+      "expected": "<<north>>",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<south>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<south>>)",
+      "expected": "<<north>>",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<south>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "home(<<south>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<south>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<south>>)",
+      "expected": "<<cellar>>"
+    },
+    {
+      "input": "loc(<<south>>)",
+      "expected": "<<cellar>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<south>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "where(<<south>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<secret>>)",
+      "expected": "<<south>>"
+    },
+    {
+      "input": "next(<<secret>>)",
+      "expected": "<<south>>",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<secret>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<secret>>)",
+      "expected": "<<south>>",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<secret>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "home(<<secret>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<secret>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<secret>>)",
+      "expected": "<<den>>"
+    },
+    {
+      "input": "loc(<<secret>>)",
+      "expected": "<<den>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<secret>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "where(<<secret>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<mine>>)",
+      "expected": "<<secret>>"
+    },
+    {
+      "input": "next(<<mine>>)",
+      "expected": "<<south>>",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<mine>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<mine>>)",
+      "expected": "<<secret>>",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<mine>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "home(<<mine>>)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<mine>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<mine>>)",
+      "expected": "<<den>>"
+    },
+    {
+      "input": "loc(<<mine>>)",
+      "expected": "<<den>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<mine>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "where(<<mine>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<up>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<up>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<up>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<up>>)",
+      "expected": "#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<up>>)",
+      "expected": "<<cellar>>"
+    },
+    {
+      "input": "home(<<up>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<up>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<up>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "loc(<<up>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<up>>)",
+      "expected": "<<cellar>>"
+    },
+    {
+      "input": "where(<<up>>)",
+      "expected": "<<cellar>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<lit>>)",
+      "expected": "<<up>>"
+    },
+    {
+      "input": "next(<<lit>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<lit>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<lit>>)",
+      "expected": "<<up>>",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<lit>>)",
+      "expected": "<<cellar>>"
+    },
+    {
+      "input": "home(<<lit>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<lit>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<lit>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "loc(<<lit>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<lit>>)",
+      "expected": "<<cellar>>"
+    },
+    {
+      "input": "where(<<lit>>)",
+      "expected": "<<cellar>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<murky>>)",
+      "expected": "<<lit>>"
+    },
+    {
+      "input": "next(<<murky>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<murky>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<murky>>)",
+      "expected": "<<lit>>",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<murky>>)",
+      "expected": "<<cellar>>"
+    },
+    {
+      "input": "home(<<murky>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<murky>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<murky>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "loc(<<murky>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<murky>>)",
+      "expected": "<<cellar>>"
+    },
+    {
+      "input": "where(<<murky>>)",
+      "expected": "<<cellar>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<back>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<back>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<back>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<back>>)",
+      "expected": "#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<back>>)",
+      "expected": "<<den>>"
+    },
+    {
+      "input": "home(<<back>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<back>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<back>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "loc(<<back>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<back>>)",
+      "expected": "<<den>>"
+    },
+    {
+      "input": "where(<<back>>)",
+      "expected": "<<den>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<dangling>>)",
+      "expected": "<<back>>"
+    },
+    {
+      "input": "next(<<dangling>>)",
+      "expected": "<<back>>",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<dangling>>)",
+      "expected": "<<back>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<dangling>>)",
+      "expected": "<<back>>",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<dangling>>)",
+      "expected": "<<den>>"
+    },
+    {
+      "input": "home(<<dangling>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<dangling>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<dangling>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "loc(<<dangling>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<dangling>>)",
+      "expected": "<<den>>"
+    },
+    {
+      "input": "where(<<dangling>>)",
+      "expected": "<<den>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<protoexit>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<protoexit>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<protoexit>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<protoexit>>)",
+      "expected": "#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<protoexit>>)",
+      "expected": "<<proto>>"
+    },
+    {
+      "input": "home(<<protoexit>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<protoexit>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<protoexit>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "loc(<<protoexit>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<protoexit>>)",
+      "expected": "<<proto>>"
+    },
+    {
+      "input": "where(<<protoexit>>)",
+      "expected": "<<proto>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<protodark>>)",
+      "expected": "<<protoexit>>"
+    },
+    {
+      "input": "next(<<protodark>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<protodark>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<protodark>>)",
+      "expected": "<<protoexit>>",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<protodark>>)",
+      "expected": "<<proto>>"
+    },
+    {
+      "input": "home(<<protodark>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<protodark>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<protodark>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "loc(<<protodark>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<protodark>>)",
+      "expected": "<<proto>>"
+    },
+    {
+      "input": "where(<<protodark>>)",
+      "expected": "<<proto>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<proto2exit>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<proto2exit>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<proto2exit>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<proto2exit>>)",
+      "expected": "#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<proto2exit>>)",
+      "expected": "<<proto2>>"
+    },
+    {
+      "input": "home(<<proto2exit>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<proto2exit>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<proto2exit>>)",
+      "expected": "<<den>>"
+    },
+    {
+      "input": "loc(<<proto2exit>>)",
+      "expected": "<<den>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<proto2exit>>)",
+      "expected": "<<proto2>>"
+    },
+    {
+      "input": "where(<<proto2exit>>)",
+      "expected": "<<proto2>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<boxdoor>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<boxdoor>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<boxdoor>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<boxdoor>>)",
+      "expected": "#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<boxdoor>>)",
+      "expected": "<<box>>"
+    },
+    {
+      "input": "home(<<boxdoor>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<boxdoor>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<boxdoor>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "loc(<<boxdoor>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<boxdoor>>)",
+      "expected": "<<box>>"
+    },
+    {
+      "input": "where(<<boxdoor>>)",
+      "expected": "<<box>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<vaultdoor>>)",
+      "expected": "#-1"
+    },
+    {
+      "input": "next(<<vaultdoor>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<vaultdoor>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<vaultdoor>>)",
+      "expected": "#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<vaultdoor>>)",
+      "expected": "<<vault>>"
+    },
+    {
+      "input": "home(<<vaultdoor>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<vaultdoor>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<vaultdoor>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "loc(<<vaultdoor>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<vaultdoor>>)",
+      "expected": "<<vault>>"
+    },
+    {
+      "input": "where(<<vaultdoor>>)",
+      "expected": "<<vault>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<vaultsecret>>)",
+      "expected": "<<vaultdoor>>"
+    },
+    {
+      "input": "next(<<vaultsecret>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "next(<<vaultsecret>>)",
+      "expected": "<<vaultdoor>>",
+      "as": "stranger"
+    },
+    {
+      "input": "next(<<vaultsecret>>)",
+      "expected": "<<vaultdoor>>",
+      "as": "wiz"
+    },
+    {
+      "input": "home(<<vaultsecret>>)",
+      "expected": "<<vault>>"
+    },
+    {
+      "input": "home(<<vaultsecret>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "home(<<vaultsecret>>)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "loc(<<vaultsecret>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "loc(<<vaultsecret>>)",
+      "expected": "<<hall>>",
+      "as": "stranger"
+    },
+    {
+      "input": "where(<<vaultsecret>>)",
+      "expected": "<<vault>>"
+    },
+    {
+      "input": "where(<<vaultsecret>>)",
+      "expected": "<<vault>>",
+      "as": "stranger"
+    },
+    {
+      "input": "lexits(loc(%#))",
+      "expected": ""
+    },
+    {
+      "input": "lexits(loc(%#))",
+      "expected": "<<mine>> <<south>> <<north>> <<protoexit>> <<proto2exit>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lexits(loc(%#))",
+      "expected": "<<dangling>> <<back>>",
+      "as": "stranger"
+    },
+    {
+      "input": "lexits(loc(%#))",
+      "expected": "",
+      "as": "wiz"
+    },
+    {
+      "input": "exit(loc(%#))",
+      "expected": "#-1"
+    },
+    {
+      "input": "exit(loc(%#))",
+      "expected": "<<mine>>",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(loc(%#))",
+      "expected": "<<dangling>>",
+      "as": "stranger"
+    },
+    {
+      "input": "exit(loc(%#))",
+      "expected": "#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "[u(<<box>>/LEXITSME)]",
+      "expected": ""
+    },
+    {
+      "input": "[u(<<box>>/LEXITSME)]",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "[u(<<box>>/LEXITSME)]",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "[u(<<box>>/LEXITSME)]",
+      "expected": "",
+      "as": "wiz"
+    },
+    {
+      "input": "[u(<<box>>/EXITME)]",
+      "expected": "#-1"
+    },
+    {
+      "input": "[u(<<box>>/EXITME)]",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "[u(<<box>>/EXITME)]",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "[u(<<box>>/EXITME)]",
+      "expected": "#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "lexits(#-1)",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "exit(#-1)",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "lexits(nosuchthing)",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "lexits(nosuchthing)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(nosuchthing)",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "lexits()",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "exit()",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "lexits(<<hall>>,x)",
+      "expected": "#-1 FUNCTION (LEXITS) EXPECTS 1 ARGUMENTS"
+    },
+    {
+      "input": "lexits(me)",
+      "expected": ""
+    },
+    {
+      "input": "lexits(me)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(me)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "words(lexits(<<hall>>))",
+      "expected": "7"
+    },
+    {
+      "input": "words(lexits(<<hall>>))",
+      "expected": "1",
+      "as": "stranger"
+    },
+    {
+      "input": "iter(lexits(<<hall>>),name(##))",
+      "expected": "JmushFixture_mine JmushFixture_secret JmushFixture_south JmushFixture_north JmushFixture_protodark JmushFixture_protoexit JmushFixture_proto2exit"
+    },
+    {
+      "input": "type(<<north>>)",
+      "expected": "EXIT"
+    },
+    {
+      "input": "flags(<<secret>>)",
+      "expected": "ED"
+    },
+    {
+      "input": "flags(<<secret>>)",
+      "expected": "ED",
+      "as": "mortal"
+    },
+    {
+      "input": "con(<<hall>>)",
+      "expected": "<<box>>"
+    },
+    {
+      "input": "lcon(<<cellar>>)",
+      "expected": "<<crate>>"
+    }
+  ]
+}

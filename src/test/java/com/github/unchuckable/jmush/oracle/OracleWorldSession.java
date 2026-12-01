@@ -23,7 +23,9 @@ import java.util.Set;
  * players are persistent ({@code JmushMortal} etc., created once with {@code @pcreate}, password
  * {@link OracleWorld#PLAYER_PASSWORD}) and reset -- teleported to Limbo (#0) and homed there,
  * attributes {@code @wipe}d, parent cleared, flags removed -- before and after each file. Rooms are
- * {@code @dig}ged and destroyed like things. #1 is never modified.
+ * {@code @dig}ged and destroyed like things. Exits can't be teleported, so God is teleported into
+ * each exit's source to {@code @open} it there, and back to Limbo afterwards; they're destroyed
+ * like things. #1 is never modified beyond that.
  *
  * <p>Every setup command's response is checked against the replies a successful command gives, and
  * anything else fails the recording, so a world that silently didn't take effect can't produce
@@ -159,6 +161,27 @@ final class OracleWorldSession implements Closeable {
             "@link " + entry.getKey());
       }
     }
+    Map<String, OracleCorpus.ObjectSpec> exitSpecs = OracleWorld.orEmpty(world.exits);
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : exitSpecs.entrySet()) {
+      openExit(entry.getKey(), entry.getValue());
+    }
+    if (!exitSpecs.isEmpty()) {
+      moveGod(OracleWorld.LIMBO);
+    }
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : exitSpecs.entrySet()) {
+      String key = entry.getKey();
+      OracleCorpus.ObjectSpec spec = entry.getValue();
+      if (spec.owner != null && !spec.owner.equals(OracleWorld.GOD)) {
+        expectOk(god.command("@chown " + ref(key) + "=" + ref(spec.owner)), "@chown " + key);
+      }
+      for (String flag : OracleWorld.orEmpty(spec.flags)) {
+        expectOk(god.command("@set " + ref(key) + "=" + flag), "@set " + key + "=" + flag);
+      }
+      if (spec.parent != null) {
+        expectOk(god.command("@parent " + ref(key) + "=" + ref(spec.parent)), "@parent " + key);
+      }
+    }
+    all.putAll(exitSpecs);
     placeholders = new OracleWorld(refs);
     for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
       for (OracleCorpus.AttributeSpec spec : OracleWorld.orEmpty(entry.getValue().attributes)) {
@@ -181,6 +204,49 @@ final class OracleWorldSession implements Closeable {
               "@set " + entry.getKey() + "/" + spec.name + "=" + flag);
         }
       }
+    }
+  }
+
+  /**
+   * Opens exit {@code key} in its source: God goes there ({@code @open} works only in the player's
+   * location), opens and links it, and the new exit, first in the source's list, is looked up with
+   * {@code exit()}.
+   */
+  private void openExit(String key, OracleCorpus.ObjectSpec spec) throws IOException {
+    if (spec.source == null || spec.location != null || spec.home != null) {
+      throw new IllegalArgumentException(
+          "an exit has a source (and maybe a destination), no location or home: " + key);
+    }
+    DbRef source = ref(spec.source);
+    moveGod(source);
+    String name = OracleWorld.thingName(key);
+    String command = "@open " + name;
+    String expected = "Opened.";
+    if (spec.destination != null) {
+      command += "=" + ref(spec.destination);
+      expected += "\nLinked.";
+    }
+    String reply = god.command(command).trim().replace("\r\n", "\n");
+    if (!reply.equals(expected)) {
+      throw new IOException("world setup step failed: " + command + " -> " + reply);
+    }
+    String exit = god.eval("exit(" + source + ")").trim();
+    String exitName = god.eval("name(" + exit + ")").trim();
+    if (!exitName.equals(name)) {
+      throw new IOException("can't find the new exit " + key + ": " + exit + " " + exitName);
+    }
+    refs.put(key, DbRef.parse(exit));
+  }
+
+  /**
+   * Teleports God to {@code where}; {@code @tel me} answers with a look at the new room, so the
+   * move is checked with {@code loc(me)} instead.
+   */
+  private void moveGod(DbRef where) throws IOException {
+    god.command("@tel me=" + where);
+    String location = god.eval("loc(me)").trim();
+    if (!location.equals(where.toString())) {
+      throw new IOException("can't teleport God to " + where + ": in " + location);
     }
   }
 
@@ -257,7 +323,8 @@ final class OracleWorldSession implements Closeable {
           failures.add(e);
         }
       }
-      List<String> destroyed = new ArrayList<>(OracleWorld.orEmpty(world.things).keySet());
+      List<String> destroyed = new ArrayList<>(OracleWorld.orEmpty(world.exits).keySet());
+      destroyed.addAll(OracleWorld.orEmpty(world.things).keySet());
       destroyed.addAll(OracleWorld.orEmpty(world.rooms).keySet());
       for (String key : destroyed) {
         DbRef ref = refs.get(key);

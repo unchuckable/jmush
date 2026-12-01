@@ -27,8 +27,9 @@ import java.util.regex.Pattern;
  * The jmush side of a corpus file's declarative {@link OracleCorpus.World}, plus the placeholder
  * handling both sides share. The oracle side ({@link OracleFixtureRecorder}) realizes the same
  * declaration with real commands; both apply it in the same order: players, then rooms, then things
- * (each in declaration order); then owners, object flags, parents, locations, homes, and every
- * object's attributes in order.
+ * (each in declaration order); then owners, object flags, parents, locations, homes; then the exits
+ * (each opened in its source and linked, then their owners, flags and parents); and every object's
+ * attributes in order.
  *
  * <p>Implicit state the oracle gives these objects is mirrored too: God and world players are
  * CONNECTED (they're logged in while cases run), and a thing owned by anyone but God is HALTED,
@@ -36,7 +37,9 @@ import java.util.regex.Pattern;
  * in it, homed there, world players first in declaration order (the oracle side teleports them
  * there, so they head its contents -- but Limbo also holds players outside the world on the oracle,
  * so cases shouldn't list Limbo's contents). Things start in God's inventory, newest first, homed
- * in Limbo, as {@code create()} leaves them.
+ * in Limbo, as {@code create()} leaves them. Exits can't be teleported, so the oracle side
+ * teleports God into each exit's source to open it there and back to Limbo afterwards, which puts
+ * God first in Limbo's contents when there are exits.
  *
  * <p>Dbrefs differ between the two servers and between oracle runs, so cases never contain them:
  * inputs say {@code <<key>>} ({@link #substitute}), and outputs have world objects' dbrefs turned
@@ -256,6 +259,48 @@ final class OracleWorld {
         }
       }
     }
+    Map<String, OracleCorpus.ObjectSpec> exits = orEmpty(world.exits);
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : exits.entrySet()) {
+      OracleCorpus.ObjectSpec spec = entry.getValue();
+      if (spec.location != null || spec.home != null || spec.source == null) {
+        throw new IllegalArgumentException(
+            "an exit has a source (and maybe a destination), no location or home: "
+                + entry.getKey());
+      }
+      DbRef ref = DbRef.of(next++);
+      MushObject exit =
+          new MushObject()
+              .setDbRef(ref)
+              .setOwner(Database.GOD)
+              .setName(thingName(entry.getKey()))
+              .setType(ObjectType.EXIT)
+              .setLocation(
+                  spec.destination == null
+                      ? DbRef.NOTHING
+                      : require(objects, spec.destination).getDbRef());
+      db.add(exit);
+      Locations.addExit(require(objects, spec.source), exit);
+      objects.put(entry.getKey(), exit);
+      refs.put(entry.getKey(), ref);
+    }
+    if (!exits.isEmpty()) {
+      // the oracle side opened them from inside each source and brought God back afterwards
+      Locations.move(db, god, LIMBO);
+    }
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : exits.entrySet()) {
+      MushObject exit = objects.get(entry.getKey());
+      String owner = entry.getValue().owner;
+      if (owner != null && !owner.equals(GOD)) {
+        exit.setOwner(require(objects, owner).getDbRef()).addFlag(Flag.HALTED);
+      }
+      for (String flag : orEmpty(entry.getValue().flags)) {
+        exit.addFlag(Flag.valueOf(flag.toUpperCase(Locale.ROOT)));
+      }
+      if (entry.getValue().parent != null) {
+        exit.setParent(require(objects, entry.getValue().parent).getDbRef());
+      }
+    }
+    all.putAll(exits);
     OracleWorld placeholders = new OracleWorld(refs);
     for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
       MushObject target = objects.get(entry.getKey());
