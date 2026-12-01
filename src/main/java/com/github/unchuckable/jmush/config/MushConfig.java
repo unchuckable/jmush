@@ -105,6 +105,7 @@ public final class MushConfig {
           "function_recursion_limit",
           "parent_recursion_limit",
           "notify_recursion_limit",
+          "no_ambiguous_match",
           "flag_alias",
           "attr_alias",
           "function_alias",
@@ -118,6 +119,7 @@ public final class MushConfig {
   private int functionRecursionLimit = 50;
   private int parentRecursionLimit = 10;
   private int notifyRecursionLimit = 20;
+  private boolean noAmbiguousMatch = false;
 
   private final Map<String, String> flagAliases = new LinkedHashMap<>();
   private final Map<String, String> attributeAliases = new LinkedHashMap<>();
@@ -177,6 +179,15 @@ public final class MushConfig {
    */
   public int notifyRecursionLimit() {
     return notifyRecursionLimit;
+  }
+
+  /**
+   * {@code no_ambiguous_match}: an ambiguous object match resolves to one of the candidates instead
+   * of failing ("I don't know which one you mean!"). C picks randomly; jmush the last candidate.
+   * Default off.
+   */
+  public boolean noAmbiguousMatch() {
+    return noAmbiguousMatch;
   }
 
   /**
@@ -275,6 +286,7 @@ public final class MushConfig {
       case "function_recursion_limit" -> Integer.toString(functionRecursionLimit);
       case "parent_recursion_limit" -> Integer.toString(parentRecursionLimit);
       case "notify_recursion_limit" -> Integer.toString(notifyRecursionLimit);
+      case "no_ambiguous_match" -> Boolean.toString(noAmbiguousMatch);
       default -> "?";
     };
   }
@@ -309,6 +321,7 @@ public final class MushConfig {
           parentRecursionLimit = integer(name, value, source, parentRecursionLimit);
       case "notify_recursion_limit" ->
           notifyRecursionLimit = integer(name, value, source, notifyRecursionLimit);
+      case "no_ambiguous_match" -> noAmbiguousMatch = bool(name, value, source);
       case "flag_alias" -> alias(flagAliases, name, value, source, false);
       case "attr_alias" -> alias(attributeAliases, name, value, source, true);
       case "function_alias" -> alias(functionAliases, name, value, source, false);

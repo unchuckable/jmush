@@ -33,19 +33,29 @@ import java.util.Optional;
 public final class ObjectFunctions {
 
   private static final String NOMATCH_MESSAGE = "I don't see that here.";
+  private static final String AMBIGUOUS_MESSAGE = "I don't know which one you mean!";
 
   private ObjectFunctions() {
     // static provider class, do not instantiate
   }
 
   /**
-   * {@code match_thing}: {@link ObjectMatching#match}, notifying the executor {@value
-   * #NOMATCH_MESSAGE} when nothing matches ({@code match_status}). {@code null} for no match.
+   * {@code match_thing}: {@code match_everything(MAT_EXIT_PARENTS)} ({@link ObjectMatching}),
+   * notifying the executor {@value #NOMATCH_MESSAGE} when nothing matches and {@value
+   * #AMBIGUOUS_MESSAGE} when several do ({@code match_status}). {@code null} for either.
    */
   static MushObject matchThing(ExecutionContext ctx, String name) {
-    MushObject found = ObjectMatching.match(ctx.database(), ctx.getExecutor(), name);
+    MushObject player = ctx.getExecutor();
+    MushObject quick = ObjectMatching.shortcut(ctx.database(), player, name);
+    if (quick != null) {
+      return quick;
+    }
+    ObjectMatching md = ObjectMatching.init(ctx.database(), player, name, null);
+    md.matchEverything(ObjectMatching.EXIT_PARENTS);
+    MushObject found = md.result();
     if (found == null) {
-      ctx.command().notify(ctx.getExecutor().getDbRef(), NOMATCH_MESSAGE);
+      ctx.command()
+          .notify(player.getDbRef(), md.isAmbiguous() ? AMBIGUOUS_MESSAGE : NOMATCH_MESSAGE);
     }
     return found;
   }

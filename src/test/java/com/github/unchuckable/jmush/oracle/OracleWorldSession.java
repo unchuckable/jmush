@@ -106,7 +106,7 @@ final class OracleWorldSession implements Closeable {
       client.loginPlayer(name, OracleWorld.PLAYER_PASSWORD);
     }
     for (String key : roomSpecs.keySet()) {
-      String reply = god.command("@dig " + OracleWorld.thingName(key)).trim();
+      String reply = god.command("@dig " + OracleWorld.objectName(key, roomSpecs.get(key))).trim();
       java.util.regex.Matcher dug = DUG.matcher(reply);
       if (!dug.matches()) {
         throw new IOException("@dig failed for " + key + ": " + reply);
@@ -114,7 +114,8 @@ final class OracleWorldSession implements Closeable {
       refs.put(key, DbRef.of(Integer.parseInt(dug.group(1))));
     }
     for (String key : thingSpecs.keySet()) {
-      String result = god.eval("create(" + OracleWorld.thingName(key) + ",)").trim();
+      String result =
+          god.eval("create(" + OracleWorld.objectName(key, thingSpecs.get(key)) + ",)").trim();
       if (!result.startsWith("#") || result.startsWith("#-")) {
         throw new IOException("create() failed for " + key + ": " + result);
       }
@@ -219,7 +220,7 @@ final class OracleWorldSession implements Closeable {
     }
     DbRef source = ref(spec.source);
     moveGod(source);
-    String name = OracleWorld.thingName(key);
+    String name = OracleWorld.objectName(key, spec);
     String command = "@open " + name;
     String expected = "Opened.";
     if (spec.destination != null) {
@@ -232,7 +233,7 @@ final class OracleWorldSession implements Closeable {
     }
     String exit = god.eval("exit(" + source + ")").trim();
     String exitName = god.eval("name(" + exit + ")").trim();
-    if (!exitName.equals(name)) {
+    if (!exitName.equals(name.split(";", -1)[0].strip())) {
       throw new IOException("can't find the new exit " + key + ": " + exit + " " + exitName);
     }
     refs.put(key, DbRef.parse(exit));

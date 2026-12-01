@@ -79,6 +79,13 @@ public class OracleCorpus {
     /** Key of a player's or thing's home, or a room's dropto ({@code @link}); default Limbo. */
     public String home;
 
+    /**
+     * The object's name, default {@code JmushFixture_<key>}; not for players (whose oracle accounts
+     * persist under fixed names). An exit's may list {@code ;} aliases; no commas (C's {@code
+     * create()} argument).
+     */
+    public String name;
+
     /** Key of the room or thing an exit leads out of; required for exits, only for them. */
     public String source;
 

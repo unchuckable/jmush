@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.bench;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
+import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
@@ -29,8 +30,9 @@ import org.openjdk.jmh.annotations.Warmup;
  * path. {@link #parse} measures the parser on its own. Run with {@code -prof gc} to see bytes
  * allocated per evaluation ({@code gc.alloc.rate.norm}).
  *
- * <p>The world: a player #1 and an object #2 holding the attribute "functions" the u()/map()/
- * fold()/filter() cases call. The structural functions nearly all softcode runs through (dispatch,
+ * <p>The world: a player #1 and an object #2 ("lib") holding the attribute "functions" the
+ * u()/map()/fold()/filter() cases call, both in room #3 -- so {@link #ufunByName} can find lib the
+ * way softcode often names objects, through {@code match.c}'s full lookup rather than a dbref. The structural functions nearly all softcode runs through (dispatch,
  * iter/map/fold/filter, u(), switch, registers, get) each have a case here: they get special
  * scrutiny, since their cost multiplies across every command.
  */
@@ -46,6 +48,7 @@ public class EvalBenchmark {
   private static final String STRINGS = "cat(ucstr(abc),strlen(hello world),mid(abcdef,2,3))";
   private static final String ITER = "iter(lnum(100),add(##,1))";
   private static final String UFUN = "u(#2/ADD2,1,2)";
+  private static final String UFUN_BY_NAME = "u(lib/ADD2,1,2)";
   private static final String MAP = "map(#2/WRAP,lnum(100))";
   private static final String RECURSION = "u(#2/REC,20)";
   private static final String SORT = "sort(iter(lnum(100),mod(mul(##,37),101)))";
@@ -64,6 +67,7 @@ public class EvalBenchmark {
   private Expression strings;
   private Expression iter;
   private Expression ufun;
+  private Expression ufunByName;
   private Expression map;
   private Expression recursion;
   private Expression sort;
@@ -86,7 +90,15 @@ public class EvalBenchmark {
             .setType(ObjectType.PLAYER);
     MushObject lib =
         new MushObject().setDbRef(DbRef.of(2)).setOwner(DbRef.of(1)).setName("lib");
-    db.add(player).add(lib);
+    MushObject room =
+        new MushObject()
+            .setDbRef(DbRef.of(3))
+            .setOwner(DbRef.of(1))
+            .setName("Hall")
+            .setType(ObjectType.ROOM);
+    db.add(player).add(lib).add(room);
+    Locations.move(db, player, room.getDbRef());
+    Locations.move(db, lib, room.getDbRef());
     set(lib, "ADD2", "[add(%0,%1)]");
     set(lib, "WRAP", "<%0>");
     set(lib, "REC", "[ifelse(%0,[u(#2/REC,dec(%0))]-%0,done)]");
@@ -95,6 +107,7 @@ public class EvalBenchmark {
     strings = parser.parse(STRINGS);
     iter = parser.parse(ITER);
     ufun = parser.parse(UFUN);
+    ufunByName = parser.parse(UFUN_BY_NAME);
     map = parser.parse(MAP);
     recursion = parser.parse(RECURSION);
     sort = parser.parse(SORT);
@@ -135,6 +148,11 @@ public class EvalBenchmark {
   @Benchmark
   public Value ufun() {
     return run(ufun);
+  }
+
+  @Benchmark
+  public Value ufunByName() {
+    return run(ufunByName);
   }
 
   @Benchmark

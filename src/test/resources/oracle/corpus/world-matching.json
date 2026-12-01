@@ -1,0 +1,998 @@
+{
+  "notes": "Object matching (match.c via match_thing and parse_attrib): me, here and its full name, absolute dbrefs, *player (exact, connected prefix, DARK hidden), exits with ; aliases on the location and its parents (and carried by a thing or room executor), neighbors and possessions by full name or word prefix, and ambiguity. hall is 'Great Hall' (parent Prototype) holding 'red ball', 'red box', 'blue box', a thing also named 'Great Hall', 'lamp', gadget (mortal's, carrying widget, with exit 'gizmo door;gd'), mortal and wiz; mortal carries another 'lamp', 'red key' and 'old-coin'. hall's exits: 'north;n;no', 'Out;o; exit', the DARK 'secret passage;sp', and an exit also named 'red box'; Prototype has 'north' and 'down;d'. Den holds stranger, the DARK lurker and 'rug', with exit 'back;b'. trinket is in God's inventory. Cases avoid name lookups from Limbo beyond God's own possessions (the oracle's Limbo holds other players).",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "den"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      },
+      "lurker": {
+        "flags": [
+          "DARK"
+        ],
+        "location": "den"
+      }
+    },
+    "things": {
+      "redball": {
+        "location": "hall",
+        "name": "red ball"
+      },
+      "redbox": {
+        "location": "hall",
+        "name": "red box"
+      },
+      "bluebox": {
+        "location": "hall",
+        "name": "blue box"
+      },
+      "hallthing": {
+        "location": "hall",
+        "name": "Great Hall"
+      },
+      "lamp": {
+        "location": "hall",
+        "name": "lamp"
+      },
+      "lamp2": {
+        "location": "mortal",
+        "name": "lamp"
+      },
+      "key": {
+        "location": "mortal",
+        "name": "red key"
+      },
+      "coin": {
+        "location": "mortal",
+        "name": "old-coin"
+      },
+      "gadget": {
+        "owner": "mortal",
+        "location": "hall",
+        "name": "gadget",
+        "attributes": [
+          {
+            "name": "FIND",
+            "text": "[num(%0)]"
+          }
+        ]
+      },
+      "widget": {
+        "location": "gadget",
+        "name": "widget"
+      },
+      "trinket": {
+        "name": "trinket"
+      },
+      "denrug": {
+        "location": "den",
+        "name": "rug"
+      }
+    },
+    "rooms": {
+      "proto": {
+        "name": "Prototype"
+      },
+      "hall": {
+        "parent": "proto",
+        "name": "Great Hall",
+        "attributes": [
+          {
+            "name": "FIND",
+            "text": "[num(%0)]"
+          }
+        ]
+      },
+      "den": {
+        "name": "Den"
+      }
+    },
+    "exits": {
+      "north": {
+        "name": "north;n;no",
+        "source": "hall",
+        "destination": "den"
+      },
+      "out": {
+        "name": "Out;o; exit",
+        "source": "hall",
+        "destination": "den"
+      },
+      "secret": {
+        "flags": [
+          "DARK"
+        ],
+        "name": "secret passage;sp",
+        "source": "hall",
+        "destination": "den"
+      },
+      "redboxexit": {
+        "name": "red box",
+        "source": "hall",
+        "destination": "den"
+      },
+      "protonorth": {
+        "name": "north",
+        "source": "proto",
+        "destination": "den"
+      },
+      "protodown": {
+        "name": "down;d",
+        "source": "proto",
+        "destination": "den"
+      },
+      "back": {
+        "name": "back;b",
+        "source": "den",
+        "destination": "hall"
+      },
+      "gizmo": {
+        "name": "gizmo door;gd",
+        "source": "gadget",
+        "destination": "den"
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "num(here)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(HERE)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(Great Hall)",
+      "expected": "I don't know which one you mean!\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(great hall)",
+      "expected": "I don't know which one you mean!\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(  great    hall  )",
+      "expected": "I don't know which one you mean!\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(great)",
+      "expected": "<<hallthing>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(hall)",
+      "expected": "<<hallthing>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(red)",
+      "expected": "I don't know which one you mean!\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(red ball)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(ball)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(bal)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(RED BALL)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(red  ball)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(box)",
+      "expected": "I don't know which one you mean!\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(red box)",
+      "expected": "I don't know which one you mean!\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(blue)",
+      "expected": "<<bluebox>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(blue box)",
+      "expected": "<<bluebox>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(lamp)",
+      "expected": "I don't know which one you mean!\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(key)",
+      "expected": "<<key>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(red key)",
+      "expected": "<<key>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(old)",
+      "expected": "<<coin>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(coin)",
+      "expected": "<<coin>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(old-coin)",
+      "expected": "<<coin>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(-coin)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(n)",
+      "expected": "<<north>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(north)",
+      "expected": "<<north>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(NO)",
+      "expected": "<<north>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(nort)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(o)",
+      "expected": "<<out>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(out)",
+      "expected": "<<out>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(exit)",
+      "expected": "<<out>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num( exit)",
+      "expected": "<<out>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(secret passage)",
+      "expected": "<<secret>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(sp)",
+      "expected": "<<secret>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(secret)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(passage)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(down)",
+      "expected": "<<protodown>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(d)",
+      "expected": "<<protodown>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(up)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(gadget)",
+      "expected": "<<gadget>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(gad)",
+      "expected": "<<gadget>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(widget)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(gizmo door)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(gd)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(trinket)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(rug)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(back)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(me)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(Me)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(JmushMortal)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(jmushmortal)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(JmushWiz)",
+      "expected": "<<wiz>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(JmushStranger)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(Den)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(Prototype)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(<<hall>>)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(<<north>>)",
+      "expected": "<<north>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(<<secret>>)",
+      "expected": "<<secret>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(<<protodown>>)",
+      "expected": "<<protodown>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(<<back>>)",
+      "expected": "<<back>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(<<widget>>)",
+      "expected": "<<widget>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num()",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(  )",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(here)",
+      "expected": "<<hall>>",
+      "as": "wiz"
+    },
+    {
+      "input": "num(Great Hall)",
+      "expected": "I don't know which one you mean!\r\n#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "num(red)",
+      "expected": "I don't know which one you mean!\r\n#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "num(lamp)",
+      "expected": "<<lamp>>",
+      "as": "wiz"
+    },
+    {
+      "input": "num(n)",
+      "expected": "<<north>>",
+      "as": "wiz"
+    },
+    {
+      "input": "num(sp)",
+      "expected": "<<secret>>",
+      "as": "wiz"
+    },
+    {
+      "input": "num(secret passage)",
+      "expected": "<<secret>>",
+      "as": "wiz"
+    },
+    {
+      "input": "num(d)",
+      "expected": "<<protodown>>",
+      "as": "wiz"
+    },
+    {
+      "input": "num(me)",
+      "expected": "<<wiz>>",
+      "as": "wiz"
+    },
+    {
+      "input": "num(JmushWiz)",
+      "expected": "<<wiz>>",
+      "as": "wiz"
+    },
+    {
+      "input": "num(<<secret>>)",
+      "expected": "<<secret>>",
+      "as": "wiz"
+    },
+    {
+      "input": "num(here)",
+      "expected": "<<den>>",
+      "as": "stranger"
+    },
+    {
+      "input": "num(Den)",
+      "expected": "<<den>>",
+      "as": "stranger"
+    },
+    {
+      "input": "num(den)",
+      "expected": "<<den>>",
+      "as": "stranger"
+    },
+    {
+      "input": "num(rug)",
+      "expected": "<<denrug>>",
+      "as": "stranger"
+    },
+    {
+      "input": "num(b)",
+      "expected": "<<back>>",
+      "as": "stranger"
+    },
+    {
+      "input": "num(back)",
+      "expected": "<<back>>",
+      "as": "stranger"
+    },
+    {
+      "input": "num(n)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "num(red)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "num(lamp)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "num(JmushLurker)",
+      "expected": "<<lurker>>",
+      "as": "stranger"
+    },
+    {
+      "input": "num(lurk)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "num(<<back>>)",
+      "expected": "<<back>>",
+      "as": "stranger"
+    },
+    {
+      "input": "num(here)",
+      "expected": "#0"
+    },
+    {
+      "input": "num(Limbo)",
+      "expected": "#0"
+    },
+    {
+      "input": "num(limbo)",
+      "expected": "#0"
+    },
+    {
+      "input": "num(trinket)",
+      "expected": "<<trinket>>"
+    },
+    {
+      "input": "num(trin)",
+      "expected": "<<trinket>>"
+    },
+    {
+      "input": "num(red)",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "num(me)",
+      "expected": "#1"
+    },
+    {
+      "input": "num(Wizard)",
+      "expected": "#1"
+    },
+    {
+      "input": "num(*JmushMortal)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*jmushmortal)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(* JmushMortal)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*JmushS)",
+      "expected": "<<stranger>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*jmushstr)",
+      "expected": "<<stranger>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*Jmush)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*JmushLurker)",
+      "expected": "<<lurker>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*JmushL)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*Wiz)",
+      "expected": "#1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*Wizard)",
+      "expected": "#1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*me)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*<<mortal>>)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*<<redball>>)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*#1)",
+      "expected": "#1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*#1.7)",
+      "expected": "#1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*# 1)",
+      "expected": "#1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*#)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*nosuchplayer)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "num(*JmushL)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "wiz"
+    },
+    {
+      "input": "num(*JmushL)",
+      "expected": "I don't see that here.\r\n#-1"
+    },
+    {
+      "input": "num(*JmushLurker)",
+      "expected": "<<lurker>>",
+      "as": "wiz"
+    },
+    {
+      "input": "num(*JmushLurker)",
+      "expected": "<<lurker>>"
+    },
+    {
+      "input": "num(*JmushS)",
+      "expected": "<<stranger>>",
+      "as": "wiz"
+    },
+    {
+      "input": "num(*JmushS)",
+      "expected": "<<stranger>>"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,here)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,me)",
+      "expected": "<<gadget>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,gd)",
+      "expected": "<<gizmo>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,gizmo door)",
+      "expected": "<<gizmo>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,gizmo)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,widget)",
+      "expected": "<<widget>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,wid)",
+      "expected": "<<widget>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,lamp)",
+      "expected": "<<lamp>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,red)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,red ball)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,n)",
+      "expected": "<<north>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,d)",
+      "expected": "<<protodown>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,Great Hall)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<gadget>>/FIND,<<gizmo>>)",
+      "expected": "<<gizmo>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<hall>>/FIND,here)",
+      "expected": "#-1"
+    },
+    {
+      "input": "u(<<hall>>/FIND,me)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "u(<<hall>>/FIND,n)",
+      "expected": "<<north>>"
+    },
+    {
+      "input": "u(<<hall>>/FIND,north)",
+      "expected": "<<north>>"
+    },
+    {
+      "input": "u(<<hall>>/FIND,d)",
+      "expected": "<<protodown>>"
+    },
+    {
+      "input": "u(<<hall>>/FIND,red)",
+      "expected": "#-1"
+    },
+    {
+      "input": "u(<<hall>>/FIND,red ball)",
+      "expected": "<<redball>>"
+    },
+    {
+      "input": "u(<<hall>>/FIND,lamp)",
+      "expected": "<<lamp>>"
+    },
+    {
+      "input": "u(<<hall>>/FIND,gadget)",
+      "expected": "<<gadget>>"
+    },
+    {
+      "input": "u(<<hall>>/FIND,gd)",
+      "expected": "#-1"
+    },
+    {
+      "input": "u(<<hall>>/FIND,Great Hall)",
+      "expected": "<<hallthing>>"
+    },
+    {
+      "input": "u(<<hall>>/FIND,<<hall>>)",
+      "expected": "<<hall>>"
+    },
+    {
+      "input": "name(red)",
+      "expected": "I don't know which one you mean!",
+      "as": "mortal"
+    },
+    {
+      "input": "name(n)",
+      "expected": "north",
+      "as": "mortal"
+    },
+    {
+      "input": "name(lamp)",
+      "expected": "I don't know which one you mean!",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(red ball)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "loc(gd)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "type(sp)",
+      "expected": "EXIT",
+      "as": "mortal"
+    },
+    {
+      "input": "get(red ball/FOO)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "get(red/FIND)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "get(gadget/FIND)",
+      "expected": "[num(%0)]",
+      "as": "mortal"
+    },
+    {
+      "input": "get(gad/FIND)",
+      "expected": "[num(%0)]",
+      "as": "mortal"
+    },
+    {
+      "input": "u(gad/FIND,ball)",
+      "expected": "<<redball>>",
+      "as": "mortal"
+    },
+    {
+      "input": "u(lamp/FIND,x)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(gadget)",
+      "expected": "FIND",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(gad)",
+      "expected": "FIND",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(red)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(red/*)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(lamp)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "hasattr(gadget,FIND)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "hasattr(red,FIND)",
+      "expected": "I don't know which one you mean!\r\n#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "lcon(here)",
+      "expected": "<<gadget>> <<lamp>> <<hallthing>> <<bluebox>> <<redbox>> <<redball>> <<wiz>> <<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "lexits(here)",
+      "expected": "<<redboxexit>> <<out>> <<north>> <<protodown>> <<protonorth>>",
+      "as": "mortal"
+    },
+    {
+      "input": "exit(here)",
+      "expected": "<<redboxexit>>",
+      "as": "mortal"
+    },
+    {
+      "input": "con(here)",
+      "expected": "<<gadget>>",
+      "as": "mortal"
+    },
+    {
+      "input": "controls(me,gadget)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(me,red ball)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "nearby(lamp,me)",
+      "expected": "I don't know which one you mean!\r\n0",
+      "as": "mortal"
+    },
+    {
+      "input": "where(n)",
+      "expected": "<<hall>>",
+      "as": "mortal"
+    },
+    {
+      "input": "home(gadget)",
+      "expected": "#0",
+      "as": "mortal"
+    },
+    {
+      "input": "parent(here)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "words(lcon(here))",
+      "expected": "8",
+      "as": "mortal"
+    }
+  ]
+}

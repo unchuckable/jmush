@@ -272,6 +272,11 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   | mixed | 12382 → 3559 | 31016 → 7920 |
   | parse | 2369 → ~2300 | 6880 → 7128 |
 
+  Object matching by name (`ufunByName`, `u(lib/...)` with lib a neighbor, added with
+  `match.c`'s port) costs about 48 B over the dbref form (768 vs 720 B): just the match state
+  object, since the list walks are in place and results are objects, not dbrefs to look up again;
+  `#n` and `me` skip it entirely. Timing differences at this scale are within run-to-run noise.
+
   Cases added in the second pass (no "before"): `switch` 26 ns and allocation-free, registers
   (`setq`/`setr`/`%q`) 139 ns / 528 B, `get` 156 ns / 336 B, `fold` over 100 elements
   10.5 µs / 35 KB, `filter` over 100 elements 6.0 µs / 21 KB.
@@ -587,9 +592,12 @@ handful of commands needed for a minimal experience, not the full command table.
         `exit_visible`'s `VE_LOC_XAM`/`VE_LOC_DARK`/`VE_BASE_DARK`), `next` along exits, exit
         homes. Test worlds gained `exits` (source, destination), opened with `@open` by God
         from inside each source (exits can't be teleported).
-  - [ ] Step 3: the rest of `match.c` -- `here`, neighbors, possessions, exits with `;`
-        aliases, `string_match` prefixes, confidence levels, ambiguity (`no_ambiguous_match`);
-        re-verify all world corpora.
+  - [x] Step 3 (`world-matching.json`, 175 cases): the rest of `match.c` -- `here`,
+        neighbors, possessions, exits with `;` aliases (carried and through parents),
+        `string_match` prefixes, confidence levels, `*player` connected-prefix lookup,
+        ambiguity (`no_ambiguous_match`, deterministic where C is random); all world corpora
+        re-verified unchanged. Test worlds can name objects. Player aliases (`@alias`) and lock
+        checks (`init_match_check_keys`) are still to come.
   - [ ] Step 4: `locate()`, `xcon()`.
       Then the remaining object-graph functions: zones (`zone`, `inzone`), lock functions
       (need a `boolexp.c` evaluator), verified against the oracle.

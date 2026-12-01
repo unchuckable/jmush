@@ -81,6 +81,17 @@ final class OracleWorld {
     return "JmushFixture_" + key;
   }
 
+  /** The name of non-player world object {@code key}: its declared {@code name}, else default. */
+  static String objectName(String key, OracleCorpus.ObjectSpec spec) {
+    if (spec.name == null) {
+      return thingName(key);
+    }
+    if (spec.name.isBlank() || spec.name.contains(",")) {
+      throw new IllegalArgumentException("unusable name for " + key + ": " + spec.name);
+    }
+    return spec.name;
+  }
+
   DbRef ref(String key) {
     DbRef ref = refs.get(key);
     if (ref == null) {
@@ -175,6 +186,11 @@ final class OracleWorld {
     Map<String, OracleCorpus.ObjectSpec> players = orEmpty(world.players);
     Map<String, OracleCorpus.ObjectSpec> rooms = orEmpty(world.rooms);
     Map<String, OracleCorpus.ObjectSpec> things = orEmpty(world.things);
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : players.entrySet()) {
+      if (entry.getValue().name != null) {
+        throw new IllegalArgumentException("players keep their names: " + entry.getKey());
+      }
+    }
     for (String key : players.keySet()) {
       DbRef ref = DbRef.of(next++);
       MushObject player =
@@ -198,7 +214,7 @@ final class OracleWorld {
           new MushObject()
               .setDbRef(ref)
               .setOwner(Database.GOD)
-              .setName(thingName(key))
+              .setName(objectName(key, rooms.get(key)))
               .setType(ObjectType.ROOM);
       db.add(room);
       objects.put(key, room);
@@ -207,7 +223,8 @@ final class OracleWorld {
     for (String key : things.keySet()) {
       DbRef ref = DbRef.of(next++);
       // create() homes a thing at its creator's location and puts it in the creator's inventory
-      MushObject thing = new MushObject().setDbRef(ref).setName(thingName(key)).setLink(LIMBO);
+      MushObject thing =
+          new MushObject().setDbRef(ref).setName(objectName(key, things.get(key))).setLink(LIMBO);
       db.add(thing);
       Locations.move(db, thing, god.getDbRef());
       objects.put(key, thing);
@@ -272,7 +289,7 @@ final class OracleWorld {
           new MushObject()
               .setDbRef(ref)
               .setOwner(Database.GOD)
-              .setName(thingName(entry.getKey()))
+              .setName(objectName(entry.getKey(), spec))
               .setType(ObjectType.EXIT)
               .setLocation(
                   spec.destination == null

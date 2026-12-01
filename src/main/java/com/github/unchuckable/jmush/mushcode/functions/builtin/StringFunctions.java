@@ -7,12 +7,11 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkOneOrTwoArgs;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isNumber;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isSpace;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.pad;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.skipSpace;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
+import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
@@ -45,40 +44,7 @@ public final class StringFunctions {
    */
   @MushFunction(name = "streq")
   public static Value streq(ExecutionContext ctx, Value a, Value b) {
-    return Value.ofInt(stringCompare(a.asString(), b.asString()) ? 1 : 0);
-  }
-
-  /** True if {@code string_compare} (space-compressing variant) returns 0. */
-  private static boolean stringCompare(String s1, String s2) {
-    int i = skipSpace(s1, 0);
-    int j = skipSpace(s2, 0);
-    while (i < s1.length() && j < s2.length()) {
-      char c1 = s1.charAt(i);
-      char c2 = s2.charAt(j);
-      if (isSpace(c1) && isSpace(c2)) {
-        i = skipSpace(s1, i);
-        j = skipSpace(s2, j);
-      } else if (toLowerAscii(c1) == toLowerAscii(c2)) {
-        i++;
-        j++;
-      } else {
-        break;
-      }
-    }
-    if (i < s1.length() && j < s2.length()) {
-      return false;
-    }
-    if (i < s1.length() && isSpace(s1.charAt(i))) {
-      return skipSpace(s1, i) == s1.length();
-    }
-    if (j < s2.length() && isSpace(s2.charAt(j))) {
-      return skipSpace(s2, j) == s2.length();
-    }
-    return i == s1.length() && j == s2.length();
-  }
-
-  private static char toLowerAscii(char c) {
-    return c >= 'A' && c <= 'Z' ? (char) (c + 32) : c;
+    return Value.ofInt(NameMatching.stringCompare(a.asString(), b.asString()) ? 1 : 0);
   }
 
   /**
