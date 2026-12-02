@@ -1,0 +1,613 @@
+{
+  "notes": "Object stacks (push/pop/toss/popn/peek/dup/swap/empty/items/lstack) and x-variables (setx/x/xvars/let/lvars/clearvars, %_x and %_<name>). Both live on the object and outlive commands; each case starts with none on either side (the recorder clears God's and every world object's before each case). C quirks kept: popn() writes its separator once, before the first item, and runs the items together; peek() reports a wrong count as POP's; the per-object counts drift (a push onto a non-empty stack doesn't count, popping the last item subtracts twice, xvars(names,) subtracts for unset names), so stack_limit never bites past the first item and the variable limit can be exceeded after a clear; let() only lowercases the first name before saving old values, so a later capitalized name is deleted afterwards. lvars() order is unspecified (C's hash order), so cases only show zero or one variable, or sort() it. Variable-name truncation (63-character keys including the '<dbref>.' prefix) depends on the dbref's length, so it is only tested as God (#1).",
+  "world": {
+    "players": {
+      "mortal": {}
+    },
+    "things": {
+      "box": {
+        "attributes": [
+          {
+            "name": "POPPER",
+            "text": "[pop()]"
+          },
+          {
+            "name": "READER",
+            "text": "%_a/[x(a)]"
+          }
+        ]
+      },
+      "mybox": {
+        "owner": "mortal"
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "[push(a)][push(b)][push(c)][lstack()]",
+      "expected": "c b a"
+    },
+    {
+      "input": "[push(a)][push(b)][push(c)][lstack(me,-)]|[lstack(,-)]",
+      "expected": "I don't see that here.\r\nc-b-a|"
+    },
+    {
+      "input": "[push(a)][push(b)][lstack(me,ab)]",
+      "expected": "#-1 SEPARATOR MUST BE ONE CHARACTER"
+    },
+    {
+      "input": "[push(a b)][push(c,d)][lstack(me,|)]",
+      "expected": "I don't see that here.\r\na b"
+    },
+    {
+      "input": "[push(a)][push(b)][push(c)][items()]|[items(me)]|[items(%q9)]",
+      "expected": "3|3|3"
+    },
+    {
+      "input": "items()|[items(nosuchthing)]",
+      "expected": "I don't see that here.\r\n0|"
+    },
+    {
+      "input": "[push(x)]items(a,b,c)",
+      "expected": "I don't see that here."
+    },
+    {
+      "input": "[push(a)][push(b)][push(c)][pop()][pop()]|[lstack()]",
+      "expected": "cb|a"
+    },
+    {
+      "input": "[push(a)][push(b)][push(c)][pop(me,1)]|[lstack()]",
+      "expected": "b|c a"
+    },
+    {
+      "input": "[push(a)][push(b)][push(c)][pop(me,2)]|[lstack()]",
+      "expected": "a|c b"
+    },
+    {
+      "input": "[push(a)][push(b)][push(c)][pop(me,3)]|[lstack()]",
+      "expected": "|c b a"
+    },
+    {
+      "input": "[push(a)][push(b)][push(c)][pop(me,-1)]|[lstack()]",
+      "expected": "|c b a"
+    },
+    {
+      "input": "[push(a)][push(b)][pop(me,abc)]|[lstack()]",
+      "expected": "b|a"
+    },
+    {
+      "input": "[push(a)][push(b)][pop(me,)]|[lstack()]",
+      "expected": "b|a"
+    },
+    {
+      "input": "pop()|[pop(me,2)]|[items()]",
+      "expected": "||0"
+    },
+    {
+      "input": "[push(a)][push(b)][toss()]|[lstack()]",
+      "expected": "|a"
+    },
+    {
+      "input": "[push(a)][push(b)][push(c)][toss(me,1)]|[lstack()]",
+      "expected": "|c a"
+    },
+    {
+      "input": "[push(a)][push(b)][push(c)][peek()]|[peek(me,1)]|[peek(me,2)]|[peek(me,3)]|[lstack()]",
+      "expected": "c|b|a||c b a"
+    },
+    {
+      "input": "peek()|[peek(me,-1)]",
+      "expected": "|"
+    },
+    {
+      "input": "peek(a,b,c)",
+      "expected": "#-1 FUNCTION (POP) EXPECTS BETWEEN 0 AND 2 ARGUMENTS"
+    },
+    {
+      "input": "pop(me,1,2)",
+      "expected": "#-1 FUNCTION (POP) EXPECTS BETWEEN 0 AND 2 ARGUMENTS"
+    },
+    {
+      "input": "toss(me,1,2)",
+      "expected": "#-1 FUNCTION (TOSS) EXPECTS BETWEEN 0 AND 2 ARGUMENTS"
+    },
+    {
+      "input": "[push(a)][push(b)][dup()][lstack()]",
+      "expected": "b b a"
+    },
+    {
+      "input": "[push(a)][push(b)][dup(me,1)][lstack()]",
+      "expected": "a b a"
+    },
+    {
+      "input": "[push(a)][dup(me,1)]|[lstack()]",
+      "expected": "No such item on stack.\r\n|a"
+    },
+    {
+      "input": "dup()|[items()]",
+      "expected": "No such item on stack.\r\n|0"
+    },
+    {
+      "input": "dup(me,1,2)",
+      "expected": "#-1 FUNCTION (DUP) EXPECTS BETWEEN 0 AND 2 ARGUMENTS"
+    },
+    {
+      "input": "[push(a)][push(b)][push(c)][swap()][lstack()]",
+      "expected": "b c a"
+    },
+    {
+      "input": "[push(a)][swap()]|[lstack()]",
+      "expected": "Not enough items on stack.\r\n|a"
+    },
+    {
+      "input": "swap()",
+      "expected": "Not enough items on stack."
+    },
+    {
+      "input": "swap(me,1)",
+      "expected": "#-1 FUNCTION (SWAP) EXPECTS 0 OR 1 ARGUMENTS"
+    },
+    {
+      "input": "[push(a)][push(b)][empty()][items()]|[lstack()]",
+      "expected": "0|"
+    },
+    {
+      "input": "empty()|[empty(me)]|[items()]",
+      "expected": "||0"
+    },
+    {
+      "input": "empty(me,1)",
+      "expected": "#-1 FUNCTION (EMPTY) EXPECTS 0 OR 1 ARGUMENTS"
+    },
+    {
+      "input": "push()",
+      "expected": "#-1 FUNCTION (PUSH) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "push(%q9)",
+      "expected": "#-1 FUNCTION (PUSH) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "push(me,a,b)",
+      "expected": "#-1 FUNCTION (PUSH) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "push(,a)|[items()]",
+      "expected": "I don't see that here.\r\n|0"
+    },
+    {
+      "input": "[push()]|[push(nosuchthing,a)]|[items()]",
+      "expected": "I don't see that here.\r\n#-1 FUNCTION (PUSH) EXPECTS 1 OR 2 ARGUMENTS||0"
+    },
+    {
+      "input": "lstack(me,-,x)",
+      "expected": "#-1 FUNCTION (LSTACK) EXPECTS BETWEEN 0 AND 2 ARGUMENTS"
+    },
+    {
+      "input": "lstack()|[lstack(me)]",
+      "expected": "|"
+    },
+    {
+      "input": "[push(a)][push(b)][push(c)][popn(me,0,3)]|[items()]",
+      "expected": " cba|0"
+    },
+    {
+      "input": "[push(a)][push(b)][push(c)][popn(me,0,2,-)]|[lstack()]",
+      "expected": "-cb|a"
+    },
+    {
+      "input": "[push(a)][push(b)][push(c)][push(d)][popn(me,1,2,-)]|[lstack()]",
+      "expected": "-cb|d a"
+    },
+    {
+      "input": "[push(a)][push(b)][popn(me,0,5,-)]|[items()]",
+      "expected": "-ba|0"
+    },
+    {
+      "input": "[push(a)][push(b)][popn(me,0,0,-)]|[lstack()]",
+      "expected": "|b a"
+    },
+    {
+      "input": "[push(a)][push(b)][popn(me,0,-1,-)]|[lstack()]",
+      "expected": "|b a"
+    },
+    {
+      "input": "[push(a)][push(b)][popn(me,2,1,-)]|[lstack()]",
+      "expected": "|b a"
+    },
+    {
+      "input": "[push(a)][push(b)][popn(me,-1,1,-)]|[lstack()]",
+      "expected": "|b a"
+    },
+    {
+      "input": "[push(a)][popn(me,0,1,--)]|[lstack()]",
+      "expected": "#-1 SEPARATOR MUST BE ONE CHARACTER|a"
+    },
+    {
+      "input": "popn(me,0)",
+      "expected": "#-1 FUNCTION (POPN) EXPECTS 3 OR 4 ARGUMENTS"
+    },
+    {
+      "input": "popn(me,0,1,-,x)",
+      "expected": "#-1 FUNCTION (POPN) EXPECTS 3 OR 4 ARGUMENTS"
+    },
+    {
+      "input": "popn(,0,1)",
+      "expected": "I don't see that here."
+    },
+    {
+      "input": "popn(me,0,1)|[items()]",
+      "expected": "|0"
+    },
+    {
+      "input": "[iter(lnum(60),push(##))][items()]|[peek()]",
+      "expected": "60|59"
+    },
+    {
+      "input": "[push(a)][pop()][pop()][iter(lnum(60),push(##))][items()]",
+      "expected": "a60"
+    },
+    {
+      "input": "[iter(lnum(60),push(##))][empty()][iter(lnum(55),push(##))][items()]",
+      "expected": "55"
+    },
+    {
+      "input": "[push(<<box>>,a)][push(<<box>>,b)][lstack(<<box>>)]|[items()]|[items(<<box>>)]",
+      "expected": "b a|0|2"
+    },
+    {
+      "input": "[push(<<box>>,a)][push(<<box>>,b)][pop(<<box>>)]|[peek(<<box>>)]|[lstack(<<box>>,-)]",
+      "expected": "b|a|a"
+    },
+    {
+      "input": "[push(<<box>>,a)][objeval(<<box>>,[push(b)][lstack()])]|[lstack(<<box>>)]",
+      "expected": "b a|b a"
+    },
+    {
+      "input": "[push(<<box>>,a)][push(<<box>>,b)][dup(<<box>>)][swap(<<box>>)][lstack(<<box>>)]",
+      "expected": "b b a"
+    },
+    {
+      "input": "[push(<<box>>,a)][empty(<<box>>)][items(<<box>>)]",
+      "expected": "0"
+    },
+    {
+      "input": "[push(<<box>>,a)][push(<<box>>,b)][popn(<<box>>,0,2,-)]|[items(<<box>>)]",
+      "expected": "-ba|0"
+    },
+    {
+      "input": "[push(a)][u(<<box>>/POPPER)]|[lstack()]|[lstack(<<box>>)]",
+      "expected": "|a|"
+    },
+    {
+      "input": "[push(<<box>>,a)]|[items(<<box>>)]",
+      "expected": "Permission denied.\r\nPermission denied.\r\n|",
+      "as": "mortal"
+    },
+    {
+      "input": "[push(<<box>>,a)]",
+      "expected": "Permission denied.",
+      "as": "mortal"
+    },
+    {
+      "input": "[pop(<<box>>)]",
+      "expected": "Permission denied.",
+      "as": "mortal"
+    },
+    {
+      "input": "[lstack(<<box>>)]",
+      "expected": "Permission denied.",
+      "as": "mortal"
+    },
+    {
+      "input": "[items(<<box>>)]",
+      "expected": "Permission denied.",
+      "as": "mortal"
+    },
+    {
+      "input": "[empty(<<box>>)]",
+      "expected": "Permission denied.",
+      "as": "mortal"
+    },
+    {
+      "input": "[push(<<mybox>>,a)][push(<<mybox>>,b)][lstack(<<mybox>>)]|[pop(<<mybox>>)]",
+      "expected": "b a|b",
+      "as": "mortal"
+    },
+    {
+      "input": "[push(a)][push(b)][lstack()]|[lstack(me)]",
+      "expected": "b a|b a",
+      "as": "mortal"
+    },
+    {
+      "input": "[push(nosuchthing,a)]",
+      "expected": "I don't see that here.",
+      "as": "mortal"
+    },
+    {
+      "input": "[setx(foo,bar)][x(foo)]|[x(FOO)]|[x(nope)]",
+      "expected": "bar|bar|"
+    },
+    {
+      "input": "[setx(Foo,bar)][x(foo)]|[lvars()]",
+      "expected": "bar|foo"
+    },
+    {
+      "input": "[setx(foo,bar)][setx(foo,baz)][x(foo)]|[setx(foo,)][x(foo)]|[lvars()]",
+      "expected": "baz||"
+    },
+    {
+      "input": "[setx(,bar)][lvars()]",
+      "expected": ""
+    },
+    {
+      "input": "[setx(a b,1)][x(a b)]|[x(a)]|[lvars()]",
+      "expected": "1||a b"
+    },
+    {
+      "input": "[setx(foo,%b)][x(foo)]|[lvars()]",
+      "expected": " |foo"
+    },
+    {
+      "input": "setx(a)",
+      "expected": "#-1 FUNCTION (SETX) EXPECTS 2 ARGUMENTS"
+    },
+    {
+      "input": "setx(a,b,c)",
+      "expected": "#-1 FUNCTION (SETX) EXPECTS 2 ARGUMENTS"
+    },
+    {
+      "input": "x()",
+      "expected": ""
+    },
+    {
+      "input": "x(a,b)",
+      "expected": "#-1 FUNCTION (X) EXPECTS 1 ARGUMENTS"
+    },
+    {
+      "input": "[setx(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,v)][x(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]|[x(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]|[x(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab)]|[strlen(lvars())]",
+      "expected": "v||v|61"
+    },
+    {
+      "input": "[setx(a,1)][setx(b,2)][sort(lvars())]|[words(lvars())]",
+      "expected": "a b|2"
+    },
+    {
+      "input": "lvars()|[lvars(a)]",
+      "expected": "|#-1 FUNCTION (LVARS) EXPECTS 0 ARGUMENTS"
+    },
+    {
+      "input": "[setx(a,1)][setx(b,2)][clearvars()][lvars()]|[x(a)]",
+      "expected": "|"
+    },
+    {
+      "input": "clearvars(a)",
+      "expected": "#-1 FUNCTION (CLEARVARS) EXPECTS 0 ARGUMENTS"
+    },
+    {
+      "input": "[setx(a,1)][objeval(<<box>>,x(a))]|[objeval(<<box>>,[setx(a,2)][x(a)])]|[x(a)]",
+      "expected": "|2|1"
+    },
+    {
+      "input": "[setx(a,1)][u(<<box>>/READER)]|[objeval(<<box>>,setx(a,box))][u(<<box>>/READER)]",
+      "expected": "/|box/box"
+    },
+    {
+      "input": "[setx(a,mine)][x(a)]|[lvars()]",
+      "expected": "mine|a",
+      "as": "mortal"
+    },
+    {
+      "input": "[iter(lnum(55),setx(v##,##))][x(v49)]|[x(v50)]|[words(lvars())]",
+      "expected": "49||50"
+    },
+    {
+      "input": "[iter(lnum(55),setx(v##,##))][setx(v0,new)][x(v0)]|[setx(v0,)][setx(w,1)][x(w)]|[words(lvars())]",
+      "expected": "new|1|50"
+    },
+    {
+      "input": "[xvars(p q r,)][iter(lnum(60),setx(v##,##))][words(lvars())]",
+      "expected": "53"
+    },
+    {
+      "input": "[iter(lnum(50),setx(v##,##))][clearvars()][iter(lnum(60),setx(w##,##))][words(lvars())]",
+      "expected": "50"
+    },
+    {
+      "input": "[setx(a,1)]%_a|%_A|[setx(foo,bar)]%_<foo>|%_<FOO>|%_<Foo>",
+      "expected": "1|1|bar|bar|bar"
+    },
+    {
+      "input": "[setx(1,one)]%_1|%_<1>",
+      "expected": "one|one"
+    },
+    {
+      "input": "[setx(a b,sp)]%_<a b>|%_<a",
+      "expected": "sp|a"
+    },
+    {
+      "input": "x%_<foo",
+      "expected": "xfoo"
+    },
+    {
+      "input": "x%_!y",
+      "expected": "xy"
+    },
+    {
+      "input": "x%_",
+      "expected": "x"
+    },
+    {
+      "input": "x%_<",
+      "expected": "x"
+    },
+    {
+      "input": "x%_<>y",
+      "expected": "xy"
+    },
+    {
+      "input": "[setx(a,%%_b)]%_a",
+      "expected": "%_b"
+    },
+    {
+      "input": "[setx(a,add(1,2))]%_a|[x(a)]|[s(%_a)]",
+      "expected": "3|3|3"
+    },
+    {
+      "input": "[setx(a,1)][ifelse(%_a,yes,no)]",
+      "expected": "yes"
+    },
+    {
+      "input": "[setx(a,1)]{%_a}",
+      "expected": "{1}"
+    },
+    {
+      "input": "[setx(a,x)][setx(b,y)]%_a%_b%_<a>%_<b>",
+      "expected": "xyxy"
+    },
+    {
+      "input": "[xvars(a b c,1 2 3)][x(a)][x(b)][x(c)]",
+      "expected": "123"
+    },
+    {
+      "input": "[xvars(a b c,1 2 3)][sort(lvars())]",
+      "expected": "a b c"
+    },
+    {
+      "input": "xvars(a b,1)",
+      "expected": "#-1 LIST MUST BE OF EQUAL SIZE"
+    },
+    {
+      "input": "xvars(a b,1 2 3)",
+      "expected": "#-1 LIST MUST BE OF EQUAL SIZE"
+    },
+    {
+      "input": "[xvars(a b,1 2)][xvars(a b,)][x(a)][x(b)]|[lvars()]",
+      "expected": "|"
+    },
+    {
+      "input": "[xvars(a b,1|2,|)][x(a)]-[x(b)]",
+      "expected": "1-2"
+    },
+    {
+      "input": "[xvars(a b,1||2,|)]",
+      "expected": "#-1 LIST MUST BE OF EQUAL SIZE"
+    },
+    {
+      "input": "[xvars(  a   b  ,  1   2  )][x(a)]-[x(b)]",
+      "expected": "1-2"
+    },
+    {
+      "input": "[xvars(a b,1  2,%b)]",
+      "expected": ""
+    },
+    {
+      "input": "xvars(a b,1 2,xx)",
+      "expected": "#-1 SEPARATOR MUST BE ONE CHARACTER"
+    },
+    {
+      "input": "xvars(a)",
+      "expected": "#-1 FUNCTION (XVARS) EXPECTS 2 OR 3 ARGUMENTS"
+    },
+    {
+      "input": "xvars(a,b,c,d)",
+      "expected": "#-1 FUNCTION (XVARS) EXPECTS 2 OR 3 ARGUMENTS"
+    },
+    {
+      "input": "[xvars(,1)][lvars()]",
+      "expected": ""
+    },
+    {
+      "input": "[xvars(A B,1 2)][x(a)][x(b)]|[lvars()]",
+      "expected": "12|a b"
+    },
+    {
+      "input": "[let(a b,1 2,[x(a)]-[x(b)])]|[x(a)]|[x(b)]",
+      "expected": "1-2||"
+    },
+    {
+      "input": "[setx(a,old)][let(a,new,x(a))]|[x(a)]",
+      "expected": "new|old"
+    },
+    {
+      "input": "[setx(b,2)][let(a B,x y,[x(a)][x(b)])]|[x(a)]|[x(b)]",
+      "expected": "xy||"
+    },
+    {
+      "input": "[setx(a,1)][let(A b,x y,[x(a)][x(b)])]|[x(a)]|[x(b)]",
+      "expected": "xy|1|"
+    },
+    {
+      "input": "[setx(a,keep)][let(a,,x(a))]|[x(a)]",
+      "expected": "keep|keep"
+    },
+    {
+      "input": "[let(a,,x(a))]|[lvars()]",
+      "expected": "|"
+    },
+    {
+      "input": "[let(a b,1,setq(0,ran))]|%q0",
+      "expected": "#-1 LIST MUST BE OF EQUAL SIZE|"
+    },
+    {
+      "input": "let(a b,1 2 3,x(a))",
+      "expected": "#-1 LIST MUST BE OF EQUAL SIZE"
+    },
+    {
+      "input": "[let(a b,1|2,[x(a)]-[x(b)],|)]",
+      "expected": "1-2"
+    },
+    {
+      "input": "let(a,1,x(a),xx)",
+      "expected": "#-1 SEPARATOR MUST BE ONE CHARACTER"
+    },
+    {
+      "input": "let(,1,x(a))|",
+      "expected": "|"
+    },
+    {
+      "input": "let(a,1)",
+      "expected": "#-1 FUNCTION (LET) EXPECTS 3 OR 4 ARGUMENTS"
+    },
+    {
+      "input": "let(a,1,2,3,4)",
+      "expected": "#-1 FUNCTION (LET) EXPECTS 3 OR 4 ARGUMENTS"
+    },
+    {
+      "input": "[setq(0,a b)][let(%q0,1 2,[x(a)][x(b)])]",
+      "expected": "12"
+    },
+    {
+      "input": "[let([lit(a b)],[add(1,2)] 4,[x(a)][x(b)])]",
+      "expected": "34"
+    },
+    {
+      "input": "[let(a,1,{[x(a)],x})]",
+      "expected": "1,x"
+    },
+    {
+      "input": "[let(a,1,add(x(a),1))]",
+      "expected": "2"
+    },
+    {
+      "input": "[let(a,1,[let(a,2,x(a))][x(a)])]|[x(a)]",
+      "expected": "21|"
+    },
+    {
+      "input": "[let(a,1,%_a)]",
+      "expected": "1"
+    },
+    {
+      "input": "[let(a,1,setx(a,2))][x(a)]",
+      "expected": ""
+    },
+    {
+      "input": "[let(a,1,setx(b,2))][x(b)]",
+      "expected": "2"
+    },
+    {
+      "input": "[let(a, 1 ,x(a))]",
+      "expected": "1"
+    }
+  ]
+}

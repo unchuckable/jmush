@@ -340,6 +340,8 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
 - **A dynamic function name that fails to resolve** doesn't contaminate the scan of its
   arguments: C carries the failed name's text forward, so `unknownfunc(add(1,2),3)` stays fully
   literal there.
+- **`lvars()` order** is a `HashMap`'s; C's is its hash table's bucket order, which changes as
+  the table is resized. Neither is specified, so the corpus only checks it sorted.
 - Not modeled at all (rather than divergent): letter-named `%q` registers, player aliases in
   `*player` lookups, and `objeval_requires_control` (C's default rule applies).
 
@@ -389,7 +391,7 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
         executor field once anything other than `think` exists.
       - `%v`/`%=<attr>` (attribute read), `%o/%p/%s/%a` (gender pronouns, need a `SEX`
         attribute), `%l` (location) all need the Phase 2 object/attribute model.
-      - `%_` (x-variables) needs a `vars_htab`-equivalent; `%c` (`curr_cmd`) needs Phase 3
+      - `%_` (x-variables) needs a `vars_htab`-equivalent (done: stacks-and-variables batch); `%c` (`curr_cmd`) needs Phase 3
         command dispatch; `%|` needs piped-command output tracking.
       - **`{...}` is not literal-with-braces-stripped-and-no-eval, as jmush currently
         implements it.** Oracle probe of `a{literal %# here}b` returned
@@ -444,7 +446,7 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
       output/connection layer, not `Expression` evaluation; deferred. `%l`/`%L` (location),
       `%o`/`%p`/`%s`/`%a` (pronouns, need a `SEX`-attribute-driven gender lookup), `%=`
       (generic attribute get with permission checks), and `%_` (x-variables, need a global
-      var table with no way to populate it yet) all need object-graph/attribute-model
+      var table with no way to populate it yet -- since done, see Phase 1b) all need object-graph/attribute-model
       features DESIGN.md already schedules later (full attribute model, permissions) --
       deferred rather than building on a flat attribute map known to be replaced.
 - [x] Add `Value.asInt()`/`asDouble()`/`asDbRef()` (each with a default and a
@@ -688,7 +690,15 @@ handful of commands needed for a minimal experience, not the full command table.
         `see_owned_dark`), `valid`, `grep`/`grepi` (sharing `find_wild_attrs` with `lattr`, which
         gained its `nearby` exception), `mudname` and `config` (`cf_display`, with the catalog's
         new read-permission column). `money` waits for currency.
-  Later batches: stacks and variables, structures, regex, ANSI, random, time.
+- [x] **Stacks and variables** (`stack-variable-functions.json`, 144 cases): `push`, `pop`,
+      `toss`, `popn`, `peek`, `dup`, `swap`, `empty`, `items`, `lstack`, `setx`, `x`, `xvars`,
+      `let`, `lvars`, `clearvars`, and `%_x`/`%_<name>`, honoring `stack_limit` and
+      `variables_limit`. The state is per object (`model.TransientState` on `MushObject`): it
+      outlives commands, is never saved (C loses it on restart too), and is only cleared per
+      object -- C has no global clear. C's drifting limit counters, `popn`'s separator-once
+      output, `peek`'s `POP` arity message and `let`'s first-name-only lowercasing are kept.
+      The recorder clears God's and the world objects' stacks and variables before each case.
+  Later batches: structures, regex (`regparse` writes x-variables), ANSI, random, time.
 - [ ] `@function` user-defined global functions: a mutable, softcode-managed resolution layer
       on top of the built-in `FunctionRegistry` (the registry must not be designed as
       immutable) — softcode-defined functions resolve alongside the ~300 built-ins.

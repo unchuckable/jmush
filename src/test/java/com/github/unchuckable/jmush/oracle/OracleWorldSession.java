@@ -286,10 +286,34 @@ final class OracleWorldSession implements Closeable {
     }
   }
 
-  /** Evaluates {@code input} as world player {@code as} (God if {@code null}), normalized. */
+  /**
+   * Evaluates {@code input} as world player {@code as} (God if {@code null}), normalized. Stacks
+   * and x-variables outlive commands on the oracle, so God and every world object start each case
+   * without any (jmush builds a fresh world per case).
+   */
   String eval(String as, String input) throws IOException {
+    clearTransientState();
     OracleClient client = client(as == null ? OracleWorld.GOD : as);
     return placeholders.normalize(client.eval(placeholders.substitute(input)));
+  }
+
+  /** {@code empty()} and {@code clearvars()} for God and each world object, checked to be quiet. */
+  private void clearTransientState() throws IOException {
+    StringBuilder clear = new StringBuilder("[empty(me)][clearvars()]");
+    for (DbRef ref : refs.values()) {
+      if (!ref.equals(DbRef.of(1))) {
+        clear
+            .append("[empty(")
+            .append(ref)
+            .append(")][objeval(")
+            .append(ref)
+            .append(",clearvars())]");
+      }
+    }
+    String reply = god.eval(clear.toString());
+    if (!reply.isEmpty()) {
+      throw new IOException("clearing stacks and variables replied: " + reply);
+    }
   }
 
   private OracleClient client(String key) {

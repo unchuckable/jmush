@@ -60,6 +60,7 @@ public class EvalBenchmark {
   private static final String SWITCH = "switch(%n,bar,1,baz,2,B*,3,4)";
   private static final String CASE_SWITCHALL = "[case(%n,bar,1,Bench,2,3)][switchall(%n,B*,x,*h,#$,z)]";
   private static final String PARSE = "parse(lnum(20),add(##,#@))";
+  private static final String VARIABLES = "[setx(count,abc)][x(count)]-%_<count>-[x(COUNT)]";
   private static final String REGISTERS = "[setq(1,abc)][setr(2,%q1%q1)]-%q2-[strlen(%q2)]";
   private static final String GET = "get(#2/WRAP)[get(me/NOTHING)]";
   private static final String FOLD = "fold(#2/ADD2,lnum(100),0)";
@@ -83,6 +84,7 @@ public class EvalBenchmark {
   private Expression caseSwitchall;
   private Expression parseLoop;
   private Expression registers;
+  private Expression variables;
   private Expression get;
   private Expression fold;
   private Expression filter;
@@ -125,6 +127,7 @@ public class EvalBenchmark {
     caseSwitchall = parser.parse(CASE_SWITCHALL);
     parseLoop = parser.parse(PARSE);
     registers = parser.parse(REGISTERS);
+    variables = parser.parse(VARIABLES);
     get = parser.parse(GET);
     fold = parser.parse(FOLD);
     filter = parser.parse(FILTER);
@@ -205,6 +208,12 @@ public class EvalBenchmark {
   @Benchmark
   public Value registers() {
     return run(registers);
+  }
+
+  /** {@code setx()}/{@code x()}/{@code %_}: x-variables, read like registers. */
+  @Benchmark
+  public Value variables() {
+    return run(variables);
   }
 
   @Benchmark

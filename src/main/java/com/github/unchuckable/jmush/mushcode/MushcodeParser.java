@@ -13,6 +13,7 @@ import com.github.unchuckable.jmush.mushcode.expressions.MandatoryMatchExpressio
 import com.github.unchuckable.jmush.mushcode.expressions.RawArgument;
 import com.github.unchuckable.jmush.mushcode.expressions.RegisterExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.UppercaseFirstExpression;
+import com.github.unchuckable.jmush.mushcode.expressions.VariableExpression;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -577,6 +578,9 @@ public class MushcodeParser {
             }
           }
           break;
+        case '_':
+          substitution = parseVariableSubstitution();
+          break;
         default:
           // unimplemented substitution -- copy the character verbatim, matching
           // eval.c's default case, until the corresponding gap is closed
@@ -589,6 +593,33 @@ public class MushcodeParser {
         flushBuilder();
         finishedExpressions.add(substitution);
       }
+    }
+
+    /**
+     * {@code %_x}/{@code %_<name>} with {@link #index} on the {@code _} (eval.c's {@code case
+     * '_'}): a single alphanumeric character names the variable, any other character after the
+     * {@code _} is swallowed (like {@code %q}'s); {@code <name>} is taken up to the {@code >} as
+     * written, lowercased, uninterpreted -- without a closing {@code >} only the {@code <} is
+     * swallowed and scanning resumes after it.
+     */
+    private Expression parseVariableSubstitution() {
+      if (index + 1 >= string.length()) {
+        return null;
+      }
+      char c = string.charAt(index + 1);
+      index++;
+      if (c != '<') {
+        return CLocale.isAlnum(c)
+            ? new VariableExpression(String.valueOf(CLocale.toLower(c)))
+            : null;
+      }
+      int close = string.indexOf('>', index + 1);
+      if (close < 0) {
+        return null;
+      }
+      String name = CLocale.toLower(string.substring(index + 1, close));
+      index = close;
+      return new VariableExpression(name);
     }
 
     /**

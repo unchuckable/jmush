@@ -110,6 +110,8 @@ public final class MushConfig {
           "see_owned_dark",
           "have_zones",
           "zone_recursion_limit",
+          "stack_limit",
+          "variables_limit",
           "no_ambiguous_match",
           "text_mode",
           "flag_alias",
@@ -127,6 +129,8 @@ public final class MushConfig {
   private int notifyRecursionLimit = 20;
   private boolean noAmbiguousMatch = false;
   private int lockRecursionLimit = 20;
+  private int stackLimit = 50;
+  private int variablesLimit = 50;
   private String mudName = "TinyMUSH";
   private boolean darkSleepers = true;
   private boolean seeOwnedDark = true;
@@ -189,6 +193,22 @@ public final class MushConfig {
   /** {@code function_recursion_limit}: function-body nesting depth. Default 50. */
   public int functionRecursionLimit() {
     return functionRecursionLimit;
+  }
+
+  /**
+   * {@code stack_limit} ({@code mudconf.stack_lim}): the most items an object stack may hold --
+   * checked against C's drifting per-object count, see {@code TransientState}. Default 50.
+   */
+  public int stackLimit() {
+    return stackLimit;
+  }
+
+  /**
+   * {@code variables_limit} ({@code mudconf.numvars_lim}): the most x-variables an object may have.
+   * Default 50.
+   */
+  public int variablesLimit() {
+    return variablesLimit;
   }
 
   /** {@code parent_recursion_limit}: {@code @parent} levels walked. Default 10. */
@@ -419,6 +439,8 @@ public final class MushConfig {
       case "see_owned_dark" -> Boolean.toString(seeOwnedDark);
       case "have_zones" -> Boolean.toString(haveZones);
       case "zone_recursion_limit" -> Integer.toString(zoneRecursionLimit);
+      case "stack_limit" -> Integer.toString(stackLimit);
+      case "variables_limit" -> Integer.toString(variablesLimit);
       case "text_mode" -> asciiLower(textMode.name());
       default -> "?";
     };
@@ -467,6 +489,8 @@ public final class MushConfig {
       case "have_zones" -> haveZones = bool(name, value, source);
       case "zone_recursion_limit" ->
           zoneRecursionLimit = integer(name, value, source, zoneRecursionLimit);
+      case "stack_limit" -> stackLimit = integer(name, value, source, stackLimit);
+      case "variables_limit" -> variablesLimit = integer(name, value, source, variablesLimit);
       case "flag_alias" -> alias(flagAliases, name, value, source, false);
       case "attr_alias" -> alias(attributeAliases, name, value, source, true);
       case "function_alias" -> alias(functionAliases, name, value, source, false);

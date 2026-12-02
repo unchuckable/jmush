@@ -42,6 +42,9 @@ public class MushObject {
 
   private final Map<AttributeDefinition, AttributeValue> attributes = new LinkedHashMap<>();
 
+  // stack and x-variables, created on first use: most objects never have any
+  private TransientState transientState;
+
   public MushObject setDbRef(DbRef dbRef) {
     this.dbRef = dbRef;
     return this;
@@ -179,7 +182,6 @@ public class MushObject {
     return this;
   }
 
-  /** C's {@code link}: for a player or thing, its home. */
   /** {@code Zone(x)}: the zone object ({@code @chzone}), {@code NOTHING} if none. */
   public DbRef getZone() {
     return zone;
@@ -190,6 +192,7 @@ public class MushObject {
     return this;
   }
 
+  /** C's {@code link}: for a player or thing, its home. */
   public DbRef getLink() {
     return link;
   }
@@ -231,5 +234,21 @@ public class MushObject {
   /** This object's own values, in C's per-object order; an unmodifiable view. */
   public Map<AttributeDefinition, AttributeValue> getAttributes() {
     return Collections.unmodifiableMap(attributes);
+  }
+
+  /**
+   * This object's stack and x-variables (see {@link TransientState}: runtime-only, never saved),
+   * created on first use. Readers that mustn't create it use {@link #findTransientState()}.
+   */
+  public TransientState getTransientState() {
+    if (transientState == null) {
+      transientState = new TransientState();
+    }
+    return transientState;
+  }
+
+  /** {@link #getTransientState()} if this object has one yet, else {@code null}. */
+  public TransientState findTransientState() {
+    return transientState;
   }
 }

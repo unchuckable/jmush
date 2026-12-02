@@ -24,6 +24,7 @@ public final class BuiltinFunctions {
           LockFunctions.class,
           ZoneFunctions.class,
           VectorFunctions.class,
+          VariableFunctions.class,
           RegisterFunctions.class,
           ControlFunctions.class);
 
