@@ -114,11 +114,11 @@ public class MushcodeParser {
       String string, int startIndex, int endIndex, EvalFlags flags, boolean raw) {
     List<Expression> parameters = new ArrayList<>();
     int currentIndex = startIndex;
-    int nextIndex = StringUtils.findIndexOf(',', string, currentIndex, endIndex);
+    int nextIndex = StringUtils.parseTo(',', string, currentIndex, endIndex);
     while (nextIndex != -1 && parameters.size() < MAX_FUNCTION_ARGS - 1) {
       parameters.add(argument(string, currentIndex, nextIndex, flags, raw));
       currentIndex = nextIndex + 1;
-      nextIndex = StringUtils.findIndexOf(',', string, currentIndex, endIndex);
+      nextIndex = StringUtils.parseTo(',', string, currentIndex, endIndex);
     }
     parameters.add(argument(string, currentIndex, endIndex, flags, raw));
     return parameters;
@@ -361,7 +361,7 @@ public class MushcodeParser {
      * %-substitutions evaluated but not function calls (eval.c:552-582).
      */
     private void handleLiteralGroup() {
-      int endIndex = StringUtils.findIndexOf('}', string, index + 1);
+      int endIndex = StringUtils.parseTo('}', string, index + 1, string.length());
       if (endIndex == -1) {
         builder.append('{');
         return;
@@ -388,7 +388,7 @@ public class MushcodeParser {
         builder.append('[');
         return;
       }
-      int endIndex = StringUtils.findIndexOf(']', string, index + 1);
+      int endIndex = StringUtils.parseTo(']', string, index + 1, string.length());
       if (endIndex == -1) {
         builder.append('[');
         return;
@@ -414,7 +414,7 @@ public class MushcodeParser {
         builder.append('(');
         return;
       }
-      int endIndex = StringUtils.findIndexOf(')', string, index + 1);
+      int endIndex = StringUtils.parseTo(')', string, index + 1, string.length());
       if (endIndex == -1) {
         builder.append('(');
         return;

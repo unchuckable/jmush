@@ -1,0 +1,145 @@
+{
+  "notes": "Where eval.c's parse_to stops (StringUtils.parseTo): a ) or ] unwinds parse_to's bracket stack only to a matching entry; one not on the stack ends the scan when it's the delimiter, even with other brackets open (cat([a)b] calls cat with '[a'), and is plain text otherwise. The stack holds 32 entries; brackets past that are forgotten, so their closers end scans early. Left out: a call to a real function whose arglist never closes -- C evaluates its arguments anyway and its parse_to passes cut the text in place at commas, so the output depends on C's buffer mutation (a listed divergence).",
+  "cases": [
+    {
+      "input": "cat(a)b)c",
+      "expected": "ab)c"
+    },
+    {
+      "input": "cat(a]b)",
+      "expected": "a]b"
+    },
+    {
+      "input": "cat([a)b]",
+      "expected": "[ab]"
+    },
+    {
+      "input": "[add(1,2)])",
+      "expected": "3)"
+    },
+    {
+      "input": "{a)b}",
+      "expected": "{a)b}"
+    },
+    {
+      "input": "{a]b}",
+      "expected": "{a]b}"
+    },
+    {
+      "input": "{a[b}c]}x",
+      "expected": "{ab}c}x"
+    },
+    {
+      "input": "strlen(a,b))",
+      "expected": "3)"
+    },
+    {
+      "input": "cat(a,b]c)",
+      "expected": "a b]c"
+    },
+    {
+      "input": "cat(a,[b)c]d)",
+      "expected": "a [bc]d)"
+    },
+    {
+      "input": "[cat(a],b)]",
+      "expected": "cat(a,b)]"
+    },
+    {
+      "input": "cat(a,(b],c)d)",
+      "expected": "a (b],c)d"
+    },
+    {
+      "input": "cat([a,b)]",
+      "expected": "[a,b]"
+    },
+    {
+      "input": "cat((a],b)",
+      "expected": "cat((a],b)"
+    },
+    {
+      "input": "cat({a)b},c)",
+      "expected": "{a)b} c"
+    },
+    {
+      "input": "[strlen(a)b])",
+      "expected": "1b)"
+    },
+    {
+      "input": "switch(a,[a)x],yes,no)",
+      "expected": "[ax],yes,no)"
+    },
+    {
+      "input": "cat(a%)b)",
+      "expected": "a)b"
+    },
+    {
+      "input": "cat(a\\)b)",
+      "expected": "a)b"
+    },
+    {
+      "input": "{(}x)",
+      "expected": "{(}x)"
+    },
+    {
+      "input": "[{]}x]",
+      "expected": "{]}x"
+    },
+    {
+      "input": "cat(a,{[},b)",
+      "expected": "a {[} b"
+    },
+    {
+      "input": "strlen((((((((((((((((((((((((((((((((a))))))))))))))))))))))))))))))))",
+      "expected": "63"
+    },
+    {
+      "input": "strlen(((((((((((((((((((((((((((((((((a)))))))))))))))))))))))))))))))))",
+      "expected": "65"
+    },
+    {
+      "input": "strlen((((((((((((((((((((((((((((((((((a))))))))))))))))))))))))))))))))))",
+      "expected": "66)"
+    },
+    {
+      "input": "strlen(((((((((((((((((((((((((((((((((((a)))))))))))))))))))))))))))))))))))",
+      "expected": "67))"
+    },
+    {
+      "input": "strlen((((((((((((((((((((((((((((((((((a)))))))))))))))))))))))))))))))))))",
+      "expected": "66))"
+    },
+    {
+      "input": "cat((((((((((((((((((((((((((((((((((a,b))))))))))))))))))))))))))))))))),c)",
+      "expected": "(((((((((((((((((((((((((((((((((a,b)))))))))))))))))))))))))))))))),c)"
+    },
+    {
+      "input": "cat(((((((((((((((((((((((((((((((((a,b)))))))))))))))))))))))))))))))),c)",
+      "expected": "((((((((((((((((((((((((((((((((a,b)))))))))))))))))))))))))))))))) c"
+    },
+    {
+      "input": "strlen([[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[a]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]])",
+      "expected": "1"
+    },
+    {
+      "input": "strlen(([([([([([([([([([([([([([([([([([a])])])])])])])])])])])])])])])])]))",
+      "expected": "26)"
+    },
+    {
+      "input": "add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,0))))))))))))))))))))))))))))))))",
+      "expected": "32"
+    },
+    {
+      "input": "add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,0)))))))))))))))))))))))))))))))))",
+      "expected": "33"
+    },
+    {
+      "input": "add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,0))))))))))))))))))))))))))))))))))",
+      "expected": "1)"
+    },
+    {
+      "input": "add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,add(1,0))))))))))))))))))))))))))))))))))))))))",
+      "expected": "1)))))))"
+    }
+  ]
+}

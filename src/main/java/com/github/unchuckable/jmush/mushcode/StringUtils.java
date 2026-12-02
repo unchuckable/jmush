@@ -1,86 +1,96 @@
 package com.github.unchuckable.jmush.mushcode;
 
-import java.util.Map;
-import java.util.Set;
-import java.util.function.IntPredicate;
-
 /**
- * Scanning helpers for the mushcode tokenizer: finding a delimiter while skipping over nested
- * brackets and escapes, the way eval.c's {@code parse_to}/{@code parse_arglist} do.
+ * Scanning helper for the mushcode tokenizer: where {@code eval.c}'s {@code parse_to} would stop.
  */
 public final class StringUtils {
 
-  /** The bracket pairs a delimiter search skips over: {@code ()}, {@code []}, {@code {}}. */
-  public static final Map<Character, Character> STD_NESTINGS = Map.of('(', ')', '[', ']', '{', '}');
+  /** C's {@code stacklim}: {@code parse_to} remembers at most this many open brackets. */
+  public static final int NESTING_LIMIT = 32;
+
+  private static final char ESC = '\033';
 
   private StringUtils() {
     // static helper class, do not instantiate
   }
 
   /**
-   * Index of the first {@code terminator} in {@code string} at or after {@code start} that isn't
-   * escaped ({@code \\} or {@code %} skips the next character) or inside a nested {@link
-   * #STD_NESTINGS} pair; {@code -1} if there is none.
+   * Index of the {@code delim} in {@code string[start, end)} where {@code parse_to(.., delim, ..)}
+   * stops, or {@code -1} if it runs off the end. Its rules, which aren't plain bracket matching:
+   *
+   * <ul>
+   *   <li>{@code \\} and {@code %} skip the next character.
+   *   <li>{@code [} and {@code (} push their closer on a stack of at most {@value #NESTING_LIMIT}
+   *       entries (past that they're forgotten); a {@code [} right after an ANSI escape doesn't.
+   *   <li>A {@code ]} or {@code )} unwinds the stack down to the nearest matching entry, dropping
+   *       any above it. If there's none, it <em>is</em> the delimiter when it equals {@code delim}
+   *       -- even with other brackets still open -- and otherwise ordinary text.
+   *   <li>{@code {} skips to its matching {@code }}, counting only braces (and escapes); unclosed,
+   *       it runs to the end.
+   *   <li>Any other {@code delim} (a {@code ,} or {@code }}) counts only with the stack empty.
+   * </ul>
    */
-  public static int findIndexOf(char terminator, String string, int start) {
-    return findIndexOfPredicate(c -> c == terminator, string, start, string.length(), STD_NESTINGS);
-  }
-
-  /** Like {@link #findIndexOf(char, String, int)}, but only searches up to {@code end}. */
-  public static int findIndexOf(char terminator, String string, int start, int end) {
-    return findIndexOfPredicate(c -> c == terminator, string, start, end, STD_NESTINGS);
-  }
-
-  /** Like {@link #findIndexOf(char, String, int, int)}, with a custom set of nesting pairs. */
-  public static int findIndexOf(
-      char terminator, String string, int start, int end, Map<Character, Character> nesting) {
-    return findIndexOfPredicate(c -> c == terminator, string, start, end, nesting);
-  }
-
-  /**
-   * Like {@link #findIndexOf(char, String, int, int, Map)}, stopping at any of {@code terminators}.
-   */
-  public static int findIndexOfSet(
-      Set<Character> terminators,
-      String string,
-      int start,
-      int end,
-      Map<Character, Character> nesting) {
-    return findIndexOfPredicate(c -> terminators.contains((char) c), string, start, end, nesting);
-  }
-
-  /**
-   * The general form: index of the first character in {@code [start, end)} matching {@code
-   * predicate} that isn't escaped or inside a nested pair from {@code nesting}; {@code -1} if none
-   * (including when a nested pair is left unclosed).
-   */
-  public static int findIndexOfPredicate(
-      IntPredicate predicate,
-      String string,
-      int start,
-      int end,
-      Map<Character, Character> nesting) {
-    for (int i = start; i < end; i++) {
-      char currentChar = string.charAt(i);
-
-      if (predicate.test(currentChar)) {
-        return i;
-      }
-
-      if (currentChar == '\\' || currentChar == '%') {
-        i++;
-        continue;
-      }
-
-      Character nestingEnd = nesting.get(currentChar);
-      if (nestingEnd != null) {
-        i = findIndexOf(nestingEnd, string, i + 1, end, nesting);
-        if (i == -1) {
+  public static int parseTo(char delim, String string, int start, int end) {
+    int sp = 0; // stack depth
+    int closers = 0; // bit i set: stack[i] is ')', clear: ']'
+    int i = start;
+    while (i < end) {
+      char c = string.charAt(i);
+      switch (c) {
+        case '\\':
+        case '%':
+          i += 2;
           break;
-        }
+        case ']':
+        case ')':
+          {
+            boolean paren = c == ')';
+            int tp = sp - 1;
+            while (tp >= 0 && (((closers >>> tp) & 1) == 1) != paren) {
+              tp--;
+            }
+            if (tp >= 0) {
+              sp = tp;
+            } else if (c == delim) {
+              return i;
+            }
+            i++;
+          }
+          break;
+        case '{':
+          {
+            int level = 1;
+            i++;
+            while (i < end && level > 0) {
+              char inner = string.charAt(i);
+              if ((inner == '\\' || inner == '%') && i + 1 < end) {
+                i++;
+              } else if (inner == '{') {
+                level++;
+              } else if (inner == '}') {
+                level--;
+              }
+              i++;
+            }
+          }
+          break;
+        default:
+          if (c == delim && sp == 0) {
+            return i;
+          }
+          if (sp < NESTING_LIMIT) {
+            if (c == '(') {
+              closers |= 1 << sp;
+              sp++;
+            } else if (c == '[' && (i == 0 || string.charAt(i - 1) != ESC)) {
+              closers &= ~(1 << sp);
+              sp++;
+            }
+          }
+          i++;
+          break;
       }
     }
-
     return -1;
   }
 }

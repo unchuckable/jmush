@@ -346,6 +346,11 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
 - **`lvars()`, `lstructures()` and `linstances()` order** is a `HashMap`'s; C's is its hash
   table's bucket order, which changes as the table is resized. Neither is specified, so the
   corpus only checks them sorted.
+- **A call to a real function whose arglist never closes** (`cat(a,b`) is left as text with
+  its `(`. C evaluates the arguments anyway, and its `parse_to` passes -- the outer one's and
+  those of calls inside the arguments -- cut the source text in place at commas, so it prints
+  `cat(a` and drops the rest of the input (`cat(setq(0,hi),(x)|%q0` gives `cat(setq(0`).
+  Reproducing that means simulating C's buffer mutation; the corpus leaves such cases out.
 - Not modeled at all (rather than divergent): letter-named `%q` registers, player aliases in
   `*player` lookups, and `objeval_requires_control` (C's default rule applies).
 
@@ -584,11 +589,11 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
       (`MushcodeParser.MAX_FUNCTION_ARGS`; oracle: `cat(1,...,33)` ends `... 29 30,31,32,33`,
       and a `switch()` with more than 14 case pairs silently turns the overflow into its
       default). ANSI handling in `pos`/`lpos`/`delete`/`strtrunc`/`edit`/`translate` is
-      deferred to the ANSI item. **`parse_to` nesting limit** (not modeled): C's argument scanner tracks
-      nested `(`/`[` on a 32-entry stack and silently stops pushing past it, so more than ~33
-      nested calls get mis-split (oracle: `add(1,add(1,...))` 33 deep is `34`, 34 deep is `1)`);
-      jmush's `StringUtils.findIndexOf*` nests without limit. Worth replicating, since it also
-      bounds parser recursion depth (review 1.2's remaining stack-overflow concern).
+      deferred to the ANSI item. **`parse_to` nesting limit** (modeled since the parser-closers change): C's argument
+      scanner tracks nested `(`/`[` on a 32-entry stack and silently stops pushing past it, so
+      more than ~33 nested calls get mis-split (`add(1,add(1,...))` 34 deep is `1)`);
+      `StringUtils.parseTo` keeps the same stack. It bounds call/bracket nesting in the parser,
+      though not `{...}` groups.
       **Sort order caveats** (see `SetFunctions`): equal keys
       (`1`/`01`/`+1` in numeric mode) keep input order via the stable `List.sort`, matching
       the oracle's glibc 2.39 `qsort` (a stable merge sort) -- but glibc doesn't guarantee
@@ -715,11 +720,12 @@ handful of commands needed for a minimal experience, not the full command table.
       backtracking order, with the matcher's recursion moved to an explicit stack. The engine is
       ready for `AF_REGEXP` `$`-commands (Phase 3).
   Later batches: ANSI, random, time.
-- [ ] **Parser: C's `parse_to` closers.** A `)` or `]` that isn't on `parse_to`'s nesting
-      stack still ends the argument (C only unwinds to a closer it finds on the stack), so
-      `regmatch(abc,[a)` calls `regmatch` with `[a` in C; jmush's `StringUtils.findIndexOf`
-      requires proper nesting and leaves the whole call literal. Found with the regex corpus;
-      it touches the parser's hottest path, so it needs its own change and benchmark.
+- [x] **Parser: C's `parse_to` closers** (`parser-closers.json`, 35 cases). A `)` or `]` that
+      isn't on `parse_to`'s 32-entry nesting stack still ends the scan when it's the delimiter
+      (C only unwinds to a closer it finds on the stack), so `regmatch(abc,[a)` calls `regmatch`
+      with `[a`. `StringUtils.parseTo` ports the scan, stack limit included, and replaces the
+      nesting-pair search for `(...)`, `[...]`, `{...}` and argument commas; parsing got faster
+      (`EvalBenchmark.parse` 5.3 to 3.2 us, 7536 to 6992 B/op under C2) since it allocates nothing.
 - [ ] `@function` user-defined global functions: a mutable, softcode-managed resolution layer
       on top of the built-in `FunctionRegistry` (the registry must not be designed as
       immutable) — softcode-defined functions resolve alongside the ~300 built-ins.

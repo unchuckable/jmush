@@ -1,54 +1,66 @@
 package com.github.unchuckable.jmush.mushcode;
 
-import static com.github.unchuckable.jmush.mushcode.StringUtils.STD_NESTINGS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.util.Set;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-public class StringUtilsTest {
+/** {@link StringUtils#parseTo}: C's {@code parse_to} stopping rules. */
+class StringUtilsTest {
 
-  @Test
-  @DisplayName("trivial non-match")
-  public void testNonMatchNesting() {
-    assertEquals(-1, StringUtils.findIndexOf(';', "Hans", 0, 4, STD_NESTINGS));
+  private static int parseTo(char delim, String s) {
+    return StringUtils.parseTo(delim, s, 0, s.length());
   }
 
   @Test
-  @DisplayName("trivial matching")
-  public void testEasyMatch() {
-    assertEquals(2, StringUtils.findIndexOf(')', "%#)", 0, 3, STD_NESTINGS));
+  void runsOffTheEndWithoutTheDelimiter() {
+    assertEquals(-1, parseTo(';', "Hans"));
   }
 
   @Test
-  @DisplayName("nested matching")
-  public void testNestedMatch() {
-    assertEquals(8, StringUtils.findIndexOf(')', "room(%#))", 0, 9, STD_NESTINGS));
+  void escapesSkipTheNextCharacter() {
+    assertEquals(2, parseTo(')', "%#)"));
+    assertEquals(6, parseTo(')', "room%()"));
+    assertEquals(6, parseTo(')', "room\\))"));
   }
 
   @Test
-  @DisplayName("nested mismatch")
-  public void testNestedMismatch() {
-    assertEquals(-1, StringUtils.findIndexOf(')', "[room(%#))", 0, 10, STD_NESTINGS));
+  void nestedBracketsAreSkipped() {
+    assertEquals(8, parseTo(')', "room(%#))"));
+    assertEquals(13, parseTo(',', "lcon(here,%#),name(##))"));
   }
 
   @Test
-  @DisplayName("escaped match")
-  public void testEscapedMatch() {
-    assertEquals(6, StringUtils.findIndexOf(')', "room%()", 0, 7, STD_NESTINGS));
+  void aCloserNotOnTheStackIsTheDelimiterEvenWithBracketsOpen() {
+    // '(' unwinds to its own entry; the second ')' finds only ']' on the stack
+    assertEquals(9, parseTo(')', "[room(%#))"));
+    assertEquals(2, parseTo(')', "[a)b]"));
+    assertEquals(2, parseTo(']', "(a]b)"));
   }
 
   @Test
-  @DisplayName("nested comma")
-  public void testNestedComma() {
-    assertEquals(13, StringUtils.findIndexOf(',', "lcon(here,%#),name(##))", 0, 23, STD_NESTINGS));
+  void aCloserUnwindsEverythingAboveItsEntry() {
+    // ')' pops the '[' above its '(', so the ']' after it is no longer nested
+    assertEquals(3, parseTo(']', "([)]"));
   }
 
   @Test
-  @DisplayName("match set")
-  public void testMatchSet() {
-    assertEquals(
-        7, StringUtils.findIndexOfSet(Set.of('(', '[', '{', '%'), "Hello, %#", 0, 9, STD_NESTINGS));
+  void otherDelimitersCountOnlyWithTheStackEmpty() {
+    assertEquals(-1, parseTo(',', "(a,b"));
+    assertEquals(5, parseTo('}', "a[b]c}"));
+    assertEquals(-1, parseTo('}', "a[b}"));
+  }
+
+  @Test
+  void bracesAreSkippedCountingOnlyBraces() {
+    assertEquals(5, parseTo(',', "{a,(}," + "x"));
+    assertEquals(-1, parseTo(',', "{a,b"));
+  }
+
+  @Test
+  void theStackForgetsBracketsPastItsLimit() {
+    String deep = "(".repeat(StringUtils.NESTING_LIMIT + 1);
+    // the 33rd '(' wasn't pushed, so the first ')' pops the 32nd and the 32 others close the rest
+    String closed = deep + ")".repeat(StringUtils.NESTING_LIMIT) + ",";
+    assertEquals(closed.length() - 1, parseTo(',', closed));
   }
 }
