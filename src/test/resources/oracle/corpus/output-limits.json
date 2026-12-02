@@ -1,0 +1,65 @@
+{
+  "notes": "Functions whose output can outgrow their input stop at C's 7999-character output buffer, cut as C's writer for that piece cuts: safe_chr/safe_ltos/print_sep character by character (separators, dbrefs), safe_str only with more than 7 characters of room (iter's body text, elements, splice, insert/replace pieces) -- so a full iter() ends in a run of separators. Each case's function writes from the start of the buffer; the buffer shared with surrounding text is DESIGN.md's central LBUF item.",
+  "cases": [
+    {
+      "input": "strlen(iter(lnum(2000),abcde))|[right(iter(lnum(2000),abcde),10)]",
+      "expected": "7999|de abcde  "
+    },
+    {
+      "input": "strlen(iter(lnum(3000),add(##,1000)))|[right(iter(lnum(3000),add(##,1000)),12)]",
+      "expected": "7999|#-1 FUNCTION INVOCATION LIMIT EXCEEDED"
+    },
+    {
+      "input": "strlen(iter(lnum(1000),[repeat(x,10)]))|[strlen(iter(lnum(800),repeat(x,9),,@@))]|[strlen(iter(lnum(700),repeat(y,11)))]",
+      "expected": "7999|7200|#-1 FUNCTION INVOCATION LIMIT EXCEEDED"
+    },
+    {
+      "input": "strlen(iter(lnum(2000),abcd,,|))|[right(iter(lnum(2000),abcd,,|),6)]|[strlen(iter(lnum(2000),abcd,,%r))]",
+      "expected": "7999|d|abcd|7999"
+    },
+    {
+      "input": "strlen(elements(repeat(abcdefghij%b,700),repeat(1%b,1000)))|[right(elements(repeat(abcdefghij%b,700),repeat(1%b,1000)),14)]",
+      "expected": "7999| abcdefghij   "
+    },
+    {
+      "input": "strlen(elements(repeat(abcdefghi|,700),repeat(2%b,1000),|,%r))",
+      "expected": "7999"
+    },
+    {
+      "input": "strlen(insert(repeat(x,7990),1,abcdefghijklm))|[strlen(insert(repeat(x,7995),1,abc))]|[strlen(insert(repeat(x,7999),2,abc))]",
+      "expected": "7999|7999|7999"
+    },
+    {
+      "input": "strlen(replace(repeat(x,7990)%bb,2,abcdefghijklm))|[right(replace(repeat(x,7990)%bb,2,abcdefghijklm),5)]",
+      "expected": "7999|defgh"
+    },
+    {
+      "input": "strlen(splice(repeat(a%b,3999)a,repeat(bcdefghijk%b,3999)bcdefghijk,a))",
+      "expected": "33"
+    },
+    {
+      "input": "strlen(revwords(repeat(ab%b,2666)a))|[left(revwords(repeat(ab%b,2666)a),4)]",
+      "expected": "7999|a ab"
+    },
+    {
+      "input": "strlen(ldelete(repeat(ab%b,2666)a,1))|[strlen(remove(repeat(ab%b,2666)a,a))]",
+      "expected": "7996|7997"
+    },
+    {
+      "input": "[strlen(iter(lnum(2000),xyz))]|[right(iter(lnum(2000),xyz),8)]|[words(lnum(2000))]",
+      "expected": "7287| xyz xyz|1822"
+    },
+    {
+      "input": "[strlen(iter(lnum(2000),abcdef,,|))]|[right(iter(lnum(2000),abcdef,,|),8)]",
+      "expected": "7999|ef||||||"
+    },
+    {
+      "input": "[strlen(iter(lnum(2000),abcdefg))]|[right(iter(lnum(2000),abcdefg),10)]",
+      "expected": "7999|fg abcdefg"
+    },
+    {
+      "input": "[strlen(iter(lnum(2000),abcde,,@@))]|[right(iter(lnum(2000),abcde,,@@),8)]",
+      "expected": "7995|cdeabcde"
+    }
+  ]
+}

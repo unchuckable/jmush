@@ -148,9 +148,9 @@ public final class AttributeFunctions {
     StringBuilder out = new StringBuilder();
     for (AttributeDefinition attribute : wildAttributes(ctx, thing, pattern)) {
       if (out.length() > 0) {
-        out.append(' ');
+        appendSafeChar(out, ' ');
       }
-      out.append(attribute.name());
+      appendSafeStr(out, attribute.name());
     }
     return Value.of(out.toString());
   }

@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.mushcode;
 
 import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.DbRef;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -207,28 +208,31 @@ public class Value implements Expression {
   /**
    * The hex-float body after {@code 0x}: hex digits, an optional {@code .} and fraction digits, an
    * optional binary exponent {@code p[+-]digits}. NaN if there's no digit at all (then strtod reads
-   * just the {@code 0}).
+   * just the {@code 0}). The span is handed to {@link Double#parseDouble}, which rounds once and
+   * correctly, as glibc's {@code strtod} does ({@code 0x1000000000000081} is {@code 2^60 + 256});
+   * adding digits up in a double would round at every step.
    */
   private static double scanHexFloat(String s, int i) {
     int n = s.length();
-    double magnitude = 0;
+    int start = i;
     boolean any = false;
-    while (i < n && Character.digit(s.charAt(i), 16) >= 0 && s.charAt(i) < 128) {
-      magnitude = magnitude * 16 + Character.digit(s.charAt(i++), 16);
+    while (i < n && isHexDigit(s.charAt(i))) {
+      i++;
       any = true;
     }
+    int mantissaEnd = i;
     if (i < n && s.charAt(i) == '.') {
       i++;
-      double place = 1.0 / 16;
-      while (i < n && Character.digit(s.charAt(i), 16) >= 0 && s.charAt(i) < 128) {
-        magnitude += Character.digit(s.charAt(i++), 16) * place;
-        place /= 16;
+      while (i < n && isHexDigit(s.charAt(i))) {
+        i++;
         any = true;
       }
+      mantissaEnd = i;
     }
     if (!any) {
       return Double.NaN;
     }
+    int exponent = 0;
     if (i < n && (s.charAt(i) == 'p' || s.charAt(i) == 'P')) {
       int j = i + 1;
       boolean negativeExponent = false;
@@ -236,15 +240,16 @@ public class Value implements Expression {
         negativeExponent = s.charAt(j) == '-';
         j++;
       }
-      if (j < n && isDigit(s.charAt(j))) {
-        int exponent = 0;
-        while (j < n && isDigit(s.charAt(j))) {
-          exponent = Math.min(exponent * 10 + (s.charAt(j++) - '0'), 100_000);
-        }
-        magnitude *= Math.pow(2, negativeExponent ? -exponent : exponent);
+      while (j < n && isDigit(s.charAt(j))) {
+        exponent = Math.min(exponent * 10 + (s.charAt(j++) - '0'), 100_000);
       }
+      exponent = negativeExponent ? -exponent : exponent;
     }
-    return magnitude;
+    return Double.parseDouble("0x" + s.substring(start, mantissaEnd) + "p" + exponent);
+  }
+
+  private static boolean isHexDigit(char c) {
+    return isDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
   }
 
   /** C-locale {@code isspace}, as the regex {@code \s} the scanners replaced. */
@@ -281,34 +286,7 @@ public class Value implements Expression {
    * bc} (start wraps to 1).
    */
   public int atoi() {
-    String s = value;
-    int n = s.length();
-    int i = skipSpaces(s, 0);
-    boolean negative = false;
-    if (i < n && (s.charAt(i) == '+' || s.charAt(i) == '-')) {
-      negative = s.charAt(i) == '-';
-      i++;
-    }
-    long parsed = 0;
-    boolean overflow = false;
-    while (i < n && isDigit(s.charAt(i))) {
-      int digit = s.charAt(i++) - '0';
-      // Accumulate negatively, so Long.MIN_VALUE itself is representable.
-      if (!overflow) {
-        if (parsed < (Long.MIN_VALUE + digit) / 10) {
-          overflow = true;
-        } else {
-          parsed = parsed * 10 - digit;
-        }
-      }
-    }
-    if (overflow) {
-      return (int) (negative ? Long.MIN_VALUE : Long.MAX_VALUE);
-    }
-    if (!negative) {
-      parsed = parsed == Long.MIN_VALUE ? Long.MAX_VALUE : -parsed;
-    }
-    return (int) parsed;
+    return CNumbers.atoi(value);
   }
 
   /**
@@ -318,30 +296,36 @@ public class Value implements Expression {
    * #atoi} truncation: a non-numeric string is falsy under {@code atoi} (truncates to {@code 0},
    * e.g. {@code not(abc)} -> {@code 1}) but *truthy* under {@code xlate} (oracle-verified, e.g.
    * {@code ifelse(abc,yes,no)} -> {@code yes}, {@code ifelse(0.5,yes,no)} -> {@code yes} since
-   * {@code "0.5"} isn't a plain integer). Rule: empty (after trimming) is false; a plain integer is
-   * true iff nonzero; anything else non-empty is true -- except a leading {@code #}, which gets
-   * dbref-specific handling ({@code #<non-negative int>} is true; a {@code "#-1 ..."} error string
-   * is false, matching the common {@code #-1 ...} failure-message convention; other {@code #}-led
-   * text is true).
+   * {@code "0.5"} isn't a plain integer). C's rule, with its {@code atoi} (so values wrap to 32
+   * bits): a first character {@code #} -- checked before any trimming -- followed by an integer is
+   * true iff that integer is {@code >= 0} ({@code #99999999999999999999} wraps to {@code -1}:
+   * false); other {@code #} text is true except {@code "#-1 ..."}, the usual failure result.
+   * Otherwise surrounding spaces go; empty is false, an integer is true iff it isn't {@code 0}
+   * after wrapping ({@code 4294967296} is false), and anything else is true. ({@code
+   * bools_oldstyle} isn't honored; C's default rule applies.)
    */
   public boolean isTruthy() {
-    String trimmed = CLocale.strip(value);
-    if (trimmed.startsWith("#")) {
-      String rest = trimmed.substring(1);
-      try {
-        return Long.parseLong(rest) >= 0;
-      } catch (NumberFormatException e) {
-        return !rest.startsWith("-1 ");
+    String s = value;
+    int n = s.length();
+    if (n > 0 && s.charAt(0) == '#') {
+      if (CNumbers.isInteger(s, 1, n)) {
+        return CNumbers.atoi(s, 1, n) >= 0;
       }
+      // "#-1 <message>", the usual failure result, is false
+      return !(n >= 4 && s.charAt(1) == '-' && s.charAt(2) == '1' && s.charAt(3) == ' ');
     }
-    if (trimmed.isEmpty()) {
+    int from = 0;
+    int to = n;
+    while (from < to && s.charAt(from) == ' ') {
+      from++;
+    }
+    while (to > from && s.charAt(to - 1) == ' ') {
+      to--;
+    }
+    if (from == to) {
       return false;
     }
-    try {
-      return Long.parseLong(trimmed) != 0;
-    } catch (NumberFormatException e) {
-      return true;
-    }
+    return !CNumbers.isInteger(s, from, to) || CNumbers.atoi(s, from, to) != 0;
   }
 
   /**

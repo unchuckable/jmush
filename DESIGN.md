@@ -738,6 +738,15 @@ handful of commands needed for a minimal experience, not the full command table.
       once per command), in `ctime` format and the server's zone. `convtime` ports
       `do_convtime`'s parser and converts like `mktime` (local time); the oracle can only check
       its failures, see the divergence below.
+- [x] **Number and output-limit fixes** (from the Java-idiom review; `number-edges.json`, 9 cases;
+      `output-limits.json`, 15 cases; `OutputLimitsTest`): one `model.CNumbers` for C's number
+      reading replaced four copies that clamped or failed where C's `atoi` wraps -- `#4294967297`
+      is `#1` in matching and `isdbref`, `xlate` (now ported exactly) makes `4294967296` false and
+      `#99999999999999999999` false; hex floats are rounded once like `strtod`; the list
+      functions that can outgrow their input (`lcon`, `lexits`, `xcon`, `children`, `lparent`,
+      `inzone`/`zwho`, `lattr`, `grep`, `iter`, `elements`, `splice`, `remove`, `revwords`,
+      `ldelete`/`replace`/`insert`) stop at LBUF as C's writer for each piece cuts -- `iter`'s body
+      text with `safe_str`'s rule, so a full `iter()` ends in a run of separators.
   Later batches: ANSI.
 - [x] **Parser: C's `parse_to` closers** (`parser-closers.json`, 35 cases). A `)` or `]` that
       isn't on `parse_to`'s 32-entry nesting stack still ends the scan when it's the delimiter

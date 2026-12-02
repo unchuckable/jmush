@@ -141,9 +141,9 @@ public final class LocationFunctions {
     StringBuilder out = new StringBuilder();
     for (MushObject thing : Locations.contents(db, it)) {
       if (out.length() > 0) {
-        out.append(' ');
+        BuiltinSupport.appendSafeChar(out, ' ');
       }
-      thing.getDbRef().appendTo(out);
+      BuiltinSupport.appendDbRef(out, thing.getDbRef());
     }
     return Value.of(out.toString());
   }
@@ -205,9 +205,9 @@ public final class LocationFunctions {
       for (MushObject exit : Locations.exits(db, parent)) {
         if (AttributeAccess.exitVisible(ctx, exit, player, examinable, dark, baseDark)) {
           if (out.length() > 0) {
-            out.append(' ');
+            BuiltinSupport.appendSafeChar(out, ' ');
           }
-          exit.getDbRef().appendTo(out);
+          BuiltinSupport.appendDbRef(out, exit.getDbRef());
         }
       }
     }
@@ -244,9 +244,9 @@ public final class LocationFunctions {
       }
       for (int i = 0; i < last && i <= limit && linked(thing); i++) {
         if (out.length() > 0) {
-          out.append(' ');
+          BuiltinSupport.appendSafeChar(out, ' ');
         }
-        thing.getDbRef().appendTo(out);
+        BuiltinSupport.appendDbRef(out, thing.getDbRef());
         thing = db.get(thing.getNext());
       }
     }

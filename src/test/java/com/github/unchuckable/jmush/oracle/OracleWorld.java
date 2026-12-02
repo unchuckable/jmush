@@ -131,7 +131,9 @@ final class OracleWorld {
     Matcher m = DBREF.matcher(output);
     StringBuilder out = new StringBuilder();
     while (m.find()) {
-      String key = keysByNumber.get(Integer.parseInt(m.group(1)));
+      // a number past int range can't be a world dbref (softcode can still print one)
+      String digits = m.group(1);
+      String key = digits.length() > 9 ? null : keysByNumber.get(Integer.parseInt(digits));
       m.appendReplacement(
           out, Matcher.quoteReplacement(key != null ? "<<" + key + ">>" : m.group()));
     }

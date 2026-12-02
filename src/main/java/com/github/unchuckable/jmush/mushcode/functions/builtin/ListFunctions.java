@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.LBUF_SIZE_MINUS_ONE;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
@@ -347,6 +349,9 @@ public final class ListFunctions {
     }
     String list = args.get(0).asString();
     char sep = sepArg(args, 1);
+    if (list.length() > LBUF_SIZE_MINUS_ONE) {
+      list = list.substring(0, (int) LBUF_SIZE_MINUS_ONE); // C cuts the input to what fits
+    }
     String[] elements = splitList(list, sep);
     StringBuilder result = new StringBuilder();
     for (int i = elements.length - 1; i >= 0; i--) {
@@ -466,34 +471,39 @@ public final class ListFunctions {
     switch (op) {
       case DELETE:
         if (before != null) {
-          out.append(before);
+          appendSafeStr(out, before);
           if (after != null) {
-            out.append(sep);
+            appendSafeChar(out, sep);
           }
         }
         if (after != null) {
-          out.append(after);
+          appendSafeStr(out, after);
         }
         break;
       case REPLACE:
         if (before != null) {
-          out.append(before).append(sep);
+          appendSafeStr(out, before);
+          appendSafeChar(out, sep);
         }
-        out.append(word);
+        appendSafeStr(out, word);
         if (after != null) {
-          out.append(sep).append(after);
+          appendSafeChar(out, sep);
+          appendSafeStr(out, after);
         }
         break;
       case INSERT:
         if (before != null) {
-          out.append(before).append(sep);
+          appendSafeStr(out, before);
+          appendSafeChar(out, sep);
         }
-        out.append(word);
+        appendSafeStr(out, word);
         if (target != null) {
-          out.append(sep).append(target);
+          appendSafeChar(out, sep);
+          appendSafeStr(out, target);
         }
         if (after != null) {
-          out.append(sep).append(after);
+          appendSafeChar(out, sep);
+          appendSafeStr(out, after);
         }
         break;
     }
@@ -518,9 +528,9 @@ public final class ListFunctions {
     for (String token : splitTokens(args.get(0).asString(), sep)) {
       if (found || !token.equals(word)) {
         if (!first) {
-          out.append(sep);
+          appendSafeChar(out, sep);
         }
-        out.append(token);
+        appendSafeStr(out, token);
         first = false;
       } else {
         found = true;
@@ -613,9 +623,9 @@ public final class ListFunctions {
       int cur = Value.of(position).atoi() - 1;
       if (cur >= 0 && cur < count) {
         if (out.length() > 0) {
-          out.append(osep);
+          appendSafeSep(out, osep);
         }
-        out.append(words.get(cur));
+        appendSafeStr(out, words.get(cur));
       }
     }
     return Value.of(out.toString());
@@ -649,9 +659,9 @@ public final class ListFunctions {
     StringBuilder out = new StringBuilder();
     for (int i = 0; i < words && i < p.size() && i < q.size(); i++) {
       if (out.length() > 0) {
-        out.append(osep);
+        appendSafeSep(out, osep);
       }
-      out.append(p.get(i).equals(word) ? q.get(i) : p.get(i));
+      appendSafeStr(out, p.get(i).equals(word) ? q.get(i) : p.get(i));
     }
     return Value.of(out.toString());
   }

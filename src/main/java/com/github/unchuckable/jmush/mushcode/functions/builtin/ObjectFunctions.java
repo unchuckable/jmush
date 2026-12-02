@@ -5,6 +5,7 @@ import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
@@ -186,20 +187,19 @@ public final class ObjectFunctions {
    */
   @MushFunction(name = "isdbref")
   public static Value isdbref(ExecutionContext ctx, Value text) {
-    String s = text.asString();
+    return Value.ofInt(isGoodDbref(ctx.database(), text.asString()) ? 1 : 0);
+  }
+
+  /**
+   * {@code #} plus a non-empty {@code parse_dbref} naming a good object ({@code isdbref()}, the
+   * structures' {@code d} type). C's {@code atoi} wraps, so {@code #4294967297} is {@code #1}.
+   */
+  static boolean isGoodDbref(Database db, String s) {
     if (s.length() < 2 || s.charAt(0) != '#') {
-      return Value.ofInt(0);
+      return false;
     }
-    for (int i = 1; i < s.length(); i++) {
-      if (s.charAt(i) < '0' || s.charAt(i) > '9') {
-        return Value.ofInt(0);
-      }
-    }
-    try {
-      return Value.ofInt(ctx.database().isGood(DbRef.of(Integer.parseInt(s.substring(1)))) ? 1 : 0);
-    } catch (NumberFormatException e) {
-      return Value.ofInt(0);
-    }
+    int number = CNumbers.parseDbref(s, 1, s.length());
+    return number >= 0 && db.isGood(DbRef.of(number));
   }
 
   /**
@@ -255,7 +255,7 @@ public final class ObjectFunctions {
             && AttributeAccess.examinable(ctx, player, current)
             && i < db.config().parentRecursionLimit();
         i++) {
-      parent.getDbRef().appendTo(out.append(' '));
+      BuiltinSupport.appendSafeStr(out, " " + parent.getDbRef()); // C: safe_str(" #%d")
       current = parent;
       parent = db.get(current.getParent());
     }
@@ -280,9 +280,9 @@ public final class ObjectFunctions {
     for (MushObject object : db.objects()) { // ascending dbref
       if (object.getParent().equals(target)) {
         if (out.length() > 0) {
-          out.append(' ');
+          BuiltinSupport.appendSafeChar(out, ' ');
         }
-        object.getDbRef().appendTo(out);
+        BuiltinSupport.appendDbRef(out, object.getDbRef());
       }
     }
     return Value.of(out.toString());
@@ -710,9 +710,9 @@ public final class ObjectFunctions {
       boolean found = insensitive ? containsIgnoreCase(value, wanted) : value.contains(wanted);
       if (found) {
         if (out.length() > 0) {
-          out.append(' ');
+          BuiltinSupport.appendSafeChar(out, ' ');
         }
-        out.append(attribute.name());
+        BuiltinSupport.appendSafeStr(out, attribute.name());
       }
     }
     return Value.of(out.toString());

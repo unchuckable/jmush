@@ -451,23 +451,16 @@ public final class ObjectMatching {
     return parseDbref(db, string, 1, string.length());
   }
 
-  /** {@code parse_dbref} on {@code string[from, to)}: all digits, naming a good object. */
+  /**
+   * {@code parse_dbref} on {@code string[from, to)}, naming a good object: all digits, read by C's
+   * {@code atoi}, so a huge number wraps ({@code #4294967297} is {@code #1}).
+   */
   private static MushObject parseDbref(Database db, String string, int from, int to) {
     if (from >= to) {
       return null;
     }
-    long number = 0;
-    for (int i = from; i < to; i++) {
-      char c = string.charAt(i);
-      if (c < '0' || c > '9') {
-        return null;
-      }
-      number = number * 10 + (c - '0');
-      if (number > Integer.MAX_VALUE) {
-        return null; // C's atoi saturates and the int cast goes negative: NOTHING
-      }
-    }
-    MushObject object = db.get((int) number);
+    int number = CNumbers.parseDbref(string, from, to);
+    MushObject object = number < 0 ? null : db.get(number);
     return object != null && object.getType().isGood() ? object : null;
   }
 
@@ -482,11 +475,10 @@ public final class ObjectMatching {
       return null;
     }
     if (name.startsWith("#")) {
-      String number = name.substring(1);
-      if (!isNumber(number)) {
+      if (!CNumbers.isNumber(name, 1, name.length())) {
         return null;
       }
-      MushObject object = db.get(atoi(number));
+      MushObject object = db.get(CNumbers.atoi(name, 1, name.length()));
       return good(object) && object.getType() == ObjectType.PLAYER ? object : null;
     }
     MushObject connected = null;
@@ -509,59 +501,6 @@ public final class ObjectMatching {
       return null;
     }
     return connected;
-  }
-
-  /** {@code is_number}: optional sign, digits with an optional fraction, surrounding spaces. */
-  private static boolean isNumber(String s) {
-    int i = 0;
-    int n = s.length();
-    while (i < n && CLocale.isSpace(s.charAt(i))) {
-      i++;
-    }
-    if (i < n && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
-      i++;
-      if (i == n) {
-        return false;
-      }
-    }
-    boolean gotOne = i < n && isDigit(s.charAt(i));
-    while (i < n && isDigit(s.charAt(i))) {
-      i++;
-    }
-    if (i < n && s.charAt(i) == '.') {
-      i++;
-    }
-    if (i < n && isDigit(s.charAt(i))) {
-      gotOne = true;
-    }
-    while (i < n && isDigit(s.charAt(i))) {
-      i++;
-    }
-    while (i < n && CLocale.isSpace(s.charAt(i))) {
-      i++;
-    }
-    return gotOne && i == n;
-  }
-
-  /** C's {@code atoi} on an {@link #isNumber} string: the integer part, wrapping like a C int. */
-  private static int atoi(String s) {
-    int i = 0;
-    while (CLocale.isSpace(s.charAt(i))) {
-      i++;
-    }
-    boolean negative = s.charAt(i) == '-';
-    if (s.charAt(i) == '-' || s.charAt(i) == '+') {
-      i++;
-    }
-    long value = 0;
-    while (i < s.length() && isDigit(s.charAt(i))) {
-      value = Math.min(value * 10 + (s.charAt(i++) - '0'), Long.MAX_VALUE / 20);
-    }
-    return (int) (negative ? -value : value);
-  }
-
-  private static boolean isDigit(char c) {
-    return c >= '0' && c <= '9';
   }
 
   /**

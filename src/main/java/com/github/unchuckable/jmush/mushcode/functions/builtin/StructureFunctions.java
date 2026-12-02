@@ -10,7 +10,6 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.model.CLocale;
-import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectStructures;
 import com.github.unchuckable.jmush.model.ObjectStructures.Component;
 import com.github.unchuckable.jmush.model.ObjectStructures.Structure;
@@ -143,25 +142,12 @@ public final class StructureFunctions {
   private static boolean typeFits(ExecutionContext ctx, char type, String value) {
     return switch (type) {
       case 'c' -> value.length() == 1;
-      case 'd' -> isGoodDbref(ctx, value);
+      case 'd' -> ObjectFunctions.isGoodDbref(ctx.database(), value);
       case 'i' -> isInteger(value);
       case 'f' -> isNumber(value);
       case 's' -> value.chars().noneMatch(c -> CLocale.isSpace((char) c));
       default -> true;
     };
-  }
-
-  private static boolean isGoodDbref(ExecutionContext ctx, String value) {
-    if (value.length() < 2 || value.charAt(0) != '#') {
-      return false;
-    }
-    for (int i = 1; i < value.length(); i++) {
-      if (!CLocale.isDigit(value.charAt(i))) {
-        return false;
-      }
-    }
-    MushObject it = ctx.database().get(Value.of(value.substring(1)).atoi());
-    return it != null && it.getType().isGood();
   }
 
   /**

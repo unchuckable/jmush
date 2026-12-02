@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
 import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.model.CNumbers;
+import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -267,6 +269,28 @@ final class BuiltinSupport {
   }
 
   /**
+   * Appends {@code s} character by character while there's room (C's {@code safe_chr} loops, and
+   * {@code safe_ltos} near the end of the buffer): unlike {@link #appendSafeStr}, a string that
+   * doesn't fit is cut wherever the buffer ends.
+   */
+  static void appendTruncating(StringBuilder buf, CharSequence s) {
+    int room = (int) (LBUF_SIZE_MINUS_ONE - buf.length());
+    if (room <= 0) {
+      return;
+    }
+    buf.append(s, 0, Math.min(s.length(), room));
+  }
+
+  /** C's {@code safe_dbref}: {@code #} and the number, cut wherever the buffer ends. */
+  static void appendDbRef(StringBuilder buf, DbRef ref) {
+    if (LBUF_SIZE_MINUS_ONE - buf.length() >= 12) {
+      ref.appendTo(buf); // "#-2147483648" is 12 characters: always fits
+    } else {
+      appendTruncating(buf, ref.toString());
+    }
+  }
+
+  /**
    * Appends an output separator the way C's {@code print_sep} does: character by character, each
    * only while there's room left in LBUF ({@code safe_chr}); an empty separator ({@code @@}) adds
    * nothing.
@@ -283,53 +307,14 @@ final class BuiltinSupport {
     }
   }
 
-  /** {@code predicates.c}'s {@code is_integer}: optional spaces, sign, digits, spaces. */
+  /** {@code predicates.c}'s {@code is_integer} ({@link CNumbers#isInteger}). */
   static boolean isInteger(String s) {
-    int i = skipSpace(s, 0);
-    if (i < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
-      i++;
-      if (i == s.length()) {
-        return false;
-      }
-    }
-    if (i >= s.length() || !isDigit(s.charAt(i))) {
-      return false;
-    }
-    while (i < s.length() && isDigit(s.charAt(i))) {
-      i++;
-    }
-    return skipSpace(s, i) == s.length();
+    return CNumbers.isInteger(s);
   }
 
-  /**
-   * {@code predicates.c}'s {@code is_number}: like {@link #isInteger} plus an optional fraction.
-   */
+  /** {@code predicates.c}'s {@code is_number} ({@link CNumbers#isNumber}). */
   static boolean isNumber(String s) {
-    int i = skipSpace(s, 0);
-    if (i < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
-      i++;
-      if (i == s.length()) {
-        return false;
-      }
-    }
-    boolean gotOne = i < s.length() && isDigit(s.charAt(i));
-    while (i < s.length() && isDigit(s.charAt(i))) {
-      i++;
-    }
-    if (i < s.length() && s.charAt(i) == '.') {
-      i++;
-    }
-    if (i < s.length() && isDigit(s.charAt(i))) {
-      gotOne = true;
-    }
-    while (i < s.length() && isDigit(s.charAt(i))) {
-      i++;
-    }
-    return gotOne && skipSpace(s, i) == s.length();
-  }
-
-  private static boolean isDigit(char c) {
-    return c >= '0' && c <= '9';
+    return CNumbers.isNumber(s);
   }
 
   /** C {@code isspace} in the "C" locale: space, or tab through carriage return (codes 9-13). */

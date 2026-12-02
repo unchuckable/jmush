@@ -281,7 +281,7 @@ public sealed interface Boolexp {
         if (name.isEmpty() || name.charAt(0) != '#') {
           return null;
         }
-        found = db.get(atoi(name, 1));
+        found = db.get(CNumbers.atoi(name, 1, name.length()));
         return found != null && found.getType().isGood() ? new Const(found.getDbRef()) : null;
       }
       ObjectMatching md = ObjectMatching.init(pv, player, name, ObjectType.THING);
@@ -325,26 +325,8 @@ public sealed interface Boolexp {
           return null;
         }
       }
-      int number = atoi(left, 0);
+      int number = CNumbers.atoi(left);
       return new Attr(db.attributes().byId(number).orElse(null), number, key, evaluate);
-    }
-
-    /** C's {@code atoi} from {@code from}: leading digits (with a sign), wrapping like an int. */
-    private static int atoi(String s, int from) {
-      int i = from;
-      while (i < s.length() && CLocale.isSpace(s.charAt(i))) {
-        i++;
-      }
-      boolean negative = false;
-      if (i < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
-        negative = s.charAt(i) == '-';
-        i++;
-      }
-      long value = 0;
-      while (i < s.length() && CLocale.isDigit(s.charAt(i))) {
-        value = Math.min(value * 10 + (s.charAt(i++) - '0'), Long.MAX_VALUE / 20);
-      }
-      return (int) (negative ? -value : value);
     }
   }
 }

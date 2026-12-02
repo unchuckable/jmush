@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -67,33 +68,10 @@ public final class TimeFunctions {
   @MushFunction(name = "convsecs")
   public static Value convsecs(ExecutionContext ctx, Value secs) {
     try {
-      return Value.of(ctime(Instant.ofEpochSecond(atol(secs.asString())), zone(ctx)));
+      return Value.of(ctime(Instant.ofEpochSecond(CNumbers.strtol(secs.asString())), zone(ctx)));
     } catch (DateTimeException e) {
       return Value.of("");
     }
-  }
-
-  /** C's {@code atol} ({@code strtol}, base 10, saturating at the {@code long} range). */
-  static long atol(String s) {
-    int i = 0;
-    int n = s.length();
-    while (i < n && BuiltinSupport.isSpace(s.charAt(i))) {
-      i++;
-    }
-    boolean negative = false;
-    if (i < n && (s.charAt(i) == '+' || s.charAt(i) == '-')) {
-      negative = s.charAt(i) == '-';
-      i++;
-    }
-    long value = 0;
-    for (; i < n && s.charAt(i) >= '0' && s.charAt(i) <= '9'; i++) {
-      int digit = s.charAt(i) - '0';
-      if (value > (Long.MAX_VALUE - digit) / 10) {
-        return negative ? Long.MIN_VALUE : Long.MAX_VALUE;
-      }
-      value = value * 10 + digit;
-    }
-    return negative ? -value : value;
   }
 
   /**

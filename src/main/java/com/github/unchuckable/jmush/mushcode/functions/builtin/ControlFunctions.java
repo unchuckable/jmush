@@ -177,9 +177,11 @@ public final class ControlFunctions {
       try {
         String elementResult = args.get(1).evaluateExpression(context).asString();
         if (result.length() > 0) {
-          result.append(osep);
+          appendSafeSep(result, osep);
         }
-        result.append(elementResult);
+        // C writes the body's text with safe_str's rule: dropped, not cut, with 7 or fewer
+        // characters of room -- so a full buffer ends in a run of separators
+        appendSafeStr(result, elementResult);
       } finally {
         context.command().popLoop();
       }

@@ -76,9 +76,9 @@ public final class ZoneFunctions {
     for (MushObject object : db.objects()) {
       if (object.getType() == type && object.getZone().equals(target)) {
         if (out.length() > 0) {
-          out.append(' ');
+          BuiltinSupport.appendSafeChar(out, ' ');
         }
-        object.getDbRef().appendTo(out);
+        BuiltinSupport.appendDbRef(out, object.getDbRef());
       }
     }
     return Value.of(out.toString());
