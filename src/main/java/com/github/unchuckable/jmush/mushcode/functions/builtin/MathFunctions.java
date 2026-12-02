@@ -421,4 +421,43 @@ public final class MathFunctions {
   private MathFunctions() {
     // static provider class, do not instantiate
   }
+
+  /**
+   * {@code ncomp(a, b)}: {@code -1}, {@code 0} or {@code 1} comparing the numbers ({@code aton}).
+   */
+  @MushFunction(name = "ncomp")
+  public static Value ncomp(ExecutionContext ctx, Value a, Value b) {
+    double x = a.aton();
+    double y = b.aton();
+    return Value.ofInt(x == y ? 0 : x < y ? -1 : 1);
+  }
+
+  /**
+   * {@code landbool(list[, sep])}: {@code 1} if every element is true by {@code xlate()} ({@link
+   * Value#isTruthy}); stops at the first false one. An empty list is one empty, false element.
+   */
+  @MushFunction(name = "landbool", minArgs = 1, maxArgs = 2)
+  public static Value landbool(ExecutionContext ctx, List<Value> args) {
+    char sep = BuiltinSupport.sepArg(args, 1);
+    for (String element :
+        BuiltinSupport.splitTokens(BuiltinSupport.trimSpaceSep(args.get(0).asString(), sep), sep)) {
+      if (!Value.of(element).isTruthy()) {
+        return Value.ofInt(0);
+      }
+    }
+    return Value.ofInt(1);
+  }
+
+  /** {@code lorbool(list[, sep])}: {@code 1} if any element is true by {@code xlate()}. */
+  @MushFunction(name = "lorbool", minArgs = 1, maxArgs = 2)
+  public static Value lorbool(ExecutionContext ctx, List<Value> args) {
+    char sep = BuiltinSupport.sepArg(args, 1);
+    for (String element :
+        BuiltinSupport.splitTokens(BuiltinSupport.trimSpaceSep(args.get(0).asString(), sep), sep)) {
+      if (Value.of(element).isTruthy()) {
+        return Value.ofInt(1);
+      }
+    }
+    return Value.ofInt(0);
+  }
 }

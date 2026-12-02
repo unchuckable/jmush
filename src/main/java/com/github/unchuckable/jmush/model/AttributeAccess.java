@@ -247,6 +247,18 @@ public final class AttributeAccess {
         || (!it.hasFlag(Flag.UNFINDABLE) && findableRoom);
   }
 
+  /**
+   * {@code MyopicExam(p,x)}: {@link #examinable}, except that a MYOPIC {@code p} only examines
+   * VISUAL things.
+   */
+  public static boolean myopicExam(Perspective pv, MushObject p, MushObject x) {
+    return x.hasFlag(Flag.VISUAL)
+        || (!p.hasFlag(Flag.MYOPIC)
+            && (seeAll(pv.database(), p)
+                || p.getOwner().equals(x.getOwner())
+                || onControlLock(pv, p, x)));
+  }
+
   /** {@link #examinable} for the object at {@code ref}; false if there's none. */
   private static boolean examinableAt(Perspective pv, MushObject p, DbRef ref) {
     MushObject x = pv.database().get(ref);

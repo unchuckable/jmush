@@ -9,12 +9,16 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
+import com.github.unchuckable.jmush.model.TextRules;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
+import com.github.unchuckable.jmush.mushcode.expressions.ContextExpressions;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -519,6 +523,208 @@ public final class ObjectFunctions {
         AttributeAccess.seeAttr(
             ctx, player, thing, attribute.get(), resolved.owner(), resolved.flags());
     return Value.ofInt(visible && !resolved.isEmpty() ? 1 : 0);
+  }
+
+  /**
+   * {@code process_sex}: {@code what}'s pronoun -- for a player, or for something the executor
+   * controls or is near; {@code #-1 NO MATCH} otherwise.
+   */
+  private static Value pronoun(ExecutionContext ctx, Value what, ContextExpressions kind) {
+    MushObject it = matchThing(ctx, what.asString());
+    if (it == null
+        || !it.getType().isGood()
+        || (it.getType() != ObjectType.PLAYER
+            && !AttributeAccess.nearbyOrControl(ctx, ctx.getExecutor(), it))) {
+      return Value.of("#-1 NO MATCH");
+    }
+    return ContextExpressions.pronoun(ctx.database(), it, kind);
+  }
+
+  /** {@code subj(obj)}: the subjective pronoun ({@code %s}) by {@code obj}'s {@code Sex}. */
+  @MushFunction(name = "subj")
+  public static Value subj(ExecutionContext ctx, Value what) {
+    return pronoun(ctx, what, ContextExpressions.SUBJECTIVE);
+  }
+
+  /** {@code obj(obj)}: the objective pronoun ({@code %o}). */
+  @MushFunction(name = "obj")
+  public static Value obj(ExecutionContext ctx, Value what) {
+    return pronoun(ctx, what, ContextExpressions.OBJECTIVE);
+  }
+
+  /** {@code poss(obj)}: the possessive pronoun ({@code %p}). */
+  @MushFunction(name = "poss")
+  public static Value poss(ExecutionContext ctx, Value what) {
+    return pronoun(ctx, what, ContextExpressions.POSSESSIVE);
+  }
+
+  /** {@code aposs(obj)}: the absolute possessive pronoun ({@code %a}). */
+  @MushFunction(name = "aposs")
+  public static Value aposs(ExecutionContext ctx, Value what) {
+    return pronoun(ctx, what, ContextExpressions.ABSOLUTE_POSSESSIVE);
+  }
+
+  /**
+   * {@code findable(obj, victim)}: {@code 1} if {@code obj} may learn where {@code victim} is
+   * ({@code locatable}, with {@code obj} as the cause too). Both are matched (noisily) first; then
+   * {@code #-1 ARG1 NOT FOUND} or {@code #-1 ARG2 NOT FOUND}.
+   */
+  @MushFunction(name = "findable")
+  public static Value findable(ExecutionContext ctx, Value object, Value victim) {
+    MushObject obj = matchThing(ctx, object.asString());
+    MushObject it = matchThing(ctx, victim.asString());
+    if (obj == null) {
+      return Value.of("#-1 ARG1 NOT FOUND");
+    }
+    if (it == null) {
+      return Value.of("#-1 ARG2 NOT FOUND");
+    }
+    return Value.ofInt(AttributeAccess.locatable(ctx, obj, it, obj) ? 1 : 0);
+  }
+
+  /**
+   * {@code sees(viewer, thing)}: {@code 1} if {@code viewer} would see {@code thing} in a room
+   * listing ({@code can_see}): not itself or an exit, not a disconnected non-puppet player under
+   * {@code dark_sleepers}; in a lit location anything not DARK, in a dark one only LIGHT things --
+   * and, with {@code see_owned_dark}, whatever {@code viewer} examines (myopically). Whether the
+   * location counts as lit is judged from the executor's view.
+   */
+  @MushFunction(name = "sees")
+  public static Value sees(ExecutionContext ctx, Value viewerName, Value thingName) {
+    Database db = ctx.database();
+    MushObject it = matchThing(ctx, viewerName.asString());
+    if (it == null) {
+      return Value.ofInt(0);
+    }
+    MushObject thing = matchThing(ctx, thingName.asString());
+    if (thing == null || !thing.getType().isGood()) {
+      return Value.ofInt(0);
+    }
+    MushObject location = db.get(thing.getLocation());
+    boolean seeOwnDark = db.config().seeOwnedDark();
+    boolean canSeeLocation =
+        location == null
+            || !AttributeAccess.isDark(db, location)
+            || (seeOwnDark && AttributeAccess.examinable(ctx, ctx.getExecutor(), location));
+    if (db.config().darkSleepers()
+        && thing.getType() == ObjectType.PLAYER
+        && !thing.hasFlag(Flag.CONNECTED)
+        && !thing.hasFlag(Flag.PUPPET)) {
+      return Value.ofInt(0);
+    }
+    if (it == thing || thing.getType() == ObjectType.EXIT) {
+      return Value.ofInt(0);
+    }
+    boolean dark = AttributeAccess.isDark(db, thing);
+    boolean ownDark = seeOwnDark && AttributeAccess.myopicExam(ctx, it, thing);
+    boolean sees =
+        canSeeLocation ? !dark || ownDark : (AttributeAccess.isLight(thing) && !dark) || ownDark;
+    return Value.ofInt(sees ? 1 : 0);
+  }
+
+  /**
+   * {@code valid(category, value)}: {@code 1} if {@code value} is acceptable as a {@code category}
+   * -- only {@code name} (an object name, {@code ok_name}) is known; {@code #-1} for others, {@code
+   * 0} if either is empty.
+   */
+  @MushFunction(name = "valid")
+  public static Value valid(ExecutionContext ctx, List<Value> args) {
+    if (args.size() < 2 || args.get(0).asString().isEmpty() || args.get(1).asString().isEmpty()) {
+      return Value.ofInt(0);
+    }
+    if (!CLocale.equalsIgnoreCase(args.get(0).asString(), "name")) {
+      return Value.of("#-1");
+    }
+    return Value.ofInt(okName(ctx, args.get(1).asString()) ? 1 : 0);
+  }
+
+  /**
+   * {@code ok_name}: printable, no leading or trailing space, not starting with {@code *}, {@code
+   * #} or {@code !}, no {@code =}, {@code &} or {@code |}, and not {@code me}, {@code home} or
+   * {@code here}.
+   */
+  private static boolean okName(ExecutionContext ctx, String name) {
+    if (name.isEmpty() || CLocale.isSpace(name.charAt(0))) {
+      return false;
+    }
+    for (int i = 0; i < name.length(); i++) {
+      char c = name.charAt(i);
+      if ((c < ' ' || c > '~') && c != 27) {
+        return false;
+      }
+    }
+    if (CLocale.isSpace(name.charAt(name.length() - 1))) {
+      return false;
+    }
+    char first = name.charAt(0);
+    if (first == '*' || first == '#' || first == '!') {
+      return false;
+    }
+    if (name.indexOf('=') >= 0 || name.indexOf('&') >= 0 || name.indexOf('|') >= 0) {
+      return false;
+    }
+    TextRules text = ctx.database().text();
+    return !NameMatching.stringCompare(text, name, "me")
+        && !NameMatching.stringCompare(text, name, "home")
+        && !NameMatching.stringCompare(text, name, "here");
+  }
+
+  /**
+   * {@code grep(obj, attrpattern, text)}: the names of {@code obj}'s own attributes matching {@code
+   * attrpattern} (wildcards, as the executor may see them) whose text contains {@code text}
+   * (case-sensitive; {@link #grepi} ignores case). Needs examine permission ({@code #-1 PERMISSION
+   * DENIED}); {@code #-1 NO MATCH} for no object, {@code #-1 NO SUCH ATTRIBUTE} or {@code #-1
+   * INVALID GREP PATTERN} for an empty pattern or text.
+   */
+  @MushFunction(name = "grep")
+  public static Value grep(ExecutionContext ctx, Value object, Value pattern, Value text) {
+    return grepUtil(ctx, object, pattern, text, false);
+  }
+
+  /** {@code grepi(obj, attrpattern, text)}: {@link #grep}, ignoring (ASCII) case. */
+  @MushFunction(name = "grepi")
+  public static Value grepi(ExecutionContext ctx, Value object, Value pattern, Value text) {
+    return grepUtil(ctx, object, pattern, text, true);
+  }
+
+  private static Value grepUtil(
+      ExecutionContext ctx, Value object, Value pattern, Value text, boolean insensitive) {
+    MushObject it = matchThing(ctx, object.asString());
+    if (it == null) {
+      return Value.of("#-1 NO MATCH");
+    }
+    if (!AttributeAccess.examinable(ctx, ctx.getExecutor(), it)) {
+      return Value.of("#-1 PERMISSION DENIED");
+    }
+    if (pattern.asString().isEmpty()) {
+      return Value.of("#-1 NO SUCH ATTRIBUTE");
+    }
+    String wanted = text.asString();
+    if (wanted.isEmpty()) {
+      return Value.of("#-1 INVALID GREP PATTERN");
+    }
+    StringBuilder out = new StringBuilder();
+    for (AttributeDefinition attribute :
+        AttributeFunctions.wildAttributes(ctx, it, pattern.asString())) {
+      String value = AttributeAccess.get(it, attribute).text();
+      boolean found = insensitive ? containsIgnoreCase(value, wanted) : value.contains(wanted);
+      if (found) {
+        if (out.length() > 0) {
+          out.append(' ');
+        }
+        out.append(attribute.name());
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  private static boolean containsIgnoreCase(String haystack, String needle) {
+    for (int i = 0; i + needle.length() <= haystack.length(); i++) {
+      if (CLocale.regionMatchesIgnoreCase(haystack, i, needle, 0, needle.length())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** {@code controls(a, b)}: {@code 1} if {@code a} controls {@code b}. */

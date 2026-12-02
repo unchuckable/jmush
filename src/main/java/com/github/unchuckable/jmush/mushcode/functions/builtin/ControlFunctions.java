@@ -323,6 +323,19 @@ public final class ControlFunctions {
     return args.get(1).evaluateExpression(context.withFrame(obj, context.getEnactor(), arguments));
   }
 
+  /**
+   * {@code nonzero(test, iftrue, iffalse)}: TinyMUX's {@code ifelse} -- {@code iffalse} if {@code
+   * test} is empty or a number that {@code atoi}s to zero, {@code iftrue} otherwise; only the
+   * chosen branch is evaluated.
+   */
+  @MushFunction(name = "nonzero", lazy = true, minArgs = 3, maxArgs = 3)
+  public static Value nonzero(ExecutionContext context, List<Expression> args) {
+    Value test = args.get(0).evaluateExpression(context);
+    String s = test.asString();
+    boolean zero = s.isEmpty() || (test.atoi() == 0 && BuiltinSupport.isNumber(s));
+    return args.get(zero ? 2 : 1).evaluateExpression(context);
+  }
+
   private static final EvalFlags FIGNORE_FLAGS = EvalFlags.DEFAULT.withFunctionCheck(false);
 
   /**

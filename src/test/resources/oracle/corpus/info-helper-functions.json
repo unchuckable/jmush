@@ -1,0 +1,744 @@
+{
+  "notes": "Batch F group C: pronoun functions (subj/obj/poss/aposs) and the %s/%o/%p/%a substitutions (by Sex's first letter: M male, F/W female, P plural, else neuter), art, ncomp, nonzero, landbool/lorbool, valid (ok_name), findable, sees (can_see; the oracle runs with see_owned_dark off), grep/grepi, mudname and config (cf_display with C's per-directive read permission). lattr cases cover the remote-Desc rule's nearby exception.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall",
+        "attributes": [
+          {
+            "name": "Sex",
+            "text": "Male"
+          }
+        ]
+      },
+      "stranger": {
+        "location": "hall",
+        "attributes": [
+          {
+            "name": "Sex",
+            "text": "woman"
+          }
+        ]
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall",
+        "attributes": [
+          {
+            "name": "Sex",
+            "text": "plural"
+          }
+        ]
+      }
+    },
+    "things": {
+      "crowd": {
+        "location": "hall",
+        "attributes": [
+          {
+            "name": "Sex",
+            "text": "p"
+          }
+        ]
+      },
+      "rock": {
+        "owner": "mortal",
+        "location": "hall"
+      },
+      "shadow": {
+        "flags": [
+          "DARK"
+        ],
+        "location": "hall"
+      },
+      "lamp": {
+        "flags": [
+          "LIGHT"
+        ],
+        "location": "cave"
+      },
+      "bat": {
+        "location": "cave"
+      },
+      "ghost": {
+        "flags": [
+          "UNFINDABLE"
+        ],
+        "location": "cave"
+      },
+      "lib": {
+        "attributes": [
+          {
+            "name": "ALPHA",
+            "text": "the quick brown fox"
+          },
+          {
+            "name": "BETA",
+            "text": "Quick thinking"
+          },
+          {
+            "name": "AXE",
+            "text": "chop"
+          },
+          {
+            "name": "Desc",
+            "text": "A library of foxes."
+          }
+        ]
+      },
+      "note": {
+        "location": "hall",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "A note."
+          },
+          {
+            "name": "TEXT",
+            "text": "fox"
+          }
+        ]
+      },
+      "pron": {
+        "location": "hall",
+        "attributes": [
+          {
+            "name": "SHOW",
+            "text": "%s/%o/%p/%a/%S"
+          }
+        ]
+      }
+    },
+    "rooms": {
+      "hall": {},
+      "cave": {
+        "flags": [
+          "DARK"
+        ]
+      }
+    },
+    "exits": {
+      "door": {
+        "source": "hall",
+        "destination": "cave"
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "%s %o %p %a %S %O %P %A",
+      "expected": "it it its its It It Its Its"
+    },
+    {
+      "input": "%s %o %p %a %S %O %P %A",
+      "expected": "he him his his He Him His His",
+      "as": "mortal"
+    },
+    {
+      "input": "%s %o %p %a %S %O %P %A",
+      "expected": "she her her hers She Her Her Hers",
+      "as": "stranger"
+    },
+    {
+      "input": "%s %o %p %a %S %O %P %A",
+      "expected": "they them their theirs They Them Their Theirs",
+      "as": "wiz"
+    },
+    {
+      "input": "subj(<<mortal>>)",
+      "expected": "he",
+      "as": "mortal"
+    },
+    {
+      "input": "obj(<<mortal>>)",
+      "expected": "him",
+      "as": "mortal"
+    },
+    {
+      "input": "poss(<<mortal>>)",
+      "expected": "his",
+      "as": "mortal"
+    },
+    {
+      "input": "aposs(<<mortal>>)",
+      "expected": "his",
+      "as": "mortal"
+    },
+    {
+      "input": "subj(<<stranger>>)",
+      "expected": "she",
+      "as": "mortal"
+    },
+    {
+      "input": "obj(<<stranger>>)",
+      "expected": "her",
+      "as": "mortal"
+    },
+    {
+      "input": "poss(<<stranger>>)",
+      "expected": "her",
+      "as": "mortal"
+    },
+    {
+      "input": "aposs(<<stranger>>)",
+      "expected": "hers",
+      "as": "mortal"
+    },
+    {
+      "input": "subj(<<wiz>>)",
+      "expected": "they",
+      "as": "mortal"
+    },
+    {
+      "input": "obj(<<wiz>>)",
+      "expected": "them",
+      "as": "mortal"
+    },
+    {
+      "input": "poss(<<wiz>>)",
+      "expected": "their",
+      "as": "mortal"
+    },
+    {
+      "input": "aposs(<<wiz>>)",
+      "expected": "theirs",
+      "as": "mortal"
+    },
+    {
+      "input": "subj(<<crowd>>)",
+      "expected": "they",
+      "as": "mortal"
+    },
+    {
+      "input": "obj(<<crowd>>)",
+      "expected": "them",
+      "as": "mortal"
+    },
+    {
+      "input": "poss(<<crowd>>)",
+      "expected": "their",
+      "as": "mortal"
+    },
+    {
+      "input": "aposs(<<crowd>>)",
+      "expected": "theirs",
+      "as": "mortal"
+    },
+    {
+      "input": "subj(<<rock>>)",
+      "expected": "it",
+      "as": "mortal"
+    },
+    {
+      "input": "obj(<<rock>>)",
+      "expected": "it",
+      "as": "mortal"
+    },
+    {
+      "input": "poss(<<rock>>)",
+      "expected": "its",
+      "as": "mortal"
+    },
+    {
+      "input": "aposs(<<rock>>)",
+      "expected": "its",
+      "as": "mortal"
+    },
+    {
+      "input": "subj(<<bat>>)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "obj(<<bat>>)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "poss(<<bat>>)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "aposs(<<bat>>)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "subj(nosuch)",
+      "expected": "I don't see that here.\r\n#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "subj()",
+      "expected": "I don't see that here.\r\n#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "u(<<pron>>/SHOW)",
+      "expected": "",
+      "as": "stranger"
+    },
+    {
+      "input": "u(<<pron>>/SHOW)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "poss(me)",
+      "expected": "their",
+      "as": "wiz"
+    },
+    {
+      "input": "art(apple)",
+      "expected": "an"
+    },
+    {
+      "input": "art(Banana)",
+      "expected": "a"
+    },
+    {
+      "input": "art()",
+      "expected": "a"
+    },
+    {
+      "input": "art(Egg)",
+      "expected": "an"
+    },
+    {
+      "input": "art(1)",
+      "expected": "a"
+    },
+    {
+      "input": "art(u)",
+      "expected": "an"
+    },
+    {
+      "input": "art( owl)",
+      "expected": "an"
+    },
+    {
+      "input": "art(hour)",
+      "expected": "a"
+    },
+    {
+      "input": "ncomp(1,2)",
+      "expected": "-1"
+    },
+    {
+      "input": "ncomp(2,1)",
+      "expected": "1"
+    },
+    {
+      "input": "ncomp(1,1.0)",
+      "expected": "0"
+    },
+    {
+      "input": "ncomp(a,0)",
+      "expected": "0"
+    },
+    {
+      "input": "ncomp(-1,x)",
+      "expected": "-1"
+    },
+    {
+      "input": "ncomp(1e2,100)",
+      "expected": "0"
+    },
+    {
+      "input": "nonzero(0,a,b)",
+      "expected": "b"
+    },
+    {
+      "input": "nonzero(00,a,b)",
+      "expected": "b"
+    },
+    {
+      "input": "nonzero(,a,b)",
+      "expected": "b"
+    },
+    {
+      "input": "nonzero(x,a,b)",
+      "expected": "a"
+    },
+    {
+      "input": "nonzero(0.0,a,b)",
+      "expected": "b"
+    },
+    {
+      "input": "nonzero(0.5,a,b)",
+      "expected": "b"
+    },
+    {
+      "input": "nonzero(-0,a,b)",
+      "expected": "b"
+    },
+    {
+      "input": "nonzero(#-1,a,b)",
+      "expected": "a"
+    },
+    {
+      "input": "[nonzero(1,[setq(0,t)]a,[setq(0,f)]b)]%q0",
+      "expected": "at"
+    },
+    {
+      "input": "nonzero(1,a)",
+      "expected": "#-1 FUNCTION (NONZERO) EXPECTS 3 ARGUMENTS"
+    },
+    {
+      "input": "landbool(1 1 1)",
+      "expected": "1"
+    },
+    {
+      "input": "landbool(1 0 1)",
+      "expected": "0"
+    },
+    {
+      "input": "landbool()",
+      "expected": "#-1 FUNCTION (LANDBOOL) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "lorbool(0 0 1)",
+      "expected": "1"
+    },
+    {
+      "input": "lorbool()",
+      "expected": "#-1 FUNCTION (LORBOOL) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "landbool(1|1,|)",
+      "expected": "1"
+    },
+    {
+      "input": "landbool(a b)",
+      "expected": "1"
+    },
+    {
+      "input": "lorbool(#-1 0)",
+      "expected": "0"
+    },
+    {
+      "input": "lorbool(0|x,|)",
+      "expected": "1"
+    },
+    {
+      "input": "landbool(1 1,)",
+      "expected": "1"
+    },
+    {
+      "input": "valid(name,Foo)",
+      "expected": "1"
+    },
+    {
+      "input": "valid(name,me)",
+      "expected": "0"
+    },
+    {
+      "input": "valid(name,*x)",
+      "expected": "0"
+    },
+    {
+      "input": "valid(name,a=b)",
+      "expected": "0"
+    },
+    {
+      "input": "valid(name,a&b)",
+      "expected": "0"
+    },
+    {
+      "input": "valid(name,Home)",
+      "expected": "0"
+    },
+    {
+      "input": "valid(attr,x)",
+      "expected": "#-1"
+    },
+    {
+      "input": "valid()",
+      "expected": "0"
+    },
+    {
+      "input": "valid(name)",
+      "expected": "0"
+    },
+    {
+      "input": "valid(NAME,ok)",
+      "expected": "1"
+    },
+    {
+      "input": "valid(name,a|b)",
+      "expected": "0"
+    },
+    {
+      "input": "valid(name,!x)",
+      "expected": "0"
+    },
+    {
+      "input": "valid(name,#3)",
+      "expected": "0"
+    },
+    {
+      "input": "valid(name,a b)",
+      "expected": "1"
+    },
+    {
+      "input": "valid(name,x,y)",
+      "expected": "1"
+    },
+    {
+      "input": "valid(name,%b)",
+      "expected": "0"
+    },
+    {
+      "input": "mudname()",
+      "expected": "AnonymousMUSH"
+    },
+    {
+      "input": "config(mud_name)",
+      "expected": "AnonymousMUSH"
+    },
+    {
+      "input": "config(MUD_NAME)",
+      "expected": "AnonymousMUSH"
+    },
+    {
+      "input": "config(function_invocation_limit)",
+      "expected": "2500"
+    },
+    {
+      "input": "config(nosuch)",
+      "expected": "#-1 NO MATCH"
+    },
+    {
+      "input": "config(access)",
+      "expected": "#-1 PERMISSION DENIED"
+    },
+    {
+      "input": "config(flag_alias)",
+      "expected": "#-1 PERMISSION DENIED"
+    },
+    {
+      "input": "config(money_name_plural)",
+      "expected": "Pennies"
+    },
+    {
+      "input": "config(see_owned_dark)",
+      "expected": "0"
+    },
+    {
+      "input": "config(read_remote_desc)",
+      "expected": "0"
+    },
+    {
+      "input": "config(player_starting_room)",
+      "expected": "0"
+    },
+    {
+      "input": "config()",
+      "expected": "#-1 NO MATCH"
+    },
+    {
+      "input": "config(dark_sleepers)",
+      "expected": "1"
+    },
+    {
+      "input": "config(abort_on_bug)",
+      "expected": "0"
+    },
+    {
+      "input": "config(dark_sleepers)",
+      "expected": "#-1 PERMISSION DENIED",
+      "as": "mortal"
+    },
+    {
+      "input": "config(abort_on_bug)",
+      "expected": "#-1 PERMISSION DENIED",
+      "as": "mortal"
+    },
+    {
+      "input": "config(dark_sleepers)",
+      "expected": "1",
+      "as": "wiz"
+    },
+    {
+      "input": "config(abort_on_bug)",
+      "expected": "#-1 PERMISSION DENIED",
+      "as": "wiz"
+    },
+    {
+      "input": "findable(me,<<stranger>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "findable(me,<<ghost>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "findable(me,<<bat>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "findable(<<rock>>,<<ghost>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "findable(<<stranger>>,<<ghost>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "findable(nosuch,me)",
+      "expected": "I don't see that here.\r\n#-1 ARG1 NOT FOUND",
+      "as": "mortal"
+    },
+    {
+      "input": "findable(me,nosuch)",
+      "expected": "I don't see that here.\r\n#-1 ARG2 NOT FOUND",
+      "as": "mortal"
+    },
+    {
+      "input": "findable(nosuch,nosuch2)",
+      "expected": "I don't see that here.\r\nI don't see that here.\r\n#-1 ARG1 NOT FOUND",
+      "as": "mortal"
+    },
+    {
+      "input": "sees(<<mortal>>,<<stranger>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "sees(<<mortal>>,<<mortal>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "sees(<<mortal>>,<<shadow>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "sees(<<wiz>>,<<shadow>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "sees(<<mortal>>,<<door>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "sees(<<mortal>>,<<lamp>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "sees(<<mortal>>,<<bat>>)",
+      "expected": "0",
+      "as": "mortal"
+    },
+    {
+      "input": "sees(<<mortal>>,<<rock>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "sees(nosuch,<<rock>>)",
+      "expected": "I don't see that here.\r\n0",
+      "as": "mortal"
+    },
+    {
+      "input": "sees(<<mortal>>,nosuch)",
+      "expected": "I don't see that here.\r\n0",
+      "as": "mortal"
+    },
+    {
+      "input": "sees(<<crowd>>,<<mortal>>)",
+      "expected": "1",
+      "as": "mortal"
+    },
+    {
+      "input": "sees(<<mortal>>,<<bat>>)",
+      "expected": "0"
+    },
+    {
+      "input": "sees(<<mortal>>,<<shadow>>)",
+      "expected": "0",
+      "as": "wiz"
+    },
+    {
+      "input": "grep(<<lib>>,*,fox)",
+      "expected": "ALPHA Desc"
+    },
+    {
+      "input": "grep(<<lib>>,*,fox)",
+      "expected": "#-1 PERMISSION DENIED",
+      "as": "stranger"
+    },
+    {
+      "input": "grepi(<<lib>>,*,quick)",
+      "expected": "ALPHA BETA"
+    },
+    {
+      "input": "grep(<<lib>>,*,quick)",
+      "expected": "ALPHA"
+    },
+    {
+      "input": "grep(<<lib>>,A*,o)",
+      "expected": "ALPHA AXE"
+    },
+    {
+      "input": "grep(<<lib>>,,x)",
+      "expected": "#-1 NO SUCH ATTRIBUTE"
+    },
+    {
+      "input": "grep(<<lib>>,*,)",
+      "expected": "#-1 INVALID GREP PATTERN"
+    },
+    {
+      "input": "grep(nosuch,*,x)",
+      "expected": "I don't see that here.\r\n#-1 NO MATCH"
+    },
+    {
+      "input": "grep(<<lib>>,*,zzz)",
+      "expected": ""
+    },
+    {
+      "input": "grepi(<<lib>>,b*,QUICK)",
+      "expected": "BETA"
+    },
+    {
+      "input": "grep(<<lib>>,*,fox,x)",
+      "expected": "#-1 FUNCTION (GREP) EXPECTS 3 ARGUMENTS"
+    },
+    {
+      "input": "grep(<<lib>>,DESC,fox)",
+      "expected": "Desc"
+    },
+    {
+      "input": "lattr(<<note>>)",
+      "expected": "Desc",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(<<lib>>)",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "lattr(<<note>>)",
+      "expected": "Desc",
+      "as": "stranger"
+    },
+    {
+      "input": "lattr(<<lib>>)",
+      "expected": "",
+      "as": "stranger"
+    }
+  ]
+}

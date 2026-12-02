@@ -1,13 +1,15 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 
 /**
- * Server-information functions ({@code version()} so far; later {@code mudname}, {@code starttime},
- * {@code restarts}, {@code config}, ...), which will read from the configuration layer once it
- * exists.
+ * Server-information functions: {@code version}, {@code mudname}, {@code config} (later {@code
+ * starttime}, {@code restarts}, ...).
  */
 public final class InfoFunctions {
 
@@ -21,6 +23,42 @@ public final class InfoFunctions {
 
   private InfoFunctions() {
     // static provider class, do not instantiate
+  }
+
+  /** {@code mudname()}: the {@code mud_name} directive. */
+  @MushFunction(name = "mudname")
+  public static Value mudname(ExecutionContext ctx) {
+    return Value.of(ctx.database().config().mudName());
+  }
+
+  /**
+   * {@code config(directive)}: a configuration value as C shows it ({@code cf_display}) -- numbers
+   * for integer and boolean directives, text for string ones -- if the executor may read it (C's
+   * per-directive read permission: public, wizards, God, or disabled for all). {@code #-1 NO MATCH}
+   * for an unknown directive, {@code #-1 PERMISSION DENIED} for one the executor may not read or of
+   * another kind.
+   */
+  @MushFunction(name = "config")
+  public static Value config(ExecutionContext ctx, Value name) {
+    MushConfig.ConfigValue value = ctx.database().config().display(name.asString());
+    if (value == null) {
+      return Value.of("#-1 NO MATCH");
+    }
+    if (!mayRead(ctx, value.directive().readAccess()) || value.value() == null) {
+      return Value.of("#-1 PERMISSION DENIED");
+    }
+    return Value.of(value.value());
+  }
+
+  /** {@code check_access} for a directive's read permission ({@code CA_*}). */
+  private static boolean mayRead(ExecutionContext ctx, String access) {
+    MushObject player = ctx.getExecutor();
+    return switch (access) {
+      case "CA_PUBLIC" -> true;
+      case "CA_WIZARD" -> AttributeAccess.isWizard(ctx.database(), player);
+      case "CA_GOD" -> AttributeAccess.isGod(player);
+      default -> false; // CA_DISABLED, and anything C would need more to grant
+    };
   }
 
   /** {@code version()}: see {@link #VERSION}. */

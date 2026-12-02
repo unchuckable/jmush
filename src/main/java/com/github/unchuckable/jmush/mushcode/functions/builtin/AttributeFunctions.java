@@ -16,9 +16,9 @@ import com.github.unchuckable.jmush.model.AttributeAccess.ReadCheck;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
-import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.mushcode.CommandState;
@@ -30,7 +30,6 @@ import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Attribute-reading functions: {@code get}, {@code xget}, {@code lattr}. All read as the
@@ -147,8 +146,27 @@ public final class AttributeFunctions {
       return db.config().lattrOldstyle() ? Value.of("") : NO_MATCH;
     }
     StringBuilder out = new StringBuilder();
-    for (Map.Entry<AttributeDefinition, AttributeValue> entry : thing.getAttributes().entrySet()) {
-      AttributeDefinition attribute = entry.getKey();
+    for (AttributeDefinition attribute : wildAttributes(ctx, thing, pattern)) {
+      if (out.length() > 0) {
+        out.append(' ');
+      }
+      out.append(attribute.name());
+    }
+    return Value.of(out.toString());
+  }
+
+  /**
+   * {@code find_wild_attrs} (no parents, no locks): {@code thing}'s own attributes, in its order,
+   * that the executor may see ({@code See_attr}) and whose names match {@code pattern} (wildcards,
+   * case-insensitive). A remote {@code Desc} only if the executor can examine {@code thing} or is
+   * near it ({@code read_remote_desc} off). Shared by {@code lattr()} and {@code grep()}.
+   */
+  static List<AttributeDefinition> wildAttributes(
+      ExecutionContext ctx, MushObject thing, String pattern) {
+    Database db = ctx.database();
+    MushObject player = ctx.getExecutor();
+    List<AttributeDefinition> found = new ArrayList<>();
+    for (AttributeDefinition attribute : thing.getAttributes().keySet()) {
       if (db.attributes().lookup(attribute.name()) != attribute) {
         continue; // a deleted definition: atr_num finds nothing
       }
@@ -159,17 +177,15 @@ public final class AttributeFunctions {
       if (ok
           && attribute == BuiltinAttributes.DESC
           && !db.config().readRemoteDesc()
-          && !AttributeAccess.examinable(ctx, player, thing)) {
+          && !AttributeAccess.examinable(ctx, player, thing)
+          && !Locations.nearby(player, thing)) {
         ok = false;
       }
       if (ok && WildcardMatcher.matches(pattern, attribute.name())) {
-        if (out.length() > 0) {
-          out.append(' ');
-        }
-        out.append(attribute.name());
+        found.add(attribute);
       }
     }
-    return Value.of(out.toString());
+    return found;
   }
 
   // --- evaluating attribute text: u() and friends ---

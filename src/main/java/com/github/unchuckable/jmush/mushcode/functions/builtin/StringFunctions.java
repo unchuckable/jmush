@@ -263,6 +263,14 @@ public final class StringFunctions {
     return Value.of(out.toString());
   }
 
+  /** {@code art(word)}: {@code an} if {@code word} starts with an (ASCII) vowel, else {@code a}. */
+  @MushFunction(name = "art")
+  public static Value art(ExecutionContext ctx, Value word) {
+    String s = word.asString();
+    char c = s.isEmpty() ? 0 : CLocale.toLower(s.charAt(0));
+    return Value.of(c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' ? "an" : "a");
+  }
+
   @MushFunction(name = "translate")
   public static Value translate(ExecutionContext ctx, Value str, Value typeArg) {
     String s = str.asString();

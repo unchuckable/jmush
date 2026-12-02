@@ -529,6 +529,18 @@ public class MushcodeParser {
         case 'n':
           substitution = ContextExpressions.ENACTOR_NAME;
           break;
+        case 's':
+          substitution = ContextExpressions.SUBJECTIVE;
+          break;
+        case 'o':
+          substitution = ContextExpressions.OBJECTIVE;
+          break;
+        case 'p':
+          substitution = ContextExpressions.POSSESSIVE;
+          break;
+        case 'a':
+          substitution = ContextExpressions.ABSOLUTE_POSSESSIVE;
+          break;
         case '!':
           substitution = ContextExpressions.EXECUTOR_REF;
           break;

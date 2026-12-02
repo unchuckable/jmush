@@ -682,8 +682,12 @@ handful of commands needed for a minimal experience, not the full command table.
         `step`, `mix`, `munge`, `sortby` (stable, see divergences), `merge`.
   - [x] Group B (`vector-functions.json`, 48 cases): vector math (`vadd`, `vsub`, `vmul`,
         `vdot`, `vmag`, `vunit`, `vdim`) in `VectorFunctions`.
-  - [ ] Group C: `ncomp`, `nonzero`, `landbool`, `lorbool`, `art`, pronouns, `findable`,
-        `sees`, `valid`, `grep`/`grepi`, `mudname`/`money`/`config`.
+  - [x] Group C (`info-helper-functions.json`, 138 cases): `ncomp`, `nonzero`, `landbool`,
+        `lorbool`, `art`, `subj`/`obj`/`poss`/`aposs` with the `%s`/`%o`/`%p`/`%a`
+        substitutions, `findable`, `sees` (`can_see`, honoring `dark_sleepers` and
+        `see_owned_dark`), `valid`, `grep`/`grepi` (sharing `find_wild_attrs` with `lattr`, which
+        gained its `nearby` exception), `mudname` and `config` (`cf_display`, with the catalog's
+        new read-permission column). `money` waits for currency.
   Later batches: stacks and variables, structures, regex, ANSI, random, time.
 - [ ] `@function` user-defined global functions: a mutable, softcode-managed resolution layer
       on top of the built-in `FunctionRegistry` (the registry must not be designed as

@@ -8,9 +8,16 @@ package com.github.unchuckable.jmush.config;
  * @param field the {@code mudconf} field it sets, or {@code ""}
  * @param cDefault the literal {@code cf_init} assigns, or {@code ""} if not a simple literal
  * @param description C's help text (boolean directives) or kind (alias directives), or {@code ""}
+ * @param readAccess C's {@code rperms}, who may read it with {@code config()} ({@code CA_PUBLIC},
+ *     {@code CA_WIZARD}, {@code CA_GOD}, ..., possibly {@code |}-combined)
  */
 public record ConfigDirective(
-    String name, String handler, String field, String cDefault, String description) {
+    String name,
+    String handler,
+    String field,
+    String cDefault,
+    String description,
+    String readAccess) {
 
   public static Builder builder() {
     return new Builder();
@@ -23,6 +30,7 @@ public record ConfigDirective(
     private String field = "";
     private String cDefault = "";
     private String description = "";
+    private String readAccess = "";
 
     private Builder() {}
 
@@ -51,9 +59,19 @@ public record ConfigDirective(
       return this;
     }
 
+    public Builder readAccess(String readAccess) {
+      this.readAccess = readAccess;
+      return this;
+    }
+
     public ConfigDirective build() {
       return new ConfigDirective(
-          java.util.Objects.requireNonNull(name, "name"), handler, field, cDefault, description);
+          java.util.Objects.requireNonNull(name, "name"),
+          handler,
+          field,
+          cDefault,
+          description,
+          readAccess);
     }
   }
 }

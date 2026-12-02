@@ -105,6 +105,9 @@ public final class MushConfig {
           "parent_recursion_limit",
           "notify_recursion_limit",
           "lock_recursion_limit",
+          "mud_name",
+          "dark_sleepers",
+          "see_owned_dark",
           "have_zones",
           "zone_recursion_limit",
           "no_ambiguous_match",
@@ -124,6 +127,9 @@ public final class MushConfig {
   private int notifyRecursionLimit = 20;
   private boolean noAmbiguousMatch = false;
   private int lockRecursionLimit = 20;
+  private String mudName = "TinyMUSH";
+  private boolean darkSleepers = true;
+  private boolean seeOwnedDark = true;
   private boolean haveZones = true;
   private int zoneRecursionLimit = 20;
   private TextMode textMode = TextMode.COMPATIBLE;
@@ -206,6 +212,84 @@ public final class MushConfig {
   /** {@code zone_recursion_limit}: how far up a zone chain control is looked for. Default 20. */
   public int zoneRecursionLimit() {
     return zoneRecursionLimit;
+  }
+
+  /** {@code mud_name}: the game's name ({@code mudname()}). Default {@code TinyMUSH}. */
+  public String mudName() {
+    return mudName;
+  }
+
+  /** {@code dark_sleepers}: disconnected players can't be seen. Default on. */
+  public boolean darkSleepers() {
+    return darkSleepers;
+  }
+
+  /** {@code see_owned_dark}: you see your own DARK objects. Default on. */
+  public boolean seeOwnedDark() {
+    return seeOwnedDark;
+  }
+
+  /**
+   * A directive's value as {@code config()} shows it ({@code cf_display}): an {@code int}, {@code
+   * bool} or {@code const} directive as a number (booleans {@code 1}/{@code 0}), a {@code string}
+   * one as text. {@code null} for a name C doesn't know; a {@link ConfigValue} without a value for
+   * one of another kind (C answers those with a permission error). The value is jmush's own where
+   * it honors the directive, else what the file set, else C's default.
+   */
+  public ConfigValue display(String name) {
+    ConfigDirective directive = ConfigDirectives.byName(asciiLower(name)).orElse(null);
+    if (directive == null) {
+      return null;
+    }
+    String handler = directive.handler();
+    boolean numeric =
+        handler.equals("cf_int") || handler.equals("cf_bool") || handler.equals("cf_const");
+    if (!numeric && !handler.equals("cf_string")) {
+      return new ConfigValue(directive, null);
+    }
+    String key = directive.name();
+    String text;
+    if (HONORED.contains(key) && !valueOf(key).equals("?")) {
+      text = valueOf(key);
+    } else if (unhonoredValues.containsKey(key)) {
+      text = unhonoredValues.get(key);
+    } else {
+      text = directive.cDefault();
+      if (text.length() >= 2 && text.startsWith("\"") && text.endsWith("\"")) {
+        text = text.substring(1, text.length() - 1);
+      }
+    }
+    if (!numeric) {
+      return new ConfigValue(directive, text);
+    }
+    if (handler.equals("cf_bool")) {
+      Boolean b = parseBool(text);
+      return new ConfigValue(directive, b == null ? "0" : b ? "1" : "0");
+    }
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*([+-]?\\d+)").matcher(text);
+    return new ConfigValue(directive, m.find() ? m.group(1).replaceFirst("^\\+", "") : "0");
+  }
+
+  /** A directive and its displayed value ({@code null}: not a displayable kind). */
+  public record ConfigValue(ConfigDirective directive, String value) {}
+
+  /** {@code cf_bool}'s reading without diagnostics; {@code null} if not a boolean word. */
+  private static Boolean parseBool(String value) {
+    if (value.equals("true")) {
+      return true;
+    }
+    if (value.equals("false")) {
+      return false;
+    }
+    String v = asciiLower(value);
+    if (!v.isEmpty()) {
+      for (int i = 0; i < BOOL_NAMES.length; i++) {
+        if (BOOL_NAMES[i].startsWith(v)) {
+          return BOOL_VALUES[i];
+        }
+      }
+    }
+    return null;
   }
 
   /** {@code lock_recursion_limit}: how deep {@code @obj} lock indirection may nest. Default 20. */
@@ -330,6 +414,9 @@ public final class MushConfig {
       case "notify_recursion_limit" -> Integer.toString(notifyRecursionLimit);
       case "no_ambiguous_match" -> Boolean.toString(noAmbiguousMatch);
       case "lock_recursion_limit" -> Integer.toString(lockRecursionLimit);
+      case "mud_name" -> mudName;
+      case "dark_sleepers" -> Boolean.toString(darkSleepers);
+      case "see_owned_dark" -> Boolean.toString(seeOwnedDark);
       case "have_zones" -> Boolean.toString(haveZones);
       case "zone_recursion_limit" -> Integer.toString(zoneRecursionLimit);
       case "text_mode" -> asciiLower(textMode.name());
@@ -374,6 +461,9 @@ public final class MushConfig {
       case "no_ambiguous_match" -> noAmbiguousMatch = bool(name, value, source);
       case "lock_recursion_limit" ->
           lockRecursionLimit = integer(name, value, source, lockRecursionLimit);
+      case "mud_name" -> mudName = value;
+      case "dark_sleepers" -> darkSleepers = bool(name, value, source);
+      case "see_owned_dark" -> seeOwnedDark = bool(name, value, source);
       case "have_zones" -> haveZones = bool(name, value, source);
       case "zone_recursion_limit" ->
           zoneRecursionLimit = integer(name, value, source, zoneRecursionLimit);
