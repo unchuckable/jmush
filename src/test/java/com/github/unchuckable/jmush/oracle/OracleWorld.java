@@ -17,6 +17,8 @@ import com.github.unchuckable.jmush.model.TextRules;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -165,11 +167,18 @@ final class OracleWorld {
 
   private static final MushConfig ORACLE_CONFIG = oracleConfig();
 
+  /**
+   * The oracle host's local time zone (its {@code /etc/localtime}), which C's {@code ctime} uses:
+   * jmush runs the corpus in it whatever zone the build machine has. The recorder checks it against
+   * the live oracle ({@link OracleWorldSession#realize}); update it if the oracle moves.
+   */
+  static final ZoneId ORACLE_ZONE = ZoneId.of("Europe/Berlin");
+
   /** The oracle's #0, where players start and the default home. */
   static final DbRef LIMBO = DbRef.of(0);
 
   static Built build(OracleCorpus.World world) {
-    Database db = new Database(ORACLE_CONFIG);
+    Database db = new Database(ORACLE_CONFIG).setClock(Clock.system(ORACLE_ZONE));
     Map<String, MushObject> objects = new LinkedHashMap<>();
     Map<String, DbRef> refs = new LinkedHashMap<>();
     MushObject limbo =

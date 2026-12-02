@@ -1,0 +1,89 @@
+{
+  "notes": "secs, time, convsecs, convtime, starttime, restarttime, restarts. Times are C's ctime() text in the server's local zone; jmush runs this corpus in OracleWorld.ORACLE_ZONE (Europe/Berlin, the oracle host's), and the recorder checks the oracle still uses it. The current time and the oracle's start time differ between recording and replay, so those are only checked by shape. convtime() is only checked where it fails (-1): the oracle build reads convtime's string as UTC (its configure didn't detect mktime on a modern compiler and fell back to compat.c's timelocal), while jmush reads it as local time like a real mktime build -- see DESIGN.md; TimeFunctionsTest covers jmush's successful conversions.",
+  "cases": [
+    {
+      "input": "strmatch(time(),??? ??? ?? ??:??:?? ????)|[words(time())]|[eq(secs(),secs())]|[strmatch(time(),time())]",
+      "expected": "1|5|1|1"
+    },
+    {
+      "input": "gt(secs(),1796000000)|[isnum(secs())]|[strlen(secs())]",
+      "expected": "1|1|10"
+    },
+    {
+      "input": "strmatch(starttime(),??? ??? ?? ??:??:?? ????)|[strmatch(restarttime(),??? ??? ?? ??:??:?? ????)]|[isnum(restarts())]",
+      "expected": "1|1|1"
+    },
+    {
+      "input": "secs(x)",
+      "expected": "#-1 FUNCTION (SECS) EXPECTS 0 ARGUMENTS"
+    },
+    {
+      "input": "time(x)",
+      "expected": "#-1 FUNCTION (TIME) EXPECTS 0 ARGUMENTS"
+    },
+    {
+      "input": "starttime(x)",
+      "expected": "#-1 FUNCTION (STARTTIME) EXPECTS 0 ARGUMENTS"
+    },
+    {
+      "input": "restarts(x)",
+      "expected": "#-1 FUNCTION (RESTARTS) EXPECTS 0 ARGUMENTS"
+    },
+    {
+      "input": "restarttime(x)",
+      "expected": "#-1 FUNCTION (RESTARTTIME) EXPECTS 0 ARGUMENTS"
+    },
+    {
+      "input": "convsecs(0)|[convsecs(1700000000)]|[convsecs(1720000000)]|[convsecs(-1)]",
+      "expected": "Thu Jan  1 01:00:00 1970|Tue Nov 14 23:13:20 2023|Wed Jul  3 11:46:40 2024|Thu Jan  1 00:59:59 1970"
+    },
+    {
+      "input": "convsecs(1711846800)|[convsecs(1711850399)]|[convsecs(1711850400)]|[convsecs(1729990800)]|[convsecs(1729994399)]|[convsecs(1729994400)]",
+      "expected": "Sun Mar 31 03:00:00 2024|Sun Mar 31 03:59:59 2024|Sun Mar 31 04:00:00 2024|Sun Oct 27 02:00:00 2024|Sun Oct 27 02:59:59 2024|Sun Oct 27 03:00:00 2024"
+    },
+    {
+      "input": "convsecs()|[convsecs(abc)]|[convsecs(%b%b42xyz)]|[convsecs(-0)]|[convsecs(+86400)]",
+      "expected": "Thu Jan  1 01:00:00 1970|Thu Jan  1 01:00:00 1970|Thu Jan  1 01:00:42 1970|Thu Jan  1 01:00:00 1970|Fri Jan  2 01:00:00 1970"
+    },
+    {
+      "input": "convsecs(2147483647)|[convsecs(2147483648)]|[convsecs(-2147483648)]|[convsecs(4102444800)]",
+      "expected": "Tue Jan 19 04:14:07 2038|Tue Jan 19 04:14:08 2038|Fri Dec 13 21:45:52 1901|Fri Jan  1 01:00:00 2100"
+    },
+    {
+      "input": "convsecs(-62135596800)|[convsecs(253402300800)]|[convsecs(-2208988800)]",
+      "expected": "Mon Jan  1 00:53:28 1|Sat Jan  1 01:00:00 10000|Mon Jan  1 01:00:00 1900"
+    },
+    {
+      "input": "convsecs(1,2)",
+      "expected": "#-1 FUNCTION (CONVSECS) EXPECTS 1 ARGUMENTS"
+    },
+    {
+      "input": "convtime()|[convtime(x)]|[convtime(Thu Jan 01 00:00:00)]|[convtime(Jan 01 00:00:00 1970)]",
+      "expected": "-1|-1|-1|-1"
+    },
+    {
+      "input": "convtime(Thu Foo 01 00:00:00 1970)|[convtime(Thu Feb 30 00:00:00 2000)]|[convtime(Thu Apr 31 00:00:00 2000)]|[convtime(Thu Feb 29 00:00:00 2001)]",
+      "expected": "-1|-1|-1|-1"
+    },
+    {
+      "input": "convtime(Thu Jan 00 00:00:00 1970)|[convtime(Thu Jan 01 24:00:00 1970)]|[convtime(Thu Jan 01 00:60:00 1970)]|[convtime(Thu Jan 01 00:00:60 1970)]",
+      "expected": "-1|-1|-1|-1"
+    },
+    {
+      "input": "convtime(Thu Jan 01 x:00:00 1970)|[convtime(Thu Jan 01 00:x:00 1970)]|[convtime(Thu Jan 01 00:00:x 1970)]|[convtime(Thu Jan 01 00:00:00 x)]",
+      "expected": "-1|-1|-1|-1"
+    },
+    {
+      "input": "convtime(Thu Jan 01 00:00 1970)|[convtime(Thu Jan 01 00:00:00)]|[convtime(Thu Jan 01 -1:00:00 1970)]|[convtime(Thu Jan 01 00:00:00 101)]|[convtime(Thu Jan 01 00:00:00 1899)]",
+      "expected": "-1|-1|-1|-1|-1"
+    },
+    {
+      "input": "convtime(Thursday Jan 01 00:00:00 1970)|[convtime(Thu January 01 00:00:00 1970)]|[convtime(Thu Jan 1)]|[convtime(Thu Jan)]|[convtime(Jan)]",
+      "expected": "-1|-1|-1|-1|-1"
+    },
+    {
+      "input": "convtime(a,b)",
+      "expected": "#-1 FUNCTION (CONVTIME) EXPECTS 1 ARGUMENTS"
+    }
+  ]
+}

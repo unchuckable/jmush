@@ -82,6 +82,7 @@ final class OracleWorldSession implements Closeable {
   }
 
   private void setUp() throws IOException {
+    checkZone();
     refs.put(OracleWorld.GOD, DbRef.of(1));
     if (world == null) {
       placeholders = new OracleWorld(refs);
@@ -352,6 +353,32 @@ final class OracleWorldSession implements Closeable {
     god.command("@chzone *" + name + "=");
     for (String flag : playerFlags) {
       god.command("@set *" + name + "=!" + flag);
+    }
+  }
+
+  /**
+   * Fails unless the oracle formats times in {@link OracleWorld#ORACLE_ZONE}, which jmush's side of
+   * the corpus assumes: {@code convsecs()} of a summer and a winter instant, against Java's.
+   */
+  private void checkZone() throws IOException {
+    for (long secs : new long[] {1704110400L, 1719835200L}) {
+      String oracle = god.eval("convsecs(" + secs + ")").trim();
+      String expected =
+          java.time.format.DateTimeFormatter.ofPattern(
+                  "EEE MMM ppd HH:mm:ss yyyy", java.util.Locale.ROOT)
+              .format(java.time.Instant.ofEpochSecond(secs).atZone(OracleWorld.ORACLE_ZONE));
+      if (!oracle.equals(expected)) {
+        throw new IOException(
+            "the oracle's time zone isn't "
+                + OracleWorld.ORACLE_ZONE
+                + ": convsecs("
+                + secs
+                + ") is "
+                + oracle
+                + ", expected "
+                + expected
+                + " -- update OracleWorld.ORACLE_ZONE");
+      }
     }
   }
 

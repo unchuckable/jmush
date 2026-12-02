@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.mushcode;
 
 import com.github.unchuckable.jmush.model.DbRef;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,6 +41,7 @@ public final class CommandState {
   private final List<Notification> notifications = new ArrayList<>();
 
   private final Limits limits;
+  private Instant now;
   private int invocations;
   private int nesting;
 
@@ -105,6 +108,17 @@ public final class CommandState {
    * C's {@code mudstate.lock_nest_lev}: how many {@code @obj} lock indirections are being evaluated
    * right now, across every nested evaluation of this command.
    */
+  /**
+   * The command's time ({@code mudstate.now}): read from {@code clock} the first time it's asked
+   * for, then the same for the rest of the command, as C sets it once per command.
+   */
+  public Instant now(Clock clock) {
+    if (now == null) {
+      now = clock.instant();
+    }
+    return now;
+  }
+
   private int lockNestLevel;
 
   /** Enters one more lock indirection; returns the new depth. */

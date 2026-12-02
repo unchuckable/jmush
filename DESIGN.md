@@ -351,6 +351,14 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   those of calls inside the arguments -- cut the source text in place at commas, so it prints
   `cat(a` and drops the rest of the input (`cat(setq(0,hi),(x)|%q0` gives `cat(setq(0`).
   Reproducing that means simulating C's buffer mutation; the corpus leaves such cases out.
+- **`convtime()` reads local time**, like C's `mktime`. The oracle build reads it as UTC: its
+  autoconf `configure` detects no library function on a modern gcc (every `HAVE_*` function
+  check fails -- `mktime`, `srandom`, `gettimeofday`, ...), so `timelocal` falls back to
+  `compat.c`'s replacement, whose offset comes out 0 (`convtime(time())` there differs from
+  `secs()` by the zone offset). Production, built in 2022, most likely has the real `mktime`.
+  Rebuilding the oracle with the detected functions would settle it.
+- **`convsecs()` past Java's year range** (about a billion years) is empty; C's `ctime` gives up
+  later (past the `int` year range) and the server then crashes on the null result.
 - Not modeled at all (rather than divergent): letter-named `%q` registers, player aliases in
   `*player` lookups, and `objeval_requires_control` (C's default rule applies).
 
@@ -719,7 +727,18 @@ handful of commands needed for a minimal experience, not the full command table.
       3.0's `regexp.c` (Henry Spencer's V8 engine) -- same syntax, bytecode, error messages and
       backtracking order, with the matcher's recursion moved to an explicit stack. The engine is
       ready for `AF_REGEXP` `$`-commands (Phase 3).
-  Later batches: ANSI, random, time.
+- [x] **Random** (`random-functions.json`, 31 cases): `rand`, `die`, `lrand`, `shuffle`,
+      `scramble` on `Database.random()`, a Java generator -- only ranges and uniformity are
+      observable, so C's `random()`/`makerandom()` aren't ported. Kept: argument handling, `lrand`
+      printing negative results as their unsigned 32-bit wrap (C adds an unsigned offset), digit-
+      wise cuts at LBUF. Cases check only properties every outcome has (ranges over many draws,
+      sorted results, counts).
+- [x] **Time** (`time-functions.json`, 21 cases; `TimeFunctionsTest`): `secs`, `time`,
+      `convsecs`, `convtime`, `starttime`, `restarttime`, `restarts` on `Database.clock()` (read
+      once per command), in `ctime` format and the server's zone. `convtime` ports
+      `do_convtime`'s parser and converts like `mktime` (local time); the oracle can only check
+      its failures, see the divergence below.
+  Later batches: ANSI.
 - [x] **Parser: C's `parse_to` closers** (`parser-closers.json`, 35 cases). A `)` or `]` that
       isn't on `parse_to`'s 32-entry nesting stack still ends the scan when it's the delimiter
       (C only unwinds to a closer it finds on the stack), so `regmatch(abc,[a)` calls `regmatch`

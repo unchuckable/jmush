@@ -2,11 +2,14 @@ package com.github.unchuckable.jmush.model;
 
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.config.MushConfig.Diagnostic;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.random.RandomGenerator;
 
 /**
  * The object graph plus its {@link AttributeTable} and the server {@link MushConfig} -- C's {@code
@@ -30,6 +33,11 @@ public final class Database {
   private final MushConfig config;
   private final TextRules text;
   private final Map<String, Flag> flagAliases = new HashMap<>();
+  private RandomGenerator random = RandomGenerator.of("L64X128MixRandom");
+  private Clock clock = Clock.systemDefaultZone();
+  private Instant startTime = clock.instant();
+  private Instant restartTime = startTime;
+  private int restarts;
 
   /** A database running with C's default configuration. */
   public Database() {
@@ -82,6 +90,64 @@ public final class Database {
    */
   public TextRules text() {
     return text;
+  }
+
+  /**
+   * The game's source of randomness ({@code rand()}, {@code shuffle()}, ...): a Java generator, not
+   * a port of C's {@code random()}/{@code makerandom()} -- only the results' ranges and uniformity
+   * are observable. Seeded from entropy unless replaced with {@link #setRandom}.
+   */
+  public RandomGenerator random() {
+    return random;
+  }
+
+  /**
+   * The game's clock: {@code secs()}/{@code time()} read it once per command, and its zone is the
+   * server's local time (C's {@code localtime}/{@code ctime}). The system clock and zone unless
+   * replaced with {@link #setClock}.
+   */
+  public Clock clock() {
+    return clock;
+  }
+
+  /** Replaces {@link #clock()}, e.g. with a fixed clock or another zone for a test. */
+  public Database setClock(Clock clock) {
+    this.clock = clock;
+    return this;
+  }
+
+  /**
+   * When the server started ({@code mudstate.start_time}, {@code starttime()}). For now this is
+   * when the database was created; it moves to the server's state once there is a server.
+   */
+  public Instant startTime() {
+    return startTime;
+  }
+
+  /** When the server last restarted ({@code restarttime()}); the start time until then. */
+  public Instant restartTime() {
+    return restartTime;
+  }
+
+  /** How many times the server has restarted ({@code restarts()}). */
+  public int restarts() {
+    return restarts;
+  }
+
+  /**
+   * Records the server's start, restart time and restart count (for tests, and later the server).
+   */
+  public Database setStartTimes(Instant start, Instant restart, int restartCount) {
+    this.startTime = start;
+    this.restartTime = restart;
+    this.restarts = restartCount;
+    return this;
+  }
+
+  /** Replaces {@link #random()}, e.g. with a seeded generator for a reproducible test. */
+  public Database setRandom(RandomGenerator random) {
+    this.random = random;
+    return this;
   }
 
   public MushConfig config() {

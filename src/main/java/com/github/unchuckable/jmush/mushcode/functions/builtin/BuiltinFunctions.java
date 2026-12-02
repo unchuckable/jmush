@@ -27,6 +27,8 @@ public final class BuiltinFunctions {
           VariableFunctions.class,
           StructureFunctions.class,
           RegexpFunctions.class,
+          RandomFunctions.class,
+          TimeFunctions.class,
           RegisterFunctions.class,
           ControlFunctions.class);
 

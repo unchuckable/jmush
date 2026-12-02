@@ -1,0 +1,129 @@
+{
+  "notes": "rand, die, lrand, shuffle and scramble. Their results are random on both sides (jmush uses Java's generator, not C's random()/makerandom()), so cases only check what holds for every outcome: ranges via lmin/lmax over many draws, counts, sorted or reassembled results, and the deterministic edge cases (argument handling, errors, separators, LBUF cuts). Kept C quirk: lrand() with a negative bottom prints negative results as their unsigned 32-bit wrap (C adds an unsigned offset), except when low == high.",
+  "cases": [
+    {
+      "input": "rand(0)|[rand(-3)]|[rand(abc)]|[rand(1)]|[rand(1.9)]|[rand()]",
+      "expected": "0|0|0|0|0|0"
+    },
+    {
+      "input": "rand(a,b)",
+      "expected": "#-1 FUNCTION (RAND) EXPECTS 1 ARGUMENTS"
+    },
+    {
+      "input": "rand()",
+      "expected": "0"
+    },
+    {
+      "input": "[setq(0,iter(lnum(300),rand(6)))][lmin(%q0)][lmax(%q0)]|[words(%q0)]",
+      "expected": "05|300"
+    },
+    {
+      "input": "[setq(0,iter(lnum(300),rand(2147483647)))][gte(lmin(%q0),0)][lt(lmax(%q0),2147483647)]",
+      "expected": "11"
+    },
+    {
+      "input": "die(0,6)|[die(1,0)]|[die(101,6)]|[die(-1,6)]|[die(3,1)]|[die(a,6)]|[die(2,-1)]|[die(100,1)]",
+      "expected": "0|0|#-1 NUMBER OUT OF RANGE|#-1 NUMBER OUT OF RANGE|3|0|0|100"
+    },
+    {
+      "input": "die(1)",
+      "expected": "#-1 FUNCTION (DIE) EXPECTS 2 ARGUMENTS"
+    },
+    {
+      "input": "die(1,2,3)",
+      "expected": "#-1 FUNCTION (DIE) EXPECTS 2 ARGUMENTS"
+    },
+    {
+      "input": "[setq(0,iter(lnum(2000),die(2,6)))][lmin(%q0)][lmax(%q0)]",
+      "expected": "212"
+    },
+    {
+      "input": "[setq(0,iter(lnum(200),die(100,6)))][gte(lmin(%q0),100)][lte(lmax(%q0),600)]",
+      "expected": "11"
+    },
+    {
+      "input": "lrand(5,5,3)|[lrand(6,5,3)]|[lrand(1,6,0)]|[lrand(1,1,3,|)]|[lrand(1,1,3,@@)]|[lrand(1,1,2,%r)]",
+      "expected": "5 5 5|||1|1|1|111|1\r\n1"
+    },
+    {
+      "input": "lrand(1,1,2,ab)",
+      "expected": "#-1 SEPARATOR MUST BE ONE CHARACTER"
+    },
+    {
+      "input": "lrand(1,2)",
+      "expected": "#-1 FUNCTION (LRAND) EXPECTS 3 OR 4 ARGUMENTS"
+    },
+    {
+      "input": "lrand(1,2,3,4,5)",
+      "expected": "#-1 FUNCTION (LRAND) EXPECTS 3 OR 4 ARGUMENTS"
+    },
+    {
+      "input": "[setq(0,lrand(1,6,300))][lmin(%q0)][lmax(%q0)][words(%q0)]",
+      "expected": "16300"
+    },
+    {
+      "input": "[setq(0,lrand(-3,3,400))][lmin(%q0)]:[lmax(%q0)]",
+      "expected": "0:4294967295"
+    },
+    {
+      "input": "[words(lrand(1,6,5,|),|)]|[strlen(lrand(7,7,4,@@))]",
+      "expected": "5|4"
+    },
+    {
+      "input": "strlen(lrand(1,9,8001))|[words(lrand(1,9,9000))]",
+      "expected": "7999|4000"
+    },
+    {
+      "input": "strlen(lrand(1000000,9999999,2000))|[strlen(lrand(10000000,99999999,1000))]",
+      "expected": "7999|7999"
+    },
+    {
+      "input": "[setq(0,lrand(-2147483648,2147483647,50))][words(%q0)]|[isnum(first(%q0))]",
+      "expected": "50|1"
+    },
+    {
+      "input": "lrand(a,b,c)|[lrand(1,a,2)]",
+      "expected": "|"
+    },
+    {
+      "input": "shuffle()|[shuffle(,1,2,3,4)]|[shuffle(a,b,c,d)]|[shuffle(a)]|[shuffle(%q9)]",
+      "expected": "||#-1 FUNCTION (SHUFFLE) EXPECTS BETWEEN 1 AND 3 ARGUMENTS|a|"
+    },
+    {
+      "input": "sort(shuffle(e d c b a))|[sort(shuffle(a|b|c,|),a,|)]|[words(shuffle(a b c,,-),-)]|[strlen(shuffle(a|a|a,|,@@))]",
+      "expected": "a b c d e|a|b|c|3|3"
+    },
+    {
+      "input": "sort(shuffle(%b a  b %b))|[words(shuffle(a||b,|),|)]|[strlen(shuffle(a|b,|,%r))]",
+      "expected": "a b|3|4"
+    },
+    {
+      "input": "shuffle(a b,xx)",
+      "expected": "#-1 SEPARATOR MUST BE ONE CHARACTER"
+    },
+    {
+      "input": "shuffle(a b, ,xx)",
+      "expected": "#-1 SEPARATOR MUST BE ONE CHARACTER"
+    },
+    {
+      "input": "[setq(0,shuffle(lnum(50)))][words(%q0)][eq(lmax(%q0),49)][strmatch(sort(%q0),lnum(50))]",
+      "expected": "5011"
+    },
+    {
+      "input": "scramble()|[scramble(a)]|[strlen(scramble(%b%babc))]|[scramble(aaaa)]",
+      "expected": "|a|5|aaaa"
+    },
+    {
+      "input": "[setq(0,scramble(hello world))][strlen(%q0)]|[sort(iter(lnum(strlen(%q0)),mid(%q0,##,1)))]",
+      "expected": "11|d e h l l l o o r w"
+    },
+    {
+      "input": "scramble(a,b)",
+      "expected": "#-1 FUNCTION (SCRAMBLE) EXPECTS 1 ARGUMENTS"
+    },
+    {
+      "input": "[setq(0,lrand(-1,0,200))][sort(setunion(%q0,))]|[lrand(-3,-3,2)]",
+      "expected": "4294967295 0|-3 -3"
+    }
+  ]
+}
