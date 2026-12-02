@@ -173,19 +173,15 @@ public final class AttributeTable {
    * {@link #NAME_PUNCTUATION}.
    */
   static boolean isValidName(String name) {
-    if (name.isEmpty() || !isAsciiLetter(name.charAt(0))) {
+    if (name.isEmpty() || !CLocale.isAlpha(name.charAt(0))) {
       return false;
     }
     for (int i = 0; i < name.length(); i++) {
       char c = name.charAt(i);
-      if (!isAsciiLetter(c) && !(c >= '0' && c <= '9') && NAME_PUNCTUATION.indexOf(c) < 0) {
+      if (!CLocale.isAlpha(c) && !CLocale.isDigit(c) && NAME_PUNCTUATION.indexOf(c) < 0) {
         return false;
       }
     }
     return true;
-  }
-
-  private static boolean isAsciiLetter(char c) {
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
   }
 }

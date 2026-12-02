@@ -45,7 +45,6 @@ public final class LockFunctions {
    * lock type by name) or just {@code obj} (noisily) for the default lock.
    */
   private static ObjectLock objectAndLock(ExecutionContext ctx, String spec) {
-    Database db = ctx.database();
     int slash = spec.indexOf('/');
     if (slash >= 0) {
       MushObject thing = ObjectMatching.match(ctx, ctx.getExecutor(), spec.substring(0, slash));
@@ -99,7 +98,6 @@ public final class LockFunctions {
     if (target.error() != null) {
       return target.error();
     }
-    Database db = ctx.database();
     MushObject player = ctx.getExecutor();
     MushObject victim = matchThing(ctx, victimName.asString());
     if (victim == null || !victim.getType().isGood()) {

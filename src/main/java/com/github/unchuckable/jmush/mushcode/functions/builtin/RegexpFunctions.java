@@ -1,8 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isInteger;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
@@ -26,8 +25,7 @@ public final class RegexpFunctions {
 
   /** {@code list2arr(arr, NSUBEXP, list, ' ')}: at most ten space-separated names. */
   private static List<String> targets(String list) {
-    List<String> names = splitTokens(trimSpaceSep(list, ' '), ' ');
-    return names.size() > Regexp.NSUBEXP ? names.subList(0, Regexp.NSUBEXP) : names;
+    return list2arr(list, ' ', Regexp.NSUBEXP);
   }
 
   /** Compiles {@code pattern}, or notifies the executor of C's error and returns null. */

@@ -82,13 +82,27 @@ final class BuiltinSupport {
   }
 
   /**
-   * Full list split, choosing the separator-dependent rule oracle-verified across {@code iter()},
-   * {@code words()}, {@code first()}, {@code match()}, and {@code revwords()}: the default space
-   * separator collapses runs and trims ({@link #splitCompressed}), any other separator does a
-   * plain, non-collapsing split ({@link #splitLiteral}).
+   * C's {@code list2arr}: {@link #trimSpaceSep}, then {@link #splitTokens} -- at least one element
+   * (an empty list is one empty element, as C's loops see it).
    */
-  static String[] splitList(String list, char sep) {
-    return sep == ' ' ? splitCompressed(list) : splitLiteral(list, sep);
+  static List<String> list2arr(String list, char sep) {
+    return splitTokens(trimSpaceSep(list, sep), sep);
+  }
+
+  /** {@link #list2arr(String, char)} reading at most {@code max} elements, as C's array bound. */
+  static List<String> list2arr(String list, char sep, int max) {
+    List<String> tokens = list2arr(list, sep);
+    return tokens.size() > max ? tokens.subList(0, max) : tokens;
+  }
+
+  /**
+   * The list's elements, the rule oracle-verified across {@code iter()}, {@code words()}, {@code
+   * first()}, {@code match()} and {@code revwords()}: {@link #list2arr}, except that an empty list
+   * has none. So the space separator trims and collapses runs, any other one splits literally.
+   */
+  static List<String> splitList(String list, char sep) {
+    String trimmed = trimSpaceSep(list, sep);
+    return trimmed.isEmpty() ? List.of() : splitTokens(trimmed, sep);
   }
 
   /**
@@ -124,13 +138,27 @@ final class BuiltinSupport {
     if (idx < 0) {
       return new Token(pos, s.length(), -1);
     }
-    int next = idx + 1;
+    return new Token(pos, idx, skipSeparatorRun(s, idx + 1, sep));
+  }
+
+  /**
+   * C's {@code next_token}: where the token after the one at {@code pos} starts (past the next
+   * {@code sep}, and for the space separator past the whole run), or {@code -1} if there is none.
+   * {@link #splitToken}'s {@code next} without building a {@link Token}.
+   */
+  static int nextToken(String s, int pos, char sep) {
+    int idx = s.indexOf(sep, pos);
+    return idx < 0 ? -1 : skipSeparatorRun(s, idx + 1, sep);
+  }
+
+  /** From {@code i}, past any further spaces when {@code sep} is the space separator. */
+  private static int skipSeparatorRun(String s, int i, char sep) {
     if (sep == ' ') {
-      while (next < s.length() && s.charAt(next) == ' ') {
-        next++;
+      while (i < s.length() && s.charAt(i) == ' ') {
+        i++;
       }
     }
-    return new Token(pos, idx, next);
+    return i;
   }
 
   /**
@@ -142,12 +170,15 @@ final class BuiltinSupport {
   static List<String> splitTokens(String s, char sep) {
     List<String> tokens = new ArrayList<>();
     int pos = 0;
-    do {
-      Token token = splitToken(s, pos, sep);
-      tokens.add(s.substring(token.start(), token.end()));
-      pos = token.next();
-    } while (pos >= 0);
-    return tokens;
+    while (true) {
+      int end = s.indexOf(sep, pos);
+      if (end < 0) {
+        tokens.add(s.substring(pos));
+        return tokens;
+      }
+      tokens.add(s.substring(pos, end));
+      pos = skipSeparatorRun(s, end + 1, sep); // no Token per element: iter() runs through here
+    }
   }
 
   /**
@@ -174,48 +205,6 @@ final class BuiltinSupport {
    */
   static String osepArg(List<Value> args, int index, String defaultSep) {
     return args.size() > index ? parseOutputSeparator(args.get(index)) : defaultSep;
-  }
-
-  /**
-   * Splits on runs of {@code ' '}, trimming leading/trailing spaces first (no regex) -- C {@code
-   * trim_space_sep}/{@code split_token}/{@code next_token} semantics for the space separator.
-   */
-  static String[] splitCompressed(String list) {
-    String trimmed = trimSpaceSep(list, ' ');
-    int n = trimmed.length();
-    if (n == 0) {
-      return new String[0];
-    }
-    List<String> parts = new ArrayList<>();
-    int i = 0;
-    while (i < n) {
-      int start = i;
-      while (i < n && trimmed.charAt(i) != ' ') {
-        i++;
-      }
-      parts.add(trimmed.substring(start, i));
-      while (i < n && trimmed.charAt(i) == ' ') {
-        i++;
-      }
-    }
-    return parts.toArray(new String[0]);
-  }
-
-  /** Plain, non-collapsing split on a single literal char (no regex). */
-  static String[] splitLiteral(String list, char sep) {
-    if (list.isEmpty()) {
-      return new String[0];
-    }
-    List<String> parts = new ArrayList<>();
-    int start = 0;
-    for (int i = 0; i < list.length(); i++) {
-      if (list.charAt(i) == sep) {
-        parts.add(list.substring(start, i));
-        start = i + 1;
-      }
-    }
-    parts.add(list.substring(start));
-    return parts.toArray(new String[0]);
   }
 
   /**
@@ -281,6 +270,14 @@ final class BuiltinSupport {
     buf.append(s, 0, Math.min(s.length(), room));
   }
 
+  /** {@link #appendTruncating(StringBuilder, CharSequence)} on {@code s[from, to)}. */
+  static void appendTruncating(StringBuilder buf, CharSequence s, int from, int to) {
+    int room = (int) (LBUF_SIZE_MINUS_ONE - buf.length());
+    if (room > 0) {
+      buf.append(s, from, Math.min(to, from + room));
+    }
+  }
+
   /** C's {@code safe_dbref}: {@code #} and the number, cut wherever the buffer ends. */
   static void appendDbRef(StringBuilder buf, DbRef ref) {
     if (LBUF_SIZE_MINUS_ONE - buf.length() >= 12) {
@@ -302,9 +299,7 @@ final class BuiltinSupport {
   }
 
   private static void appendRepeated(StringBuilder builder, char c, long count) {
-    for (long i = 0; i < count; i++) {
-      builder.append(c);
-    }
+    builder.repeat(c, (int) count); // callers clamp count to LBUF
   }
 
   /** {@code predicates.c}'s {@code is_integer} ({@link CNumbers#isInteger}). */

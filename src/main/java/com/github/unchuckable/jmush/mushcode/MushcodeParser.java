@@ -139,8 +139,8 @@ public class MushcodeParser {
    * compression leading spaces go, inner runs collapse to one, and a trailing one goes.
    */
   public static String noEvalText(String s, EvalFlags flags) {
-    boolean strip = flags.isStripEnabled();
-    boolean compress = flags.isSpaceCompressionEnabled();
+    boolean strip = flags.strip();
+    boolean compress = flags.compressSpaces();
     StringBuilder out = new StringBuilder(s.length());
     int c = 0;
     int n = s.length();
@@ -298,7 +298,7 @@ public class MushcodeParser {
     private ParseRun(String string, EvalFlags flags) {
       this.string = string;
       this.flags = flags;
-      this.functionCheckAvailable = flags.isFunctionCheckEnabled();
+      this.functionCheckAvailable = flags.functionCheck();
     }
 
     private Expression run() {
@@ -307,7 +307,7 @@ public class MushcodeParser {
 
         if (thisChar == ' ') {
           lastWasEscapedSpace = false;
-          if (flags.isSpaceCompressionEnabled() && lastWasSpace) {
+          if (flags.compressSpaces() && lastWasSpace) {
             index++;
             continue;
           }
@@ -366,13 +366,13 @@ public class MushcodeParser {
         builder.append('{');
         return;
       }
-      if (!flags.isStripEnabled()) {
+      if (!flags.strip()) {
         builder.append('{');
       }
       flushBuilder();
       EvalFlags innerFlags = flags.withFunctionCheck(false).withStrip(false);
       finishedExpressions.add(parse(string.substring(index + 1, endIndex), innerFlags));
-      if (!flags.isStripEnabled()) {
+      if (!flags.strip()) {
         builder.append('}');
       }
       index = endIndex;
@@ -383,7 +383,7 @@ public class MushcodeParser {
      * ambient flags (eval.c:527-551, "eval | EV_FCHECK | EV_FMAND").
      */
     private void handleForcedEval() {
-      if (!flags.isBracketEvalEnabled()) {
+      if (!flags.bracketEval()) {
         // EV_NOFCHECK: the bracket is plain text, and scanning carries on inside it
         builder.append('[');
         return;
@@ -450,7 +450,7 @@ public class MushcodeParser {
           // parseArgument (localizing to just the enclosing argument, if this call is inside
           // one -- oracle-verified [cat(add(1,2),badname(3))] keeps "3 " despite badname(3)
           // failing) or, if this is the [...] block's own top-level scan, by handleForcedEval.
-          if (flags.isFmandEnabled()) {
+          if (flags.fmand()) {
             throw MandatoryMatchException.functionNotFound(name);
           }
           builder.append('(');
@@ -481,9 +481,7 @@ public class MushcodeParser {
         // Arguments are eagerly comma-split here too (the common case -- most resolved names
         // won't catenate), but the raw span/flags are also retained so DynamicFunctionExpression
         // can re-parse as one un-split expression in the rare case the resolved name does.
-        while (finishedExpressions.size() > nameBoundary) {
-          finishedExpressions.remove(finishedExpressions.size() - 1);
-        }
+        finishedExpressions.subList(nameBoundary, finishedExpressions.size()).clear();
         builder.setLength(0);
         Expression nameExpression =
             pendingName.size() == 1 ? pendingName.get(0) : new ConcatExpression(pendingName);
@@ -545,16 +543,7 @@ public class MushcodeParser {
         case '!':
           substitution = ContextExpressions.EXECUTOR_REF;
           break;
-        case '0':
-        case '1':
-        case '2':
-        case '3':
-        case '4':
-        case '5':
-        case '6':
-        case '7':
-        case '8':
-        case '9':
+        case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
           substitution = ArgumentExpression.of(nextChar - '0');
           break;
         case 'q':
@@ -631,23 +620,14 @@ public class MushcodeParser {
      */
     private void handleLoopToken() {
       if (index + 1 < string.length()) {
-        Expression substitution;
-        switch (string.charAt(index + 1)) {
-          case '#':
-            substitution = LoopExpressions.TOKEN;
-            break;
-          case '@':
-            substitution = LoopExpressions.INDEX;
-            break;
-          case '!':
-            substitution = LoopExpressions.DEPTH;
-            break;
-          case '$':
-            substitution = LoopExpressions.SWITCH_TOKEN;
-            break;
-          default:
-            substitution = null;
-        }
+        Expression substitution =
+            switch (string.charAt(index + 1)) {
+              case '#' -> LoopExpressions.TOKEN;
+              case '@' -> LoopExpressions.INDEX;
+              case '!' -> LoopExpressions.DEPTH;
+              case '$' -> LoopExpressions.SWITCH_TOKEN;
+              default -> null;
+            };
         if (substitution != null) {
           index++;
           flushBuilder();
@@ -666,9 +646,7 @@ public class MushcodeParser {
       // for a %b-produced trailing space, which stays escape-protected the same way an escaped
       // space is protected from interior compression (oracle-verified trim(%b%bhello%b%b,l) keeps
       // both trailing %b spaces). See lastWasEscapedSpace's javadoc for why these differ.
-      if (flags.isSpaceCompressionEnabled()
-          && (lastWasSpace || lastWasEscapedSpace)
-          && builder.length() > 0) {
+      if (flags.compressSpaces() && (lastWasSpace || lastWasEscapedSpace) && builder.length() > 0) {
         builder.setLength(builder.length() - 1);
       }
 

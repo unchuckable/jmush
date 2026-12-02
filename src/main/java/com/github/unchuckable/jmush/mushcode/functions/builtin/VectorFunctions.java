@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.osepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
@@ -157,7 +158,7 @@ public final class VectorFunctions {
 
   /** {@code list2arr} + {@code aton}: the elements as numbers. */
   private static double[] numbers(String list, char sep) {
-    List<String> tokens = splitTokens(trimSpaceSep(list, sep), sep);
+    List<String> tokens = list2arr(list, sep);
     double[] values = new double[tokens.size()];
     for (int i = 0; i < values.length; i++) {
       values[i] = Value.of(tokens.get(i)).aton();

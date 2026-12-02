@@ -105,10 +105,6 @@ public final class CommandState {
   }
 
   /**
-   * C's {@code mudstate.lock_nest_lev}: how many {@code @obj} lock indirections are being evaluated
-   * right now, across every nested evaluation of this command.
-   */
-  /**
    * The command's time ({@code mudstate.now}): read from {@code clock} the first time it's asked
    * for, then the same for the rest of the command, as C sets it once per command.
    */
@@ -119,6 +115,10 @@ public final class CommandState {
     return now;
   }
 
+  /**
+   * C's {@code mudstate.lock_nest_lev}: how many {@code @obj} lock indirections are being evaluated
+   * right now, across every nested evaluation of this command.
+   */
   private int lockNestLevel;
 
   /** Enters one more lock indirection; returns the new depth. */
@@ -166,6 +166,19 @@ public final class CommandState {
    */
   public void setRegister(int index, Value value) {
     registers[checkRegister(index)] = value;
+  }
+
+  /**
+   * The {@code %q} registers as they are now, for {@link #restoreRegisters} -- what {@code
+   * ulocal()}, {@code localize()} and lock evaluation put back afterwards.
+   */
+  public Value[] saveRegisters() {
+    return registers.clone();
+  }
+
+  /** Puts back registers from {@link #saveRegisters}. */
+  public void restoreRegisters(Value[] saved) {
+    System.arraycopy(saved, 0, registers, 0, REGISTER_COUNT);
   }
 
   private static int checkRegister(int index) {

@@ -35,36 +35,33 @@ public enum ContextExpressions implements Expression {
   },
 
   /** {@code %s}: the enactor's subjective pronoun -- it, she, he, they. */
-  SUBJECTIVE {
-    @Override
-    public Value evaluateExpression(ExecutionContext context) {
-      return PRONOUNS[0][gender(context.database(), context.getEnactor())];
-    }
-  },
+  SUBJECTIVE(0),
 
   /** {@code %o}: the enactor's objective pronoun -- it, her, him, them. */
-  OBJECTIVE {
-    @Override
-    public Value evaluateExpression(ExecutionContext context) {
-      return PRONOUNS[1][gender(context.database(), context.getEnactor())];
-    }
-  },
+  OBJECTIVE(1),
 
   /** {@code %p}: the enactor's possessive pronoun -- its, her, his, their. */
-  POSSESSIVE {
-    @Override
-    public Value evaluateExpression(ExecutionContext context) {
-      return PRONOUNS[2][gender(context.database(), context.getEnactor())];
-    }
-  },
+  POSSESSIVE(2),
 
   /** {@code %a}: the enactor's absolute possessive -- its, hers, his, theirs. */
-  ABSOLUTE_POSSESSIVE {
-    @Override
-    public Value evaluateExpression(ExecutionContext context) {
-      return PRONOUNS[3][gender(context.database(), context.getEnactor())];
-    }
-  };
+  ABSOLUTE_POSSESSIVE(3);
+
+  /** The row of {@link #PRONOUNS} a pronoun substitution reads; -1 for the others. */
+  private final int pronounRow;
+
+  ContextExpressions() {
+    this(-1);
+  }
+
+  ContextExpressions(int pronounRow) {
+    this.pronounRow = pronounRow;
+  }
+
+  /** The pronoun substitutions' shared body; the others override it. */
+  @Override
+  public Value evaluateExpression(ExecutionContext context) {
+    return pronoun(context.database(), context.getEnactor(), this);
+  }
 
   /**
    * {@code of}'s pronoun of the kind {@code pronoun} stands for ({@link #SUBJECTIVE}, {@link
@@ -72,15 +69,10 @@ public enum ContextExpressions implements Expression {
    * friends.
    */
   public static Value pronoun(Database db, MushObject of, ContextExpressions pronoun) {
-    int kind =
-        switch (pronoun) {
-          case SUBJECTIVE -> 0;
-          case OBJECTIVE -> 1;
-          case POSSESSIVE -> 2;
-          case ABSOLUTE_POSSESSIVE -> 3;
-          default -> throw new IllegalArgumentException("not a pronoun: " + pronoun);
-        };
-    return PRONOUNS[kind][gender(db, of)];
+    if (pronoun.pronounRow < 0) {
+      throw new IllegalArgumentException("not a pronoun: " + pronoun);
+    }
+    return PRONOUNS[pronoun.pronounRow][gender(db, of)];
   }
 
   /** {@code eval.c}'s {@code subj}/{@code obj}/{@code poss}/{@code absp}, by {@link #gender}. */

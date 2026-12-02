@@ -5,19 +5,17 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isInteger;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isNumber;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.osepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.function.ToIntFunction;
+import java.util.function.ToDoubleFunction;
 
 /**
  * Sorting and set functions ({@code sort}, {@code setunion}, {@code setinter}, {@code setdiff}) --
@@ -66,7 +64,7 @@ public final class SetFunctions {
     checkArgRange("SORT", args, 1, 4);
     char sep = sepArg(args, 2);
     String osep = osepArg(args, 3, String.valueOf(sep));
-    List<String> items = listToArray(args.get(0).asString(), sep, SORT_MAX_ELEMENTS);
+    List<String> items = list2arr(args.get(0).asString(), sep, SORT_MAX_ELEMENTS);
     ListType type = listType(args, 1, items);
     List<String> sorted = sortList(items, type);
     StringBuilder out = new StringBuilder();
@@ -117,9 +115,9 @@ public final class SetFunctions {
     char sep = sepArg(args, 2);
     String osep = osepArg(args, 3, String.valueOf(sep));
     List<String> l1 =
-        sortList(listToArray(args.get(0).asString(), sep, SET_MAX_ELEMENTS), ListType.ALPHANUM);
+        sortList(list2arr(args.get(0).asString(), sep, SET_MAX_ELEMENTS), ListType.ALPHANUM);
     List<String> l2 =
-        sortList(listToArray(args.get(1).asString(), sep, SET_MAX_ELEMENTS), ListType.ALPHANUM);
+        sortList(list2arr(args.get(1).asString(), sep, SET_MAX_ELEMENTS), ListType.ALPHANUM);
     int n1 = l1.size();
     int n2 = l2.size();
     int i1 = 0;
@@ -230,12 +228,6 @@ public final class SetFunctions {
     return out.substring(mark);
   }
 
-  /** C's {@code list2arr}: trim, then split into at most {@code max} tokens (at least one). */
-  private static List<String> listToArray(String list, char sep, int max) {
-    List<String> tokens = splitTokens(trimSpaceSep(list, sep), sep);
-    return tokens.size() > max ? new ArrayList<>(tokens.subList(0, max)) : tokens;
-  }
-
   /** C's {@code get_list_type}, reading the type letter from the 0-based {@code typeIndex}. */
   static ListType listType(List<Value> args, int typeIndex, List<String> items) {
     if (args.size() > typeIndex) {
@@ -243,16 +235,12 @@ public final class SetFunctions {
       if (type.isEmpty()) {
         return autodetect(items);
       }
-      switch (CLocale.toLower(type.charAt(0))) {
-        case 'd':
-          return ListType.DBREF;
-        case 'n':
-          return ListType.NUMERIC;
-        case 'f':
-          return ListType.FLOAT;
-        default:
-          return ListType.ALPHANUM;
-      }
+      return switch (CLocale.toLower(type.charAt(0))) {
+        case 'd' -> ListType.DBREF;
+        case 'n' -> ListType.NUMERIC;
+        case 'f' -> ListType.FLOAT;
+        default -> ListType.ALPHANUM;
+      };
     }
     return autodetect(items);
   }
@@ -308,11 +296,11 @@ public final class SetFunctions {
         result.sort(null);
         return result;
       case NUMERIC:
-        return sortByIntKey(result, s -> Value.of(s).atoi());
+        return sortByKey(result, s -> Value.of(s).atoi());
       case DBREF:
-        return sortByIntKey(result, SetFunctions::dbnum);
+        return sortByKey(result, SetFunctions::dbnum);
       case FLOAT:
-        return sortByFloatKey(result);
+        return sortByKey(result, s -> Value.of(s).aton());
     }
     throw new AssertionError(type);
   }
@@ -325,18 +313,22 @@ public final class SetFunctions {
     return Value.of(s.substring(1)).atoi();
   }
 
-  private record IntKeyed(int key, String item) {}
+  /** An item with its sort key, computed once (a Value per comparison would re-parse it). */
+  private record Keyed(double key, String item) {}
 
-  private record FloatKeyed(double key, String item) {}
-
-  private static List<String> sortByIntKey(List<String> items, ToIntFunction<String> key) {
-    List<IntKeyed> keyed = new ArrayList<>(items.size());
+  /**
+   * {@code items} stably sorted by a numeric {@code key} in {@link #compareFloat}'s order. Integer
+   * keys ({@code atoi}, {@code dbnum}) are exact as doubles and compare the same way, so one
+   * unboxed helper serves the integer, dbref and float sorts.
+   */
+  private static List<String> sortByKey(List<String> items, ToDoubleFunction<String> key) {
+    List<Keyed> keyed = new ArrayList<>(items.size());
     for (String item : items) {
-      keyed.add(new IntKeyed(key.applyAsInt(item), item));
+      keyed.add(new Keyed(key.applyAsDouble(item), item));
     }
-    keyed.sort(Comparator.comparingInt(IntKeyed::key));
+    keyed.sort((a, b) -> compareFloat(a.key(), b.key()));
     List<String> result = new ArrayList<>(keyed.size());
-    for (IntKeyed k : keyed) {
+    for (Keyed k : keyed) {
       result.add(k.item());
     }
     return result;
@@ -350,19 +342,6 @@ public final class SetFunctions {
    * (oracle: {@code sort(nan 2 1 nan 0,f)} is {@code nan 1 2 nan 0}; jmush gives {@code 0 1 2 nan
    * nan}), and {@code List.sort} may throw on an inconsistent comparator.
    */
-  private static List<String> sortByFloatKey(List<String> items) {
-    List<FloatKeyed> keyed = new ArrayList<>(items.size());
-    for (String item : items) {
-      keyed.add(new FloatKeyed(Value.of(item).aton(), item));
-    }
-    keyed.sort((a, b) -> compareFloat(a.key(), b.key()));
-    List<String> result = new ArrayList<>(keyed.size());
-    for (FloatKeyed k : keyed) {
-      result.add(k.item());
-    }
-    return result;
-  }
-
   static int compareFloat(double a, double b) {
     if (a < b) {
       return -1;

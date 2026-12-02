@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.model.CLocale;
+
 /**
  * MUSH glob matching, equivalent to {@code wild.c}'s {@code quick_wild()} (used by {@code
  * switch()}, {@code match()} and {@code strmatch()}): {@code *} matches any run of characters
@@ -77,10 +79,6 @@ public final class WildcardMatcher {
       }
       pc = pattern.charAt(p + 1);
     }
-    return toLowerAscii(pc) == toLowerAscii(c);
-  }
-
-  private static char toLowerAscii(char c) {
-    return c >= 'A' && c <= 'Z' ? (char) (c - 'A' + 'a') : c;
+    return CLocale.toLower(pc) == CLocale.toLower(c);
   }
 }

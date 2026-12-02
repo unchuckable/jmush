@@ -107,7 +107,7 @@ public class DynamicFunctionExpression implements Expression {
     // call is itself one -- oracle-verified [setq(0,badname)][cat(%q0(1),2)] keeps " 2" despite
     // %q0(1) failing) or, if this is the [...] block's own top-level scan, by
     // MandatoryMatchExpression.
-    if (flags.isFmandEnabled()) {
+    if (flags.fmand()) {
       throw MandatoryMatchException.functionNotFound(name);
     }
 

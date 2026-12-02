@@ -23,40 +23,30 @@ import java.util.Map;
  */
 public final class ObjectStructures {
 
-  /** A component definition: its type letter ({@code a c d i f s}) and default value. */
-  public record Component(char type, String defaultValue) {}
+  /** A component: its (lowercased) name, type letter ({@code a c d i f s}) and default value. */
+  public record Component(String name, char type, String defaultValue) {}
 
   /** A structure definition ({@code STRUCTDEF}). */
   public static final class Structure {
     private final String name;
-    private final List<String> componentNames;
     private final List<Component> components;
     private final char delimiter;
     private final boolean typed;
     private int instances;
 
     /**
-     * {@code components} are positional (as {@code c_array}): a repeated name keeps its own
-     * definition here, though only its first is in the component table.
+     * {@code components} in order (C's {@code c_array}): a repeated name keeps its own definition
+     * here, though only its first is in the component table.
      */
-    public Structure(
-        String name, List<String> componentNames, List<Component> components, char delimiter) {
+    public Structure(String name, List<Component> components, char delimiter) {
       this.name = name;
-      this.componentNames = List.copyOf(componentNames);
       this.components = List.copyOf(components);
       this.delimiter = delimiter;
       this.typed = components.stream().anyMatch(c -> c.type() != 'a');
-      if (componentNames.size() != components.size()) {
-        throw new IllegalArgumentException("one definition per component name");
-      }
     }
 
     public String name() {
       return name;
-    }
-
-    public List<String> componentNames() {
-      return componentNames;
     }
 
     public List<Component> components() {
@@ -83,17 +73,15 @@ public final class ObjectStructures {
   private final Map<String, Component> components = new HashMap<>();
   private final Map<String, Structure> instances = new HashMap<>();
   private final Map<String, String> data = new HashMap<>();
-  private int structureCount;
-  private int instanceCount;
 
   /** C's {@code StructCount}, checked against {@code structure_limit}. */
   public int structureCount() {
-    return structureCount;
+    return structures.size();
   }
 
   /** C's {@code InstanceCount}, checked against {@code instance_limit}. */
   public int instanceCount() {
-    return instanceCount;
+    return instances.size();
   }
 
   /** The structure named {@code key} (lowercased), or {@code null}. */
@@ -119,21 +107,17 @@ public final class ObjectStructures {
   /** Defines {@code structure}, with its components in the component table (first one wins). */
   public void addStructure(Structure structure) {
     structures.put(structure.name(), structure);
-    for (int i = 0; i < structure.componentNames().size(); i++) {
-      components.putIfAbsent(
-          structure.name() + "." + structure.componentNames().get(i),
-          structure.components().get(i));
+    for (Component component : structure.components()) {
+      components.putIfAbsent(structure.name() + "." + component.name(), component);
     }
-    structureCount++;
   }
 
   /** {@code unstructure()}'s removal: the structure and its component definitions. */
   public void removeStructure(Structure structure) {
     structures.remove(structure.name());
-    for (String component : structure.componentNames()) {
-      components.remove(structure.name() + "." + component);
+    for (Component component : structure.components()) {
+      components.remove(structure.name() + "." + component.name());
     }
-    structureCount--;
   }
 
   /**
@@ -142,11 +126,10 @@ public final class ObjectStructures {
    */
   public void addInstance(String key, Structure structure, List<String> values) {
     instances.put(key, structure);
-    for (int i = 0; i < structure.componentNames().size(); i++) {
-      data.putIfAbsent(key + "." + structure.componentNames().get(i), values.get(i));
+    for (int i = 0; i < structure.components().size(); i++) {
+      data.putIfAbsent(key + "." + structure.components().get(i).name(), values.get(i));
     }
     structure.instances++;
-    instanceCount++;
   }
 
   /** Replaces the value of an existing data entry; {@code false} if there's none. */
@@ -161,11 +144,10 @@ public final class ObjectStructures {
   /** {@code destruct()}'s removal: the instance and its data entries. */
   public void removeInstance(String key) {
     Structure structure = instances.remove(key);
-    for (String component : structure.componentNames()) {
-      data.remove(key + "." + component);
+    for (Component component : structure.components()) {
+      data.remove(key + "." + component.name());
     }
     structure.instances--;
-    instanceCount--;
   }
 
   /** The structure names, in no particular order (C's hash order); an unmodifiable view. */

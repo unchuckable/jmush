@@ -5,6 +5,7 @@ import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.DbRef;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.HexFormat;
 
 /**
  * Immutable wrapper around mushcode's string-typed values -- matching the C reference, where every
@@ -164,7 +165,7 @@ public class Value implements Expression {
     int numberStart = i;
     long mantissa = 0;
     int digits = 0;
-    while (i < n && isDigit(s.charAt(i))) {
+    while (i < n && CLocale.isDigit(s.charAt(i))) {
       if (digits < 18) {
         mantissa = mantissa * 10 + (s.charAt(i) - '0');
       }
@@ -174,7 +175,7 @@ public class Value implements Expression {
     boolean simple = digits > 0 && digits <= 15;
     if (i < n && s.charAt(i) == '.') {
       int fractionStart = ++i;
-      while (i < n && isDigit(s.charAt(i))) {
+      while (i < n && CLocale.isDigit(s.charAt(i))) {
         i++;
       }
       if (digits == 0 && i == fractionStart) {
@@ -189,8 +190,8 @@ public class Value implements Expression {
       if (j < n && (s.charAt(j) == '+' || s.charAt(j) == '-')) {
         j++;
       }
-      if (j < n && isDigit(s.charAt(j))) {
-        while (j < n && isDigit(s.charAt(j))) {
+      if (j < n && CLocale.isDigit(s.charAt(j))) {
+        while (j < n && CLocale.isDigit(s.charAt(j))) {
           j++;
         }
         i = j;
@@ -216,14 +217,14 @@ public class Value implements Expression {
     int n = s.length();
     int start = i;
     boolean any = false;
-    while (i < n && isHexDigit(s.charAt(i))) {
+    while (i < n && HexFormat.isHexDigit(s.charAt(i))) {
       i++;
       any = true;
     }
     int mantissaEnd = i;
     if (i < n && s.charAt(i) == '.') {
       i++;
-      while (i < n && isHexDigit(s.charAt(i))) {
+      while (i < n && HexFormat.isHexDigit(s.charAt(i))) {
         i++;
         any = true;
       }
@@ -240,7 +241,7 @@ public class Value implements Expression {
         negativeExponent = s.charAt(j) == '-';
         j++;
       }
-      while (j < n && isDigit(s.charAt(j))) {
+      while (j < n && CLocale.isDigit(s.charAt(j))) {
         exponent = Math.min(exponent * 10 + (s.charAt(j++) - '0'), 100_000);
       }
       exponent = negativeExponent ? -exponent : exponent;
@@ -248,21 +249,8 @@ public class Value implements Expression {
     return Double.parseDouble("0x" + s.substring(start, mantissaEnd) + "p" + exponent);
   }
 
-  private static boolean isHexDigit(char c) {
-    return isDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-  }
-
-  /** C-locale {@code isspace}, as the regex {@code \s} the scanners replaced. */
-  private static boolean isSpace(char c) {
-    return c == ' ' || (c >= '\t' && c <= '\r');
-  }
-
-  private static boolean isDigit(char c) {
-    return c >= '0' && c <= '9';
-  }
-
   private static int skipSpaces(String s, int i) {
-    while (i < s.length() && isSpace(s.charAt(i))) {
+    while (i < s.length() && CLocale.isSpace(s.charAt(i))) {
       i++;
     }
     return i;

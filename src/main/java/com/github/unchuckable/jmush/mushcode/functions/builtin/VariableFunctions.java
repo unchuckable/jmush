@@ -3,10 +3,9 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.MushObject;
@@ -142,11 +141,11 @@ public final class VariableFunctions {
     }
     List<String> removed = it.getTransientState().remove(args.get(1).atoi(), args.get(2).atoi());
     StringBuilder out = new StringBuilder();
-    for (int i = 0; i < removed.size(); i++) {
-      if (i == 0) {
-        appendSafeChar(out, sep);
-      }
-      if (appendSafeStr(out, removed.get(i))) {
+    if (!removed.isEmpty()) {
+      appendSafeChar(out, sep); // once, before the first item: C's popn quirk
+    }
+    for (String item : removed) {
+      if (appendSafeStr(out, item)) {
         break;
       }
     }
@@ -241,11 +240,6 @@ public final class VariableFunctions {
     return Value.of("");
   }
 
-  /** {@code list2arr}: {@code trim_space_sep}, then {@code split_token}s (at least one). */
-  private static List<String> list2arr(String list, char sep) {
-    return splitTokens(trimSpaceSep(list, sep), sep);
-  }
-
   private static final Value UNEQUAL_LISTS = Value.of("#-1 LIST MUST BE OF EQUAL SIZE");
 
   /**
@@ -287,8 +281,9 @@ public final class VariableFunctions {
    */
   @MushFunction(name = "let", lazy = true, rawArgs = true, minArgs = 3, maxArgs = 4)
   public static Value let(ExecutionContext ctx, List<Expression> args) {
-    char sep = args.size() > 3 ? parseFillChar(Value.of(rawText(args.get(3))), ' ') : ' ';
-    String nameText = rawText(args.get(0));
+    char sep =
+        args.size() > 3 ? parseFillChar(Value.of(RawArgument.textOf(args.get(3))), ' ') : ' ';
+    String nameText = RawArgument.textOf(args.get(0));
     if (nameText.isEmpty()) {
       return Value.of("");
     }
@@ -301,7 +296,7 @@ public final class VariableFunctions {
       boolean asWritten = key.regionMatches(0, names.get(i), 0, key.length());
       old[i] = i == 0 || asWritten ? state.variable(key) : null;
     }
-    String listText = rawText(args.get(1));
+    String listText = RawArgument.textOf(args.get(1));
     if (!listText.isEmpty()) {
       List<String> elements = list2arr(evaluate(ctx, listText), sep);
       if (elements.size() != names.size()) {
@@ -311,7 +306,7 @@ public final class VariableFunctions {
         setVariable(ctx, player, names.get(i), elements.get(i));
       }
     }
-    Value result = Value.of(evaluate(ctx, rawText(args.get(2))));
+    Value result = Value.of(evaluate(ctx, RawArgument.textOf(args.get(2))));
     for (int i = 0; i < names.size(); i++) {
       setVariable(ctx, player, names.get(i), old[i] == null ? "" : old[i]);
     }
@@ -320,10 +315,6 @@ public final class VariableFunctions {
 
   private static String evaluate(ExecutionContext ctx, String text) {
     return ctx.parser().parseCached(text, LET_FLAGS).evaluateExpression(ctx).asString();
-  }
-
-  private static String rawText(Expression argument) {
-    return ((RawArgument) argument).text();
   }
 
   /** {@code lvars()}: the executor's variable names, in no particular order (C's hash order). */

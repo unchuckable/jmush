@@ -6,6 +6,8 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkOneOrTwoArgs;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.nextToken;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.osepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseOutputSeparator;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
@@ -35,12 +37,11 @@ public final class ListFunctions {
 
   /**
    * {@code words(list[,sep])}. Element count after splitting {@code list} on {@code sep} (default
-   * space, see {@link BuiltinSupport#parseFillChar}) -- reuses {@link
-   * BuiltinSupport#splitCompressed}/{@link BuiltinSupport#splitLiteral}, since functions.c's {@code
-   * countwords} repeatedly calls {@code next_token} (same collapse-adjacent-run behavior as {@code
-   * split_token}), which ends up fully collapsing all runs for the default separator, same as
-   * {@code iter()}'s list-splitting. Zero args (not to be confused with an empty {@code list} arg)
-   * returns {@code "0"}, oracle-verified.
+   * space, see {@link BuiltinSupport#parseFillChar}) -- reuses {@link BuiltinSupport#splitList},
+   * since functions.c's {@code countwords} repeatedly calls {@code next_token} (same
+   * collapse-adjacent-run behavior as {@code split_token}), which ends up fully collapsing all runs
+   * for the default separator, same as {@code iter()}'s list-splitting. Zero args (not to be
+   * confused with an empty {@code list} arg) returns {@code "0"}, oracle-verified.
    */
   @MushFunction(name = "words")
   public static Value words(ExecutionContext ctx, List<Value> args) {
@@ -50,16 +51,15 @@ public final class ListFunctions {
     }
     String list = args.get(0).asString();
     char sep = sepArg(args, 1);
-    String[] elements = splitList(list, sep);
-    return Value.ofInt(elements.length);
+    List<String> elements = splitList(list, sep);
+    return Value.ofInt(elements.size());
   }
 
   /**
    * {@code first(list[,sep])}. First element after splitting {@code list} on {@code sep} (default
    * space, see {@link BuiltinSupport#parseFillChar}) -- since only the first element is kept, this
-   * is equivalent to {@link BuiltinSupport#splitCompressed}/{@link BuiltinSupport#splitLiteral}
-   * element {@code [0]}. Zero args, or an empty (post-trim, for the default separator) {@code
-   * list}, both return {@code ""}, oracle-verified.
+   * is equivalent to {@link BuiltinSupport#splitList} element {@code [0]}. Zero args, or an empty
+   * (post-trim, for the default separator) {@code list}, both return {@code ""}, oracle-verified.
    */
   @MushFunction(name = "first")
   public static Value first(ExecutionContext ctx, List<Value> args) {
@@ -69,30 +69,30 @@ public final class ListFunctions {
     }
     String list = args.get(0).asString();
     char sep = sepArg(args, 1);
-    String[] elements = splitList(list, sep);
-    return Value.of(elements.length == 0 ? "" : elements[0]);
+    List<String> elements = splitList(list, sep);
+    return Value.of(elements.size() == 0 ? "" : elements.get(0));
   }
 
   /**
    * {@code rest(list[,sep])}. Everything after the first element of {@code list}, split on {@code
    * sep} (default space, see {@link BuiltinSupport#parseFillChar}). Zero args returns {@code ""}.
    *
-   * <p><b>Not</b> the same as joining {@code splitCompressed(list)[1..]} back together --
-   * functions.c's {@code fun_rest} does a single {@code trim_space_sep} + {@code split_token} call,
-   * not a full list split. {@code trim_space_sep} trims the leading/trailing run once, and {@code
-   * split_token} skips the first token plus *only* the run of separators immediately following it
-   * -- every other interior separator run in the remainder is returned raw, uncollapsed. Ordinary
-   * typed-in multiple spaces never surface this (the general argument evaluator's own space
-   * compression collapses them before {@code rest()} even runs), but backslash-escaped spaces
-   * bypass that and reveal it: {@code rest(a\ \ b\ \ \ c)} -- a two-space run, then a three-space
-   * run -- keeps that trailing three-space run intact in the remainder, unlike the fully-collapsed
-   * single-space result you'd get from ordinary unescaped input (oracle-verified; NOTE: don't
-   * "simplify" the literal multi-space example strings in this comment -- javadoc reflow/spotless
-   * silently collapses embedded whitespace runs in prose, which previously turned this into a
-   * self-contradictory "is X, not X" sentence). For a non-space {@code sep} there's no
-   * pre-compression step at all, so leftover consecutive {@code sep} chars past the first one stay
-   * in the remainder verbatim (e.g. {@code rest(a--b,-)} is {@code "-b"}, not {@code "b"}). See
-   * {@link #splitFirst}.
+   * <p><b>Not</b> the same as joining {@code splitList(list)} from the second element back together
+   * -- functions.c's {@code fun_rest} does a single {@code trim_space_sep} + {@code split_token}
+   * call, not a full list split. {@code trim_space_sep} trims the leading/trailing run once, and
+   * {@code split_token} skips the first token plus *only* the run of separators immediately
+   * following it -- every other interior separator run in the remainder is returned raw,
+   * uncollapsed. Ordinary typed-in multiple spaces never surface this (the general argument
+   * evaluator's own space compression collapses them before {@code rest()} even runs), but
+   * backslash-escaped spaces bypass that and reveal it: {@code rest(a\ \ b\ \ \ c)} -- a two-space
+   * run, then a three-space run -- keeps that trailing three-space run intact in the remainder,
+   * unlike the fully-collapsed single-space result you'd get from ordinary unescaped input
+   * (oracle-verified; NOTE: don't "simplify" the literal multi-space example strings in this
+   * comment -- javadoc reflow/spotless silently collapses embedded whitespace runs in prose, which
+   * previously turned this into a self-contradictory "is X, not X" sentence). For a non-space
+   * {@code sep} there's no pre-compression step at all, so leftover consecutive {@code sep} chars
+   * past the first one stay in the remainder verbatim (e.g. {@code rest(a--b,-)} is {@code "-b"},
+   * not {@code "b"}). See {@link BuiltinSupport#nextToken}.
    */
   @MushFunction(name = "rest")
   public static Value rest(ExecutionContext ctx, List<Value> args) {
@@ -102,43 +102,18 @@ public final class ListFunctions {
     }
     String list = args.get(0).asString();
     char sep = sepArg(args, 1);
-    return Value.of(splitFirst(list, sep)[1]);
-  }
-
-  /**
-   * Mirrors functions.c's {@code trim_space_sep} + {@code split_token} pair exactly: trims
-   * leading/trailing separator runs (space separator only -- a no-op for any other {@code sep}),
-   * then splits off just the first element and the separator run immediately following it, leaving
-   * every later interior run in the remainder untouched. Returns a 2-element array: {@code
-   * [firstElement, remainder]}, both {@code ""} for an empty (post-trim) {@code list}.
-   */
-  private static String[] splitFirst(String list, char sep) {
     String trimmed = trimSpaceSep(list, sep);
-    if (trimmed.isEmpty()) {
-      return new String[] {"", ""};
-    }
-    int cut = trimmed.indexOf(sep);
-    if (cut < 0) {
-      return new String[] {trimmed, ""};
-    }
-    String first = trimmed.substring(0, cut);
-    int remainderStart = cut + 1;
-    if (sep == ' ') {
-      while (remainderStart < trimmed.length() && trimmed.charAt(remainderStart) == ' ') {
-        remainderStart++;
-      }
-    }
-    return new String[] {first, trimmed.substring(remainderStart)};
+    int next = nextToken(trimmed, 0, sep);
+    return next < 0 ? Value.of("") : Value.of(trimmed.substring(next));
   }
 
   /**
    * {@code match(list, pattern[, sep])}. Splits {@code list} on {@code sep} (default space, see
    * {@link BuiltinSupport#parseFillChar}) the same way {@link #words}/{@link #first} do (reusing
-   * {@link BuiltinSupport#splitCompressed}/{@link BuiltinSupport#splitLiteral} -- functions.c's
-   * {@code fun_match} calls {@code split_token} per element, which, unlike {@code next_token}, does
-   * collapse each token cleanly), then returns the 1-based index of the first element
-   * wildcard-matching {@code pattern} (see {@link WildcardMatcher#matches}, same matcher {@code
-   * switch()} uses), or {@code "0"} if none match.
+   * {@link BuiltinSupport#splitList} -- functions.c's {@code fun_match} calls {@code split_token}
+   * per element, which, unlike {@code next_token}, does collapse each token cleanly), then returns
+   * the 1-based index of the first element wildcard-matching {@code pattern} (see {@link
+   * WildcardMatcher#matches}, same matcher {@code switch()} uses), or {@code "0"} if none match.
    *
    * <p>Unlike {@code words}/{@code first}/{@code rest}, an empty (post-trim) {@code list} is
    * <b>not</b> zero elements to check -- functions.c's matching loop is a {@code do}/{@code while}
@@ -151,12 +126,9 @@ public final class ListFunctions {
     String list = args.get(0).asString();
     String pattern = args.get(1).asString();
     char sep = sepArg(args, 2);
-    String[] elements = splitList(list, sep);
-    if (elements.length == 0) {
-      elements = new String[] {""};
-    }
-    for (int i = 0; i < elements.length; i++) {
-      if (WildcardMatcher.matches(pattern, elements[i])) {
+    List<String> elements = list2arr(list, sep); // an empty list is one empty element
+    for (int i = 0; i < elements.size(); i++) {
+      if (WildcardMatcher.matches(pattern, elements.get(i))) {
         return Value.ofInt(i + 1);
       }
     }
@@ -172,18 +144,18 @@ public final class ListFunctions {
    * -- clamped, not an error, if fewer than {@code len} elements remain (oracle-verified: {@code
    * extract(a b c,2,5)} is {@code "b c"}).
    *
-   * <p><b>Not</b> a slice of {@link BuiltinSupport#splitCompressed}/{@link
-   * BuiltinSupport#splitLiteral} rejoined -- functions.c's {@code fun_extract} only ever calls
-   * {@code next_token} (never {@code split_token}) while walking to the start/end of the requested
-   * range, and {@code next_token} never mutates the buffer it walks; it's used purely to *locate*
-   * offsets. So the result is a raw substring of the (leading/trailing-trimmed) list from the start
-   * of element {@code first} through just before element {@code first + len}, with everything in
-   * between -- including interior multi-separator runs -- preserved verbatim, regardless of {@code
-   * sep}. Oracle-verified the same way {@link #rest}'s equivalent quirk was: ordinary typed-in
-   * multiple spaces never surface this (general-argument-evaluator pre-compression collapses them
-   * first), but backslash-escaped spaces do -- {@code extract(a\ \ b\ \ \ c,1,3)} returns both
-   * interior runs untouched, not collapsed. Don't "simplify" this back into a split-and-rejoin
-   * implementation. See {@link #advanceToken}.
+   * <p><b>Not</b> a slice of {@link BuiltinSupport#splitList} rejoined -- functions.c's {@code
+   * fun_extract} only ever calls {@code next_token} (never {@code split_token}) while walking to
+   * the start/end of the requested range, and {@code next_token} never mutates the buffer it walks;
+   * it's used purely to *locate* offsets. So the result is a raw substring of the
+   * (leading/trailing-trimmed) list from the start of element {@code first} through just before
+   * element {@code first + len}, with everything in between -- including interior multi-separator
+   * runs -- preserved verbatim, regardless of {@code sep}. Oracle-verified the same way {@link
+   * #rest}'s equivalent quirk was: ordinary typed-in multiple spaces never surface this
+   * (general-argument-evaluator pre-compression collapses them first), but backslash-escaped spaces
+   * do -- {@code extract(a\ \ b\ \ \ c,1,3)} returns both interior runs untouched, not collapsed.
+   * Don't "simplify" this back into a split-and-rejoin implementation. See {@link
+   * BuiltinSupport#nextToken}.
    */
   @MushFunction(name = "extract", minArgs = 3, maxArgs = 4)
   public static Value extract(ExecutionContext ctx, List<Value> args) {
@@ -200,7 +172,7 @@ public final class ListFunctions {
     }
     int offset = 0;
     for (long i = 1; i < first; i++) {
-      offset = advanceToken(trimmed, offset, sep);
+      offset = nextToken(trimmed, offset, sep);
       if (offset < 0) {
         return Value.of("");
       }
@@ -212,7 +184,7 @@ public final class ListFunctions {
     int cur = offset;
     long remaining = len - 1;
     while (remaining > 0) {
-      int next = advanceToken(trimmed, cur, sep);
+      int next = nextToken(trimmed, cur, sep);
       if (next < 0) {
         break;
       }
@@ -230,28 +202,6 @@ public final class ListFunctions {
   }
 
   /**
-   * Mirrors functions.c's {@code next_token} exactly, but as an index into {@code s} rather than a
-   * pointer: finds {@code sep} at or after {@code pos}, and returns one past it -- skipping any
-   * further consecutive {@code sep} chars from there too, but only for the space separator (like
-   * {@code next_token}, and unlike {@code split_token}/{@link #splitFirst}, never writes into
-   * {@code s} -- it only locates a boundary). Returns {@code -1} if {@code sep} doesn't occur at or
-   * after {@code pos} (no more tokens).
-   */
-  private static int advanceToken(String s, int pos, char sep) {
-    int idx = s.indexOf(sep, pos);
-    if (idx < 0) {
-      return -1;
-    }
-    int next = idx + 1;
-    if (sep == ' ') {
-      while (next < s.length() && s.charAt(next) == ' ') {
-        next++;
-      }
-    }
-    return next;
-  }
-
-  /**
    * {@code index(list, sep, first, len)}. Always exactly 4 args (oracle-verified {@code "#-1
    * FUNCTION (INDEX) EXPECTS 4 ARGUMENTS"} for both too few and too many -- a clean {@code minArgs
    * = maxArgs = 4} fit, unlike {@code before}/{@code after}). {@code sep}'s <b>first character</b>
@@ -265,16 +215,16 @@ public final class ListFunctions {
    * trim_space_sep} step at all here, unlike every other list-splitting function so far. Walking to
    * the start of element {@code first} uses <b>raw</b> {@code indexOf} occurrences of the separator
    * char -- no compression/skip-ahead over consecutive occurrences, even when the separator is a
-   * space (a different, simpler walk than {@link #advanceToken}'s). From that offset, though,
-   * literal space characters are <b>unconditionally</b> skipped, regardless of what {@code sep} is
-   * -- oracle-verified {@code index(a|\ \ \ b,|,2,1)} is {@code "b"}, not the three raw spaces plus
-   * {@code "b"}. Walking forward {@code len} more separator occurrences to find the end boundary is
-   * the same raw walk; if all {@code len} are found, trailing spaces immediately before that cut
-   * point are also stripped (oracle-verified {@code index(a\ \ \ |b,|,1,1)} is {@code "a"}) --
-   * <b>but</b> if the walk runs off the end before finding {@code len} occurrences, the result is
-   * the raw, untrimmed remainder to the end of the string (asymmetric with the success case --
-   * confirmed by the C source's control flow, which only reaches the trailing-strip code inside the
-   * "found it" branch; don't "fix" this asymmetry, it's real).
+   * space (a different, simpler walk than {@link BuiltinSupport#nextToken}'s). From that offset,
+   * though, literal space characters are <b>unconditionally</b> skipped, regardless of what {@code
+   * sep} is -- oracle-verified {@code index(a|\ \ \ b,|,2,1)} is {@code "b"}, not the three raw
+   * spaces plus {@code "b"}. Walking forward {@code len} more separator occurrences to find the end
+   * boundary is the same raw walk; if all {@code len} are found, trailing spaces immediately before
+   * that cut point are also stripped (oracle-verified {@code index(a\ \ \ |b,|,1,1)} is {@code
+   * "a"}) -- <b>but</b> if the walk runs off the end before finding {@code len} occurrences, the
+   * result is the raw, untrimmed remainder to the end of the string (asymmetric with the success
+   * case -- confirmed by the C source's control flow, which only reaches the trailing-strip code
+   * inside the "found it" branch; don't "fix" this asymmetry, it's real).
    */
   @MushFunction(name = "index", minArgs = 4, maxArgs = 4)
   public static Value index(ExecutionContext ctx, List<Value> args) {
@@ -352,13 +302,13 @@ public final class ListFunctions {
     if (list.length() > LBUF_SIZE_MINUS_ONE) {
       list = list.substring(0, (int) LBUF_SIZE_MINUS_ONE); // C cuts the input to what fits
     }
-    String[] elements = splitList(list, sep);
+    List<String> elements = splitList(list, sep);
     StringBuilder result = new StringBuilder();
-    for (int i = elements.length - 1; i >= 0; i--) {
+    for (int i = elements.size() - 1; i >= 0; i--) {
       if (result.length() > 0) {
         result.append(sep);
       }
-      result.append(elements[i]);
+      result.append(elements.get(i));
     }
     return Value.of(result.toString());
   }
@@ -449,7 +399,7 @@ public final class ListFunctions {
       String t = trimSpaceSep(str, sep);
       int cursor = 0;
       for (int ct = pos; ct > 2 && cursor >= 0; ct--) {
-        cursor = advanceToken(t, cursor, sep);
+        cursor = nextToken(t, cursor, sep);
       }
       boolean overrun = cursor < 0;
       if (!overrun) {
@@ -548,7 +498,7 @@ public final class ListFunctions {
   public static Value member(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 2);
     String word = args.get(1).asString();
-    List<String> tokens = splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep);
+    List<String> tokens = list2arr(args.get(0).asString(), sep);
     return Value.ofInt(tokens.indexOf(word) + 1);
   }
 
@@ -560,7 +510,7 @@ public final class ListFunctions {
   public static Value grab(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 2);
     String pattern = args.get(1).asString();
-    for (String token : splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep)) {
+    for (String token : list2arr(args.get(0).asString(), sep)) {
       if (WildcardMatcher.matches(pattern, token)) {
         return Value.of(token);
       }
@@ -616,10 +566,10 @@ public final class ListFunctions {
   public static Value elements(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 2);
     String osep = osepArg(args, 3, String.valueOf(sep));
-    List<String> words = splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep);
+    List<String> words = list2arr(args.get(0).asString(), sep);
     int count = Math.min(words.size(), MAX_LIST_ELEMENTS);
     StringBuilder out = new StringBuilder();
-    for (String position : splitTokens(trimSpaceSep(args.get(1).asString(), ' '), ' ')) {
+    for (String position : list2arr(args.get(1).asString(), ' ')) {
       int cur = Value.of(position).atoi() - 1;
       if (cur >= 0 && cur < count) {
         if (out.length() > 0) {
@@ -647,11 +597,11 @@ public final class ListFunctions {
     String list1 = args.get(0).asString();
     String list2 = args.get(1).asString();
     String word = args.get(2).asString();
-    if (splitList(word, sep).length > 1) {
+    if (splitList(word, sep).size() > 1) {
       return Value.of("#-1 TOO MANY WORDS");
     }
-    int words = splitList(list1, sep).length;
-    if (words != splitList(list2, sep).length) {
+    int words = splitList(list1, sep).size();
+    if (words != splitList(list2, sep).size()) {
       return Value.of("#-1 NUMBER OF WORDS MUST BE EQUAL");
     }
     List<String> p = splitTokens(list1, sep);
@@ -756,7 +706,7 @@ public final class ListFunctions {
   public static Value ladd(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     double sum = 0;
-    for (String token : splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep)) {
+    for (String token : list2arr(args.get(0).asString(), sep)) {
       sum += Value.of(token).aton();
     }
     return Value.ofDouble(sum);
@@ -766,7 +716,7 @@ public final class ListFunctions {
   @MushFunction(name = "lmax", minArgs = 1, maxArgs = 2)
   public static Value lmax(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
-    List<String> tokens = splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep);
+    List<String> tokens = list2arr(args.get(0).asString(), sep);
     double max = Value.of(tokens.get(0)).aton();
     for (int i = 1; i < tokens.size(); i++) {
       double val = Value.of(tokens.get(i)).aton();
@@ -781,7 +731,7 @@ public final class ListFunctions {
   @MushFunction(name = "lmin", minArgs = 1, maxArgs = 2)
   public static Value lmin(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
-    List<String> tokens = splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep);
+    List<String> tokens = list2arr(args.get(0).asString(), sep);
     double min = Value.of(tokens.get(0)).aton();
     for (int i = 1; i < tokens.size(); i++) {
       double val = Value.of(tokens.get(i)).aton();
@@ -799,7 +749,7 @@ public final class ListFunctions {
   @MushFunction(name = "land", minArgs = 1, maxArgs = 2)
   public static Value land(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
-    for (String token : splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep)) {
+    for (String token : list2arr(args.get(0).asString(), sep)) {
       if (Value.of(token).atoi() == 0) {
         return Value.ofInt(0);
       }
@@ -811,7 +761,7 @@ public final class ListFunctions {
   @MushFunction(name = "lor", minArgs = 1, maxArgs = 2)
   public static Value lor(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
-    for (String token : splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep)) {
+    for (String token : list2arr(args.get(0).asString(), sep)) {
       if (Value.of(token).atoi() != 0) {
         return Value.ofInt(1);
       }
@@ -831,7 +781,7 @@ public final class ListFunctions {
     String pattern = args.get(1).asString();
     StringBuilder out = new StringBuilder();
     int wcount = 1;
-    for (String token : splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep)) {
+    for (String token : list2arr(args.get(0).asString(), sep)) {
       if (WildcardMatcher.matches(pattern, token)) {
         if (out.length() > 0) {
           appendSafeSep(out, osep);

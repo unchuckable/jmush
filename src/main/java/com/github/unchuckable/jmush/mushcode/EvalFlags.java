@@ -3,7 +3,8 @@ package com.github.unchuckable.jmush.mushcode;
 /**
  * The subset of {@code eval.c}'s {@code EV_*} evaluation flags that are structural (decided once,
  * at parse time) rather than dependent on a specific evaluation's runtime values -- matching
- * jmush's parse-once/evaluate-many split. Immutable; {@code with*} methods return a new instance.
+ * jmush's parse-once/evaluate-many split. A record, compared by value (the parse cache keys on it);
+ * {@code with*} methods return a new instance.
  *
  * <p>Only the flags with an observable effect in jmush today are modeled:
  *
@@ -28,7 +29,12 @@ package com.github.unchuckable.jmush.mushcode;
  * EV_NO_LOCATION (needs %l), EV_EVAL/EV_TOP/EV_NOTRACE/EV_STRIP_TS/EV_STRIP_LS/EV_STRIP_ESC/
  * EV_STRIP_AROUND (all narrower call-site concerns, not general parse-time semantics).
  */
-public final class EvalFlags {
+public record EvalFlags(
+    boolean functionCheck,
+    boolean strip,
+    boolean compressSpaces,
+    boolean fmand,
+    boolean bracketEval) {
 
   /**
    * Matches typical top-level command evaluation (e.g. {@code think}): EV_FCHECK | EV_EVAL |
@@ -36,44 +42,12 @@ public final class EvalFlags {
    */
   public static final EvalFlags DEFAULT = new EvalFlags(true, false, true, false, true);
 
-  private final boolean functionCheck;
-  private final boolean strip;
-  private final boolean compressSpaces;
-  private final boolean fmand;
-  private final boolean bracketEval;
-
-  private EvalFlags(
-      boolean functionCheck,
-      boolean strip,
-      boolean compressSpaces,
-      boolean fmand,
-      boolean bracketEval) {
-    this.functionCheck = functionCheck;
-    this.strip = strip;
-    this.compressSpaces = compressSpaces;
-    this.fmand = fmand;
-    this.bracketEval = bracketEval;
-  }
-
-  public boolean isFunctionCheckEnabled() {
-    return functionCheck;
-  }
-
-  public boolean isStripEnabled() {
-    return strip;
-  }
-
-  public boolean isSpaceCompressionEnabled() {
-    return compressSpaces;
-  }
-
-  public boolean isFmandEnabled() {
-    return fmand;
-  }
-
-  public boolean isBracketEvalEnabled() {
-    return bracketEval;
-  }
+  /**
+   * {@code EV_FIGNORE | EV_EVAL} ({@code EV_FIGNORE} is 0): no function check, so {@code add(1,2)}
+   * stays text and only {@code [...]} evaluates -- what {@code s()}, {@code v()}, two-argument
+   * {@code eval()} and {@code attr/value} lock keys use.
+   */
+  public static final EvalFlags FIGNORE = DEFAULT.withFunctionCheck(false);
 
   public EvalFlags withFunctionCheck(boolean enabled) {
     return new EvalFlags(enabled, strip, compressSpaces, fmand, bracketEval);
@@ -94,24 +68,5 @@ public final class EvalFlags {
   /** Without it, C's {@code EV_NOFCHECK}: {@code [...]} is left as text. */
   public EvalFlags withBracketEval(boolean enabled) {
     return new EvalFlags(functionCheck, strip, compressSpaces, fmand, enabled);
-  }
-
-  @Override
-  public boolean equals(Object other) {
-    return other instanceof EvalFlags flags
-        && flags.functionCheck == functionCheck
-        && flags.strip == strip
-        && flags.compressSpaces == compressSpaces
-        && flags.fmand == fmand
-        && flags.bracketEval == bracketEval;
-  }
-
-  @Override
-  public int hashCode() {
-    return (functionCheck ? 1 : 0)
-        | (strip ? 2 : 0)
-        | (compressSpaces ? 4 : 0)
-        | (fmand ? 8 : 0)
-        | (bracketEval ? 16 : 0);
   }
 }

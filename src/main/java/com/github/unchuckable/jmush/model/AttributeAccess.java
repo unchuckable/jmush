@@ -9,9 +9,9 @@ import java.util.Set;
  * predicates they rely on ({@code God}, {@code Wizard}, {@code Royalty}, {@code See_All}, {@code
  * Examinable}).
  *
- * <p><b>Not modeled yet</b>, stubbed to {@code false} and marked where used: the zone control lock
- * ({@code OnControlLock}/{@code check_zone}, needs zones and locks). {@code read_remote_desc} and
- * {@code parent_recursion_limit} come from the database's {@code MushConfig}.
+ * <p>Zone control ({@code check_zone}) passes a CONTROL_OK object's zone ControlLock, which can run
+ * softcode -- hence the {@link Perspective} parameters. {@code read_remote_desc} and {@code
+ * parent_recursion_limit} come from the database's {@code MushConfig}.
  */
 public final class AttributeAccess {
 
@@ -152,7 +152,7 @@ public final class AttributeAccess {
   /**
    * {@code Controls(p,x)}: {@code x} exists, isn't God unless {@code p} is, and {@code p} controls
    * everything, or shares {@code x}'s owner (and {@code p} inherits or {@code x} doesn't), or
-   * passes {@code x}'s control lock (not modeled: never).
+   * controls it through its zone ({@code check_zone}: CONTROL_OK and the zone's ControlLock).
    */
   public static boolean controls(Perspective pv, MushObject p, MushObject x) {
     Database db = pv.database();
@@ -169,7 +169,6 @@ public final class AttributeAccess {
 
   /** {@code nearby_or_control}: {@code p} controls {@code x} or is near it. */
   public static boolean nearbyOrControl(Perspective pv, MushObject p, MushObject x) {
-    Database db = pv.database();
     if (p == null || !p.getType().isGood() || x == null || !x.getType().isGood()) {
       return false;
     }

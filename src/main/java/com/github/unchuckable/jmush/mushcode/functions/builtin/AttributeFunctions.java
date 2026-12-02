@@ -5,6 +5,7 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.osepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
@@ -204,7 +205,6 @@ public final class AttributeFunctions {
    * name(args)} stays literal text and only {@code [...]} and substitutions evaluate -- {@code
    * get_eval}, two-argument {@code eval}, {@code edefault}.
    */
-  private static final EvalFlags FIGNORE_FLAGS = EvalFlags.DEFAULT.withFunctionCheck(false);
 
   /**
    * {@code do_ufun}'s lookup, shared by {@code u}/{@code map}/{@code filter}/...: {@code obj/attr}
@@ -266,16 +266,11 @@ public final class AttributeFunctions {
   @MushFunction(name = "ulocal", minArgs = 1, arityMessage = TOO_FEW_ARGUMENTS)
   public static Value ulocal(ExecutionContext ctx, List<Value> args) {
     CommandState state = ctx.command();
-    Value[] saved = new Value[CommandState.REGISTER_COUNT];
-    for (int i = 0; i < saved.length; i++) {
-      saved[i] = state.getRegister(i);
-    }
+    Value[] saved = state.saveRegisters();
     try {
       return ufun(ctx, args);
     } finally {
-      for (int i = 0; i < saved.length; i++) {
-        state.setRegister(i, saved[i]);
-      }
+      state.restoreRegisters(saved);
     }
   }
 
@@ -318,7 +313,7 @@ public final class AttributeFunctions {
               ctx, player, player, attribute, resolved.owner(), resolved.flags());
       return Value.of(visible ? resolved.text() : "");
     }
-    return evaluate(ctx, "%" + text, FIGNORE_FLAGS, ctx);
+    return evaluate(ctx, "%" + text, EvalFlags.FIGNORE, ctx);
   }
 
   private static boolean isAsciiLetter(char c) {
@@ -344,7 +339,7 @@ public final class AttributeFunctions {
   /**
    * {@code get_eval(obj/attr)}: like {@link #get}, then evaluates the text with {@code obj} as the
    * executor and the caller's executor as the <em>enactor</em>, without a function check ({@link
-   * #FIGNORE_FLAGS}) and without arguments.
+   * #EvalFlags.FIGNORE}) and without arguments.
    */
   @MushFunction(name = "get_eval")
   public static Value getEval(ExecutionContext ctx, Value spec) {
@@ -363,7 +358,10 @@ public final class AttributeFunctions {
       return Value.of(check.message());
     }
     return evaluate(
-        ctx, resolved.text(), FIGNORE_FLAGS, ctx.withFrame(thing, ctx.getExecutor(), List.of()));
+        ctx,
+        resolved.text(),
+        EvalFlags.FIGNORE,
+        ctx.withFrame(thing, ctx.getExecutor(), List.of()));
   }
 
   /**
@@ -383,7 +381,7 @@ public final class AttributeFunctions {
       return Value.of("");
     }
     StringBuilder out = new StringBuilder();
-    for (String element : splitTokens(trimSpaceSep(args.get(1).asString(), sep), sep)) {
+    for (String element : list2arr(args.get(1).asString(), sep)) {
       if (ctx.command().invocationLimitReached()) {
         break;
       }
@@ -426,7 +424,7 @@ public final class AttributeFunctions {
       return Value.of("");
     }
     StringBuilder out = new StringBuilder();
-    for (String element : splitTokens(trimSpaceSep(args.get(1).asString(), sep), sep)) {
+    for (String element : list2arr(args.get(1).asString(), sep)) {
       Value result =
           evaluate(
               ctx,
@@ -507,7 +505,7 @@ public final class AttributeFunctions {
     boolean same = bodyText.equals(conditionText);
     String stop = args.get(3).asString();
     StringBuilder out = new StringBuilder();
-    for (String element : splitTokens(trimSpaceSep(args.get(2).asString(), sep), sep)) {
+    for (String element : list2arr(args.get(2).asString(), sep)) {
       if (ctx.command().invocationLimitReached()) {
         break;
       }
@@ -551,7 +549,7 @@ public final class AttributeFunctions {
       return Value.of("");
     }
     String text = code.resolved().text();
-    List<String> tokens = splitTokens(trimSpaceSep(args.get(1).asString(), sep), sep);
+    List<String> tokens = list2arr(args.get(1).asString(), sep);
     StringBuilder out = new StringBuilder();
     for (int next = 0; next < tokens.size() && !ctx.command().invocationLimitReached(); ) {
       if (out.length() > 0) {
@@ -624,8 +622,8 @@ public final class AttributeFunctions {
     if (code == null) {
       return Value.of("");
     }
-    List<String> first = splitTokens(trimSpaceSep(args.get(1).asString(), sep), sep);
-    List<String> second = splitTokens(trimSpaceSep(args.get(2).asString(), sep), sep);
+    List<String> first = list2arr(args.get(1).asString(), sep);
+    List<String> second = list2arr(args.get(2).asString(), sep);
     if (first.size() != second.size()) {
       return Value.of("#-1 LISTS MUST BE OF EQUAL SIZE");
     }
@@ -638,7 +636,7 @@ public final class AttributeFunctions {
             .asString();
     String[] keys = first.toArray(new String[0]);
     StringBuilder out = new StringBuilder();
-    for (String wanted : splitTokens(trimSpaceSep(result, sep), sep)) {
+    for (String wanted : list2arr(result, sep)) {
       for (int j = 0; j < keys.length; j++) {
         if (wanted.equals(keys[j])) {
           if (out.length() > 0) {
@@ -678,8 +676,7 @@ public final class AttributeFunctions {
       return Value.of("");
     }
     String text = code.resolved().text();
-    String[] items =
-        splitTokens(trimSpaceSep(args.get(1).asString(), sep), sep).toArray(new String[0]);
+    String[] items = list2arr(args.get(1).asString(), sep).toArray(new String[0]);
     if (items.length > 1) {
       mergeSort(
           items,
@@ -824,7 +821,7 @@ public final class AttributeFunctions {
           return evaluate(
               ctx,
               resolved.text(),
-              FIGNORE_FLAGS,
+              EvalFlags.FIGNORE,
               ctx.withFrame(thing, ctx.getExecutor(), List.of()));
         }
         out.append(check.message());

@@ -3,14 +3,14 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.LBUF_SIZE_MINUS_ONE;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.osepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import java.util.Collections;
 import java.util.List;
 import java.util.random.RandomGenerator;
 
@@ -109,14 +109,8 @@ public final class RandomFunctions {
     checkArgRange("SHUFFLE", args, 1, 3);
     char sep = sepArg(args, 1);
     String osep = args.size() < 3 ? String.valueOf(sep) : osepArg(args, 2, " ");
-    List<String> words = splitTokens(trimSpaceSep(args.get(0).asString(), sep), sep);
-    RandomGenerator random = random(ctx);
-    for (int i = words.size() - 1; i > 0; i--) {
-      int j = random.nextInt(i + 1);
-      String t = words.get(i);
-      words.set(i, words.get(j));
-      words.set(j, t);
-    }
+    List<String> words = list2arr(args.get(0).asString(), sep);
+    Collections.shuffle(words, random(ctx));
     StringBuilder out = new StringBuilder();
     for (int i = 0; i < words.size(); i++) {
       if (i > 0) {

@@ -16,8 +16,8 @@ public final class RegisterFunctions {
    */
   @MushFunction(name = "setq")
   public static Value setq(ExecutionContext ctx, Value register, Value value) {
-    Value error = setRegister(ctx, register, value);
-    return error != null ? error : Value.of("");
+    setRegister(ctx, register, value);
+    return Value.of("");
   }
 
   /**
@@ -26,23 +26,20 @@ public final class RegisterFunctions {
    */
   @MushFunction(name = "setr")
   public static Value setr(ExecutionContext ctx, Value register, Value value) {
-    Value error = setRegister(ctx, register, value);
-    return error != null ? error : value;
+    setRegister(ctx, register, value);
+    return value;
   }
 
-  /** Returns the {@code #-1 INVALID GLOBAL REGISTER} error Value on failure, else null. */
-  private static Value setRegister(ExecutionContext ctx, Value register, Value value) {
-    long index;
-    try {
-      index = register.asInt(MushErrors.INVALID_GLOBAL_REGISTER);
-    } catch (MushValueException e) {
-      return Value.of(MushErrors.INVALID_GLOBAL_REGISTER);
-    }
+  /**
+   * Sets {@code %q<register>}, or throws {@code #-1 INVALID GLOBAL REGISTER} (which the function
+   * registry returns as the result) for anything but 0-9.
+   */
+  private static void setRegister(ExecutionContext ctx, Value register, Value value) {
+    long index = register.asInt(MushErrors.INVALID_GLOBAL_REGISTER);
     if (!CommandState.isValidRegister(index)) {
-      return Value.of(MushErrors.INVALID_GLOBAL_REGISTER);
+      throw new MushValueException(MushErrors.INVALID_GLOBAL_REGISTER);
     }
     ctx.command().setRegister((int) index, value);
-    return null;
   }
 
   private RegisterFunctions() {

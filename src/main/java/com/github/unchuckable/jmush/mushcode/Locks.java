@@ -27,35 +27,29 @@ public final class Locks {
     // static helpers, do not instantiate
   }
 
-  private static final EvalFlags FIGNORE_FLAGS = EvalFlags.DEFAULT.withFunctionCheck(false);
-
   /** {@code command.c}'s {@code lock_sw}: the lock types by name, with C's minimum abbreviation. */
-  private static final String[] LOCK_NAMES = {
-    "chownlock", "controllock", "defaultlock", "droplock", "enterlock", "givelock", "leavelock",
-    "linklock", "pagelock", "parentlock", "receivelock", "teloutlock", "tportlock", "uselock",
-    "userlock", "speechlock"
-  };
+  /** A lock-type name, the shortest abbreviation C accepts, and the lock attribute it means. */
+  private record LockName(String name, int minLength, AttributeDefinition attribute) {}
 
-  private static final int[] LOCK_MIN_LENGTHS = {2, 2, 1, 1, 1, 1, 2, 2, 3, 3, 1, 2, 2, 1, 4, 1};
-
-  private static final AttributeDefinition[] LOCK_ATTRIBUTES = {
-    BuiltinAttributes.LCHOWN,
-    BuiltinAttributes.LCONTROL,
-    BuiltinAttributes.LOCK,
-    BuiltinAttributes.LDROP,
-    BuiltinAttributes.LENTER,
-    BuiltinAttributes.LGIVE,
-    BuiltinAttributes.LLEAVE,
-    BuiltinAttributes.LLINK,
-    BuiltinAttributes.LPAGE,
-    BuiltinAttributes.LPARENT,
-    BuiltinAttributes.LRECEIVE,
-    BuiltinAttributes.LTELOUT,
-    BuiltinAttributes.LTPORT,
-    BuiltinAttributes.LUSE,
-    BuiltinAttributes.LUSER,
-    BuiltinAttributes.LSPEECH
-  };
+  // C's lock_sw table, in its order: the first name an abbreviation matches wins
+  private static final List<LockName> LOCK_NAMES =
+      List.of(
+          new LockName("chownlock", 2, BuiltinAttributes.LCHOWN),
+          new LockName("controllock", 2, BuiltinAttributes.LCONTROL),
+          new LockName("defaultlock", 1, BuiltinAttributes.LOCK),
+          new LockName("droplock", 1, BuiltinAttributes.LDROP),
+          new LockName("enterlock", 1, BuiltinAttributes.LENTER),
+          new LockName("givelock", 1, BuiltinAttributes.LGIVE),
+          new LockName("leavelock", 2, BuiltinAttributes.LLEAVE),
+          new LockName("linklock", 2, BuiltinAttributes.LLINK),
+          new LockName("pagelock", 3, BuiltinAttributes.LPAGE),
+          new LockName("parentlock", 3, BuiltinAttributes.LPARENT),
+          new LockName("receivelock", 1, BuiltinAttributes.LRECEIVE),
+          new LockName("teloutlock", 2, BuiltinAttributes.LTELOUT),
+          new LockName("tportlock", 2, BuiltinAttributes.LTPORT),
+          new LockName("uselock", 1, BuiltinAttributes.LUSE),
+          new LockName("userlock", 4, BuiltinAttributes.LUSER),
+          new LockName("speechlock", 1, BuiltinAttributes.LSPEECH));
 
   /**
    * {@code search_nametab(player, lock_sw, name)}: the lock attribute a lock-type name means
@@ -63,9 +57,9 @@ public final class Locks {
    * null}.
    */
   public static AttributeDefinition lockType(String name) {
-    for (int i = 0; i < LOCK_NAMES.length; i++) {
-      if (minmatch(name, LOCK_NAMES[i], LOCK_MIN_LENGTHS[i])) {
-        return LOCK_ATTRIBUTES[i];
+    for (LockName lock : LOCK_NAMES) {
+      if (minmatch(name, lock.name(), lock.minLength())) {
+        return lock.attribute();
       }
     }
     return null;
@@ -223,7 +217,7 @@ public final class Locks {
     String text;
     boolean visible;
     if (attribute == BuiltinAttributes.NAME) {
-      text = player.getName() == null ? "" : player.getName();
+      text = nameOf(player);
       visible = true;
     } else {
       Resolved resolved = AttributeAccess.getInherited(ctx.database(), player, attribute);
@@ -267,21 +261,16 @@ public final class Locks {
       return false;
     }
     CommandState state = ctx.command();
-    Value[] saved = new Value[CommandState.REGISTER_COUNT];
-    for (int i = 0; i < saved.length; i++) {
-      saved[i] = state.getRegister(i);
-    }
+    Value[] saved = state.saveRegisters();
     String result;
     try {
       result =
           ctx.parser()
-              .parseCached(text, FIGNORE_FLAGS)
+              .parseCached(text, EvalFlags.FIGNORE)
               .evaluateExpression(ctx.withFrame(source, player, List.of()))
               .asString();
     } finally {
-      for (int i = 0; i < saved.length; i++) {
-        state.setRegister(i, saved[i]);
-      }
+      state.restoreRegisters(saved);
     }
     return NameMatching.stringCompare(db.text(), result, attr.key());
   }

@@ -73,7 +73,11 @@ public final class ZoneFunctions {
     }
     DbRef target = it == null ? DbRef.NOTHING : it.getDbRef();
     StringBuilder out = new StringBuilder();
-    for (MushObject object : db.objects()) {
+    for (int i = 0; i < db.top(); i++) { // ascending dbref
+      MushObject object = db.get(i);
+      if (object == null) {
+        continue;
+      }
       if (object.getType() == type && object.getZone().equals(target)) {
         if (out.length() > 0) {
           BuiltinSupport.appendSafeChar(out, ' ');

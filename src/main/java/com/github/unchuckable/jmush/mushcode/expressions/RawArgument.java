@@ -12,6 +12,11 @@ import com.github.unchuckable.jmush.mushcode.Value;
  */
 public record RawArgument(String text, Expression parsed) implements Expression {
 
+  /** The {@link #text} of {@code argument}, which a {@code rawArgs} function knows is one. */
+  public static String textOf(Expression argument) {
+    return ((RawArgument) argument).text();
+  }
+
   @Override
   public Value evaluateExpression(ExecutionContext context) {
     return parsed.evaluateExpression(context);

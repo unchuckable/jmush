@@ -12,6 +12,7 @@ import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import java.util.List;
 
 /**
  * Where things are: {@code loc}, {@code where}, {@code rloc}, {@code room}, {@code con}, {@code
@@ -237,25 +238,17 @@ public final class LocationFunctions {
     int last = lastArg.atoi();
     StringBuilder out = new StringBuilder();
     if (first > 0 && last > 0) {
-      int limit = db.size();
-      MushObject thing = db.get(it.getContents());
-      for (int i = 1; i < first && i <= limit && linked(thing); i++) {
-        thing = db.get(thing.getNext());
-      }
-      for (int i = 0; i < last && i <= limit && linked(thing); i++) {
+      List<MushObject> contents = Locations.contents(db, it);
+      int from = (int) Math.min(contents.size(), first - 1L);
+      int to = (int) Math.min(contents.size(), first - 1L + last);
+      for (MushObject thing : contents.subList(from, to)) {
         if (out.length() > 0) {
           BuiltinSupport.appendSafeChar(out, ' ');
         }
         BuiltinSupport.appendDbRef(out, thing.getDbRef());
-        thing = db.get(thing.getNext());
       }
     }
     return Value.of(out.toString());
-  }
-
-  /** In a contents walk: {@code thing} exists and isn't linked to itself (C's DOLIST stop). */
-  private static boolean linked(MushObject thing) {
-    return thing != null && !thing.getNext().equals(thing.getDbRef());
   }
 
   /**
@@ -397,7 +390,6 @@ public final class LocationFunctions {
    */
   @MushFunction(name = "nearby")
   public static Value nearby(ExecutionContext ctx, Value first, Value second) {
-    Database db = ctx.database();
     MushObject obj1 = matchThing(ctx, first.asString());
     MushObject obj2 = matchThing(ctx, second.asString());
     MushObject player = ctx.getExecutor();

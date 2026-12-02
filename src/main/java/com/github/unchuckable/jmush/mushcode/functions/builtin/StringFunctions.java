@@ -4,8 +4,10 @@ import static com.github.unchuckable.jmush.mushcode.functions.MushFunction.Arity
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.LBUF_SIZE_MINUS_ONE;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendTruncating;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkOneOrTwoArgs;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isInteger;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isNumber;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.pad;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
@@ -19,6 +21,7 @@ import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 
@@ -123,13 +126,9 @@ public final class StringFunctions {
     if (start >= s.length() || count <= 0) {
       return str;
     }
-    StringBuilder out = new StringBuilder(s.length());
-    for (int i = 0; i < s.length(); i++) {
-      if (i < start || i >= start + count) {
-        out.append(s.charAt(i));
-      }
-    }
-    return Value.of(out.toString());
+    int cutStart = (int) Math.max(0, start);
+    int cutEnd = (int) Math.min(s.length(), Math.max(cutStart, start + count));
+    return Value.of(s.substring(0, cutStart) + s.substring(cutEnd));
   }
 
   /**
@@ -166,15 +165,12 @@ public final class StringFunctions {
       return Value.of(out.toString());
     }
     int i = 0;
-    while (i < src.length()) {
-      if (src.startsWith(from, i)) {
-        appendSafeStr(out, to);
-        i += from.length();
-      } else {
-        appendSafeChar(out, src.charAt(i));
-        i++;
-      }
+    for (int match = src.indexOf(from); match >= 0; match = src.indexOf(from, i)) {
+      appendTruncating(out, src, i, match); // C copies the unmatched text with safe_chr
+      appendSafeStr(out, to);
+      i = match + from.length();
     }
+    appendTruncating(out, src, i, src.length());
     return Value.of(out.toString());
   }
 
@@ -233,7 +229,7 @@ public final class StringFunctions {
       case '}' -> "%}";
       case '(' -> "%(";
       case ')' -> "%)";
-      default -> throw new IllegalArgumentException("not escaped by translate(): " + c);
+      default -> null;
     };
   }
 
@@ -290,20 +286,6 @@ public final class StringFunctions {
             appendSafeChar(out, ' ');
           }
           break;
-        case '\\':
-        case '%':
-        case '[':
-        case ']':
-        case '{':
-        case '}':
-        case '(':
-        case ')':
-          if (percent) {
-            appendSafeStr(out, percentEscape(c));
-          } else {
-            appendSafeChar(out, c);
-          }
-          break;
         case '\r':
           break;
         case '\n':
@@ -314,7 +296,12 @@ public final class StringFunctions {
           }
           break;
         default:
-          appendSafeChar(out, c);
+          String escaped = percent ? percentEscape(c) : null;
+          if (escaped != null) {
+            appendSafeStr(out, escaped);
+          } else {
+            appendSafeChar(out, c);
+          }
       }
     }
     return Value.of(out.toString());
@@ -469,12 +456,12 @@ public final class StringFunctions {
     if (at + 2 > s.length()) {
       return -1;
     }
-    int hi = Character.digit(s.charAt(at), 16);
-    int lo = Character.digit(s.charAt(at + 1), 16);
-    if (hi < 0 || lo < 0 || s.charAt(at) > 'f' || s.charAt(at + 1) > 'f') {
+    char hi = s.charAt(at);
+    char lo = s.charAt(at + 1);
+    if (!HexFormat.isHexDigit(hi) || !HexFormat.isHexDigit(lo)) {
       return -1;
     }
-    return hi * 16 + lo;
+    return HexFormat.fromHexDigit(hi) * 16 + HexFormat.fromHexDigit(lo);
   }
 
   /** {@code isnum(str)}: {@code 1} if {@code predicates.c}'s {@code is_number} accepts it. */
@@ -487,13 +474,7 @@ public final class StringFunctions {
   @MushFunction(name = "isword")
   public static Value isword(ExecutionContext ctx, Value str) {
     String s = str.asString();
-    for (int i = 0; i < s.length(); i++) {
-      char c = s.charAt(i);
-      if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) {
-        return Value.ofInt(0);
-      }
-    }
-    return Value.ofInt(1);
+    return Value.ofInt(s.chars().allMatch(c -> CLocale.isAlpha((char) c)) ? 1 : 0);
   }
 
   private StringFunctions() {
@@ -710,16 +691,8 @@ public final class StringFunctions {
     if (args.isEmpty()) {
       return Value.of("");
     }
-    String bp = args.get(0).asString();
-    String mp = args.size() > 1 ? args.get(1).asString() : "";
-    if (mp.isEmpty()) {
-      mp = " ";
-    }
-    if (mp.equals(" ")) {
-      bp = trimSpaceSep(bp, ' ');
-    }
-    int idx = bp.indexOf(mp);
-    return Value.of(idx < 0 ? bp : bp.substring(0, idx));
+    Split split = split(args);
+    return Value.of(split.at() < 0 ? split.text() : split.text().substring(0, split.at()));
   }
 
   /** See {@link #before} -- same rules, but returns everything after the match. */
@@ -729,16 +702,28 @@ public final class StringFunctions {
     if (args.isEmpty()) {
       return Value.of("");
     }
-    String bp = args.get(0).asString();
-    String mp = args.size() > 1 ? args.get(1).asString() : "";
-    if (mp.isEmpty()) {
-      mp = " ";
+    Split split = split(args);
+    return Value.of(
+        split.at() < 0 ? "" : split.text().substring(split.at() + split.separator().length()));
+  }
+
+  /** {@code before}/{@code after}'s search: the text, its separator and where it occurs. */
+  private record Split(String text, String separator, int at) {}
+
+  /**
+   * The separator defaults to (and an empty one is) a space; with a space separator, the text's
+   * leading and trailing spaces go first.
+   */
+  private static Split split(List<Value> args) {
+    String text = args.get(0).asString();
+    String separator = args.size() > 1 ? args.get(1).asString() : "";
+    if (separator.isEmpty()) {
+      separator = " ";
     }
-    if (mp.equals(" ")) {
-      bp = trimSpaceSep(bp, ' ');
+    if (separator.equals(" ")) {
+      text = trimSpaceSep(text, ' ');
     }
-    int idx = bp.indexOf(mp);
-    return Value.of(idx < 0 ? "" : bp.substring(idx + mp.length()));
+    return new Split(text, separator, text.indexOf(separator));
   }
 
   /**
@@ -767,11 +752,7 @@ public final class StringFunctions {
         || len * times > LBUF_SIZE_MINUS_ONE) {
       return Value.of(MushErrors.STRING_TOO_LONG);
     }
-    StringBuilder result = new StringBuilder();
-    for (long i = 0; i < times; i++) {
-      result.append(s);
-    }
-    return Value.of(result.toString());
+    return Value.of(s.repeat((int) times));
   }
 
   /**
@@ -789,41 +770,10 @@ public final class StringFunctions {
   public static Value space(ExecutionContext ctx, Value n) {
     String s = n.asString();
     long num = s.isEmpty() ? 1 : n.atoi();
-    if (num < 1 && !(isStrictInteger(s) && num == 0)) {
+    if (num < 1 && !(isInteger(s) && num == 0)) {
       num = 1;
     }
     return pad("", ' ', num, 0);
-  }
-
-  /**
-   * Mirrors functions.c's {@code is_integer()} exactly: optional leading whitespace, an optional
-   * single {@code +}/{@code -} (must be followed by at least one more char), at least one digit,
-   * only digits after that, optional trailing whitespace, and nothing else. Deliberately distinct
-   * from {@link Value#atoi} (lenient truncation) and {@link Value#asInt} (strict but throwing) --
-   * this is a yes/no check on the raw text's format, needed only by {@link #space}.
-   */
-  private static boolean isStrictInteger(String s) {
-    int i = 0;
-    int n = s.length();
-    while (i < n && CLocale.isSpace(s.charAt(i))) {
-      i++;
-    }
-    if (i < n && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
-      i++;
-      if (i >= n) {
-        return false;
-      }
-    }
-    if (i >= n || !CLocale.isDigit(s.charAt(i))) {
-      return false;
-    }
-    while (i < n && CLocale.isDigit(s.charAt(i))) {
-      i++;
-    }
-    while (i < n && CLocale.isSpace(s.charAt(i))) {
-      i++;
-    }
-    return i == n;
   }
 
   /**

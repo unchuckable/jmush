@@ -277,7 +277,11 @@ public final class ObjectFunctions {
     }
     DbRef target = it == null ? DbRef.NOTHING : it.getDbRef();
     StringBuilder out = new StringBuilder();
-    for (MushObject object : db.objects()) { // ascending dbref
+    for (int i = 0; i < db.top(); i++) { // ascending dbref
+      MushObject object = db.get(i);
+      if (object == null) {
+        continue;
+      }
       if (object.getParent().equals(target)) {
         if (out.length() > 0) {
           BuiltinSupport.appendSafeChar(out, ' ');
@@ -349,37 +353,35 @@ public final class ObjectFunctions {
    * {@code atr_has_flag}'s names, matched as prefixes in this order (so {@code h} is {@code
    * hidden}).
    */
-  private static final String[] ATTRIBUTE_FLAG_NAMES = {
-    "dark",
-    "wizard",
-    "hidden",
-    "html",
-    "locked",
-    "no_command",
-    "no_parse",
-    "regexp",
-    "god",
-    "visual",
-    "no_inherit",
-    "const"
-  };
+  /** An attribute flag's name for {@code hasflag(obj/attr, ...)}. */
+  private record NamedAttributeFlag(String name, AttributeFlag flag) {}
 
-  private static final AttributeFlag[] ATTRIBUTE_FLAGS = {
-    AttributeFlag.DARK, AttributeFlag.WIZARD, AttributeFlag.MDARK, AttributeFlag.HTML,
-    AttributeFlag.LOCK, AttributeFlag.NOPROG, AttributeFlag.NOPARSE, AttributeFlag.REGEXP,
-    AttributeFlag.GOD, AttributeFlag.VISUAL, AttributeFlag.PRIVATE, AttributeFlag.CONST
-  };
+  // C's order: the first name the given text is a prefix of wins ("h" is hidden, not html)
+  private static final List<NamedAttributeFlag> ATTRIBUTE_FLAG_NAMES =
+      List.of(
+          new NamedAttributeFlag("dark", AttributeFlag.DARK),
+          new NamedAttributeFlag("wizard", AttributeFlag.WIZARD),
+          new NamedAttributeFlag("hidden", AttributeFlag.MDARK),
+          new NamedAttributeFlag("html", AttributeFlag.HTML),
+          new NamedAttributeFlag("locked", AttributeFlag.LOCK),
+          new NamedAttributeFlag("no_command", AttributeFlag.NOPROG),
+          new NamedAttributeFlag("no_parse", AttributeFlag.NOPARSE),
+          new NamedAttributeFlag("regexp", AttributeFlag.REGEXP),
+          new NamedAttributeFlag("god", AttributeFlag.GOD),
+          new NamedAttributeFlag("visual", AttributeFlag.VISUAL),
+          new NamedAttributeFlag("no_inherit", AttributeFlag.PRIVATE),
+          new NamedAttributeFlag("const", AttributeFlag.CONST));
 
   /** {@code string_prefix(name, given)}: {@code given} is a non-empty case-insensitive prefix. */
   private static Optional<AttributeFlag> attributeFlag(String given) {
     if (given.isEmpty()) {
       return Optional.empty();
     }
-    for (int i = 0; i < ATTRIBUTE_FLAG_NAMES.length; i++) {
-      String candidate = ATTRIBUTE_FLAG_NAMES[i];
-      if (candidate.length() >= given.length()
-          && CLocale.regionMatchesIgnoreCase(candidate, 0, given, 0, given.length())) {
-        return Optional.of(ATTRIBUTE_FLAGS[i]);
+    for (NamedAttributeFlag candidate : ATTRIBUTE_FLAG_NAMES) {
+      String name = candidate.name();
+      if (name.length() >= given.length()
+          && CLocale.regionMatchesIgnoreCase(name, 0, given, 0, given.length())) {
+        return Optional.of(candidate.flag());
       }
     }
     return Optional.empty();
@@ -435,7 +437,7 @@ public final class ObjectFunctions {
         }
       }
       char letter = letters.charAt(i);
-      ObjectType type = typeForLetter(db, player, letter);
+      ObjectType type = typeForLetter(player, letter);
       Flag flag = type == null ? visibleFlagForLetter(db, player, letter) : null;
       if (type == null && flag == null) {
         ctx.command()
@@ -469,7 +471,7 @@ public final class ObjectFunctions {
   }
 
   /** {@code convert_flags}' type letters: {@code object_types}' letters, God-only ones for God. */
-  private static ObjectType typeForLetter(Database db, MushObject player, char letter) {
+  private static ObjectType typeForLetter(MushObject player, char letter) {
     for (ObjectType type : ObjectType.values()) {
       if (type.letter() == letter && (type != ObjectType.ZONE || AttributeAccess.isGod(player))) {
         return type;
@@ -479,10 +481,9 @@ public final class ObjectFunctions {
   }
 
   private static Flag visibleFlagForLetter(Database db, MushObject player, char letter) {
-    Optional<Flag> flag = Flag.forSymbol(letter);
-    return flag.isPresent() && AttributeAccess.flagVisible(db, player, flag.get())
-        ? flag.get()
-        : null;
+    return Flag.forSymbol(letter)
+        .filter(f -> AttributeAccess.flagVisible(db, player, f))
+        .orElse(null);
   }
 
   /** {@code hasattr(obj, attr)}: see {@link #hasAttribute}. */
@@ -748,7 +749,6 @@ public final class ObjectFunctions {
    */
   @MushFunction(name = "visible")
   public static Value visible(ExecutionContext ctx, Value viewer, Value spec) {
-    Database db = ctx.database();
     MushObject it = matchThing(ctx, viewer.asString());
     if (it == null) {
       return Value.ofInt(0);

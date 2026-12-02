@@ -747,6 +747,17 @@ handful of commands needed for a minimal experience, not the full command table.
       `inzone`/`zwho`, `lattr`, `grep`, `iter`, `elements`, `splice`, `remove`, `revwords`,
       `ldelete`/`replace`/`insert`) stop at LBUF as C's writer for each piece cuts -- `iter`'s body
       text with `safe_str`'s rule, so a full `iter()` ends in a run of separators.
+- [x] **Java-idiom refactor pass** (from a four-part read-only review; no behaviour change, full
+      corpus unchanged): one `list2arr`/`splitList` for the 27 hand-written list splits and three
+      splitters, `nextToken`, `CommandState.saveRegisters`, `RawArgument.textOf`,
+      `EvalFlags.FIGNORE` and `EvalFlags` as a record, records instead of parallel arrays (lock
+      names, attribute flags, structure components, `MushConfig`'s boolean words), JDK methods
+      (`String.repeat`, `StringBuilder.repeat`, `HexFormat`, `Collections.shuffle`, switch
+      expressions, `subList().clear()`), `convtime` on `LocalDateTime`, `Database.top()` scans
+      instead of object-list copies, `Power.forName` by map. Allocation under C2 is the same or
+      lower everywhere (`iter` 33496 to 33104 B/op, `sort` 47848 to 45000). Kept C-shaped on
+      purpose: the `parse_to` scanner, number scanners, `Regexp`, `WildcardMatcher`, C-locale
+      whitespace, `safe_str`'s cut rule, linked contents lists, drifting counters.
   Later batches: ANSI.
 - [x] **Parser: C's `parse_to` closers** (`parser-closers.json`, 35 cases). A `)` or `]` that
       isn't on `parse_to`'s 32-entry nesting stack still ends the scan when it's the delimiter

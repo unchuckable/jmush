@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.model;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -45,10 +47,14 @@ public enum Power {
 
   /** {@code find_power}: exact C name, case-insensitive. */
   public static Optional<Power> forName(String name) {
-    try {
-      return Optional.of(valueOf(CLocale.toUpper(name)));
-    } catch (IllegalArgumentException e) {
-      return Optional.empty();
+    return Optional.ofNullable(BY_NAME.get(CLocale.toUpper(name)));
+  }
+
+  private static final Map<String, Power> BY_NAME = new HashMap<>();
+
+  static {
+    for (Power power : values()) {
+      BY_NAME.put(power.name(), power);
     }
   }
 }

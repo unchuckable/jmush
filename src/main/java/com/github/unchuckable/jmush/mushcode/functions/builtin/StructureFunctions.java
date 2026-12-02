@@ -4,10 +4,9 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isInteger;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isNumber;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.ObjectStructures;
@@ -60,11 +59,6 @@ public final class StructureFunctions {
     return ctx.getExecutor().getTransientState().structures();
   }
 
-  /** {@code list2arr}: {@code trim_space_sep}, then {@code split_token}s (at least one). */
-  private static List<String> list2arr(String list, char sep) {
-    return splitTokens(trimSpaceSep(list, sep), sep);
-  }
-
   /**
    * {@code structure(name, components, types, defaults[, sep[, osep]])}: defines a structure;
    * {@code sep} splits the defaults, {@code osep} (default {@code sep}) is its output delimiter.
@@ -111,15 +105,15 @@ public final class StructureFunctions {
     if (names.size() != types.size() || (!defaults.isEmpty() && names.size() != defaults.size())) {
       return fail(ctx, "List sizes must be identical.");
     }
-    List<String> lowered = new ArrayList<>(names.size());
     List<Component> components = new ArrayList<>(names.size());
     for (int i = 0; i < names.size(); i++) {
-      lowered.add(CLocale.toLower(names.get(i)));
       components.add(
           new Component(
-              CLocale.toLower(types.get(i).charAt(0)), defaults.isEmpty() ? "" : defaults.get(i)));
+              CLocale.toLower(names.get(i)),
+              CLocale.toLower(types.get(i).charAt(0)),
+              defaults.isEmpty() ? "" : defaults.get(i)));
     }
-    tables.addStructure(new Structure(key, lowered, components, osep));
+    tables.addStructure(new Structure(key, components, osep));
     return ONE;
   }
 
@@ -316,12 +310,12 @@ public final class StructureFunctions {
       sep = structure.delimiter();
     }
     StringBuilder out = new StringBuilder();
-    List<String> names = structure.componentNames();
-    for (int i = 0; i < names.size(); i++) {
+    List<Component> components = structure.components();
+    for (int i = 0; i < components.size(); i++) {
       if (i != 0) {
         appendSafeChar(out, sep);
       }
-      String text = tables.data(key + "." + names.get(i));
+      String text = tables.data(key + "." + components.get(i).name());
       if (text != null) {
         appendSafeStr(out, text);
       }

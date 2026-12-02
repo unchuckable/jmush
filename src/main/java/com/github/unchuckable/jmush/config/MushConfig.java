@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * The server configuration jmush honors, from {@code netmush.conf} (see {@link ConfigLoader}) or
@@ -306,7 +307,7 @@ public final class MushConfig {
       Boolean b = parseBool(text);
       return new ConfigValue(directive, b == null ? "0" : b ? "1" : "0");
     }
-    java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*([+-]?\\d+)").matcher(text);
+    java.util.regex.Matcher m = LEADING_INT.matcher(text);
     return new ConfigValue(directive, m.find() ? m.group(1).replaceFirst("^\\+", "") : "0");
   }
 
@@ -321,15 +322,7 @@ public final class MushConfig {
     if (value.equals("false")) {
       return false;
     }
-    String v = asciiLower(value);
-    if (!v.isEmpty()) {
-      for (int i = 0; i < BOOL_NAMES.length; i++) {
-        if (BOOL_NAMES[i].startsWith(v)) {
-          return BOOL_VALUES[i];
-        }
-      }
-    }
-    return null;
+    return boolWord(value);
   }
 
   /** {@code lock_recursion_limit}: how deep {@code @obj} lock indirection may nest. Default 20. */
@@ -480,13 +473,7 @@ public final class MushConfig {
     }
     Optional<ConfigDirective> directive = ConfigDirectives.byName(name);
     if (directive.isEmpty()) {
-      diagnostics.add(
-          Diagnostic.builder()
-              .kind(Diagnostic.Kind.UNKNOWN_DIRECTIVE)
-              .directive(name)
-              .detail(value)
-              .source(source)
-              .build());
+      report(Diagnostic.Kind.UNKNOWN_DIRECTIVE, name, value, source);
       return;
     }
     switch (name) {
@@ -520,13 +507,11 @@ public final class MushConfig {
       case "function_alias" -> alias(functionAliases, name, value, source, false);
       default -> {
         unhonoredValues.put(name, value);
-        diagnostics.add(
-            Diagnostic.builder()
-                .kind(Diagnostic.Kind.NOT_HONORED)
-                .directive(name)
-                .detail(value.isEmpty() ? directive.get().description() : value)
-                .source(source)
-                .build());
+        report(
+            Diagnostic.Kind.NOT_HONORED,
+            name,
+            value.isEmpty() ? directive.get().description() : value,
+            source);
         sources.put(name, source);
         return;
       }
@@ -535,17 +520,37 @@ public final class MushConfig {
   }
 
   void includeFailed(String file, Source source) {
-    diagnostics.add(
-        Diagnostic.builder()
-            .kind(Diagnostic.Kind.INCLUDE_FAILED)
-            .directive("include")
-            .detail(file)
-            .source(source)
-            .build());
+    report(Diagnostic.Kind.INCLUDE_FAILED, "include", file, source);
   }
 
-  private static final String[] BOOL_NAMES = {"true", "false", "yes", "no", "1", "0"};
-  private static final boolean[] BOOL_VALUES = {true, false, true, false, true, false};
+  // cf_bool's words, in C's order: the first one the value is a prefix of wins
+  private static final List<Map.Entry<String, Boolean>> BOOL_WORDS =
+      List.of(
+          Map.entry("true", true),
+          Map.entry("false", false),
+          Map.entry("yes", true),
+          Map.entry("no", false),
+          Map.entry("1", true),
+          Map.entry("0", false));
+
+  // cf_int's sscanf("%d"): optional white space, a sign, digits (Java's \s is C's isspace)
+  private static final Pattern LEADING_INT = Pattern.compile("^\\s*([+-]?\\d+)");
+
+  private static final Pattern ALIAS_SEPARATORS = Pattern.compile("[ \\t=,]+");
+
+  /** {@link #BOOL_WORDS}' value for the first word {@code value} (lowercased) prefixes, or null. */
+  private static Boolean boolWord(String value) {
+    String v = asciiLower(value);
+    if (v.isEmpty()) {
+      return null;
+    }
+    for (Map.Entry<String, Boolean> word : BOOL_WORDS) {
+      if (word.getKey().startsWith(v)) {
+        return word.getValue();
+      }
+    }
+    return null;
+  }
 
   /** A {@link #JMUSH_DIRECTIVES} entry. */
   private void setJmush(String name, String value, Source source) {
@@ -554,16 +559,13 @@ public final class MushConfig {
       if (v.equals("compatible")) {
         textMode = TextMode.COMPATIBLE;
       } else {
-        diagnostics.add(
-            Diagnostic.builder()
-                .kind(Diagnostic.Kind.INVALID_VALUE)
-                .directive(name)
-                .detail(
-                    v.equals("unicode")
-                        ? "unicode isn't implemented yet; staying compatible"
-                        : "expected compatible or unicode: " + value)
-                .source(source)
-                .build());
+        report(
+            Diagnostic.Kind.INVALID_VALUE,
+            name,
+            v.equals("unicode")
+                ? "unicode isn't implemented yet; staying compatible"
+                : "expected compatible or unicode: " + value,
+            source);
         return;
       }
     }
@@ -596,47 +598,30 @@ public final class MushConfig {
    * false (reported as invalid).
    */
   private boolean bool(String name, String value, Source source) {
-    String v = asciiLower(value);
-    if (!v.isEmpty()) {
-      for (int i = 0; i < BOOL_NAMES.length; i++) {
-        if (BOOL_NAMES[i].startsWith(v)) {
-          return BOOL_VALUES[i];
-        }
-      }
+    Boolean word = boolWord(value);
+    if (word != null) {
+      return word;
     }
-    diagnostics.add(
-        Diagnostic.builder()
-            .kind(Diagnostic.Kind.INVALID_VALUE)
-            .directive(name)
-            .detail(value + " (read as false)")
-            .source(source)
-            .build());
+    report(Diagnostic.Kind.INVALID_VALUE, name, value + " (read as false)", source);
     return false;
+  }
+
+  private void report(Diagnostic.Kind kind, String directive, String detail, Source source) {
+    diagnostics.add(
+        Diagnostic.builder().kind(kind).directive(directive).detail(detail).source(source).build());
   }
 
   /** {@code cf_int}'s {@code sscanf("%d")}: a leading integer; none leaves the value unchanged. */
   private int integer(String name, String value, Source source, int current) {
-    java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*([+-]?\\d+)").matcher(value);
+    java.util.regex.Matcher m = LEADING_INT.matcher(value);
     if (!m.find()) {
-      diagnostics.add(
-          Diagnostic.builder()
-              .kind(Diagnostic.Kind.INVALID_VALUE)
-              .directive(name)
-              .detail(value + " (ignored)")
-              .source(source)
-              .build());
+      report(Diagnostic.Kind.INVALID_VALUE, name, value + " (ignored)", source);
       return current;
     }
     try {
       return Integer.parseInt(m.group(1));
     } catch (NumberFormatException e) {
-      diagnostics.add(
-          Diagnostic.builder()
-              .kind(Diagnostic.Kind.INVALID_VALUE)
-              .directive(name)
-              .detail(value + " (ignored)")
-              .source(source)
-              .build());
+      report(Diagnostic.Kind.INVALID_VALUE, name, value + " (ignored)", source);
       return current;
     }
   }
@@ -648,15 +633,11 @@ public final class MushConfig {
    */
   private void alias(
       Map<String, String> table, String name, String value, Source source, boolean upper) {
-    String[] parts = value.trim().split("[ \\t=,]+");
-    if (parts.length < 2 || parts[0].isEmpty()) {
-      diagnostics.add(
-          Diagnostic.builder()
-              .kind(Diagnostic.Kind.INVALID_VALUE)
-              .directive(name)
-              .detail("invalid original for alias " + value)
-              .source(source)
-              .build());
+    // C's strtok on " \t=,": runs of those characters separate, empty tokens don't exist
+    String[] parts =
+        ALIAS_SEPARATORS.splitAsStream(value).filter(p -> !p.isEmpty()).toArray(String[]::new);
+    if (parts.length < 2) {
+      report(Diagnostic.Kind.INVALID_VALUE, name, "invalid original for alias " + value, source);
       return;
     }
     String alias = upper ? asciiUpper(parts[0]) : asciiLower(parts[0]);
@@ -664,13 +645,7 @@ public final class MushConfig {
     if (table.putIfAbsent(alias, original) == null) {
       sources.put(name + " " + alias, source);
     } else {
-      diagnostics.add(
-          Diagnostic.builder()
-              .kind(Diagnostic.Kind.ALIAS_PROBLEM)
-              .directive(name)
-              .detail(alias + " already defined")
-              .source(source)
-              .build());
+      report(Diagnostic.Kind.ALIAS_PROBLEM, name, alias + " already defined", source);
     }
   }
 }

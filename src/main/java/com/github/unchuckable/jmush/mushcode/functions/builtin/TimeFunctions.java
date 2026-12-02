@@ -81,23 +81,16 @@ public final class TimeFunctions {
    */
   @MushFunction(name = "convtime")
   public static Value convtime(ExecutionContext ctx, Value text) {
-    int[] tm = doConvtime(ctx, text.asString());
-    if (tm == null) {
+    LocalDateTime local = doConvtime(ctx, text.asString());
+    if (local == null) {
       return Value.of("-1");
     }
-    try {
-      LocalDateTime local = LocalDateTime.of(tm[5] + 1900, tm[4] + 1, tm[3], tm[2], tm[1], tm[0]);
-      return Value.of(Long.toString(ZonedDateTime.ofLocal(local, zone(ctx), null).toEpochSecond()));
-    } catch (DateTimeException e) {
-      return Value.of("-1");
-    }
+    return Value.of(Long.toString(ZonedDateTime.ofLocal(local, zone(ctx), null).toEpochSecond()));
   }
 
   private static final String[] MONTHS = {
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
   };
-
-  private static final int[] DAYS = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
 
   // C's SBUF_SIZE - 1: do_convtime works on a 63-character copy
   private static final int SBUF_LIMIT = 63;
@@ -132,15 +125,16 @@ public final class TimeFunctions {
   }
 
   /**
-   * {@code do_convtime}: {@code {sec, min, hour, mday, mon, year-1900}}, or null. Its rules:
-   * leading spaces go; the first word must be 3 characters -- a weekday (not checked) followed by a
-   * month, or a month only when everything after it is (C compares the month table against the rest
-   * of the string there); a day valid for the month (Feb 29 only in leap years); {@code hh:mm:ss}
-   * in range, a zero field written with a leading {@code 0}; then a year (a year above 100 is a
-   * full year, up to 100 years since 1900). Fields are {@code atoi}s, so trailing junk in a field
-   * is ignored, and words after the year too.
+   * {@code do_convtime}: the local date and time, or null. Its rules: leading spaces go; the first
+   * word must be 3 characters -- a weekday (not checked) followed by a month, or a month only when
+   * everything after it is (C compares the month table against the rest of the string there); a day
+   * valid for the month; {@code hh:mm:ss} in range, a zero field written with a leading {@code 0};
+   * then a year (a year above 100 is a full year, up to 100 years since 1900, none before 1900).
+   * Fields are {@code atoi}s, so trailing junk in a field is ignored, and words after the year too.
+   * C's own day-per-month table and leap rule agree with {@link LocalDateTime}'s validation for
+   * every year it accepts, so that does the checking.
    */
-  private static int[] doConvtime(ExecutionContext ctx, String str) {
+  private static LocalDateTime doConvtime(ExecutionContext ctx, String str) {
     int start = 0;
     while (start < str.length() && str.charAt(start) == ' ') {
       start++;
@@ -151,22 +145,20 @@ public final class TimeFunctions {
     if (first == null || first.length() != 3) {
       return null;
     }
-    String rest = c.rest();
-    int month = monthIndex(ctx, rest);
-    if (month == 12) {
+    int month = monthIndex(ctx, c.rest());
+    if (month < 0) {
       String name = c.token();
       if (name == null || name.length() != 3) {
         return null;
       }
       month = monthIndex(ctx, name);
-      if (month == 12) {
+      if (month < 0) {
         return null;
       }
     }
-    int[] tm = new int[6];
-    tm[4] = month;
-    String day = c.token();
-    if (day == null || (tm[3] = Value.of(day).atoi()) < 1 || tm[3] > DAYS[month]) {
+    String dayText = c.token();
+    int day = dayText == null ? 0 : Value.of(dayText).atoi();
+    if (day < 1) {
       return null;
     }
     String clock = c.rest();
@@ -174,75 +166,63 @@ public final class TimeFunctions {
     if (colon < 0) {
       return null;
     }
-    String hours = clock.substring(0, colon);
-    if (!field(hours, 23, tm, 2)) {
-      return null;
-    }
+    int hour = clockField(clock.substring(0, colon), 23);
     clock = clock.substring(colon + 1);
     colon = clock.indexOf(':');
-    if (colon < 0) {
+    if (hour < 0 || colon < 0) {
       return null;
     }
-    if (!field(clock.substring(0, colon), 59, tm, 1)) {
+    int minute = clockField(clock.substring(0, colon), 59);
+    Cursor rest = new Cursor(clock.substring(colon + 1), 0);
+    String secondText = rest.token();
+    int second = secondText == null ? -1 : clockField(secondText, 59);
+    if (minute < 0 || second < 0) {
       return null;
     }
-    Cursor secs = new Cursor(clock.substring(colon + 1), 0);
-    String seconds = secs.token();
-    if (seconds == null || !field(seconds, 59, tm, 0)) {
-      return null;
-    }
-    String year = secs.rest();
-    int space = year.indexOf(' ');
+    String yearText = rest.rest();
+    int space = yearText.indexOf(' ');
     if (space >= 0) {
-      year = year.substring(0, space);
+      yearText = yearText.substring(0, space);
     }
-    tm[5] = Value.of(year).atoi();
-    if (tm[5] == 0 && !startsWithZero(year)) {
+    int year = Value.of(yearText).atoi(); // years since 1900, or a full year above 100
+    if (year == 0 && !startsWithZero(yearText)) {
       return null;
     }
-    if (tm[5] > 100) {
-      tm[5] -= 1900;
+    if (year > 100) {
+      year -= 1900;
     }
-    if (tm[5] < 0) {
+    if (year < 0) {
       return null;
     }
-    int y = tm[5];
-    boolean leap = y % 400 == 100 || (y % 100 != 0 && y % 4 == 0);
-    if (tm[3] == 29 && month == 1 && !leap) {
-      return null;
+    try {
+      return LocalDateTime.of(year + 1900, month + 1, day, hour, minute, second);
+    } catch (DateTimeException e) {
+      return null; // a day past the month's end, Feb 29 outside a leap year
     }
-    return tm;
   }
 
   /** One clock field: {@code atoi} in 0 to {@code max}, a zero only if written starting with 0. */
-  private static boolean field(String text, int max, int[] tm, int slot) {
+  private static int clockField(String text, int max) {
     int value = Value.of(text).atoi();
-    if (value < 0 || value > max) {
-      return false;
+    if (value < 0 || value > max || (value == 0 && !startsWithZero(text))) {
+      return -1;
     }
-    if (value == 0 && !startsWithZero(text)) {
-      return false;
-    }
-    tm[slot] = value;
-    return true;
+    return value;
   }
 
   private static boolean startsWithZero(String text) {
-    int i = 0;
-    while (i < text.length() && BuiltinSupport.isSpace(text.charAt(i))) {
-      i++;
-    }
+    int i = BuiltinSupport.skipSpace(text, 0);
     return i < text.length() && text.charAt(i) == '0';
   }
 
-  /** The month {@code string_compare} finds {@code name} equal to, or 12. */
+  /** The month (0-11) {@code string_compare} finds {@code name} equal to, or -1. */
   private static int monthIndex(ExecutionContext ctx, String name) {
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < MONTHS.length; i++) {
       if (NameMatching.stringCompare(ctx.database().text(), MONTHS[i], name)) {
         return i;
       }
     }
-    return 12;
+    return -1;
   }
 
   /** {@code starttime()}: when the server started, as {@code ctime()} text. */

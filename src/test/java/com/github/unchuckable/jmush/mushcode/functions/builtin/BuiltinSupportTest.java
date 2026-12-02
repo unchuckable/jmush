@@ -1,6 +1,5 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -43,9 +42,11 @@ class BuiltinSupportTest {
 
   @Test
   void splitListPicksRuleBySeparator() {
-    assertArrayEquals(new String[] {"a", "b"}, BuiltinSupport.splitList("  a   b ", ' '));
-    assertArrayEquals(new String[] {"a", "", "b"}, BuiltinSupport.splitList("a--b", '-'));
-    assertArrayEquals(new String[0], BuiltinSupport.splitList("", '-'));
+    assertEquals(List.of("a", "b"), BuiltinSupport.splitList("  a   b ", ' '));
+    assertEquals(List.of("a", "", "b"), BuiltinSupport.splitList("a--b", '-'));
+    assertEquals(List.of(), BuiltinSupport.splitList("", '-'));
+    assertEquals(List.of(), BuiltinSupport.splitList("   ", ' '));
+    assertEquals(List.of(""), BuiltinSupport.list2arr("   ", ' '));
   }
 
   @Test

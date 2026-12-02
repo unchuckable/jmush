@@ -483,8 +483,9 @@ public final class ObjectMatching {
     }
     MushObject connected = null;
     boolean ambiguous = false;
-    for (MushObject object : db.objects()) {
-      if (object.getType() != ObjectType.PLAYER || object.getName() == null) {
+    for (int i = 0; i < db.top(); i++) {
+      MushObject object = db.get(i);
+      if (object == null || object.getType() != ObjectType.PLAYER || object.getName() == null) {
         continue;
       }
       if (db.text().equalsIgnoreCase(object.getName(), name)) {

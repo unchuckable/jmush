@@ -191,6 +191,15 @@ public final class Database {
   }
 
   /** All objects, by ascending dbref (a snapshot). */
+  /**
+   * One past the highest dbref number in use (C's {@code mudstate.db_top}): {@link #get(int)} over
+   * {@code 0} to {@code top() - 1} walks every object in ascending order without copying, unlike
+   * {@link #objects()}.
+   */
+  public int top() {
+    return objects.size();
+  }
+
   public List<MushObject> objects() {
     List<MushObject> all = new ArrayList<>(count);
     for (MushObject object : objects) {

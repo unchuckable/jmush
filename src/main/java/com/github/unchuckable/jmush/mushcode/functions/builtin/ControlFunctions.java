@@ -169,11 +169,11 @@ public final class ControlFunctions {
     String osep =
         args.size() > 3 ? parseOutputSeparator(args.get(3).evaluateExpression(context)) : " ";
 
-    String[] elements = splitList(list, sep);
+    List<String> elements = splitList(list, sep);
 
     StringBuilder result = new StringBuilder();
-    for (int i = 0; i < elements.length && !context.command().invocationLimitReached(); i++) {
-      context.command().pushLoop(Value.of(elements[i]), i + 1);
+    for (int i = 0; i < elements.size() && !context.command().invocationLimitReached(); i++) {
+      context.command().pushLoop(Value.of(elements.get(i)), i + 1);
       try {
         String elementResult = args.get(1).evaluateExpression(context).asString();
         if (result.length() > 0) {
@@ -197,10 +197,11 @@ public final class ControlFunctions {
   @MushFunction(name = "list", lazy = true, rawArgs = true, minArgs = 2, maxArgs = 3)
   public static Value list(ExecutionContext context, List<Expression> args) {
     String list = args.get(0).evaluateExpression(context).asString();
-    char sep = args.size() > 2 ? parseFillChar(Value.of(rawText(args.get(2))), ' ') : ' ';
-    String[] elements = splitList(list, sep);
-    for (int i = 0; i < elements.length && !context.command().invocationLimitReached(); i++) {
-      context.command().pushLoop(Value.of(elements[i]), i + 1);
+    char sep =
+        args.size() > 2 ? parseFillChar(Value.of(RawArgument.textOf(args.get(2))), ' ') : ' ';
+    List<String> elements = splitList(list, sep);
+    for (int i = 0; i < elements.size() && !context.command().invocationLimitReached(); i++) {
+      context.command().pushLoop(Value.of(elements.get(i)), i + 1);
       try {
         String result = args.get(1).evaluateExpression(context).asString();
         context.command().notify(context.getEnactor().getDbRef(), result);
@@ -235,7 +236,8 @@ public final class ControlFunctions {
    */
   @MushFunction(name = "loop", lazy = true, rawArgs = true, minArgs = 2, maxArgs = 3)
   public static Value loop(ExecutionContext context, List<Expression> args) {
-    char sep = args.size() > 2 ? parseFillChar(Value.of(rawText(args.get(2))), ' ') : ' ';
+    char sep =
+        args.size() > 2 ? parseFillChar(Value.of(RawArgument.textOf(args.get(2))), ' ') : ' ';
     return performLoop(context, args, sep, " ", true);
   }
 
@@ -244,14 +246,14 @@ public final class ControlFunctions {
   private static Value performLoop(
       ExecutionContext context, List<Expression> args, char sep, String osep, boolean notify) {
     String list = args.get(0).evaluateExpression(context).asString();
-    String[] elements = splitList(list, sep);
-    String body = rawText(args.get(1));
+    List<String> elements = splitList(list, sep);
+    String body = RawArgument.textOf(args.get(1));
     StringBuilder out = new StringBuilder();
-    for (int i = 0; i < elements.length && !context.command().invocationLimitReached(); i++) {
+    for (int i = 0; i < elements.size() && !context.command().invocationLimitReached(); i++) {
       if (!notify && out.length() > 0) {
         appendSafeSep(out, osep);
       }
-      String text = body.replace("##", elements[i]).replace("#@", Integer.toString(i + 1));
+      String text = body.replace("##", elements.get(i)).replace("#@", Integer.toString(i + 1));
       String result =
           context.parser().parse(text, LOOP_BODY_FLAGS).evaluateExpression(context).asString();
       if (notify) {
@@ -263,18 +265,13 @@ public final class ControlFunctions {
     return Value.of(out.toString());
   }
 
-  /** A {@code rawArgs} argument's text, as C hands it to an {@code FN_NO_EVAL} function. */
-  private static String rawText(Expression argument) {
-    return ((RawArgument) argument).text();
-  }
-
   /**
    * {@code lit(text)}: the argument as written -- not evaluated, only C's argument pass applied
    * (escapes and, where stripping is on, outer braces removed; spaces compressed).
    */
   @MushFunction(name = "lit", lazy = true, rawArgs = true, minArgs = 1, maxArgs = 1)
   public static Value lit(ExecutionContext context, List<Expression> args) {
-    return Value.of(rawText(args.get(0)));
+    return Value.of(RawArgument.textOf(args.get(0)));
   }
 
   /**
@@ -284,16 +281,11 @@ public final class ControlFunctions {
   @MushFunction(name = "localize", lazy = true, minArgs = 1, maxArgs = 1)
   public static Value localize(ExecutionContext context, List<Expression> args) {
     CommandState state = context.command();
-    Value[] saved = new Value[CommandState.REGISTER_COUNT];
-    for (int i = 0; i < saved.length; i++) {
-      saved[i] = state.getRegister(i);
-    }
+    Value[] saved = state.saveRegisters();
     try {
       return args.get(0).evaluateExpression(context);
     } finally {
-      for (int i = 0; i < saved.length; i++) {
-        state.setRegister(i, saved[i]);
-      }
+      state.restoreRegisters(saved);
     }
   }
 
@@ -306,7 +298,7 @@ public final class ControlFunctions {
    */
   @MushFunction(name = "objeval", lazy = true, rawArgs = true, minArgs = 2, maxArgs = 2)
   public static Value objeval(ExecutionContext context, List<Expression> args) {
-    if (rawText(args.get(0)).isEmpty()) {
+    if (RawArgument.textOf(args.get(0)).isEmpty()) {
       return Value.of("");
     }
     String name = args.get(0).evaluateExpression(context).asString();
@@ -338,15 +330,16 @@ public final class ControlFunctions {
     return args.get(zero ? 2 : 1).evaluateExpression(context);
   }
 
-  private static final EvalFlags FIGNORE_FLAGS = EvalFlags.DEFAULT.withFunctionCheck(false);
-
   /**
    * {@code s(text)}: {@code text} (already evaluated as an argument) evaluated once more, without
    * function checks -- substitutions and {@code [...]} only. Not comma-split.
    */
   @MushFunction(name = "s", catenateArgs = true)
   public static Value s(ExecutionContext context, Value text) {
-    return context.parser().parseCached(text.asString(), FIGNORE_FLAGS).evaluateExpression(context);
+    return context
+        .parser()
+        .parseCached(text.asString(), EvalFlags.FIGNORE)
+        .evaluateExpression(context);
   }
 
   /**
@@ -359,7 +352,7 @@ public final class ControlFunctions {
     return context
         .parser()
         .parseCached(
-            text.asString(), FIGNORE_FLAGS.withSpaceCompression(false).withBracketEval(false))
+            text.asString(), EvalFlags.FIGNORE.withSpaceCompression(false).withBracketEval(false))
         .evaluateExpression(context);
   }
 
