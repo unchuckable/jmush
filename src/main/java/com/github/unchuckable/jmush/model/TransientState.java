@@ -38,6 +38,8 @@ public final class TransientState {
   private final Map<String, String> variables = new HashMap<>();
   private int variablesCount;
 
+  private ObjectStructures structures;
+
   // --- stack ---
 
   /** How many items are on the stack. */
@@ -169,6 +171,21 @@ public final class TransientState {
   public void clearAllVariables() {
     variables.clear();
     variablesCount = 0;
+  }
+
+  // --- structures ---
+
+  /** This object's structures and instances, created on first use. */
+  public ObjectStructures structures() {
+    if (structures == null) {
+      structures = new ObjectStructures();
+    }
+    return structures;
+  }
+
+  /** {@link #structures()} if there are any yet, else {@code null}. */
+  public ObjectStructures findStructures() {
+    return structures;
   }
 
   /** The variables' names (keys), in no particular order; an unmodifiable view. */

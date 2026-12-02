@@ -299,7 +299,9 @@ final class OracleWorldSession implements Closeable {
 
   /** {@code empty()} and {@code clearvars()} for God and each world object, checked to be quiet. */
   private void clearTransientState() throws IOException {
-    StringBuilder clear = new StringBuilder("[empty(me)][clearvars()]");
+    String structures =
+        "[null(iter(linstances(),destruct(##)))][null(iter(lstructures(),unstructure(##)))]";
+    StringBuilder clear = new StringBuilder("[empty(me)][clearvars()]").append(structures);
     for (DbRef ref : refs.values()) {
       if (!ref.equals(DbRef.of(1))) {
         clear
@@ -307,7 +309,9 @@ final class OracleWorldSession implements Closeable {
             .append(ref)
             .append(")][objeval(")
             .append(ref)
-            .append(",clearvars())]");
+            .append(",[clearvars()]")
+            .append(structures)
+            .append(")]");
       }
     }
     String reply = god.eval(clear.toString());

@@ -1,0 +1,378 @@
+{
+  "notes": "Structures: structure/unstructure, construct/load, z/modify, unload/destruct, lstructures/linstances. Everything belongs to the executor and outlives commands; each case starts with none on either side (the recorder destructs and unstructures God's and every world object's before each case). Tables keep C's key strings and its hashadd (no overwrite), so repeated component names keep their first definition and share one value. Kept C quirks: limits refuse only once the count exceeds them (101 of 100 fit), defaults aren't type-checked, construct()'s values report 'Default value is of invalid type.', and modify() only lowercases the component name when the structure has a typed component. Left out: structure() with an empty default list -- C leaves its default array uninitialized and instances start with stale stack memory (a deliberate divergence; jmush starts them empty). lstructures()/linstances() order is unspecified, so cases show one name or sort().",
+  "world": {
+    "players": {
+      "mortal": {}
+    },
+    "things": {
+      "box": {
+        "attributes": [
+          {
+            "name": "ZED",
+            "text": "[z(p,x)]"
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "structure(pt,x y,i i,0 0)|[lstructures()]",
+      "expected": "1|pt"
+    },
+    {
+      "input": "structure(pt,x y,i i)",
+      "expected": "#-1 FUNCTION (STRUCTURE) EXPECTS BETWEEN 4 AND 6 ARGUMENTS"
+    },
+    {
+      "input": "structure(pt,x y,i i,0 0,%b,|,x)",
+      "expected": "#-1 FUNCTION (STRUCTURE) EXPECTS BETWEEN 4 AND 6 ARGUMENTS"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][structure(pt,a,a,1)]|[structure(PT,a,a,1)]",
+      "expected": "Structure is already defined.\r\nStructure is already defined.\r\n10|0"
+    },
+    {
+      "input": "[structure(Pt,x,i,0)][lstructures()]",
+      "expected": "1pt"
+    },
+    {
+      "input": "structure(a.b,x,i,0)",
+      "expected": "Structure names cannot contain periods.\r\n0"
+    },
+    {
+      "input": "structure(sssssssssssssssssssssss,x,i,0)|[structure(tttttttttttttttttttttttt,x,i,0)]",
+      "expected": "Structure name is too long.\r\n1|0"
+    },
+    {
+      "input": "structure(s,ccccccccccccccccccccccc,a,1)|[structure(t,dddddddddddddddddddddddd,a,1)]",
+      "expected": "Component name is too long.\r\n1|0"
+    },
+    {
+      "input": "structure(s,a b,a q,1 2)",
+      "expected": "Invalid data type specified.\r\n0"
+    },
+    {
+      "input": "structure(s,a b,a,1 2)",
+      "expected": "List sizes must be identical.\r\n0"
+    },
+    {
+      "input": "structure(s,a b,a a,1)",
+      "expected": "List sizes must be identical.\r\n0"
+    },
+    {
+      "input": "structure(s,a b,a a,1 2 3)",
+      "expected": "List sizes must be identical.\r\n0"
+    },
+    {
+      "input": "structure(s,a,,1)",
+      "expected": "Invalid data type specified.\r\n0"
+    },
+    {
+      "input": "structure(s,a b,All Char,1 2)|[structure(t,a b c d e f,ANY C D I F S,1 2 3 4 5 6)]",
+      "expected": "1|1"
+    },
+    {
+      "input": "structure(s,a b,anything charisma,1 2)",
+      "expected": "1"
+    },
+    {
+      "input": "structure(s,a,a,1,|,@@)",
+      "expected": "You cannot use a null output delimiter.\r\n0"
+    },
+    {
+      "input": "structure(s,a,a,1,|,%r)",
+      "expected": "You cannot use that output delimiter.\r\n0"
+    },
+    {
+      "input": "structure(s,a,a,1,||)",
+      "expected": "#-1 SEPARATOR MUST BE ONE CHARACTER"
+    },
+    {
+      "input": "structure(s,a,a,1,|,||)",
+      "expected": "#-1 SEPARATOR MUST BE ONE CHARACTER"
+    },
+    {
+      "input": "[structure(s,a b,a a,1|2,|)][construct(i,s)][unload(i)]",
+      "expected": "111|2"
+    },
+    {
+      "input": "[structure(s,a b,a a,1|2,|,-)][construct(i,s)][unload(i)]|[unload(i,+)]|[unload(i,)]",
+      "expected": "111-2|1+2|1 2"
+    },
+    {
+      "input": "[structure(s,a b,a a,1 2,,-)][construct(i,s)][unload(i)]",
+      "expected": "111-2"
+    },
+    {
+      "input": "[structure(s,a b,i i,x y)][construct(i,s)][unload(i)]",
+      "expected": "11x y"
+    },
+    {
+      "input": "[structure(,a,a,1)]|[lstructures()]|[construct(i,)]|[unload(i)][null(destruct(i))][null(unstructure())]",
+      "expected": "1||1|1"
+    },
+    {
+      "input": "[structure(s,,a,1)]|[construct(i,s)]|[unload(i,-)]",
+      "expected": "1|1|1"
+    },
+    {
+      "input": "[structure(s,a A b,a i a,x 1 y)][construct(i,s)][unload(i,|)]|[modify(i,a,q)][unload(i,|)]|[construct(j,s,a,7)][unload(j,|)]",
+      "expected": "11x|x|y|1q|q|y|17|7|y"
+    },
+    {
+      "input": "[iter(lnum(102),structure(s##,a,a,1))]",
+      "expected": "Too many structures.\r\n1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0"
+    },
+    {
+      "input": "[iter(lnum(102),structure(s##,a,a,1))][words(lstructures())]",
+      "expected": "Too many structures.\r\n1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0101"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][construct(p1,pt)][unload(p1)]|[z(p1,x)]|[z(P1,Y)]|[linstances()]",
+      "expected": "110 0|0|0|p1"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][construct(p1,pt,y,5)][unload(p1)]",
+      "expected": "110 5"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][construct(p1,pt,y x,5 6)][unload(p1)]",
+      "expected": "116 5"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][construct(p1,pt,Y,5)][unload(p1)]",
+      "expected": "110 5"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][construct(p1,pt,y,5|6)]|[construct(p2,pt,x y,5|6,|)][unload(p2)]",
+      "expected": "Default value is of invalid type.\r\n10|15 6"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][construct(p1,pt,y,a)]|[linstances()]",
+      "expected": "Default value is of invalid type.\r\n10|"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][construct(p1,pt,z,5)]",
+      "expected": "Invalid component name.\r\n10"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][construct(p1,pt,x y,5)]",
+      "expected": "List sizes must be identical.\r\n10"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][construct(p1,pt,x,)]|[construct(p2,pt,,5)]|[construct(p3,pt,,)][unload(p3)]",
+      "expected": "List sizes must be identical.\r\nList sizes must be identical.\r\n10|0|10 0"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][construct(p1,pt)][construct(p1,pt)]|[construct(P1,pt)]",
+      "expected": "That instance has already been defined.\r\nThat instance has already been defined.\r\n110|0"
+    },
+    {
+      "input": "construct(p1,nope)",
+      "expected": "No such structure.\r\n0"
+    },
+    {
+      "input": "construct(p1,pt,x)",
+      "expected": "#-1 FUNCTION (CONSTRUCT) EXPECTS 2 OR 4 OR 5 ARGUMENTS"
+    },
+    {
+      "input": "construct(p1)",
+      "expected": "#-1 FUNCTION (CONSTRUCT) EXPECTS BETWEEN 2 AND 5 ARGUMENTS"
+    },
+    {
+      "input": "construct(a,b,c,d,e,f)",
+      "expected": "#-1 FUNCTION (CONSTRUCT) EXPECTS BETWEEN 2 AND 5 ARGUMENTS"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][construct(p1,pt,x,1,||)]",
+      "expected": "1#-1 SEPARATOR MUST BE ONE CHARACTER"
+    },
+    {
+      "input": "[structure(pt,x,a,0)][construct(nnnnnnnnnnnnnnnnnnnnnnn,pt)]|[construct(mmmmmmmmmmmmmmmmmmmmmmmm,pt)]",
+      "expected": "Instance name is too long.\r\n11|0"
+    },
+    {
+      "input": "[structure(pt,x,a,0)][construct(a.b,pt)][unload(a.b)]|[z(a.b,x)]|[linstances()]",
+      "expected": "110|0|a.b"
+    },
+    {
+      "input": "[structure(pt,x,a,0)][construct(,pt)][unload()]|[linstances()][null(destruct())]",
+      "expected": "11#-1 FUNCTION (UNLOAD) EXPECTS 1 OR 2 ARGUMENTS|"
+    },
+    {
+      "input": "[structure(pt,x,a,0)][iter(lnum(102),construct(i##,pt))]",
+      "expected": "Too many instances.\r\n11 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0"
+    },
+    {
+      "input": "[structure(pt,x y,a a,0 0)][construct(p1,pt,x,%b)][unload(p1,|)]|[modify(p1,y,)][unload(p1,|)]",
+      "expected": "11|0|1|"
+    },
+    {
+      "input": "[structure(t,c,c,x)][construct(i1,t,c,ab)]|[construct(i2,t,c,a)]|[construct(i3,t,c,%b)][unload(i3)]",
+      "expected": "Default value is of invalid type.\r\nDefault value is of invalid type.\r\n10|1|0"
+    },
+    {
+      "input": "[structure(t,d,d,#0)][construct(i1,t,d,#1)]|[construct(i2,t,d,1)]|[construct(i3,t,d,#)]|[construct(i4,t,d,#-1)]|[construct(i5,t,d,#99999)]|[construct(i6,t,d,#1x)]|[construct(i7,t,d,<<box>>)]",
+      "expected": "Default value is of invalid type.\r\nDefault value is of invalid type.\r\nDefault value is of invalid type.\r\nDefault value is of invalid type.\r\nDefault value is of invalid type.\r\n11|0|0|0|0|0|1"
+    },
+    {
+      "input": "[structure(t,i,i,0)][construct(i1,t,i,-5)]|[construct(i2,t,i,1.5)]|[construct(i3,t,i,+3)]|[construct(i4,t,i,x)]|[construct(i5,t,i,%b5)]",
+      "expected": "Default value is of invalid type.\r\nDefault value is of invalid type.\r\n11|0|1|0|1"
+    },
+    {
+      "input": "[structure(t,f,f,0)][construct(i1,t,f,1.5)]|[construct(i2,t,f,-2e3)]|[construct(i3,t,f,.5)]|[construct(i4,t,f,x)]|[construct(i5,t,f,5)]",
+      "expected": "Default value is of invalid type.\r\nDefault value is of invalid type.\r\n11|0|1|0|1"
+    },
+    {
+      "input": "[structure(t,s,s,x)][construct(i1,t,s,word)]|[construct(i2,t,s,two words,|)]|[construct(i3,t,s,%t)]",
+      "expected": "Default value is of invalid type.\r\nDefault value is of invalid type.\r\n11|0|0"
+    },
+    {
+      "input": "[structure(t,a b,a i,x 1)][construct(i,t,b,%b,|)]",
+      "expected": "Default value is of invalid type.\r\n10"
+    },
+    {
+      "input": "[structure(t,i,i,notanumber)][construct(i,t)][unload(i)]",
+      "expected": "11notanumber"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][load(p1,pt,3 4)][unload(p1)]|[z(p1,y)]",
+      "expected": "113 4|4"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0|0,|)][load(p1,pt,3|4)][unload(p1)]|[load(p2,pt,5 6,%b)][unload(p2)]",
+      "expected": "113|4|15|6"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][load(p1,pt,3)]|[load(p2,pt,3 4 5)]|[load(p3,pt,a 4)]|[linstances()]",
+      "expected": "Incorrect number of components.\r\nIncorrect number of components.\r\nValue is of invalid type.\r\n10|0|0|"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][load(p1,pt,3 4)][load(p1,pt,5 6)]|[load(p2,nope,1 2)]",
+      "expected": "That instance has already been defined.\r\nNo such structure.\r\n110|0"
+    },
+    {
+      "input": "[structure(pt,x y,a a,0|0,|)][load(p1,pt,|)][unload(p1,-)]",
+      "expected": "11-"
+    },
+    {
+      "input": "load(a,b)",
+      "expected": "#-1 FUNCTION (LOAD) EXPECTS 3 OR 4 ARGUMENTS"
+    },
+    {
+      "input": "load(a,b,c,d,e)",
+      "expected": "#-1 FUNCTION (LOAD) EXPECTS 3 OR 4 ARGUMENTS"
+    },
+    {
+      "input": "[structure(pt,x,a,0)][load(p,pt,1,xx)]",
+      "expected": "1#-1 SEPARATOR MUST BE ONE CHARACTER"
+    },
+    {
+      "input": "[structure(s,a A b,a i a,x 1 y)][load(i,s,p 2 r)][unload(i,|)]|[load(j,s,p q r)]",
+      "expected": "Value is of invalid type.\r\n11p|p|r|0"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][construct(p1,pt)][modify(p1,x,7)][unload(p1)]|[modify(p1,X,8)][z(p1,x)]",
+      "expected": "1117 0|18"
+    },
+    {
+      "input": "[structure(pt,x y,i i,0 0)][construct(p1,pt)][modify(p1,x,a)]|[modify(p1,q,1)]|[modify(p9,x,1)]|[modify(p1,x,)]|[unload(p1)]",
+      "expected": "Value is of invalid type.\r\nNo such component.\r\nNo such instance.\r\nValue is of invalid type.\r\n110|0|0|0|0 0"
+    },
+    {
+      "input": "[structure(pt,x y,a a,0 0)][construct(p1,pt)][modify(p1,x,a b)]|[modify(p1,X,c)]|[modify(p1,q,1)]|[unload(p1,|)]",
+      "expected": "No such data.\r\nNo such data.\r\n111|0|0|a b|0"
+    },
+    {
+      "input": "[structure(pt,x y,a a,0 0)][construct(p1,pt)][modify(P1,x,z)][z(p1,x)]",
+      "expected": "111z"
+    },
+    {
+      "input": "modify(a,b)",
+      "expected": "#-1 FUNCTION (MODIFY) EXPECTS 3 ARGUMENTS"
+    },
+    {
+      "input": "z(a)",
+      "expected": "#-1 FUNCTION (Z) EXPECTS 2 ARGUMENTS"
+    },
+    {
+      "input": "z(a,b)|[z(,)]",
+      "expected": "|"
+    },
+    {
+      "input": "unload(nope)|[unload()]",
+      "expected": "|#-1 FUNCTION (UNLOAD) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "unload(a,b,c)",
+      "expected": "#-1 FUNCTION (UNLOAD) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "[structure(pt,x y,a a,0 0)][construct(p1,pt)][unload(p1,||)]",
+      "expected": "11#-1 SEPARATOR MUST BE ONE CHARACTER"
+    },
+    {
+      "input": "[structure(pt,x y,a a,0 0)][construct(p1,pt)][destruct(p1)]|[unload(p1)]|[z(p1,x)]|[linstances()]|[destruct(p1)]",
+      "expected": "No such instance.\r\n111||||0"
+    },
+    {
+      "input": "[structure(pt,x y,a a,0 0)][construct(p1,pt)][unstructure(pt)]|[destruct(P1)][unstructure(PT)]|[lstructures()]|[unstructure(pt)]",
+      "expected": "This structure is in use.\r\nNo such structure.\r\n110|11||0"
+    },
+    {
+      "input": "[structure(pt,x,a,0)][construct(p1,pt)][construct(p2,pt)][destruct(p1)][unstructure(pt)]|[destruct(p2)][unstructure(pt)]",
+      "expected": "This structure is in use.\r\n11110|11"
+    },
+    {
+      "input": "[structure(pt,x,a,0)][unstructure(pt)][structure(pt,y,a,9)][construct(p,pt)][unload(p)]",
+      "expected": "11119"
+    },
+    {
+      "input": "[structure(pt,x,a,0)][construct(p,pt)][destruct(p)][construct(p,pt)][unload(p)]",
+      "expected": "11110"
+    },
+    {
+      "input": "[iter(lnum(102),structure(s##,a,a,1))][unstructure(s0)][structure(t,a,a,1)]",
+      "expected": "Too many structures.\r\n1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 011"
+    },
+    {
+      "input": "destruct()|[unstructure()]",
+      "expected": "No such instance.\r\nNo such structure.\r\n0|0"
+    },
+    {
+      "input": "lstructures(a)",
+      "expected": "#-1 FUNCTION (LSTRUCTURES) EXPECTS 0 ARGUMENTS"
+    },
+    {
+      "input": "linstances(a)",
+      "expected": "#-1 FUNCTION (LINSTANCES) EXPECTS 0 ARGUMENTS"
+    },
+    {
+      "input": "[structure(a,x,a,0)][structure(b,x,a,0)][construct(i,a)][construct(j,b)][sort(lstructures())]|[sort(linstances())]",
+      "expected": "1111a b|i j"
+    },
+    {
+      "input": "[structure(pt,x,a,0)][construct(p,pt)][objeval(<<box>>,[lstructures()]-[z(p,x)]-[construct(q,pt)])]",
+      "expected": "11--0"
+    },
+    {
+      "input": "[objeval(<<box>>,[structure(pt,x,a,0)][construct(p,pt)])]|[lstructures()]|[u(<<box>>/ZED)]",
+      "expected": "11||0"
+    },
+    {
+      "input": "[structure(pt,x,a,1)][construct(p,pt)][unload(p)]",
+      "expected": "111",
+      "as": "mortal"
+    },
+    {
+      "input": "[structure(pt,x,d,#0)][construct(p,pt,x,<<box>>)][unload(p)]",
+      "expected": "11<<box>>",
+      "as": "mortal"
+    },
+    {
+      "input": "[structure(pt,x,a,0)][construct(p,pt)][setx(p.x,var)][z(p,x)]|[x(p.x)]",
+      "expected": "110|var"
+    }
+  ]
+}

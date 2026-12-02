@@ -340,8 +340,12 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
 - **A dynamic function name that fails to resolve** doesn't contaminate the scan of its
   arguments: C carries the failed name's text forward, so `unknownfunc(add(1,2),3)` stays fully
   literal there.
-- **`lvars()` order** is a `HashMap`'s; C's is its hash table's bucket order, which changes as
-  the table is resized. Neither is specified, so the corpus only checks it sorted.
+- **`structure()` with an empty default list** gives instances empty defaults. C leaves its
+  default array uninitialized there, so its instances start with stale stack memory (the
+  oracle shows fragments of earlier hash keys).
+- **`lvars()`, `lstructures()` and `linstances()` order** is a `HashMap`'s; C's is its hash
+  table's bucket order, which changes as the table is resized. Neither is specified, so the
+  corpus only checks them sorted.
 - Not modeled at all (rather than divergent): letter-named `%q` registers, player aliases in
   `*player` lookups, and `objeval_requires_control` (C's default rule applies).
 
@@ -698,7 +702,14 @@ handful of commands needed for a minimal experience, not the full command table.
       object -- C has no global clear. C's drifting limit counters, `popn`'s separator-once
       output, `peek`'s `POP` arity message and `let`'s first-name-only lowercasing are kept.
       The recorder clears God's and the world objects' stacks and variables before each case.
-  Later batches: structures, regex (`regparse` writes x-variables), ANSI, random, time.
+- [x] **Structures** (`structure-functions.json`, 89 cases): `structure`, `unstructure`,
+      `construct`, `load`, `z`, `modify`, `unload`, `destruct`, `lstructures`, `linstances`,
+      honoring `structure_limit` and `instance_limit`, in `model.ObjectStructures` (part of
+      the object's `TransientState`). The tables keep C's key strings and `hashadd`'s
+      first-add-wins, so repeated component names and dotted instance names share data as in C.
+      Kept: limits that refuse only past the count, untyped defaults, `construct`'s "Default
+      value" message for given values, `modify` lowercasing only for typed structures.
+  Later batches: regex (`regparse` writes x-variables), ANSI, random, time.
 - [ ] `@function` user-defined global functions: a mutable, softcode-managed resolution layer
       on top of the built-in `FunctionRegistry` (the registry must not be designed as
       immutable) — softcode-defined functions resolve alongside the ~300 built-ins.

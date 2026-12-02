@@ -112,6 +112,8 @@ public final class MushConfig {
           "zone_recursion_limit",
           "stack_limit",
           "variables_limit",
+          "structure_limit",
+          "instance_limit",
           "no_ambiguous_match",
           "text_mode",
           "flag_alias",
@@ -131,6 +133,8 @@ public final class MushConfig {
   private int lockRecursionLimit = 20;
   private int stackLimit = 50;
   private int variablesLimit = 50;
+  private int structureLimit = 100;
+  private int instanceLimit = 100;
   private String mudName = "TinyMUSH";
   private boolean darkSleepers = true;
   private boolean seeOwnedDark = true;
@@ -209,6 +213,22 @@ public final class MushConfig {
    */
   public int variablesLimit() {
     return variablesLimit;
+  }
+
+  /**
+   * {@code structure_limit} ({@code mudconf.struct_lim}): structures an object may define -- C
+   * refuses only once the count <em>exceeds</em> it, so one more fits. Default 100.
+   */
+  public int structureLimit() {
+    return structureLimit;
+  }
+
+  /**
+   * {@code instance_limit} ({@code mudconf.instance_lim}): structure instances an object may have,
+   * also one more than it says. Default 100.
+   */
+  public int instanceLimit() {
+    return instanceLimit;
   }
 
   /** {@code parent_recursion_limit}: {@code @parent} levels walked. Default 10. */
@@ -441,6 +461,8 @@ public final class MushConfig {
       case "zone_recursion_limit" -> Integer.toString(zoneRecursionLimit);
       case "stack_limit" -> Integer.toString(stackLimit);
       case "variables_limit" -> Integer.toString(variablesLimit);
+      case "structure_limit" -> Integer.toString(structureLimit);
+      case "instance_limit" -> Integer.toString(instanceLimit);
       case "text_mode" -> asciiLower(textMode.name());
       default -> "?";
     };
@@ -491,6 +513,8 @@ public final class MushConfig {
           zoneRecursionLimit = integer(name, value, source, zoneRecursionLimit);
       case "stack_limit" -> stackLimit = integer(name, value, source, stackLimit);
       case "variables_limit" -> variablesLimit = integer(name, value, source, variablesLimit);
+      case "structure_limit" -> structureLimit = integer(name, value, source, structureLimit);
+      case "instance_limit" -> instanceLimit = integer(name, value, source, instanceLimit);
       case "flag_alias" -> alias(flagAliases, name, value, source, false);
       case "attr_alias" -> alias(attributeAliases, name, value, source, true);
       case "function_alias" -> alias(functionAliases, name, value, source, false);
