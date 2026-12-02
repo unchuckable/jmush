@@ -26,6 +26,7 @@ public final class BuiltinFunctions {
           VectorFunctions.class,
           VariableFunctions.class,
           StructureFunctions.class,
+          RegexpFunctions.class,
           RegisterFunctions.class,
           ControlFunctions.class);
 

@@ -709,7 +709,17 @@ handful of commands needed for a minimal experience, not the full command table.
       first-add-wins, so repeated component names and dotted instance names share data as in C.
       Kept: limits that refuse only past the count, untyped defaults, `construct`'s "Default
       value" message for given values, `modify` lowercasing only for typed structures.
-  Later batches: regex (`regparse` writes x-variables), ANSI, random, time.
+- [x] **Regular expressions** (`regexp-functions.json`, 93 cases; `regexp-random.json`, 300
+      seeded random patterns): `regmatch` and `regparse` on `mushcode.Regexp`, a port of
+      3.0's `regexp.c` (Henry Spencer's V8 engine) -- same syntax, bytecode, error messages and
+      backtracking order, with the matcher's recursion moved to an explicit stack. The engine is
+      ready for `AF_REGEXP` `$`-commands (Phase 3).
+  Later batches: ANSI, random, time.
+- [ ] **Parser: C's `parse_to` closers.** A `)` or `]` that isn't on `parse_to`'s nesting
+      stack still ends the argument (C only unwinds to a closer it finds on the stack), so
+      `regmatch(abc,[a)` calls `regmatch` with `[a` in C; jmush's `StringUtils.findIndexOf`
+      requires proper nesting and leaves the whole call literal. Found with the regex corpus;
+      it touches the parser's hottest path, so it needs its own change and benchmark.
 - [ ] `@function` user-defined global functions: a mutable, softcode-managed resolution layer
       on top of the built-in `FunctionRegistry` (the registry must not be designed as
       immutable) — softcode-defined functions resolve alongside the ~300 built-ins.

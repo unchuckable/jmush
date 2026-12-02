@@ -1,0 +1,594 @@
+{
+  "notes": "regmatch() and regparse() on TinyMUSH 3.0's own regexp.c (Henry Spencer's V8 engine): a backslash quotes the next character only (\\d is a literal d), braces are literal, nine groups at most, case-sensitive, and compile errors notify C's messages. Patterns with parentheses are read from <<re>>'s attributes with get(), since unbraced (...) in an argument is evaluated as a function call and braces aren't stripped there. regmatch's third argument lists, by position, the %q register that gets $0, $1, ...; regparse's lists x-variable names (an empty group deletes the variable). Each pattern attribute is run against a mixed subject with all ten registers listed.",
+  "world": {
+    "players": {
+      "mortal": {}
+    },
+    "things": {
+      "re": {
+        "attributes": [
+          {
+            "name": "RX_GROUPS",
+            "text": "(h.*o) (w.*)"
+          },
+          {
+            "name": "RX_ALT",
+            "text": "(x)|(b)"
+          },
+          {
+            "name": "RX_A",
+            "text": "(a)"
+          },
+          {
+            "name": "RX_NEST",
+            "text": "((a)(b(c)))"
+          },
+          {
+            "name": "RX_OPT",
+            "text": "(a)?b"
+          },
+          {
+            "name": "RX_STARGRP",
+            "text": "(ab)*c"
+          },
+          {
+            "name": "RX_PLUSGRP",
+            "text": "(ab)+"
+          },
+          {
+            "name": "RX_CLASS",
+            "text": "[a-c]+"
+          },
+          {
+            "name": "RX_NEG",
+            "text": "[^a-c]+"
+          },
+          {
+            "name": "RX_RBR",
+            "text": "[]a]+"
+          },
+          {
+            "name": "RX_DASH",
+            "text": "[-a]+"
+          },
+          {
+            "name": "RX_RANGE2",
+            "text": "^[a-c-e]+$"
+          },
+          {
+            "name": "RX_AA",
+            "text": "^[a-a]+$"
+          },
+          {
+            "name": "RX_BAD",
+            "text": "[b-a]"
+          },
+          {
+            "name": "RX_TRDASH",
+            "text": "^[a-]+$"
+          },
+          {
+            "name": "RX_EMPTYGRP",
+            "text": "()"
+          },
+          {
+            "name": "RX_BOLEOL",
+            "text": "^$"
+          },
+          {
+            "name": "RX_DOT",
+            "text": "^.*$"
+          },
+          {
+            "name": "RX_REP",
+            "text": "(a|ab)(c|bcd)(d*)"
+          },
+          {
+            "name": "RX_STARX",
+            "text": "(a*)+"
+          },
+          {
+            "name": "RX_QX",
+            "text": "(a*)?"
+          },
+          {
+            "name": "RX_NINE",
+            "text": "(a)(b)(c)(d)(e)(f)(g)(h)(i)"
+          },
+          {
+            "name": "RX_TEN",
+            "text": "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)"
+          },
+          {
+            "name": "RX_ESC",
+            "text": "\\(a\\)"
+          },
+          {
+            "name": "RX_TRAIL",
+            "text": "a\\"
+          },
+          {
+            "name": "RX_CLS",
+            "text": "[ -~]"
+          },
+          {
+            "name": "RX_LASTGRP",
+            "text": "(a|b)*"
+          },
+          {
+            "name": "RX_OPTGRP",
+            "text": "x(y)?z"
+          },
+          {
+            "name": "RX_ALTEMPTY",
+            "text": "a|"
+          },
+          {
+            "name": "RX_MIDCARET",
+            "text": "a^b"
+          },
+          {
+            "name": "RX_MIDDOLLAR",
+            "text": "a$b"
+          },
+          {
+            "name": "RX_COMMA",
+            "text": "^a,b$"
+          },
+          {
+            "name": "RX_BRACE",
+            "text": "^a{1,2}$"
+          },
+          {
+            "name": "RX_ABSTAR",
+            "text": "ab*"
+          },
+          {
+            "name": "RX_DOTSTAR",
+            "text": "(.*)(.*)"
+          },
+          {
+            "name": "RX_GREEDY",
+            "text": "(a+)(a+)"
+          },
+          {
+            "name": "RX_NESTSTAR",
+            "text": "((a)|b)*"
+          },
+          {
+            "name": "RX_UNCLOSED",
+            "text": "(a"
+          },
+          {
+            "name": "RX_EXTRA",
+            "text": "a)"
+          },
+          {
+            "name": "RX_EMPTYALT",
+            "text": "(|a)b"
+          },
+          {
+            "name": "RX_QMARK",
+            "text": "ab?c"
+          },
+          {
+            "name": "RX_PLUSQ",
+            "text": "a+?"
+          },
+          {
+            "name": "RX_QQ",
+            "text": "a??"
+          },
+          {
+            "name": "RX_STARPLUS",
+            "text": "a*+"
+          },
+          {
+            "name": "RX_CARETSTAR",
+            "text": "^*a"
+          },
+          {
+            "name": "RX_LONGLIT",
+            "text": "hello"
+          },
+          {
+            "name": "RX_MUST",
+            "text": ".*needle"
+          },
+          {
+            "name": "RX_BACKSLASHD",
+            "text": "\\d+"
+          },
+          {
+            "name": "RX_OPENBR",
+            "text": "[a"
+          },
+          {
+            "name": "RX_ABANCH",
+            "text": "^(ab)*$"
+          },
+          {
+            "name": "RX_AGRP",
+            "text": "^(a)*$"
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "regmatch(abc,b)|[regmatch(abc,^b)]|[regmatch(abc,c$)]|[regmatch(abc,a.c)]|[regmatch(ABC,abc)]|[regmatch(abc,abc)]",
+      "expected": "1|0|1|1|0|1"
+    },
+    {
+      "input": "regmatch(a1,a\\d)|[regmatch(ad,a\\d)]|[regmatch(a{2},a{2})]|[regmatch(aa,a{2})]",
+      "expected": "0|1|1|0"
+    },
+    {
+      "input": "regmatch(abc,)|[regmatch(,)]|[regmatch(,a)]|[regmatch(,^$)]|[regmatch(,.)]",
+      "expected": "1|1|0|1|0"
+    },
+    {
+      "input": "regmatch(abc)",
+      "expected": "#-1 FUNCTION (REGMATCH) EXPECTS 2 OR 3 ARGUMENTS"
+    },
+    {
+      "input": "regmatch(a,b,c,d)",
+      "expected": "#-1 FUNCTION (REGMATCH) EXPECTS 2 OR 3 ARGUMENTS"
+    },
+    {
+      "input": "regmatch()",
+      "expected": "#-1 FUNCTION (REGMATCH) EXPECTS 2 OR 3 ARGUMENTS"
+    },
+    {
+      "input": "regmatch(abc,a**)",
+      "expected": "nested *?+\r\n0"
+    },
+    {
+      "input": "regmatch(abc,*a)",
+      "expected": "?+* follows nothing\r\n0"
+    },
+    {
+      "input": "regmatch(abc,get(<<re>>/RX_OPENBR))",
+      "expected": "unmatched []\r\n0"
+    },
+    {
+      "input": "regmatch(abc,[c-a])",
+      "expected": "0"
+    },
+    {
+      "input": "regmatch(abc,+)",
+      "expected": "?+* follows nothing\r\n0"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_GROUPS),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|hello world aabcd abab abc ab-e|hello|world aabcd abab abc ab-e|||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_ALT),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|x|x||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_A),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|a|a||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_NEST),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|abc|abc|a|bc|c|||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_OPT),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|ab|a||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_STARGRP),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|abc|ab||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_PLUSGRP),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|ab|ab||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_CLASS),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|aabc|||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_NEG),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|xyz hello world |||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_RBR),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|aa|||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_DASH),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|aa|||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_RANGE2),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_AA),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_BAD),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "invalid [] range\r\n0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_TRDASH),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_EMPTYGRP),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_BOLEOL),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_DOT),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|xyz hello world aabcd abab abc ab-e|||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_REP),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|abcd|a|bcd|||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_STARX),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "*+ operand could be empty\r\n0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_QX),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_NINE),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_TEN),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "too many ()\r\n0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_ESC),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_TRAIL),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "trailing \\\r\n0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_CLS),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|x|||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_LASTGRP),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_OPTGRP),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|xyz|y||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_ALTEMPTY),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_MIDCARET),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_MIDDOLLAR),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_COMMA),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_BRACE),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_ABSTAR),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|a|||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_DOTSTAR),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|xyz hello world aabcd abab abc ab-e|xyz hello world aabcd abab abc ab-e||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_GREEDY),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|aa|a|a|||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_NESTSTAR),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_UNCLOSED),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "unmatched ()\r\n0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_EXTRA),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "unmatched ()\r\n0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_EMPTYALT),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|ab|a||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_QMARK),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|abc|||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_PLUSQ),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "nested *?+\r\n0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_QQ),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "nested *?+\r\n0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_STARPLUS),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "nested *?+\r\n0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_CARETSTAR),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "*+ operand could be empty\r\n0||||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_LONGLIT),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|hello|||||||||"
+    },
+    {
+      "input": "[regmatch(a haystack with a needle,get(<<re>>/RX_MUST),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|a haystack with a needle|||||||||"
+    },
+    {
+      "input": "[regmatch(xyz hello world aabcd abab abc ab-e,get(<<re>>/RX_BACKSLASHD),0 1 2 3 4 5 6 7 8 9)]|%q0|%q1|%q2|%q3|%q4|%q5|%q6|%q7|%q8|%q9",
+      "expected": "1|d|||||||||"
+    },
+    {
+      "input": "[regmatch(hello world,get(<<re>>/RX_GROUPS),0 1 2)]|%q0|%q1|%q2",
+      "expected": "1|hello world|hello|world"
+    },
+    {
+      "input": "[regmatch(abc,get(<<re>>/RX_ALT),0 1 2)]-%q0-%q1-%q2",
+      "expected": "1-b--b"
+    },
+    {
+      "input": "[regmatch(abc,get(<<re>>/RX_A),-1 0 x 1)]-%q0-%q1",
+      "expected": "1-a-"
+    },
+    {
+      "input": "[regmatch(abcdefghi,get(<<re>>/RX_NINE),9 8 7 6 5 4 3 2 1 0)]%q0%q1%q2%q3%q4%q5%q6%q7%q8%q9",
+      "expected": "1ihgfedcbaabcdefghi"
+    },
+    {
+      "input": "[regmatch(abcdefghi,get(<<re>>/RX_NINE),-1 -1 -1 -1 -1 -1 -1 -1 -1 -1 0)]-%q0",
+      "expected": "1-"
+    },
+    {
+      "input": "[setq(0,old)][setq(1,old)][regmatch(xyz,get(<<re>>/RX_A),0 1)]-%q0-%q1",
+      "expected": "0--"
+    },
+    {
+      "input": "[setq(0,old)][regmatch(abc,get(<<re>>/RX_A),+0 1.5 10 %b)]-%q0",
+      "expected": "1-a"
+    },
+    {
+      "input": "[regmatch(aaa,get(<<re>>/RX_GREEDY),0 1 2)]-%q0-%q1-%q2",
+      "expected": "1-aaa-aa-a"
+    },
+    {
+      "input": "[regmatch(abcd,get(<<re>>/RX_REP),0 1 2 3)]-%q0-%q1-%q2-%q3",
+      "expected": "1-abcd-a-bcd-"
+    },
+    {
+      "input": "[regmatch(xyz,get(<<re>>/RX_OPTGRP),0 1)]-%q0-%q1|[regmatch(xz,get(<<re>>/RX_OPTGRP),0 1)]-%q0-%q1",
+      "expected": "1-xyz-y|1-xz-"
+    },
+    {
+      "input": "[regmatch(abab,get(<<re>>/RX_LASTGRP),0 1)]-%q0-%q1",
+      "expected": "1-abab-b"
+    },
+    {
+      "input": "[regmatch(aba,get(<<re>>/RX_NESTSTAR),0 1 2)]-%q0-%q1-%q2",
+      "expected": "1-aba-a-a"
+    },
+    {
+      "input": "[regmatch(abc,get(<<re>>/RX_DOTSTAR),0 1 2)]-%q0-%q1-%q2",
+      "expected": "1-abc-abc-"
+    },
+    {
+      "input": "[regmatch(ab-e,get(<<re>>/RX_RANGE2))]|[regmatch(abcde,get(<<re>>/RX_RANGE2))]|[regmatch(d,get(<<re>>/RX_RANGE2))]",
+      "expected": "0|1|1"
+    },
+    {
+      "input": "[regmatch(a,get(<<re>>/RX_AA))]|[regmatch(b,get(<<re>>/RX_AA))]|[regmatch(a-,get(<<re>>/RX_TRDASH))]",
+      "expected": "1|0|1"
+    },
+    {
+      "input": "regmatch(x,repeat(get(<<re>>/RX_CLS),400))",
+      "expected": "regexp too big\r\n0"
+    },
+    {
+      "input": "regmatch(x,repeat(get(<<re>>/RX_CLS),300))",
+      "expected": "0"
+    },
+    {
+      "input": "strlen(repeat(ab,3999))|[regmatch(repeat(ab,3999),get(<<re>>/RX_ABANCH),0 1)]|[strlen(%q0)]|%q1",
+      "expected": "7998|1|7998|ab"
+    },
+    {
+      "input": "[setq(9,repeat(ab,3000))][regmatch(%q9,get(<<re>>/RX_STARGRP))]|[regmatch(%q9c,get(<<re>>/RX_STARGRP))]",
+      "expected": "0|1"
+    },
+    {
+      "input": "[regmatch(a\\,b,get(<<re>>/RX_COMMA))]|[regmatch(a,get(<<re>>/RX_BRACE))]|[regmatch(a{1\\,2},get(<<re>>/RX_BRACE))]",
+      "expected": "1|0|1"
+    },
+    {
+      "input": "[regparse(hello world,get(<<re>>/RX_GROUPS),all first second)][x(all)]-[x(first)]-[x(second)]",
+      "expected": "hello world-hello-world"
+    },
+    {
+      "input": "[regparse(hello world,get(<<re>>/RX_GROUPS),All FIRST)][sort(lvars())]",
+      "expected": "all first"
+    },
+    {
+      "input": "[setx(a,old)][setx(b,old)][regparse(xyz,get(<<re>>/RX_A),a b)][lvars()]|[x(a)]",
+      "expected": "|"
+    },
+    {
+      "input": "[setx(b,old)][regparse(abc,get(<<re>>/RX_ALT),a b c)][x(a)]-[x(b)]-[x(c)]|[sort(lvars())]",
+      "expected": "b--b|a c"
+    },
+    {
+      "input": "[regparse(abcdefghi,get(<<re>>/RX_NINE),v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10)][words(lvars())]|[x(v9)]|[x(v10)]",
+      "expected": "10|i|"
+    },
+    {
+      "input": "[regparse(abc,get(<<re>>/RX_A),%b skip)]|[lvars()]",
+      "expected": "|skip"
+    },
+    {
+      "input": "[regparse(abc,a**,v)]|[lvars()]",
+      "expected": "nested *?+\r\n|"
+    },
+    {
+      "input": "regparse(a,b)",
+      "expected": "#-1 FUNCTION (REGPARSE) EXPECTS 3 ARGUMENTS"
+    },
+    {
+      "input": "regparse(a,b,c,d)",
+      "expected": "#-1 FUNCTION (REGPARSE) EXPECTS 3 ARGUMENTS"
+    },
+    {
+      "input": "regparse(abc,b,v)|[x(v)]",
+      "expected": "|b"
+    },
+    {
+      "input": "[regmatch(hello world,get(<<re>>/RX_GROUPS),0 1 2)]|%q0|%q1|%q2",
+      "expected": "1|||",
+      "as": "mortal"
+    },
+    {
+      "input": "[regparse(hello world,get(<<re>>/RX_GROUPS),a b c)][x(b)]",
+      "expected": "",
+      "as": "mortal"
+    },
+    {
+      "input": "[regmatch(repeat(a,7998),get(<<re>>/RX_AGRP),0 1)]|[strlen(%q0)]|%q1",
+      "expected": "1|7998|a"
+    },
+    {
+      "input": "[regmatch(repeat(a,7997)b,get(<<re>>/RX_AGRP))]",
+      "expected": "0"
+    }
+  ]
+}

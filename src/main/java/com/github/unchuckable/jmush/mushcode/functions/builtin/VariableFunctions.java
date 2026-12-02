@@ -213,7 +213,7 @@ public final class VariableFunctions {
 
   // --- x-variables ---
 
-  private static void setVariable(ExecutionContext ctx, MushObject obj, String name, String data) {
+  static void setVariable(ExecutionContext ctx, MushObject obj, String name, String data) {
     if (name.isEmpty()) {
       return;
     }
