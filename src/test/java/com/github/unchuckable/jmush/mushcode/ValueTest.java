@@ -1,7 +1,9 @@
 package com.github.unchuckable.jmush.mushcode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
+import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import org.junit.jupiter.api.Test;
 
@@ -44,5 +46,18 @@ public class ValueTest {
   public void testOfDbRef() {
     assertEquals("#42", Value.ofDbRef(DbRef.of(42)).asString());
     assertEquals("#-1", Value.ofDbRef(DbRef.NOTHING).asString());
+  }
+
+  @Test
+  public void testOfDbRefSharesInstancesUpToMaxDbref() {
+    assertSame(Value.ofDbRef(7), Value.ofDbRef(DbRef.of(7)));
+    assertSame(Value.ofDbRef(-1), Value.ofDbRef(-1));
+    // past the initial table: grows
+    assertSame(Value.ofDbRef(100_000), Value.ofDbRef(100_000));
+    assertEquals("#100000", Value.ofDbRef(100_000).asString());
+    assertEquals("#-3", Value.ofDbRef(-3).asString());
+    // beyond any real dbref: not cached, still right
+    assertEquals("#2147483647", Value.ofDbRef(Integer.MAX_VALUE).asString());
+    assertEquals("#16777216", Value.ofDbRef(Database.MAX_DBREF + 1).asString());
   }
 }

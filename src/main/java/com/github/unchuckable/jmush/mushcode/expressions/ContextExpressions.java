@@ -14,7 +14,7 @@ public enum ContextExpressions implements Expression {
   ENACTOR_REF {
     @Override
     public Value evaluateExpression(ExecutionContext context) {
-      return Value.of(context.getEnactor().getDbRef().toString());
+      return Value.ofDbRef(context.getEnactor().getDbRef());
     }
   },
 
@@ -22,7 +22,7 @@ public enum ContextExpressions implements Expression {
   EXECUTOR_REF {
     @Override
     public Value evaluateExpression(ExecutionContext context) {
-      return Value.of(context.getExecutor().getDbRef().toString());
+      return Value.ofDbRef(context.getExecutor().getDbRef());
     }
   },
 
@@ -30,7 +30,7 @@ public enum ContextExpressions implements Expression {
   INVOKER_REF {
     @Override
     public Value evaluateExpression(ExecutionContext context) {
-      return Value.of(context.database().invoker().toString());
+      return Value.ofDbRef(context.database().invoker());
     }
   },
 

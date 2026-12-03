@@ -292,6 +292,23 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   substring, and `findVisibleCode`'s capturing lambda, gave under C2: `get` 648 -> 560 B,
   `ufun` 720 -> 704 B, `ufunByName` 912 -> 816 B, `map` 35880 -> 35720 B.
 
+  **What the parse cache buys (2026-12-04).** Measured by bypassing `parseCached` (Graal, 3 forks,
+  per-fork means): `ufun` 209 -> 608 ns (648 -> 1848 B), `ufunByName` 350 -> 849 ns, a 300-character
+  formatting attribute (`ufunLarge`) 2.2 -> 9.1 us (2.4 -> 18.6 KB), `recursion` 6.0 -> 38.6 us,
+  and the per-element callers worst: `filter` 9.1 -> 43.5 us, `fold` 13.6 -> 46.0 us (100 elements;
+  `map`'s smaller attribute 12.8 -> 20.4 us). So parsing is about three quarters of an
+  attribute call's cost without the cache; with it, a hit is one hash lookup on a string whose hash
+  is cached. Holding the parse on the attribute value instead would save little more than that
+  lookup and would multiply by flag sets and parsers -- revisit only with hit rates from real
+  softcode (the `$command` index will hold its own parses).
+
+  **Shared dbref values (2026-12-04).** `Value.ofDbRef` returns one shared `#n` per dbref number
+  (a table grown by doubling to the highest dbref used); `%#`/`%!`/`%@` use it too. `dbrefs`
+  (`num`, `%#`, `%!`, `loc`, `lcon`, `owner`): Graal 920 -> 664 B, about 370 -> 350 ns; C2
+  1100 -> 784 B, 473 -> 459 ns; the other cases unchanged. Small, but every object function returns
+  through it. Further candidates, for the command layer: parsed lock keys (`Boolexp.parse` per
+  check) and compiled regexps (`regmatch` compiles per call).
+
   What remains is mostly the expected output itself: result strings, list splitting, `iter()`
   loop frames and the per-element `ExecutionContext` plus argument list of `map`/`fold`/`filter`.
   Those are small, short-lived objects the young generation handles well. Revisit with a profile once commands and

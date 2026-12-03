@@ -66,6 +66,11 @@ public class EvalBenchmark {
   private static final String FOLD = "fold(#2/ADD2,lnum(100),0)";
   private static final String FILTER = "filter(#2/ODD,lnum(100))";
   private static final String ANSI = "[ansi(rh,%n)] %xgok%xn [strlen(ansi(b,abc))] [ljust(%xrx,5)]";
+  private static final String DBREFS = "[num(me)] %# %! [loc(me)] [lcon(here)] [owner(#2)]";
+
+  /** A formatting attribute closer in size to real softcode than the one-liners above. */
+  private static final String UFUN_LARGE = "u(#2/FORMAT,alpha beta gamma,42)";
+
   private static final String MIXED =
       "[setq(0,lnum(20))][iter(%q0,switch(mod(##,3),0,fizz,1,[u(#2/ADD2,##,%q0)],##))]";
 
@@ -90,6 +95,8 @@ public class EvalBenchmark {
   private Expression fold;
   private Expression filter;
   private Expression ansi;
+  private Expression dbrefs;
+  private Expression ufunLarge;
 
   @Setup
   public void setUp() {
@@ -116,6 +123,13 @@ public class EvalBenchmark {
     set(lib, "WRAP", "<%0>");
     set(lib, "REC", "[ifelse(%0,[u(#2/REC,dec(%0))]-%0,done)]");
     set(lib, "ODD", "[mod(%0,2)]");
+    set(
+        lib,
+        "FORMAT",
+        "[setq(0,ucstr(first(%0)))][setq(1,words(%0))]%q0: [ljust(rest(%0),20,.)]"
+            + "[rjust(add(%1,%q1),6)]%r[switch(%q1,1,one word,2,two words,[%q1] words)] --"
+            + " [iter(%0,[capstr(##)]#@,%b,\\,%b)] [ifelse(gt(%1,10),big,small)]"
+            + " [center(%n,10,-)]");
     arithmetic = parser.parse(ARITHMETIC);
     strings = parser.parse(STRINGS);
     iter = parser.parse(ITER);
@@ -134,6 +148,8 @@ public class EvalBenchmark {
     fold = parser.parse(FOLD);
     filter = parser.parse(FILTER);
     ansi = parser.parse(ANSI);
+    dbrefs = parser.parse(DBREFS);
+    ufunLarge = parser.parse(UFUN_LARGE);
   }
 
   private void set(MushObject object, String name, String text) {
@@ -238,6 +254,17 @@ public class EvalBenchmark {
   @Benchmark
   public Value ansi() {
     return run(ansi);
+  }
+
+  /** Dbref results: {@code %#}, {@code %!} and object functions returning dbrefs or lists of them. */
+  @Benchmark
+  public Value dbrefs() {
+    return run(dbrefs);
+  }
+
+  @Benchmark
+  public Value ufunLarge() {
+    return run(ufunLarge);
   }
 
   @Benchmark

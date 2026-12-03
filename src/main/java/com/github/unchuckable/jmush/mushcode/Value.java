@@ -1,9 +1,11 @@
 package com.github.unchuckable.jmush.mushcode;
 
 import com.github.unchuckable.jmush.model.CNumbers;
+import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Arrays;
 
 /**
  * Immutable wrapper around mushcode's string-typed values -- matching the C reference, where every
@@ -54,8 +56,53 @@ public class Value implements Expression {
     return new Value(formatDouble(value));
   }
 
+  /**
+   * Shared {@code #n} values by dbref number, filled on first use: object functions and {@code
+   * %#}/{@code %!} return the same few dbrefs over and over. The table grows by doubling to the
+   * highest dbref asked for, up to {@link Database#MAX_DBREF}; a write lost to a race only costs a
+   * later allocation, and {@code Value}'s final field makes a racy read safe.
+   */
+  private static volatile Value[] dbrefs = new Value[256];
+
+  private static final Value NOTHING = new Value("#-1");
+
   public static Value ofDbRef(DbRef value) {
-    return new Value(value.toString());
+    return ofDbRef(value.number());
+  }
+
+  /** {@link #ofDbRef(DbRef)} by number, without a {@code DbRef}. */
+  public static Value ofDbRef(int number) {
+    Value[] table = dbrefs;
+    if (number >= 0 && number < table.length) {
+      Value cached = table[number];
+      if (cached == null) {
+        cached = new Value("#" + number);
+        table[number] = cached;
+      }
+      return cached;
+    }
+    if (number == -1) {
+      return NOTHING;
+    }
+    if (number < 0 || number > Database.MAX_DBREF) {
+      return new Value("#" + number);
+    }
+    return growAndGet(number);
+  }
+
+  private static synchronized Value growAndGet(int number) {
+    Value[] table = dbrefs;
+    if (number >= table.length) {
+      int size = table.length;
+      while (size <= number) {
+        size *= 2;
+      }
+      table = Arrays.copyOf(table, Math.min(size, Database.MAX_DBREF + 1));
+      dbrefs = table;
+    }
+    Value cached = new Value("#" + number);
+    table[number] = cached;
+    return cached;
   }
 
   private Value(String value) {
