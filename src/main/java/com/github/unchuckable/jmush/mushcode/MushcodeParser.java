@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.mushcode;
 
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.mushcode.expressions.AnsiExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.ArgumentExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.AttributeExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.ConcatExpression;
@@ -397,6 +398,13 @@ public class MushcodeParser {
      */
     private boolean lastWasEscapedSpace = false;
 
+    /**
+     * eval.c's {@code ansi}: whether the last coded {@code %x} so far wasn't {@code %xn}. Decides
+     * at parse time whether this scan ends with {@link AnsiExpression#RESET} -- the reset itself
+     * checks {@code ansi_colors}, without which C never sets the flag.
+     */
+    private boolean ansiOpen = false;
+
     private int index = 0;
 
     private ParseRun(String string, EvalFlags flags, int depth) {
@@ -608,7 +616,8 @@ public class MushcodeParser {
                 rawArguments,
                 flags,
                 MushcodeParser.this,
-                depth));
+                depth,
+                ansiOpen));
       }
       index = endIndex;
       nameBoundary = finishedExpressions.size();
@@ -683,6 +692,18 @@ public class MushcodeParser {
           break;
         case '_':
           substitution = parseVariableSubstitution();
+          break;
+        case 'x':
+          // without a letter C backs up and the x is taken as the end of the text: nothing
+          if (index + 1 < string.length()) {
+            index++;
+            char letter = string.charAt(index);
+            if (Ansi.sequence(letter) != null) {
+              ansiOpen = letter != 'n';
+            }
+            flushBuilder();
+            finishedExpressions.add(AnsiExpression.of(letter, upper));
+          }
           break;
         default:
           // unimplemented substitution -- copy the character verbatim, matching
@@ -762,6 +783,11 @@ public class MushcodeParser {
       // both trailing %b spaces). See lastWasEscapedSpace's javadoc for why these differ.
       if (flags.compressSpaces() && (lastWasSpace || lastWasEscapedSpace) && builder.length() > 0) {
         builder.setLength(builder.length() - 1);
+      }
+      // eval.c:1133-1140: a color the text left open is closed after the space deletion
+      if (ansiOpen) {
+        flushBuilder();
+        finishedExpressions.add(AnsiExpression.RESET);
       }
 
       if (finishedExpressions.isEmpty()) {

@@ -50,6 +50,13 @@ public class DynamicFunctionExpression implements Expression {
   private final int depth;
 
   /**
+   * Whether the scan this call is in left a color open before its {@code (} (see {@link
+   * AnsiExpression#RESET}): a mandatory-match failure ends that scan there, so its error carries
+   * the reset.
+   */
+  private final boolean ansiOpen;
+
+  /**
    * The argument forms parsed so far, indexed by {@link #form}; the plain comma-split one is {@link
    * #arguments}, parsed up front.
    */
@@ -62,7 +69,8 @@ public class DynamicFunctionExpression implements Expression {
       String rawArguments,
       EvalFlags flags,
       MushcodeParser parser,
-      int depth) {
+      int depth,
+      boolean ansiOpen) {
     this.functionRegistry = functionRegistry;
     this.nameExpression = nameExpression;
     this.arguments = arguments;
@@ -70,6 +78,7 @@ public class DynamicFunctionExpression implements Expression {
     this.flags = flags;
     this.parser = parser;
     this.depth = depth;
+    this.ansiOpen = ansiOpen;
   }
 
   @Override
@@ -88,7 +97,11 @@ public class DynamicFunctionExpression implements Expression {
     // %q0(1) failing) or, if this is the [...] block's own top-level scan, by
     // MandatoryMatchExpression.
     if (flags.fmand()) {
-      throw MandatoryMatchException.functionNotFound(name);
+      // the scan ends here (C's alldone), so a color the name text opened is closed after the error
+      throw ansiOpen
+          ? MandatoryMatchException.functionNotFound(
+              name, AnsiExpression.RESET.evaluateExpression(context).asString())
+          : MandatoryMatchException.functionNotFound(name);
     }
 
     StringBuilder fallback = new StringBuilder(evaluatedName).append('(');

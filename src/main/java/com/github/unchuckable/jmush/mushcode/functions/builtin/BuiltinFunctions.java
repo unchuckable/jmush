@@ -15,6 +15,7 @@ public final class BuiltinFunctions {
       List.of(
           MathFunctions.class,
           StringFunctions.class,
+          AnsiFunctions.class,
           ListFunctions.class,
           SetFunctions.class,
           InfoFunctions.class,

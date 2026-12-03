@@ -65,6 +65,7 @@ public class EvalBenchmark {
   private static final String GET = "get(#2/WRAP)[get(me/NOTHING)]";
   private static final String FOLD = "fold(#2/ADD2,lnum(100),0)";
   private static final String FILTER = "filter(#2/ODD,lnum(100))";
+  private static final String ANSI = "[ansi(rh,%n)] %xgok%xn [strlen(ansi(b,abc))] [ljust(%xrx,5)]";
   private static final String MIXED =
       "[setq(0,lnum(20))][iter(%q0,switch(mod(##,3),0,fizz,1,[u(#2/ADD2,##,%q0)],##))]";
 
@@ -88,6 +89,7 @@ public class EvalBenchmark {
   private Expression get;
   private Expression fold;
   private Expression filter;
+  private Expression ansi;
 
   @Setup
   public void setUp() {
@@ -131,6 +133,7 @@ public class EvalBenchmark {
     get = parser.parse(GET);
     fold = parser.parse(FOLD);
     filter = parser.parse(FILTER);
+    ansi = parser.parse(ANSI);
   }
 
   private void set(MushObject object, String name, String text) {
@@ -229,6 +232,12 @@ public class EvalBenchmark {
   @Benchmark
   public Value filter() {
     return run(filter);
+  }
+
+  /** Color codes: {@code %x}, {@code ansi()} and a visible-length measurement. */
+  @Benchmark
+  public Value ansi() {
+    return run(ansi);
   }
 
   @Benchmark

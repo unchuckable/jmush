@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.DynamicContainer.dynamicContainer;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
+import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.TextRules;
+import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
@@ -107,6 +109,11 @@ class CompatibilityOracleTest {
     if (!result.isEmpty() || lines.isEmpty()) {
       lines.add(result);
     }
-    return built.placeholders().normalize(String.join("\r\n", lines));
+    String shown = String.join("\r\n", lines);
+    // queue_string: with ansi_colors on, a player without the ANSI flag gets the codes stripped
+    if (built.database().config().ansiColors() && !ctx.getExecutor().hasFlag(Flag.ANSI)) {
+      shown = Ansi.strip(shown);
+    }
+    return built.placeholders().normalize(shown);
   }
 }

@@ -12,6 +12,7 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.NameMatching;
+import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
@@ -76,12 +77,13 @@ public final class StringFunctions {
 
   /**
    * {@code pos(needle, haystack)}: 1-based position of the first occurrence, or {@code #-1} (C's
-   * {@code safe_nothing}). An empty needle is found at 1 in any non-empty haystack. (C strips ANSI
-   * from the haystack first; not modeled yet, see DESIGN.md's ANSI item.)
+   * {@code safe_nothing}). An empty needle is found at 1 in any non-empty haystack. Only the
+   * haystack loses its color codes ({@link Ansi#strip}), so the position counts visible characters
+   * and a needle with codes in it is never found.
    */
   @MushFunction(name = "pos")
   public static Value pos(ExecutionContext ctx, Value needle, Value haystack) {
-    String h = haystack.asString();
+    String h = Ansi.strip(haystack.asString());
     if (h.isEmpty()) {
       return Value.of("#-1");
     }
@@ -91,11 +93,12 @@ public final class StringFunctions {
 
   /**
    * {@code lpos(str, char)}: the space-separated 0-based positions of {@code char} (only its first
-   * character counts; empty means a space) in {@code str}.
+   * character counts; empty means a space) in {@code str}, counting visible characters ({@code str}
+   * without its color codes, see {@link Ansi#strip}).
    */
   @MushFunction(name = "lpos")
   public static Value lpos(ExecutionContext ctx, Value str, Value chr) {
-    String s = str.asString();
+    String s = Ansi.strip(str.asString());
     String c = chr.asString();
     char target = c.isEmpty() ? ' ' : c.charAt(0);
     StringBuilder out = new StringBuilder();
@@ -505,16 +508,15 @@ public final class StringFunctions {
   }
 
   /**
-   * {@code strlen(str)}. C runs the argument through {@code strip_ansi()} first -- jmush never
-   * produces ANSI escape codes yet (see DESIGN.md's deferred "ANSI-aware string handling" item), so
-   * plain {@link String#length()} is equivalent for now. {@code catenateArgs = true}: {@code
-   * STRLEN} has {@code nargs = -1} in functions.c's table, so its argument is never comma-split
-   * (oracle-verified {@code strlen(a,b)} is 3, the length of literal {@code a,b}, not an arg-count
-   * error) -- see {@code @MushFunction#catenateArgs}.
+   * {@code strlen(str)}: the visible length, color codes not counted ({@link Ansi#visibleLength},
+   * C's {@code strlen(strip_ansi(..))}). {@code catenateArgs = true}: {@code STRLEN} has {@code
+   * nargs = -1} in functions.c's table, so its argument is never comma-split (oracle-verified
+   * {@code strlen(a,b)} is 3, the length of literal {@code a,b}, not an arg-count error) -- see
+   * {@code @MushFunction#catenateArgs}.
    */
   @MushFunction(name = "strlen", catenateArgs = true)
   public static Value strlen(ExecutionContext ctx, Value a) {
-    return Value.ofInt(a.asString().length());
+    return Value.ofInt(Ansi.visibleLength(a.asString()));
   }
 
   /**
@@ -663,14 +665,15 @@ public final class StringFunctions {
    * right with {@code fillchar} (see {@link BuiltinSupport#parseFillChar}, defaulting to space); if
    * {@code width} doesn't exceed the string's length (including a negative width), the string is
    * returned unchanged -- this never truncates. Output past Lbuf.SIZE-1 is silently truncated, not
-   * an error (see {@link BuiltinSupport#pad}).
+   * an error (see {@link BuiltinSupport#pad}). The length is the visible one: color codes in {@code
+   * str} don't count ({@link Ansi#visibleLength}), the same for {@link #rjust} and {@link #center}.
    */
   @MushFunction(name = "ljust", minArgs = 2, maxArgs = 3)
   public static Value ljust(ExecutionContext ctx, List<Value> args) {
     String s = args.get(0).asString();
     long width = args.get(1).atoi();
     char fill = sepArg(args, 2);
-    long spaces = width - s.length();
+    long spaces = width - Ansi.visibleLength(s);
     if (spaces <= 0) {
       return Value.of(s);
     }
@@ -686,7 +689,7 @@ public final class StringFunctions {
     String s = args.get(0).asString();
     long width = args.get(1).atoi();
     char fill = sepArg(args, 2);
-    long spaces = width - s.length();
+    long spaces = width - Ansi.visibleLength(s);
     if (spaces <= 0) {
       return Value.of(s);
     }
@@ -816,7 +819,7 @@ public final class StringFunctions {
     String s = args.get(0).asString();
     long width = args.get(1).atoi();
     char sep = sepArg(args, 2);
-    long len = s.length();
+    long len = Ansi.visibleLength(s);
     // C clamps width before anything else, so an over-long width shifts the centering point
     // (oracle-verified: center(hi,8000) puts "hi" at offset 3998, as center(hi,7999) does)
     width = Math.min(width, Lbuf.MAX_LENGTH);

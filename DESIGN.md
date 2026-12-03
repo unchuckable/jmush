@@ -389,6 +389,18 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   its own primitives: when the buffer fills inside such a function, the last piece can differ
   (`[repeat(a,7930)][lnum(100)]` ends `25 ` in C, `25 2` here). A constant `{...}` group
   near the end is cut as literal text, where C copies it back with `safe_str`.
+- **`ansi()` measures from the start of its own result** (`AnsiFunctions.ansi`; user decision
+  2026-12-03): C writes `ansi()`'s output straight into the buffer it's called in and counts its
+  limits from that buffer's start -- it gives nothing once the buffer holds more than
+  `LBUF_SIZE - 11` characters (name text included), and stops codes and text at `LBUF_SIZE - 5`
+  from the buffer's start so its reset still fits. jmush applies `LBUF_SIZE - 5` to `ansi()`'s
+  own result, as if it were called at the start of a fresh buffer, and leaves the rest to the
+  enclosing output's LBUF cut. So near 8000 characters, after other text, C keeps the reset where
+  jmush cuts it (`[repeat(y,10)][ansi(rh,repeat(x,7990))]`), and a padded name
+  (`[ansi%q0(r,abc)]` with `%q0` 7986 spaces) gives nothing in C. Modeling it meant tracking C's
+  write position through every nested evaluation and function call, which cost function-heavy
+  code (`fold`, `iter`, `sort`, recursion) about 2-9%; the difference shows only with colored
+  output within a few characters of 8000. The excluded cases are listed in `ansi.json`'s notes.
 - Not modeled at all (rather than divergent): player aliases in `*player` lookups, and
   `objeval_requires_control` (C's default rule applies).
 
@@ -486,7 +498,8 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
       has no invoker/executor split and no command-dispatch/wildcard-match infrastructure to
       populate them, so either would just duplicate `%#` or always resolve empty; deferred
       until that infrastructure exists. `%x`/`%X` (ANSI color) turned out to be ambiguous to
-      verify: `eval.c` always emits raw escape codes when `mudconf.ansi_colors` is on, but the
+      verify (since done, see the ANSI item: the harness now strips on delivery, and `ansi.json`
+      records as a player with the `ANSI` flag): `eval.c` always emits raw escape codes when `mudconf.ansi_colors` is on, but the
       test oracle's connected player lacks the ANSI object flag, so the *delivered* output is
       stripped downstream in `notify()`, not in `exec()` -- can't oracle-diff the "on" case
       through the current `think`-based harness, and stripping arguably belongs to a future
@@ -552,8 +565,26 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
          object matching (needs locations); and the lazy `default` family evaluates its
          arguments with the ambient parse flags rather than C's `EV_STRIP` (only visible with
          brace-wrapped arguments).
-- [ ] Design ANSI-aware string handling (visible-length-aware `STRLEN`/`MID`/etc.) as part of
-      the `Value`/evaluator core.
+- [ ] ANSI-aware string handling. **Step 1 done** (`ansi.json`, 201 cases, most of them run as
+      a world player with the `ANSI` flag so the raw codes are recorded): `mushcode.Ansi` (C's
+      `ansi_chartab`/`ansi_nchartab`, `strip_ansi`, an allocation-free visible length);
+      `%x`/`%X` (`expressions.AnsiExpression`, reading `ansi_colors` at evaluation time:
+      without a letter nothing, an unknown letter copied, uppercased by `%X`) and `exec()`'s
+      closing reset, decided at parse time per scan (each `[...]`, `{...}`, function argument
+      and evaluated attribute is its own scan; the reset follows the trailing-space deletion,
+      and an `EV_FMAND` failure's error, which ends its scan); `ansi()`/`stripansi()`
+      (`AnsiFunctions`); visible-length measuring in `strlen`, `ljust`, `rjust`, `center`,
+      `pos` (only the haystack is stripped, positions count visible characters, a needle with
+      codes is never found) and `lpos`; the `ansi_colors` directive; `parse_to`'s ESC-`[` rule
+      (in `StringUtils.parseTo` since the parser-closers change, now oracle-verified: a register
+      holding `[cat(<ESC>[31m,x)]` evaluated by `s()` splits at the comma). The oracle harness
+      strips jmush's output the way `queue_string` does for a viewer without `ANSI`.
+      `ansi()` stops codes and text at `LBUF_SIZE - 5` of its own result, so its reset always
+      fits; C counts that from the enclosing buffer's start (a listed divergence).
+      **Step 2** (ANSI-aware cutting and editing, still plain-text here): `mid`, `left`,
+      `right`, `delete`, `strtrunc`, `columns` (not ported yet), and `translate`'s ANSI part;
+      `encrypt`/`decrypt` (not ported yet) pass codes through uncoded. Not modeled:
+      `NOBLEED`'s `normal_to_white` on delivery.
 - [ ] Enforce the LBUF output-truncation limit (configurable, default 8000 bytes) centrally at
       the same points C enforces it (function output, substitution expansion, concat
       accumulation), verified against the oracle with over-limit softcode.
@@ -626,8 +657,8 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
       arguments, the 30th taking the rest of the span with its commas
       (`MushcodeParser.MAX_FUNCTION_ARGS`; oracle: `cat(1,...,33)` ends `... 29 30,31,32,33`,
       and a `switch()` with more than 14 case pairs silently turns the overflow into its
-      default). ANSI handling in `pos`/`lpos`/`delete`/`strtrunc`/`edit`/`translate` is
-      deferred to the ANSI item. **`parse_to` nesting limit** (modeled since the parser-closers change): C's argument
+      default). ANSI handling in `pos`/`lpos` came with ANSI step 1; `delete`/`strtrunc`/`translate`'s is
+      step 2 of the ANSI item (C's `edit` has none). **`parse_to` nesting limit** (modeled since the parser-closers change): C's argument
       scanner tracks nested `(`/`[` on a 32-entry stack and silently stops pushing past it, so
       more than ~33 nested calls get mis-split (`add(1,add(1,...))` 34 deep is `1)`);
       `StringUtils.parseTo` keeps the same stack. It bounds call/bracket nesting in the parser,
@@ -889,8 +920,9 @@ handful of commands needed for a minimal experience, not the full command table.
   acceptable? Affects how strict Phase 2's flatfile-format compatibility needs to be.
 - Deployment environment constraints (OS, existing process-supervision tooling) that should
   shape how the relay process is launched/supervised.
-- **ANSI color codes**: embedded ANSI escapes in output/attributes (see `denver-functions.txt`'s
-  "ANSI fix") need visible-length-aware handling in string functions (`STRLEN`/`MID`/etc.).
+- **ANSI color codes**: 3.0's own handling is step 1 of the ANSI checklist item (done) and step
+  2 (cutting functions); production's local `ANSI_SUBST_FIX`/`FIX_ANSI` (see
+  `denver-functions.txt`'s "ANSI fix") may change it and still needs a spec.
 - **Telnet protocol extensions actually in use** by real player clients (MCCP, MXP, GMCP, NAWS,
   MSSP) — determines how much protocol surface Phase 3 needs. Backend owns all of these except
   MCCP, which — if actually used — would have to live relay-side (see Decisions).

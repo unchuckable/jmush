@@ -152,6 +152,7 @@ public final class MushConfig {
     STRUCTURE_LIMIT("structure_limit", Kind.INT, "100"),
     INSTANCE_LIMIT("instance_limit", Kind.INT, "100"),
     NO_AMBIGUOUS_MATCH("no_ambiguous_match", Kind.BOOL, "0"),
+    ANSI_COLORS("ansi_colors", Kind.BOOL, "1"),
     TEXT_MODE(
         "text_mode",
         Kind.TEXT_MODE,
@@ -368,6 +369,14 @@ public final class MushConfig {
    */
   public boolean noAmbiguousMatch() {
     return bool(Setting.NO_AMBIGUOUS_MATCH);
+  }
+
+  /**
+   * {@code ansi_colors}: {@code %x} and {@code ansi()} emit color codes, and players without the
+   * {@code ANSI} flag get them stripped on delivery. Off, both emit no codes at all. Default on.
+   */
+  public boolean ansiColors() {
+    return bool(Setting.ANSI_COLORS);
   }
 
   /**

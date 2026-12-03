@@ -26,6 +26,15 @@ public class MandatoryMatchException extends RuntimeException {
    * above.
    */
   public static MandatoryMatchException functionNotFound(String name) {
-    return new MandatoryMatchException("#-1 FUNCTION (" + CLocale.toLower(name) + ") NOT FOUND");
+    return functionNotFound(name, "");
+  }
+
+  /**
+   * {@link #functionNotFound(String)} followed by {@code suffix} -- what the failing scan still
+   * appends after the error (an open color's reset, see {@code expressions.AnsiExpression}).
+   */
+  public static MandatoryMatchException functionNotFound(String name, String suffix) {
+    return new MandatoryMatchException(
+        "#-1 FUNCTION (" + CLocale.toLower(name) + ") NOT FOUND" + suffix);
   }
 }
