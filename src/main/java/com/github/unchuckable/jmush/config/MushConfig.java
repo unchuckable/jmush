@@ -28,6 +28,12 @@ import java.util.regex.Pattern;
  * #describe()} renders the honored settings with their defaults, sources and C's descriptions. The
  * alias tables ({@code flag_alias}, {@code attr_alias}, {@code function_alias}) are kept as written
  * and resolved by their consumers, which also report targets that don't exist.
+ *
+ * <p>jmush's own directives have a description in the table instead of a catalog entry: {@code
+ * text_mode}, and one boolean per production patch (a {@code -D} flag of the production build,
+ * named after it in lowercase, default off = vanilla; see DESIGN.md's production patches), so far
+ * {@code fix_ansi}. {@link #describe()} lists them; {@code config()} doesn't know them, as neither
+ * C build would.
  */
 public final class MushConfig {
 
@@ -153,6 +159,12 @@ public final class MushConfig {
     INSTANCE_LIMIT("instance_limit", Kind.INT, "100"),
     NO_AMBIGUOUS_MATCH("no_ambiguous_match", Kind.BOOL, "0"),
     ANSI_COLORS("ansi_colors", Kind.BOOL, "1"),
+    FIX_ANSI(
+        "fix_ansi",
+        Kind.BOOL,
+        "0",
+        "jmush only, production patch FIX_ANSI (assumed): ansi() restarts its colors after every"
+            + " reset in its text, so nested ansi() calls don't end the outer colors"),
     TEXT_MODE(
         "text_mode",
         Kind.TEXT_MODE,
@@ -380,6 +392,15 @@ public final class MushConfig {
   }
 
   /**
+   * {@code fix_ansi} (jmush only; production's {@code FIX_ANSI} patch, an assumed mapping -- see
+   * DESIGN.md's production patches): {@code ansi()} follows every reset in its text with its own
+   * codes again. Default off, as vanilla TinyMUSH.
+   */
+  public boolean fixAnsi() {
+    return bool(Setting.FIX_ANSI);
+  }
+
+  /**
    * {@code text_mode} (jmush only): how text behaves -- see {@link TextMode}. Default {@link
    * TextMode#COMPATIBLE}.
    */
@@ -395,9 +416,10 @@ public final class MushConfig {
    * it honors the directive, else what the file set (read by C's handler rules), else C's default.
    */
   public ConfigValue display(String name) {
-    ConfigDirective directive = ConfigDirectives.byName(CText.toLower(name)).orElse(null);
+    String key = CText.toLower(name);
+    ConfigDirective directive = ConfigDirectives.byName(key).orElse(null);
     if (directive == null) {
-      return null;
+      return displayJmushOnly(key);
     }
     String handler = directive.handler();
     boolean numeric =
@@ -419,6 +441,28 @@ public final class MushConfig {
       }
     }
     return new ConfigValue(directive, value);
+  }
+
+  /**
+   * A jmush-only directive for {@code config()}, readable by everyone: the production-patch
+   * switches ({@code fix_ansi}, shown as C shows a {@code cf_bool}, 0 or 1), so softcode can tell
+   * which behaviour a server runs. {@code null} (no such directive) for the others, e.g. {@code
+   * text_mode}, which no C build has.
+   */
+  private ConfigValue displayJmushOnly(String name) {
+    Setting setting = Setting.BY_NAME.get(name);
+    if (setting == null || setting.jmushDescription == null || setting.kind != Kind.BOOL) {
+      return null;
+    }
+    ConfigDirective directive =
+        ConfigDirective.builder()
+            .name(setting.directive)
+            .handler("cf_bool")
+            .cDefault(setting.cDefault)
+            .description(setting.jmushDescription)
+            .readAccess("CA_PUBLIC")
+            .build();
+    return new ConfigValue(directive, Integer.toString(integer(setting)));
   }
 
   /** C's default as {@code cf_display} shows it: the catalog's {@code cf_init} literal. */
@@ -541,8 +585,14 @@ public final class MushConfig {
    */
   void set(String name, String value, Source source) {
     Setting setting = Setting.BY_NAME.get(name);
-    if (setting != null && setting.kind == Kind.TEXT_MODE) {
-      setTextMode(name, value, source);
+    if (setting != null && setting.jmushDescription != null) {
+      // jmush's own directives: not in C's catalog
+      if (setting.kind == Kind.TEXT_MODE) {
+        setTextMode(name, value, source);
+      } else {
+        ints[setting.ordinal()] = cfBool(name, value, source);
+        sources.put(name, source);
+      }
       return;
     }
     Optional<ConfigDirective> found = ConfigDirectives.byName(name);

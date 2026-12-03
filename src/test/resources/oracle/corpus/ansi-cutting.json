@@ -1,0 +1,787 @@
+{
+  "notes": "ANSI step 2: the cutting and editing functions on colored text -- mid/left/right/delete (codes copied whole up to the next m, kept even in the removed part, a reset unless the last code was one), strtrunc (codes read up to the next letter, strip_ansi's rule; a reset if any code was seen), columns (ported whole: it evaluates its list and a long separator again, then cuts like strtrunc), translate's code conversion (ansi_numtab) and edit (codes copied whole, trailing resets cut off from/to). Bare escape characters come from before(ansi(r,x),\\[), so codes the m rule and the letter rule read differently can be built. Most cases run as JmushAnsi (ANSI flag), so the raw codes are recorded; the God cases show them stripped on delivery.",
+  "world": {
+    "players": {
+      "ansi": {
+        "flags": [
+          "ANSI"
+        ]
+      }
+    },
+    "things": {
+      "obj": {
+        "owner": "ansi",
+        "attributes": [
+          {
+            "name": "FN",
+            "text": "%xr%0"
+          },
+          {
+            "name": "FNN",
+            "text": "%xr%0%xn"
+          },
+          {
+            "name": "COL",
+            "text": "columns(\\%0 x,5)"
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "mid(ansi(r,abcdef),1,3)",
+      "expected": "\u001b[31mbcd\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(x[ansi(r,abc)]y,0,2)",
+      "expected": "x\u001b[31ma\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(ab[ansi(r,cd)]ef,0,2)",
+      "expected": "ab",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(ab[ansi(r,cd)]ef,4,2)",
+      "expected": "\u001b[31m\u001b[0mef",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(%xrab%xncd,1,2)",
+      "expected": "\u001b[31mb\u001b[0mc",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(%xrab%xncd,2,2)",
+      "expected": "\u001b[31m\u001b[0mcd",
+      "as": "ansi"
+    },
+    {
+      "input": "left(ansi(r,abc)def,2)",
+      "expected": "\u001b[31mab\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "left(ansi(r,abc)def,3)",
+      "expected": "\u001b[31mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "left(ansi(r,abc)def,4)",
+      "expected": "\u001b[31mabc\u001b[0md",
+      "as": "ansi"
+    },
+    {
+      "input": "left(ansi(r,abc),-1)",
+      "expected": "",
+      "as": "ansi"
+    },
+    {
+      "input": "left(ansi(r,abc),99)",
+      "expected": "\u001b[31mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "left(ansi(r,),1)",
+      "expected": "",
+      "as": "ansi"
+    },
+    {
+      "input": "left(%xr,1)",
+      "expected": "",
+      "as": "ansi"
+    },
+    {
+      "input": "right(ansi(r,abc)def,2)",
+      "expected": "\u001b[31m\u001b[0mef",
+      "as": "ansi"
+    },
+    {
+      "input": "right(ansi(r,abc)def,4)",
+      "expected": "\u001b[31mc\u001b[0mdef",
+      "as": "ansi"
+    },
+    {
+      "input": "right(abc[ansi(r,def)],2)",
+      "expected": "\u001b[31mef\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "right(ansi(r,abc),99)",
+      "expected": "\u001b[31mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "right(ansi(r,abc),0)",
+      "expected": "",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(ansi(r,abcdef),1,2)",
+      "expected": "\u001b[31madef\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(ab[ansi(r,cd)]ef,1,4)",
+      "expected": "a\u001b[31m\u001b[0mf",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(ab[ansi(r,cd)]ef,6,1)",
+      "expected": "ab\u001b[31mcd\u001b[0mef",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(ab[ansi(r,cd)]ef,-1,2)",
+      "expected": "b\u001b[31mcd\u001b[0mef",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(ab[ansi(r,cd)]ef,1,0)",
+      "expected": "ab\u001b[31mcd\u001b[0mef",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(ansi(r,abc),1,2147483647)",
+      "expected": "\u001b[31mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(abcdef,1,2147483647)",
+      "expected": "abcdef",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(abcdef,-2147483647,2147483647)",
+      "expected": "abcdef",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc(ansi(r,abcdef),3)",
+      "expected": "\u001b[31mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc(ansi(r,abc),5)",
+      "expected": "\u001b[31mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc(ansi(r,abc),-1)",
+      "expected": "\u001b[31mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc(ansi(r,abc),0)",
+      "expected": "",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc(ab[ansi(r,cd)],2)",
+      "expected": "ab",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc(ab[ansi(r,cd)],3)",
+      "expected": "ab\u001b[31mc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "strlen([before(ansi(r,x),\\[)]\\[1zabmcd)",
+      "expected": "5",
+      "as": "ansi"
+    },
+    {
+      "input": "left([before(ansi(r,x),\\[)]\\[1zabmcd,1)",
+      "expected": "\u001b[1zabmc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "mid([before(ansi(r,x),\\[)]\\[1zabmcd,1,2)",
+      "expected": "\u001b[1zabmd\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "right([before(ansi(r,x),\\[)]\\[1zabmcd,2)",
+      "expected": "\u001b[1zabm\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "delete([before(ansi(r,x),\\[)]\\[1zabmcd,0,1)",
+      "expected": "\u001b[1zabmd\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc([before(ansi(r,x),\\[)]\\[1zabmcd,2)",
+      "expected": "\u001b[1zab\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "columns([before(ansi(r,x),\\[)]\\[1zabmcd,3)",
+      "expected": "\u001b[1zabm\u001b[0m\r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "left([before(ansi(r,x),\\[)]\\[31,2)",
+      "expected": "",
+      "as": "ansi"
+    },
+    {
+      "input": "left(ab[before(ansi(r,x),\\[)]\\[31,5)",
+      "expected": "ab\u001b[31\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc(ab[before(ansi(r,x),\\[)]\\[31,5)",
+      "expected": "ab",
+      "as": "ansi"
+    },
+    {
+      "input": "mid([before(ansi(r,abc),c)],0,1)",
+      "expected": "\u001b[31ma\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "left([before(ansi(r,abc),c)],5)",
+      "expected": "\u001b[31mab\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "translate([before(ansi(r,x),\\[)]\\[31;1mab,p)",
+      "expected": "%xr%xhab",
+      "as": "ansi"
+    },
+    {
+      "input": "translate([before(ansi(r,x),\\[)]\\[31;1mab,s)",
+      "expected": "ab",
+      "as": "ansi"
+    },
+    {
+      "input": "translate([before(ansi(r,x),\\[)]\\[31;99;mab,p)",
+      "expected": "%xrab",
+      "as": "ansi"
+    },
+    {
+      "input": "translate(a[before(ansi(r,x),\\[)]b,p)",
+      "expected": "a\u001bb",
+      "as": "ansi"
+    },
+    {
+      "input": "translate(a[before(ansi(r,x),\\[)]b,0)",
+      "expected": "a\u001bb",
+      "as": "ansi"
+    },
+    {
+      "input": "translate([before(ansi(r,x),\\[)]\\[mab,p)",
+      "expected": "%xnab",
+      "as": "ansi"
+    },
+    {
+      "input": "translate([before(ansi(r,x),\\[)]m31x;yz,p)",
+      "expected": "%xr%xn31x",
+      "as": "ansi"
+    },
+    {
+      "input": "translate(ansi(rh,a b%b c),p)",
+      "expected": "%xr%xha b%b c%xn",
+      "as": "ansi"
+    },
+    {
+      "input": "translate(ansi(rh,a b%b c),s)",
+      "expected": "a b  c",
+      "as": "ansi"
+    },
+    {
+      "input": "translate(%xX%xu%xi%xf%xh%xW,1)",
+      "expected": "%xX%xu%xi%xf%xh%xW%xn",
+      "as": "ansi"
+    },
+    {
+      "input": "translate([before(ansi(r,x),\\[)]\\[4294967327mx,p)",
+      "expected": "%xrx",
+      "as": "ansi"
+    },
+    {
+      "input": "translate([before(ansi(r,x),\\[)]\\[-1;48;47mx,p)",
+      "expected": "%xWx",
+      "as": "ansi"
+    },
+    {
+      "input": "translate(ansi(r,x)%r\\[y\\],p)",
+      "expected": "%xrx%xn%r%[y%]",
+      "as": "ansi"
+    },
+    {
+      "input": "translate([before(ansi(r,x),\\[)]\\[31x%rmy,p)",
+      "expected": "%xry",
+      "as": "ansi"
+    },
+    {
+      "input": "edit(ansi(r,abc),b,X)",
+      "expected": "\u001b[31maXc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "edit(ansi(r,abc),31,99)",
+      "expected": "\u001b[31mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "edit(abc,b,ansi(g,B))",
+      "expected": "a\u001b[32mBc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "edit(abc,^,ansi(r,x))",
+      "expected": "\u001b[31mxabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "edit(abc,$,ansi(r,x))",
+      "expected": "abc\u001b[31mx\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "edit(ansi(r,abc),^,X)",
+      "expected": "X\u001b[31mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "edit(ansi(r,abc),$,X)",
+      "expected": "\u001b[31mabc\u001b[0mX",
+      "as": "ansi"
+    },
+    {
+      "input": "edit(ansi(r,abc),,x)",
+      "expected": "\u001b[31mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "edit([before(ansi(r,abc),c)],,x)",
+      "expected": "\u001b[31mab\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "edit(ansi(r,abc),%xr,%xg)",
+      "expected": "\u001b[32mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "edit(abc,^%xn,X)",
+      "expected": "Xabc",
+      "as": "ansi"
+    },
+    {
+      "input": "edit(ansi(r,abc),m,M)",
+      "expected": "\u001b[31mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "edit(ansi(r,a)b,b,ansi(g,c)%xn)",
+      "expected": "\u001b[31ma\u001b[0m\u001b[32mc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "edit(ansi(r,aba),a,%xg)",
+      "expected": "\u001b[31m\u001b[32mb\u001b[32m\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "[setq(0,before(ansi(r,x),\\[))]left(%q0\\[1zabmcd,1)",
+      "expected": "\u001b[1zabmc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "[setq(0,before(ansi(r,x),\\[))]mid(%q0\\[1zabmcd,2,1)",
+      "expected": "\u001b[1zabm\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "[setq(0,before(ansi(r,x),\\[))]strtrunc(%q0\\[1zabmcd,1)",
+      "expected": "\u001b[1za\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "left(u(<<obj>>/FN,abc),2)",
+      "expected": "\u001b[31mab\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(u(<<obj>>/FN,abc),1,1)",
+      "expected": "\u001b[31mb\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "right(u(<<obj>>/FNN,abc)def,4)",
+      "expected": "\u001b[31mc\u001b[0mdef",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(u(<<obj>>/FNN,abc)def,2,2)",
+      "expected": "\u001b[31mab\u001b[0mef",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(ansi(r,abc),-1,2)",
+      "expected": "#-1 OUT OF RANGE",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(ansi(r,abc),1,-1)",
+      "expected": "#-1 OUT OF RANGE",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(ansi(r,abc),0,8000)",
+      "expected": "#-1 OUT OF RANGE",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(ansi(r,abc),8000,1)",
+      "expected": "#-1 OUT OF RANGE",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(ansi(r,abc),3,1)",
+      "expected": "",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(ansi(r,abc),1,0)",
+      "expected": "",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(ansi(r,abc),2,5)",
+      "expected": "\u001b[31mc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(a%xrb%xgc%xnd,0,4)",
+      "expected": "a\u001b[31mb\u001b[32mc\u001b[0md",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(a%xrb%xgc%xnd,1,1)",
+      "expected": "\u001b[31mb\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(a%xrb%xgc%xnd,3,1)",
+      "expected": "\u001b[31m\u001b[32m\u001b[0md",
+      "as": "ansi"
+    },
+    {
+      "input": "left(a%xrb%xgc%xnd,3)",
+      "expected": "a\u001b[31mb\u001b[32mc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "right(a%xrb%xgc%xnd,1)",
+      "expected": "\u001b[31m\u001b[32m\u001b[0md",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(a%xrb%xgc%xnd,1,2)",
+      "expected": "a\u001b[31m\u001b[32m\u001b[0md",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(a%xrb%xgc%xnd,3,1)",
+      "expected": "a\u001b[31mb\u001b[32mc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc(a%xrb%xgc%xnd,3)",
+      "expected": "a\u001b[31mb\u001b[32mc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc(a%xrb%xgc%xnd,4)",
+      "expected": "a\u001b[31mb\u001b[32mc\u001b[0md\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(ansi(r,abc),3,1)",
+      "expected": "\u001b[31mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(ansi(r,abc),-5,6)",
+      "expected": "\u001b[31mbc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "delete(ansi(r,abc),0,-1)",
+      "expected": "\u001b[31mabc\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "right(ansi(r,abc),-1)",
+      "expected": "",
+      "as": "ansi"
+    },
+    {
+      "input": "left(ansi(r,abc),4294967298)",
+      "expected": "\u001b[31mab\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc(ansi(r,abc),4294967298)",
+      "expected": "\u001b[31mab\u001b[0m",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc(%xr,1)",
+      "expected": "",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc(ansi(r,),5)",
+      "expected": "",
+      "as": "ansi"
+    },
+    {
+      "input": "left(%xr[repeat(x,7994)],7994)",
+      "expected": "\u001b[31mxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "as": "ansi"
+    },
+    {
+      "input": "strlen(left(%xr[repeat(x,7994)],7994))",
+      "expected": "7994",
+      "as": "ansi"
+    },
+    {
+      "input": "strtrunc(%xr[repeat(x,7994)],7994)",
+      "expected": "\u001b[31mxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "as": "ansi"
+    },
+    {
+      "input": "translate(ansi(r,a%b%b{b}),p)",
+      "expected": "%xra%b %{b%}%xn",
+      "as": "ansi"
+    },
+    {
+      "input": "translate(%xr%%,s)",
+      "expected": "%",
+      "as": "ansi"
+    },
+    {
+      "input": "translate(%xr%%,p)",
+      "expected": "%xr%%%xn",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b c,5)",
+      "expected": "a    b    c    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b c d e f,30)",
+      "expected": "a                             b                             \r\nc                             d                             \r\ne                             f                             \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b c,5,,3)",
+      "expected": "   a    b    c    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b c d,20,,20)",
+      "expected": "                    a                   b                   \r\n                    c                   d                   \r\n                    ",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b,0)",
+      "expected": "#-1 OUT OF RANGE",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b,78)",
+      "expected": "#-1 OUT OF RANGE",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b,77)",
+      "expected": "a                                                                            \r\nb                                                                            \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a,70,,8)",
+      "expected": "        a                                                                     \r\n        ",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a,70,,9)",
+      "expected": "#-1 OUT OF RANGE",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b,5,,-1)",
+      "expected": " a    b    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b,5,,78)",
+      "expected": " a    b    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b,5,,77)",
+      "expected": "#-1 OUT OF RANGE",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b,-1)",
+      "expected": "#-1 OUT OF RANGE",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b,4294967301)",
+      "expected": "a    b    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(,5)",
+      "expected": "",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(%b%b,5)",
+      "expected": "",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(%b%ba%b%bb,5)",
+      "expected": "a    b    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a|b||c,5,|)",
+      "expected": "a    b         c    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a|b,5,||)",
+      "expected": "#-1 SEPARATOR MUST BE ONE CHARACTER",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a|b,5,\\[lit(|)\\])",
+      "expected": "a    b    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b,5,\\[lit()\\])",
+      "expected": "a    b    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(\\[add(1\\,2)\\] x,5)",
+      "expected": "3    x    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(\\{a b\\} c,5)",
+      "expected": "a    b    c    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(\\%0 x,5)",
+      "expected": "x    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(abcdefgh,3)",
+      "expected": "abc\r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(ansi(r,abcdef) x,3)",
+      "expected": "\u001b[31mabc\u001b[0mx  \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(ansi(r,ab) x,3)",
+      "expected": "\u001b[31mab\u001b[0m\u001b[0m x  \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a%xrb c,3)",
+      "expected": "a\u001b[31mb\u001b[0m c\u001b[0m\u001b[0m  \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a,5,,)",
+      "expected": "a    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a)",
+      "expected": "#-1 FUNCTION (COLUMNS) EXPECTS BETWEEN 2 AND 4 ARGUMENTS",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a,5,,,x)",
+      "expected": "#-1 FUNCTION (COLUMNS) EXPECTS BETWEEN 2 AND 4 ARGUMENTS",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b,x)",
+      "expected": "#-1 OUT OF RANGE",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b c d e f g h i j k l m n o p q r s t u v w x y z,1)",
+      "expected": "abcdefghijklmnopqrstuvwxyz\r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "strlen(columns(lnum(3000),2))",
+      "expected": "3738",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b c d,26)",
+      "expected": "a                         b                         c                         \r\nd                         \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "columns(a b c,39)",
+      "expected": "a                                      b                                      \r\nc                                      \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "u(<<obj>>/COL,a b)",
+      "expected": "a    b    x    \r\n",
+      "as": "ansi"
+    },
+    {
+      "input": "mid(ansi(r,abcdef),1,3)",
+      "expected": "bcd"
+    },
+    {
+      "input": "delete(ab[ansi(r,cd)]ef,1,4)",
+      "expected": "af"
+    },
+    {
+      "input": "edit(abc,b,ansi(g,B))",
+      "expected": "aBc"
+    },
+    {
+      "input": "translate(ansi(rh,x),p)",
+      "expected": "%xr%xhx%xn"
+    },
+    {
+      "input": "columns(ansi(r,abcdef) x,3)",
+      "expected": "abcx  \r\n"
+    },
+    {
+      "input": "strtrunc(ansi(r,abcdef),3)",
+      "expected": "abc"
+    }
+  ]
+}

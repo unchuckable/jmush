@@ -185,6 +185,24 @@ class ConfigLoaderTest {
   }
 
   @Test
+  void productionPatchSwitchesAreJmushBooleans() throws IOException {
+    assertFalse(MushConfig.defaults().fixAnsi());
+    MushConfig on = load("fix_ansi yes\n");
+    assertTrue(on.fixAnsi());
+    assertTrue(on.diagnostics().isEmpty()); // not an unknown directive, though C has none
+    assertTrue(on.sourceOf("fix_ansi").isPresent());
+    assertTrue(on.describe().contains("fix_ansi = true"));
+    assertTrue(MushConfig.defaults().describe().contains("fix_ansi = false"));
+    // config() knows only C's directives, as neither C build has this one
+    assertEquals("1", on.display("fix_ansi").value());
+    assertEquals("0", MushConfig.defaults().display("FIX_ANSI").value());
+    assertNull(on.display("text_mode")); // no C build has it
+    MushConfig bogus = load("fix_ansi maybe\n");
+    assertFalse(bogus.fixAnsi());
+    assertEquals(1, of(bogus, Kind.INVALID_VALUE).size());
+  }
+
+  @Test
   void aliasNeedsTwoTokens() throws IOException {
     MushConfig config = load("flag_alias lonely\n");
     assertTrue(config.flagAliases().isEmpty());

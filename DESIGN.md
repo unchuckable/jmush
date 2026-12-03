@@ -404,6 +404,35 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
 - Not modeled at all (rather than divergent): player aliases in `*player` lookups, and
   `objeval_requires_control` (C's default rule applies).
 
+## Production patches
+
+Production runs a patched 3.0 build whose source we don't have (see the Phase 0 checklist: 34
+local `-D` flags). Its changes are modeled from their descriptions (`denver-functions.txt`), not
+from a diff, and each one is switched separately (maintainer decision 2026-12-03):
+
+- **One jmush-only boolean directive per production `-D` flag**, named after the flag in
+  lowercase, **default off** -- off is vanilla 3.0, so the oracle (whose config doesn't set them)
+  and the corpus run vanilla. They are rows of `MushConfig`'s `Setting` table with a jmush
+  description instead of a C catalog entry, like `text_mode`: `describe()` lists them, and
+  `config()` reports them (`0`/`1`, as a C `cf_bool`; user decision 2026-12-03), so softcode can
+  tell which behaviour a server runs -- deliberately distinguishable from both C builds, where
+  the flags are compile-time and `config()` answers `#-1 NO MATCH`. A switch costs nothing when off -- one config read where the patch acts.
+- Which flag a described change belongs to is inferred from the names, so each entry says how sure
+  that is. When the patched source turns up, each entry gets checked against its diff.
+
+Entries:
+
+- **`fix_ansi` (`FIX_ANSI`)** -- `denver-functions.txt`'s "ANSI Function Fix". Mapping the
+  description to `FIX_ANSI` is an **unconfirmed assumption** (`ANSI_SUBST_FIX` is the other
+  candidate). Described: `[ansi(hg,green [ansi(hy,yellow)] green)]` keeps the second "green"
+  green. Modeled (`AnsiFunctions.ansi`): every `ESC[0m` in `ansi()`'s text is followed by that
+  call's own start code before the `LBUF_SIZE - 5` cut, so it works at any nesting depth (each
+  level restarts its own colors after the resets inside it), and a `%xn` inside the text snaps
+  back to the outer colors too (accepted). With only unknown letters (no start code) or
+  `ansi_colors` off nothing changes. The description's caveat -- with many functions inside, it
+  "may forget where it is" (a TinyMUX issue) -- is not modeled: jmush never forgets. Tests:
+  `AnsiTest`.
+
 ## Implementation checklist
 
 ### Phase 0 — Risk spikes (must precede all else)
@@ -581,10 +610,25 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
       strips jmush's output the way `queue_string` does for a viewer without `ANSI`.
       `ansi()` stops codes and text at `LBUF_SIZE - 5` of its own result, so its reset always
       fits; C counts that from the enclosing buffer's start (a listed divergence).
-      **Step 2** (ANSI-aware cutting and editing, still plain-text here): `mid`, `left`,
-      `right`, `delete`, `strtrunc`, `columns` (not ported yet), and `translate`'s ANSI part;
-      `encrypt`/`decrypt` (not ported yet) pass codes through uncoded. Not modeled:
-      `NOBLEED`'s `normal_to_white` on delivery.
+      **Step 2 done** (`ansi-cutting.json`, 152 cases): `mid`, `left`, `right`, `delete`
+      (`Ansi.copyVisible`: visible characters counted, every code met copied whole up to the
+      next `m` -- `ANSI_END`, not `strip_ansi`'s next-letter rule -- even inside the removed
+      part, a reset unless the last code was `ESC[0m`; codes after the last counted character
+      are dropped), `strtrunc` and the new `columns` (`Ansi.truncate`: the next-letter rule, a
+      reset after any code), `translate` (`ansi_numtab`, a literal port of `translate_string`
+      including its in-place NUL writes, which can end the translation early) and `edit`
+      (`edit_string`/`replace_string_ansi`: trailing resets cut off `from`/`to`, codes in
+      `src` copied whole so a match can't start inside one unless `from` starts with an
+      `ESC`). Every helper checks for an `ESC` first and keeps the plain path unchanged.
+      Codes the two rules read differently are built with `before(ansi(r,x),\[)` (a bare
+      `ESC`). Found on the way: `delete`'s range end is C's `int` sum, so
+      `delete(abcdef,1,2147483647)` deletes nothing; `columns` evaluates its list (and a
+      separator longer than one character) a second time. **Left**: `encrypt`/`decrypt` (not
+      ported yet) pass codes through uncoded; object names with codes (`db.c`'s `purenames`,
+      matching on the stripped name, `ok_name` allowing `ESC`) arrive with the name commands;
+      `NOBLEED`'s `normal_to_white` on delivery is not modeled; production's
+      `ANSI_SUBST_FIX` has no spec yet. Production's `FIX_ANSI` is the `fix_ansi` switch (see
+      Production patches).
 - [ ] Enforce the LBUF output-truncation limit (configurable, default 8000 bytes) centrally at
       the same points C enforces it (function output, substitution expansion, concat
       accumulation), verified against the oracle with over-limit softcode.
@@ -652,13 +696,13 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
       (evaluate arguments, collapse a lone empty argument for `nargs == 0` functions, then
       check the count) and both arity-message styles (`@MushFunction.arityMessage`); the
       `fval()`/`printf("%.Nf")` rounding is exact-binary half-even (`Value.formatFixed`).
-      `left`/`right`/`mid` are ported without ANSI awareness (see the ANSI item below).
+      `left`/`right`/`mid` count visible characters since ANSI step 2 (see the ANSI item below).
       Function calls are capped at `eval.c`'s `NFARGS` (30)
       arguments, the 30th taking the rest of the span with its commas
       (`MushcodeParser.MAX_FUNCTION_ARGS`; oracle: `cat(1,...,33)` ends `... 29 30,31,32,33`,
       and a `switch()` with more than 14 case pairs silently turns the overflow into its
-      default). ANSI handling in `pos`/`lpos` came with ANSI step 1; `delete`/`strtrunc`/`translate`'s is
-      step 2 of the ANSI item (C's `edit` has none). **`parse_to` nesting limit** (modeled since the parser-closers change): C's argument
+      default). ANSI handling in `pos`/`lpos` came with ANSI step 1; `delete`/`strtrunc`/`translate`/`edit`'s
+      with step 2 of the ANSI item. **`parse_to` nesting limit** (modeled since the parser-closers change): C's argument
       scanner tracks nested `(`/`[` on a 32-entry stack and silently stops pushing past it, so
       more than ~33 nested calls get mis-split (`add(1,add(1,...))` 34 deep is `1)`);
       `StringUtils.parseTo` keeps the same stack. It bounds call/bracket nesting in the parser,
@@ -920,9 +964,10 @@ handful of commands needed for a minimal experience, not the full command table.
   acceptable? Affects how strict Phase 2's flatfile-format compatibility needs to be.
 - Deployment environment constraints (OS, existing process-supervision tooling) that should
   shape how the relay process is launched/supervised.
-- **ANSI color codes**: 3.0's own handling is step 1 of the ANSI checklist item (done) and step
-  2 (cutting functions); production's local `ANSI_SUBST_FIX`/`FIX_ANSI` (see
-  `denver-functions.txt`'s "ANSI fix") may change it and still needs a spec.
+- **ANSI color codes**: 3.0's own handling is done (steps 1 and 2 of the ANSI checklist item);
+  production's `FIX_ANSI` is modeled from `denver-functions.txt`'s "ANSI Function Fix" (the
+  `fix_ansi` switch, see Production patches -- the flag mapping is assumed), and
+  `ANSI_SUBST_FIX` still needs a spec.
 - **Telnet protocol extensions actually in use** by real player clients (MCCP, MXP, GMCP, NAWS,
   MSSP) — determines how much protocol surface Phase 3 needs. Backend owns all of these except
   MCCP, which — if actually used — would have to live relay-side (see Decisions).

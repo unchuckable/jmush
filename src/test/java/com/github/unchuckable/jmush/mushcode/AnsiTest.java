@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
@@ -67,6 +68,83 @@ class AnsiTest {
     assertEquals("foo", eval(db, god, "ansi(z,foo)"));
     // so a %x in a function name no longer gets in the way
     assertEquals("1", eval(db, god, "%xrabs(-1)"));
+  }
+
+  @Test
+  void cuttingRulesDifferFromStripping() {
+    // a code runs to the next m for the cutting functions, to the next letter for strip_ansi
+    String odd = "\033[1zabmcd";
+    assertEquals(4, Ansi.sequenceEnd(odd, 0));
+    assertEquals(7, Ansi.codeEnd(odd, 0));
+    assertEquals(4, Ansi.codeEnd("\033[31", 0));
+    assertEquals("\033[1zabmc\033[0m", Ansi.copyVisible(odd, 1, 0, 1, true));
+    assertEquals("\033[1zab\033[0m", Ansi.truncate(odd, 2));
+    // no reset after a reset
+    assertEquals("\033[31ma\033[0mb", Ansi.copyVisible("\033[31ma\033[0mbc", 2, 0, 2, true));
+  }
+
+  @Test
+  void fixAnsiRestartsColorsAfterNestedResets() throws IOException {
+    Database db = database("fix_ansi yes\n");
+    MushObject god = god();
+    String green = "\033[1;32m";
+    String yellow = "\033[1;33m";
+    String red = "\033[1;31m";
+    String n = Ansi.NORMAL;
+    // denver-functions.txt's example: the second "green" stays green
+    assertEquals(
+        green + "green " + yellow + "yellow" + n + green + " green" + n,
+        eval(db, god, "[ansi(hg,green [ansi(hy,yellow)] green)]"));
+    // any depth: each level restarts its own colors after the resets inside it
+    assertEquals(
+        green + "a " + yellow + "b " + red + "c" + n + green + yellow + " b" + n + green + " a" + n,
+        eval(db, god, "[ansi(hg,a [ansi(hy,b [ansi(hr,c)] b)] a)]"));
+    // a %xn inside snaps back to ansi()'s colors too
+    assertEquals("\033[31ma" + n + "\033[31mb" + n, eval(db, god, "ansi(r,a%xnb)"));
+    // text without resets, and ansi() without codes, are as in vanilla
+    assertEquals("\033[31mab" + n, eval(db, god, "ansi(r,ab)"));
+    assertEquals("a" + n + "b" + n, eval(db, god, "ansi(z,a%xnb)"));
+  }
+
+  @Test
+  void configShowsFixAnsi() throws IOException {
+    assertEquals("1", eval(database("fix_ansi yes\n"), god(), "config(fix_ansi)"));
+    assertEquals("0", eval(database(""), god(), "config(FIX_ANSI)"));
+    assertEquals("#-1 NO MATCH", eval(database(""), god(), "config(text_mode)"));
+  }
+
+  @Test
+  void fixAnsiIsOffByDefault() throws IOException {
+    assertFalse(MushConfig.defaults().fixAnsi());
+    Database db = database("fix_ansi no\n");
+    assertEquals(
+        "\033[1;32mgreen \033[1;33myellow\033[0m green\033[0m",
+        eval(db, god(), "[ansi(hg,green [ansi(hy,yellow)] green)]"));
+  }
+
+  @Test
+  void fixAnsiDoesNothingWithAnsiColorsOff() throws IOException {
+    Database db = database("fix_ansi yes\nansi_colors no\n");
+    assertEquals("green yellow green", eval(db, god(), "[ansi(hg,green [ansi(hy,yellow)] green)]"));
+  }
+
+  @Test
+  void fixAnsiKeepsTheLbufLimitAndTheFinalReset() throws IOException {
+    Database db = database("fix_ansi yes\n");
+    // 799 nested resets, each followed by the outer codes again: far more than fits
+    String result = eval(db, god(), "ansi(r,repeat(ansi(g,x),799))");
+    assertEquals(Lbuf.MAX_LENGTH, result.length());
+    assertTrue(result.endsWith(Ansi.NORMAL));
+    assertTrue(result.startsWith("\033[31m\033[32mx\033[0m\033[31m\033[32mx"));
+  }
+
+  private Database database(String conf) throws IOException {
+    Files.writeString(dir.resolve("netmush.conf"), conf);
+    return new Database(ConfigLoader.load(dir.resolve("netmush.conf")));
+  }
+
+  private static MushObject god() {
+    return new MushObject().setName("God").setDbRef(DbRef.of(1));
   }
 
   private static String eval(Database db, MushObject player, String code) {

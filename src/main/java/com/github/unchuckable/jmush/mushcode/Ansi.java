@@ -104,6 +104,97 @@ public final class Ansi {
     return length;
   }
 
+  /**
+   * The index after the escape sequence starting at {@code s[esc]}, by {@code strip_ansi}'s rule:
+   * through the next C-locale letter, or to the end. {@code strtrunc()} and {@code columns()} cut
+   * by this rule too; compare {@link #codeEnd}.
+   */
+  public static int sequenceEnd(String s, int esc) {
+    return skipSequence(s, esc);
+  }
+
+  /**
+   * The index after the escape sequence starting at {@code s[esc]}, by the rule {@code mid()},
+   * {@code left()}, {@code right()}, {@code delete()} and {@code edit()} copy codes with: through
+   * the next {@code m} ({@code ANSI_END}), or to the end. It differs from {@link #sequenceEnd} when
+   * a letter other than {@code m} comes first -- only possible in text cut out of a code.
+   */
+  public static int codeEnd(String s, int esc) {
+    int m = s.indexOf('m', esc);
+    return m < 0 ? s.length() : m + 1;
+  }
+
+  /**
+   * Whether the code at {@code s[i]} is {@link #NORMAL} (C's {@code strncmp(p, ANSI_NORMAL, 4)}).
+   */
+  public static boolean isNormalAt(String s, int i) {
+    return s.startsWith(NORMAL, i);
+  }
+
+  /**
+   * The copy loop {@code functions.c}'s {@code mid}/{@code left}/{@code right}/{@code delete}
+   * share, for text with codes: visible characters are counted while fewer than {@code limit} have
+   * been seen, and the one at count {@code c} is copied iff {@code from <= c < to} equals {@code
+   * keepInside}. Every code met on the way is copied whole ({@link #codeEnd}), wherever it is, and
+   * a {@link #NORMAL} follows unless the last one was a reset (cut, like C's {@code
+   * safe_ansi_normal}, at LBUF). Codes after the last counted character aren't reached.
+   */
+  public static String copyVisible(String s, int limit, int from, int to, boolean keepInside) {
+    StringBuilder out = new StringBuilder(s.length() + NORMAL.length());
+    boolean haveNormal = true;
+    int count = 0;
+    int i = 0;
+    int n = s.length();
+    while (i < n && count < limit) {
+      char c = s.charAt(i);
+      if (c == ESC) {
+        int end = codeEnd(s, i);
+        Lbuf.appendTruncating(out, s, i, end);
+        haveNormal = isNormalAt(s, i);
+        i = end;
+      } else {
+        if ((count >= from && count < to) == keepInside && out.length() < Lbuf.MAX_LENGTH) {
+          out.append(c);
+        }
+        i++;
+        count++;
+      }
+    }
+    if (!haveNormal) {
+      Lbuf.appendTruncating(out, NORMAL);
+    }
+    return out.toString();
+  }
+
+  /**
+   * {@code strtrunc()}'s (and {@code columns()}'s) cut of text with codes: the first {@code number}
+   * visible characters, with every code before the last of them ({@link #sequenceEnd}'s rule), and
+   * a {@link #NORMAL} if there was any code at all (cut at LBUF).
+   */
+  public static String truncate(String s, int number) {
+    StringBuilder out = new StringBuilder(s.length() + NORMAL.length());
+    boolean coded = false;
+    int count = 0;
+    int i = 0;
+    int n = s.length();
+    while (i < n && count != number) {
+      if (s.charAt(i) == ESC) {
+        coded = true;
+        int end = skipSequence(s, i);
+        out.append(s, i, end);
+        i = end;
+      } else {
+        out.append(s.charAt(i));
+        i++;
+        count++;
+      }
+    }
+    if (coded) {
+      Lbuf.appendTruncating(out, NORMAL);
+    }
+    return out.toString();
+  }
+
   /** The index after the escape sequence starting at {@code s[esc]}. */
   private static int skipSequence(String s, int esc) {
     int i = esc;

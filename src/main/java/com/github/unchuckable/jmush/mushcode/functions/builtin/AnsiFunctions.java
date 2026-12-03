@@ -27,6 +27,9 @@ public final class AnsiFunctions {
    * fresh buffer, and leaves the cut to the enclosing output's LBUF limit. Tracking C's write
    * position cost every function call a few percent; the difference shows only within a few
    * characters of 8000.
+   *
+   * <p>With the {@code fix_ansi} production patch on, every reset in {@code text} is followed by
+   * this call's codes again before the cut ({@link #restartAfterResets}).
    */
   @MushFunction(name = "ansi")
   public static Value ansi(ExecutionContext ctx, Value codes, Value text) {
@@ -52,9 +55,35 @@ public final class AnsiFunctions {
     if (out.length() > 0 && out.length() < max) {
       out.append('m');
     }
-    copySafe(out, text.asString(), max);
+    String body = text.asString();
+    if (out.length() > 0 && ctx.database().config().fixAnsi()) {
+      body = restartAfterResets(body, out);
+    }
+    copySafe(out, body, max);
     copyAnywhere(out, Ansi.NORMAL, Lbuf.MAX_LENGTH);
     return Value.of(out.toString());
+  }
+
+  /**
+   * {@code fix_ansi} (production patch, see DESIGN.md): {@code text} with {@code start} -- {@code
+   * ansi()}'s own codes -- after every {@link Ansi#NORMAL} in it, so the colors come back after a
+   * nested {@code ansi()} (or {@code %xn}) ends. Nested calls each restart their own, so this works
+   * at any depth. {@code text} itself if it has no escape character.
+   */
+  private static String restartAfterResets(String text, CharSequence start) {
+    int reset = text.indexOf(Ansi.NORMAL);
+    if (reset < 0) {
+      return text;
+    }
+    StringBuilder out = new StringBuilder(text.length() + 2 * start.length());
+    int from = 0;
+    while (reset >= 0) {
+      int end = reset + Ansi.NORMAL.length();
+      out.append(text, from, end).append(start);
+      from = end;
+      reset = text.indexOf(Ansi.NORMAL, from);
+    }
+    return out.append(text, from, text.length()).toString();
   }
 
   /** {@code stripansi(text)}: {@code text} without its color codes ({@link Ansi#strip}). */

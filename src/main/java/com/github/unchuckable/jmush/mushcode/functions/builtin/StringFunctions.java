@@ -7,12 +7,14 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.pad;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.mushcode.Ansi;
+import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
@@ -20,6 +22,7 @@ import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import java.nio.CharBuffer;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -31,10 +34,10 @@ import java.util.Locale;
  * editing ({@code delete}, {@code edit}, {@code cat}, {@code strcat}, {@code strtrunc}, {@code
  * chomp}, {@code merge}, {@code translate}), escaping ({@code escape}, {@code secure}, {@code
  * reverse}, {@code html_escape}, {@code url_escape}/{@code url_unescape}) and the {@code
- * isnum}/{@code isword}/{@code art} predicates. Element-oriented list functions live in {@link
- * ListFunctions}; argument/separator/splitting helpers shared by both live in {@link
- * BuiltinSupport}. Output that can outgrow its input stops at LBUF the way C's writer for each
- * piece cuts.
+ * isnum}/{@code isword}/{@code art} predicates, and {@code columns}. Element-oriented list
+ * functions live in {@link ListFunctions}; argument/separator/splitting helpers shared by both live
+ * in {@link BuiltinSupport}. Output that can outgrow its input stops at LBUF the way C's writer for
+ * each piece cuts.
  */
 public final class StringFunctions {
 
@@ -141,19 +144,29 @@ public final class StringFunctions {
   /**
    * {@code delete(str, start, count)}: removes {@code count} characters from 0-based {@code start}.
    * {@code start} past the end or {@code count <= 0} returns {@code str} unchanged; a negative
-   * {@code start} just shortens the deleted range from the front, as in C. (C passes ANSI codes
-   * through uncounted; not modeled yet.)
+   * {@code start} just shortens the deleted range from the front, as in C. The range's end is C's
+   * {@code int} sum, so a huge {@code count} wraps it negative and nothing is deleted
+   * (oracle-verified {@code delete(abcdef,1,2147483647)} is {@code abcdef}). Color codes don't
+   * count and are all kept, even inside the deleted range, but codes after the last visible
+   * character are dropped, and a reset follows unless the last code kept was one ({@link
+   * Ansi#copyVisible}).
    */
   @MushFunction(name = "delete")
   public static Value delete(ExecutionContext ctx, Value str, Value startArg, Value countArg) {
     String s = str.asString();
-    long start = startArg.atoi();
-    long count = countArg.atoi();
-    if (start >= s.length() || count <= 0) {
+    int start = startArg.atoi();
+    int count = countArg.atoi();
+    boolean coded = s.indexOf(Ansi.ESC) >= 0;
+    int len = coded ? Ansi.visibleLength(s) : s.length();
+    if (start >= len || count <= 0) {
       return str;
     }
-    int cutStart = (int) Math.max(0, start);
-    int cutEnd = (int) Math.min(s.length(), Math.max(cutStart, start + count));
+    int end = start + count; // C's int arithmetic: may wrap
+    if (coded) {
+      return Value.of(Ansi.copyVisible(s, len, start, end, false));
+    }
+    int cutStart = Math.max(0, start);
+    int cutEnd = Math.min(len, Math.max(cutStart, end));
     return Value.of(s.substring(0, cutStart) + s.substring(cutEnd));
   }
 
@@ -162,14 +175,16 @@ public final class StringFunctions {
    * right. {@code from} of exactly {@code ^}/{@code $} prepends/appends {@code to}; a literal
    * {@code ^}/{@code $} is written {@code \^}/{@code %^} (etc.) <em>after</em> evaluation. An empty
    * {@code from} changes nothing. Output is capped at LBUF the way C's {@code safe_chr}/{@code
-   * safe_str} do. (C's ANSI handling -- stripping a trailing ANSI-normal from {@code from}/{@code
-   * to}, re-terminating colors -- isn't modeled yet.)
+   * safe_str} do. Color codes: see {@link #editCoded}.
    */
   @MushFunction(name = "edit")
   public static Value edit(ExecutionContext ctx, Value str, Value fromArg, Value toArg) {
     String src = str.asString();
     String from = fromArg.asString();
     String to = toArg.asString();
+    if (src.indexOf(Ansi.ESC) >= 0 || from.indexOf(Ansi.ESC) >= 0 || to.indexOf(Ansi.ESC) >= 0) {
+      return Value.of(editCoded(src, from, to));
+    }
     StringBuilder out = new StringBuilder();
     if (from.equals("^")) {
       appendSafeStr(out, to);
@@ -200,6 +215,105 @@ public final class StringFunctions {
     return Value.of(out.toString());
   }
 
+  /**
+   * {@code set.c}'s {@code edit_string} (and {@code replace_string_ansi}) when any of the strings
+   * has an escape character. A reset ending {@code from} or {@code to} is cut off first (so a code
+   * can be swapped for another). For {@code ^}/{@code $}, if {@code to} has a code, both parts are
+   * copied code by code ({@link Ansi#codeEnd}), and a reset follows unless the last code was one.
+   * Otherwise {@code src} is scanned for {@code from} with every code in it copied whole -- a match
+   * can't start inside a code, unless {@code from} starts with an {@code ESC} -- and a reset
+   * follows unless the last code copied (from {@code src} or {@code to}) was one; an empty {@code
+   * from} only does that.
+   */
+  private static String editCoded(String src, String from, String to) {
+    if (from.endsWith(Ansi.NORMAL)) {
+      from = from.substring(0, from.length() - Ansi.NORMAL.length());
+    }
+    if (to.endsWith(Ansi.NORMAL)) {
+      to = to.substring(0, to.length() - Ansi.NORMAL.length());
+    }
+    StringBuilder out = new StringBuilder();
+    boolean prepend = from.equals("^");
+    if (prepend || from.equals("$")) {
+      String first = prepend ? to : src;
+      String second = prepend ? src : to;
+      if (to.indexOf(Ansi.ESC) < 0) {
+        appendSafeStr(out, first);
+        appendSafeStr(out, second);
+      } else {
+        boolean haveNormal = copyCoded(out, first, true);
+        haveNormal = copyCoded(out, second, haveNormal);
+        if (!haveNormal) {
+          appendSafeStr(out, Ansi.NORMAL);
+        }
+      }
+      return out.toString();
+    }
+    if (from.length() == 2
+        && (from.charAt(0) == '\\' || from.charAt(0) == '%')
+        && (from.charAt(1) == '$' || from.charAt(1) == '^')) {
+      from = from.substring(1);
+    }
+    boolean codedTo = to.indexOf(Ansi.ESC) >= 0;
+    char first = from.isEmpty() ? 0 : from.charAt(0);
+    boolean haveNormal = true;
+    int i = 0;
+    int n = src.length();
+    while (i < n) {
+      while (i < n && src.charAt(i) != first) {
+        if (src.charAt(i) == Ansi.ESC) {
+          int end = Ansi.codeEnd(src, i);
+          appendTruncating(out, src, i, end);
+          haveNormal = Ansi.isNormalAt(src, i);
+          i = end;
+        } else {
+          appendSafeChar(out, src.charAt(i++));
+        }
+      }
+      if (i >= n) {
+        break;
+      }
+      if (src.startsWith(from, i)) {
+        if (codedTo) {
+          haveNormal = copyCoded(out, to, haveNormal);
+        } else {
+          appendSafeStr(out, to);
+        }
+        i += from.length();
+      } else if (first == Ansi.ESC) {
+        int end = Ansi.codeEnd(src, i);
+        appendTruncating(out, src, i, end);
+        haveNormal = Ansi.isNormalAt(src, i);
+        i = end;
+      } else {
+        appendSafeChar(out, src.charAt(i++));
+      }
+    }
+    if (!haveNormal) {
+      appendTruncating(out, Ansi.NORMAL);
+    }
+    return out.toString();
+  }
+
+  /**
+   * {@code set.c}'s {@code COPY_ANSI_STR}: {@code s} character by character, each code whole;
+   * returns whether the last code was a reset ({@code haveNormal} if there was none).
+   */
+  private static boolean copyCoded(StringBuilder out, String s, boolean haveNormal) {
+    int i = 0;
+    while (i < s.length()) {
+      if (s.charAt(i) == Ansi.ESC) {
+        int end = Ansi.codeEnd(s, i);
+        appendTruncating(out, s, i, end);
+        haveNormal = Ansi.isNormalAt(s, i);
+        i = end;
+      } else {
+        appendSafeChar(out, s.charAt(i++));
+      }
+    }
+    return haveNormal;
+  }
+
   /** {@code strcat(a, ...)}: concatenates its arguments with no separator. */
   @MushFunction(name = "strcat")
   public static Value strcat(ExecutionContext ctx, List<Value> args) {
@@ -214,13 +328,18 @@ public final class StringFunctions {
    * {@code strtrunc(str, n)}: the first {@code n} characters ({@code atoi}). A negative {@code n}
    * gives the whole string: C compares it against {@code strlen()} as unsigned, so it counts as
    * "longer than the string" and its {@code #-1 OUT OF RANGE} branch is unreachable
-   * (oracle-verified {@code strtrunc(abcdef,-1)} is {@code abcdef}). (C skips ANSI codes without
-   * counting them; not modeled yet.)
+   * (oracle-verified {@code strtrunc(abcdef,-1)} is {@code abcdef}). Color codes don't count; those
+   * before the cut are kept and a reset follows if there were any ({@link Ansi#truncate}, which
+   * reads a code by {@code strip_ansi}'s rule, unlike {@link #left}).
    */
   @MushFunction(name = "strtrunc")
   public static Value strtrunc(ExecutionContext ctx, Value str, Value n) {
     String s = str.asString();
     int number = n.atoi();
+    if (s.indexOf(Ansi.ESC) >= 0) {
+      int len = Ansi.visibleLength(s);
+      return Value.of(Ansi.truncate(s, number < 0 || number > len ? len : number));
+    }
     if (number < 0 || number > s.length()) {
       number = s.length();
     }
@@ -290,8 +409,8 @@ public final class StringFunctions {
    * {@code translate(str, type)}: type {@code s} (or {@code 0}) turns newlines into spaces and
    * drops carriage returns; {@code p} (or any other non-zero {@code atoi}) rewrites characters into
    * the {@code %}-substitutions that reproduce them ({@code %r}, {@code %b} for a space followed by
-   * another space, {@code %%}, {@code %[}, ...). Either argument empty gives {@code ""}. (C also
-   * converts ANSI codes to {@code %x} substitutions; not modeled yet.)
+   * another space, {@code %%}, {@code %[}, ...). Either argument empty gives {@code ""}. Color
+   * codes: see {@link #translateCoded}.
    */
   @MushFunction(name = "translate")
   public static Value translate(ExecutionContext ctx, Value str, Value typeArg) {
@@ -301,36 +420,140 @@ public final class StringFunctions {
       return Value.of("");
     }
     boolean percent = t.charAt(0) == 's' ? false : t.charAt(0) == 'p' || typeArg.atoi() != 0;
+    if (s.indexOf(Ansi.ESC) >= 0) {
+      return Value.of(translateCoded(s, percent));
+    }
     StringBuilder out = new StringBuilder();
     for (int i = 0; i < s.length(); i++) {
-      char c = s.charAt(i);
-      switch (c) {
-        case ' ':
-          if (percent && i + 1 < s.length() && s.charAt(i + 1) == ' ') {
-            appendSafeStr(out, "%b");
-          } else {
-            appendSafeChar(out, ' ');
-          }
-          break;
-        case '\r':
-          break;
-        case '\n':
-          if (percent) {
-            appendSafeStr(out, "%r");
-          } else {
-            appendSafeChar(out, ' ');
-          }
-          break;
-        default:
-          String escaped = percent ? percentEscape(c) : null;
-          if (escaped != null) {
-            appendSafeStr(out, escaped);
-          } else {
-            appendSafeChar(out, c);
-          }
-      }
+      translateChar(out, s.charAt(i), i + 1 < s.length() ? s.charAt(i + 1) : 0, percent);
     }
     return Value.of(out.toString());
+  }
+
+  /** {@code translate()} of one character other than {@code ESC}; {@code next} is 0 at the end. */
+  private static void translateChar(StringBuilder out, char c, char next, boolean percent) {
+    switch (c) {
+      case ' ':
+        if (percent && next == ' ') {
+          appendSafeStr(out, "%b");
+        } else {
+          appendSafeChar(out, ' ');
+        }
+        break;
+      case '\r':
+        break;
+      case '\n':
+        if (percent) {
+          appendSafeStr(out, "%r");
+        } else {
+          appendSafeChar(out, ' ');
+        }
+        break;
+      default:
+        String escaped = percent ? percentEscape(c) : null;
+        if (escaped != null) {
+          appendSafeStr(out, escaped);
+        } else {
+          appendSafeChar(out, c);
+        }
+    }
+  }
+
+  /**
+   * {@code stringutil.c}'s {@code translate_string}'s {@code %x} numbers ({@code ansi_numtab}), by
+   * SGR number; {@code null} where C has none.
+   */
+  private static final String[] ANSI_NUMTAB = new String[48];
+
+  static {
+    String[][] numbers = {
+      {"0", "%xn"},
+      {"1", "%xh"},
+      {"4", "%xu"},
+      {"5", "%xf"},
+      {"7", "%xi"},
+      {"30", "%xx"},
+      {"31", "%xr"},
+      {"32", "%xg"},
+      {"33", "%xy"},
+      {"34", "%xb"},
+      {"35", "%xm"},
+      {"36", "%xc"},
+      {"37", "%xw"},
+      {"40", "%xX"},
+      {"41", "%xR"},
+      {"42", "%xG"},
+      {"43", "%xY"},
+      {"44", "%xB"},
+      {"45", "%xM"},
+      {"46", "%xC"},
+      {"47", "%xW"}
+    };
+    for (String[] number : numbers) {
+      ANSI_NUMTAB[Integer.parseInt(number[0])] = number[1];
+    }
+  }
+
+  /**
+   * {@code translate_string} on text with an escape character, ported literally: C works on a
+   * NUL-terminated copy it writes into. An {@code ESC} takes everything up to the next {@code m}
+   * anywhere after it (no {@code m}: the {@code ESC} is copied): type {@code s} drops it, type
+   * {@code p} reads the characters from two after the {@code ESC} as {@code ;}-separated numbers
+   * ({@code atoi}) and writes each one's {@code %x} substitution ({@link #ANSI_NUMTAB}; others are
+   * dropped, an empty list reads as {@code 0}). C ends each number by writing a NUL over its {@code
+   * ;}, and with the {@code m} right after the {@code ESC} that read starts past the {@code m}, so
+   * such a NUL can end the whole translation early -- the copy reproduces that too.
+   */
+  private static String translateCoded(String s, boolean percent) {
+    char[] old = new char[s.length() + 1];
+    s.getChars(0, s.length(), old, 0);
+    CharBuffer chars = CharBuffer.wrap(old);
+    StringBuilder out = new StringBuilder();
+    for (int j = 0; old[j] != 0; j++) {
+      if (old[j] != Ansi.ESC) {
+        translateChar(out, old[j], old[j + 1], percent);
+        continue;
+      }
+      int c = indexOf(old, j, 'm');
+      if (c < 0) {
+        appendSafeChar(out, Ansi.ESC);
+        continue;
+      }
+      if (!percent) {
+        j = c;
+        continue;
+      }
+      old[c] = 0;
+      int k = j + 2;
+      int p;
+      do {
+        p = indexOf(old, k, ';');
+        if (p >= 0) {
+          old[p++] = 0;
+        }
+        int number = CNumbers.atoi(chars, k, indexOf(old, k, (char) 0));
+        if (number >= 0 && number < ANSI_NUMTAB.length && ANSI_NUMTAB[number] != null) {
+          appendTruncating(out, ANSI_NUMTAB[number]);
+        }
+        k = p;
+      } while (p >= 0 && old[p] != 0);
+      j = c;
+    }
+    return out.toString();
+  }
+
+  /**
+   * C's {@code index()} on a NUL-terminated array: the first {@code c} from {@code from}, or -1.
+   */
+  private static int indexOf(char[] s, int from, char c) {
+    for (int i = from; ; i++) {
+      if (s[i] == c) {
+        return i;
+      }
+      if (s[i] == 0) {
+        return -1;
+      }
+    }
   }
 
   /**
@@ -566,29 +789,47 @@ public final class StringFunctions {
 
   /**
    * {@code left(str, n)}. {@code n} is {@code atoi()}-truncated (lenient). Returns "" if the string
-   * is empty or {@code n < 1}; otherwise the first {@code n} chars, silently clamped to the
-   * string's length if {@code n} overshoots -- never an error either direction. Not ANSI-aware (see
-   * {@link #strlen} note).
+   * has no visible characters or {@code n < 1}; otherwise the first {@code n} chars, silently
+   * clamped to the string's length if {@code n} overshoots -- never an error either direction.
+   *
+   * <p>Color codes don't count ({@link Ansi#copyVisible}, the same for {@link #right}, {@link #mid}
+   * and {@link #delete}): {@code n} counts visible characters, every code before the last one taken
+   * is kept -- even one in front of the cut-off part -- and a reset follows unless the last code
+   * kept was one.
    */
   @MushFunction(name = "left")
   public static Value left(ExecutionContext ctx, Value str, Value n) {
     String s = str.asString();
-    long count = n.atoi();
+    int count = n.atoi();
+    if (s.indexOf(Ansi.ESC) >= 0) {
+      if (Ansi.visibleLength(s) < 1 || count < 1) {
+        return Value.of("");
+      }
+      return Value.of(Ansi.copyVisible(s, count, 0, count, true));
+    }
     if (s.isEmpty() || count < 1) {
       return Value.of("");
     }
-    return Value.of(s.substring(0, (int) Math.min(count, s.length())));
+    return Value.of(s.substring(0, Math.min(count, s.length())));
   }
 
   /** {@code right(str, n)} -- same rules as {@link #left}, but returns the last {@code n} chars. */
   @MushFunction(name = "right")
   public static Value right(ExecutionContext ctx, Value str, Value n) {
     String s = str.asString();
-    long count = n.atoi();
+    int count = n.atoi();
+    if (s.indexOf(Ansi.ESC) >= 0) {
+      int len = Ansi.visibleLength(s);
+      if (len < 1 || count < 1) {
+        return Value.of("");
+      }
+      int start = count > len ? 0 : len - count;
+      return Value.of(Ansi.copyVisible(s, start + count, start, start + count, true));
+    }
     if (s.isEmpty() || count < 1) {
       return Value.of("");
     }
-    int start = (int) Math.max(0, s.length() - count);
+    int start = Math.max(0, s.length() - count);
     return Value.of(s.substring(start));
   }
 
@@ -598,7 +839,7 @@ public final class StringFunctions {
    * MushErrors#OUT_OF_RANGE}), not silently clamped -- after {@code atoi()}'s 32-bit wrap, so
    * {@code mid(abcdef,4294967297,2)} is {@code bc}, not an error (oracle-verified). Returns "" (not
    * an error) if {@code start} is past the end of the string or {@code len == 0}; otherwise clamps
-   * {@code start + len} down to the string's length.
+   * {@code start + len} down to the string's length. Color codes don't count (see {@link #left}).
    */
   @MushFunction(name = "mid")
   public static Value mid(ExecutionContext ctx, Value str, Value startArg, Value lenArg) {
@@ -608,6 +849,14 @@ public final class StringFunctions {
       throw new MushValueException(MushErrors.OUT_OF_RANGE);
     }
     String s = str.asString();
+    if (s.indexOf(Ansi.ESC) >= 0) {
+      int visible = Ansi.visibleLength(s);
+      if (start >= visible || len == 0) {
+        return Value.of("");
+      }
+      int end = (int) Math.min(start + len, visible);
+      return Value.of(Ansi.copyVisible(s, end, (int) start, end, true));
+    }
     if (start >= s.length() || len == 0) {
       return Value.of("");
     }
@@ -829,5 +1078,91 @@ public final class StringFunctions {
     long leadChars = width / 2 - len / 2;
     long trailChars = width - leadChars - len;
     return pad(s, sep, leadChars, trailChars);
+  }
+
+  /** {@code EV_STRIP | EV_FCHECK | EV_EVAL}: how {@code columns()} evaluates its list again. */
+  private static final EvalFlags COLUMNS_LIST_FLAGS = EvalFlags.DEFAULT.withStrip(true);
+
+  /**
+   * {@code columns(list, width[, sep[, indent]])} ({@code funceval.c}): the list's elements in
+   * columns of {@code width} visible characters -- cut ({@link Ansi#truncate}: codes before the cut
+   * kept, a reset after an element that had any) or space-padded -- as many to a line as fit in 78
+   * characters after {@code indent} spaces, each line ended by a CR/LF (the last one too). The line
+   * starts with {@code indent} spaces too.
+   *
+   * <p>C evaluates {@code list} <em>again</em> ({@code EV_STRIP | EV_FCHECK | EV_EVAL}, with the
+   * caller's {@code %0}-{@code %9}), and a {@code sep} longer than one character too ({@code
+   * delim_check}'s eval mode), before checking it is one character. {@code width} and {@code
+   * indent} are {@code atoi}s read as unsigned: an {@code indent} over 77 (negative included)
+   * becomes 1, and a {@code width} below 1 or over 77, or over 78 with {@code indent}, is {@code
+   * #-1 OUT OF RANGE}. An empty list gives {@code ""}, without the indent.
+   */
+  @MushFunction(name = "columns", minArgs = 2, maxArgs = 4)
+  public static Value columns(ExecutionContext ctx, List<Value> args) {
+    char sep = ' ';
+    if (args.size() >= 3) {
+      String raw = args.get(2).asString();
+      String text =
+          raw.length() <= 1
+              ? raw
+              : ctx.parser().parseCached(raw, EvalFlags.DEFAULT).evaluateExpression(ctx).asString();
+      if (text.length() > 1) {
+        throw new MushValueException(MushErrors.SEPARATOR_MUST_BE_ONE_CHARACTER);
+      }
+      sep = text.isEmpty() ? ' ' : text.charAt(0);
+    }
+    long number = Integer.toUnsignedLong(args.get(1).atoi());
+    long indent = args.size() > 3 ? Integer.toUnsignedLong(args.get(3).atoi()) : 0;
+    if (indent > 77) {
+      indent = 1;
+    }
+    if (number < 1 || number > 77 || number + indent > 78) {
+      throw new MushValueException(MushErrors.OUT_OF_RANGE);
+    }
+    String list =
+        ctx.parser()
+            .parseCached(args.get(0).asString(), COLUMNS_LIST_FLAGS)
+            .evaluateExpression(ctx)
+            .asString();
+    String trimmed = trimSpaceSep(list, sep);
+    if (trimmed.isEmpty()) {
+      return Value.of("");
+    }
+    int width = (int) number;
+    int perLine = (int) ((78 - indent) / number);
+    StringBuilder out = new StringBuilder();
+    appendSpaces(out, indent);
+    boolean lineEnded = false;
+    int column = 1;
+    for (String element : splitTokens(trimmed, sep)) {
+      int visible = Ansi.visibleLength(element);
+      if (element.indexOf(Ansi.ESC) >= 0) {
+        appendSafeStr(out, Ansi.truncate(element, width));
+      } else {
+        appendSafeStr(out, visible > width ? element.substring(0, width) : element);
+      }
+      if (visible < width) {
+        appendSpaces(out, width - visible);
+      }
+      if (column % perLine == 0) {
+        appendTruncating(out, "\r\n");
+        lineEnded = true;
+        appendSpaces(out, indent);
+      } else {
+        lineEnded = false;
+      }
+      column++;
+    }
+    if (!lineEnded) {
+      appendTruncating(out, "\r\n");
+    }
+    return Value.of(out.toString());
+  }
+
+  /** {@code count} {@code safe_chr} spaces. */
+  private static void appendSpaces(StringBuilder out, long count) {
+    for (long i = 0; i < count && out.length() < Lbuf.MAX_LENGTH; i++) {
+      out.append(' ');
+    }
   }
 }
