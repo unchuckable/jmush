@@ -494,11 +494,20 @@ Entries:
   as `ulocal()`. Production-verified 2026-12-03: all of that, one nesting level like `u()`,
   `#-1 TOO FEW ARGUMENTS` below two arguments, `""` for a missing object or attribute. Guess:
   `evaluator` is matched noisily, as `objeval()` does.
-- **Probed for `SAVE_INVOKER` (`%@`, not modeled yet)**: `%@` is one global, set by `u()` (to
-  its caller) and never restored -- `obju()` doesn't set it, and outside any `u()` it shows
-  whatever the last `u()` anywhere left (`#17` in the probe). Its step has to model that leak.
-- **Not yet modeled**: `ANSI_SUBST_FIX` (`%c` as
-  color, old `%c` as `%-`) and `SAVE_INVOKER` (`%@`) (the step after), and the command-side
+- **`ansi_subst_fix` (`ANSI_SUBST_FIX`)** -- "Modified Substitutions": `%c`/`%C` are color
+  codes exactly like `%x`/`%X` (unknown letters and a bare `%c` included), decided at parse time
+  (`MushcodeParser(registry, config)`). Production-verified 2026-12-03 -- including that the
+  description's "moved to `%-`" didn't happen: `%-` is a plain `-` there, as on vanilla, so the
+  current-command substitution is simply gone.
+- **`save_invoker` (`SAVE_INVOKER`)** -- `%@`: `Database.invoker()`, one game-wide value. Production-
+  verified 2026-12-03: `u()`, `ulocal()`, `get_eval()` and `eval(obj,attr)` set it to their
+  caller (the executor making the call, not the enactor) once they've found an attribute they may
+  read, before evaluating it, and nothing restores it (`before:#0 I:#51 after:#51`); `obju()`,
+  `map()`, `fold()`, `filter()`, `foreach()`, `udefault()`, `edefault()` and `sortby()`
+  don't. Guess: it starts as `#0` (C's zeroed `mudstate`). One earlier probe showed `get_eval()`
+  on a missing attribute setting it; repeated probes didn't, so that's treated as a fluke. Without
+  the switch `%@` is `@`, as on vanilla.
+- **Not yet modeled**: the command-side
   ones (`PROGRAM_FUNCTION`, `TELEXIT`, `PEMIT_FIX`, `MOVEHOOK`, `COMSYS_BUG`, `DECOMPILE_DB`,
   `ATTRIB_WILDCARDS`, `MAIL_SEPARATOR`, ...), which need the command layer. Several flags have
   no description at all (`STRING_MODS`, `FIXVATTRFUCKER`, `INV_CONFORMAT`, `RAWSTRING_FIX`,

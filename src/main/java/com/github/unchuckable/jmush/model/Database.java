@@ -58,6 +58,12 @@ public final class Database {
   private Instant restartTime = startTime;
   private int restarts;
 
+  /**
+   * Production's {@code SAVE_INVOKER} {@code %@}: the executor that last called {@code u()} and
+   * friends, anywhere in the game -- runtime state, never saved.
+   */
+  private DbRef invoker = DbRef.of(0);
+
   /** A database running with C's default configuration. */
   public Database() {
     this(MushConfig.defaults());
@@ -167,6 +173,21 @@ public final class Database {
   public Database setRandom(RandomGenerator random) {
     this.random = random;
     return this;
+  }
+
+  /**
+   * {@code %@} with production's {@code SAVE_INVOKER} patch: the executor that last called {@code
+   * u()}, {@code ulocal()}, {@code eval()} or {@code get_eval()} on an attribute it could read.
+   * Game-wide and never restored, as on production. Starts as {@code #0} (guess: C's zeroed {@code
+   * mudstate}).
+   */
+  public DbRef invoker() {
+    return invoker;
+  }
+
+  /** Records {@link #invoker}. */
+  public void setInvoker(DbRef invoker) {
+    this.invoker = invoker;
   }
 
   public MushConfig config() {

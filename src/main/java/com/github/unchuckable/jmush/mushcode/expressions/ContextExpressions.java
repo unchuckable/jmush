@@ -26,6 +26,14 @@ public enum ContextExpressions implements Expression {
     }
   },
 
+  /** {@code %@} with production's {@code SAVE_INVOKER} patch: {@code Database.invoker()}. */
+  INVOKER_REF {
+    @Override
+    public Value evaluateExpression(ExecutionContext context) {
+      return Value.of(context.database().invoker().toString());
+    }
+  },
+
   /** {@code %n}. */
   ENACTOR_NAME {
     @Override

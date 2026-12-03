@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.mushcode.expressions.AnsiExpression;
@@ -44,8 +46,28 @@ public class MushcodeParser {
 
   private final FunctionRegistry functionRegistry;
 
+  /** Production's {@code ANSI_SUBST_FIX}: {@code %c}/{@code %C} parse as {@code %x}/{@code %X}. */
+  private final boolean ansiSubstFix;
+
+  /** Production's {@code SAVE_INVOKER}: {@code %@} is {@code Database.invoker()}, not {@code @}. */
+  private final boolean saveInvoker;
+
+  /** A parser for vanilla TinyMUSH's substitutions. */
   public MushcodeParser(FunctionRegistry functionRegistry) {
     this.functionRegistry = functionRegistry;
+    this.ansiSubstFix = false;
+    this.saveInvoker = false;
+  }
+
+  /**
+   * A parser for {@code config}'s substitutions -- the production patches that change them ({@code
+   * ansi_subst_fix}, {@code save_invoker}) are parse-time choices. {@code functionRegistry} should
+   * be the one for the same config ({@link FunctionRegistry#forConfig}).
+   */
+  public MushcodeParser(FunctionRegistry functionRegistry, MushConfig config) {
+    this.functionRegistry = functionRegistry;
+    this.ansiSubstFix = config.patchEnabled(ProductionPatch.ANSI_SUBST_FIX);
+    this.saveInvoker = config.patchEnabled(ProductionPatch.SAVE_INVOKER);
   }
 
   /** Parses {@code string} with the top-level command flags ({@link EvalFlags#DEFAULT}). */
@@ -694,15 +716,22 @@ public class MushcodeParser {
           substitution = parseVariableSubstitution();
           break;
         case 'x':
-          // without a letter C backs up and the x is taken as the end of the text: nothing
-          if (index + 1 < string.length()) {
-            index++;
-            char letter = string.charAt(index);
-            if (Ansi.sequence(letter) != null) {
-              ansiOpen = letter != 'n';
-            }
-            flushBuilder();
-            finishedExpressions.add(AnsiExpression.of(letter, upper));
+          handleAnsi(upper);
+          break;
+        case 'c':
+          // vanilla: the current command (not modeled until there are commands)
+          if (ansiSubstFix) {
+            handleAnsi(upper);
+          } else {
+            builder.append(nextChar);
+          }
+          break;
+        case '@':
+          // vanilla: an unknown substitution, the character itself
+          if (saveInvoker) {
+            substitution = ContextExpressions.INVOKER_REF;
+          } else {
+            builder.append(nextChar);
           }
           break;
         default:
@@ -716,6 +745,22 @@ public class MushcodeParser {
         }
         flushBuilder();
         finishedExpressions.add(substitution);
+      }
+    }
+
+    /**
+     * {@code %x<letter>} (and {@code %c<letter>} with {@code ANSI_SUBST_FIX}), on the {@code x}.
+     */
+    private void handleAnsi(boolean upper) {
+      // without a letter C backs up and the x is taken as the end of the text: nothing
+      if (index + 1 < string.length()) {
+        index++;
+        char letter = string.charAt(index);
+        if (Ansi.sequence(letter) != null) {
+          ansiOpen = letter != 'n';
+        }
+        flushBuilder();
+        finishedExpressions.add(AnsiExpression.of(letter, upper));
       }
     }
 

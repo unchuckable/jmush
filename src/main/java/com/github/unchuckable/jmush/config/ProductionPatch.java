@@ -31,6 +31,12 @@ public enum ProductionPatch {
   LATTRLIMIT("production patch LATTRLIMIT: lattrlimit(), a slice of lattr()"),
   CRYPT_FUNCTION("production patch CRYPT_FUNCTION: crypt(), Unix crypt(3)"),
   ELOCKSTR("production patch ELOCKSTR: elockstr(), elock() with the lock key given as text"),
+  ANSI_SUBST_FIX(
+      "production patch ANSI_SUBST_FIX: %c and %C are color codes like %x and %X (TinyMUX's"
+          + " spelling) instead of the current command"),
+  SAVE_INVOKER(
+      "production patch SAVE_INVOKER: %@ is the object that last called u(), ulocal(), eval() or"
+          + " get_eval() -- one game-wide value, never restored"),
   FUNCTION_OBJU(
       "production patch FUNCTION_OBJU: obju(), u() fetched as the caller and evaluated as another"
           + " object (objeval()'s rules), registers kept as ulocal()");

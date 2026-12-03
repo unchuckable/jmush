@@ -45,7 +45,7 @@ class PatchFunctionsTest {
     Files.writeString(dir.resolve("netmush.conf"), conf);
     MushConfig config = ConfigLoader.load(dir.resolve("netmush.conf"));
     db = new Database(config);
-    parser = new MushcodeParser(TestParsers.BUILTINS.forConfig(config));
+    parser = new MushcodeParser(TestParsers.BUILTINS.forConfig(config), config);
     god = new MushObject().setName("God").setDbRef(DbRef.of(1));
     db.add(god);
   }
@@ -81,6 +81,60 @@ class PatchFunctionsTest {
     db.add(thing);
     db.add(mortal);
     return new MushObject[] {wizard, thing, mortal};
+  }
+
+  @Test
+  void ansiSubstFixMakesPercentCAColor() throws IOException {
+    // production-verified
+    assertEquals("%xrR%xn", eval("[translate(%crR%cn,p)]"));
+    assertEquals("%xrR%xn", eval("[translate(%CrR%Cn,p)]"));
+    assertEquals("%xhX%xn", eval("[translate(%chX%cn,p)]"));
+    assertEquals("aqb", eval("[translate(a%cqb,p)]"));
+    assertEquals("a", eval("[translate(a%c,p)]"));
+    assertEquals("0", eval("[strlen(%cr)]"));
+    assertEquals("A-B", eval("A%-B")); // the "moved to %-" never happened
+    assertEquals("%c", eval("%%c"));
+    use("");
+    // vanilla's %c is the current command, which jmush doesn't model yet
+    assertEquals("AcB", eval("A%cB"));
+  }
+
+  @Test
+  void saveInvokerRecordsUfunCallers() throws IOException {
+    MushObject[] objects = world();
+    MushObject wizard = objects[0];
+    MushObject box = objects[1];
+    assertEquals("#0", evalAs(wizard, "%@")); // guess: C's zeroed mudstate
+    wizard
+        .setAttribute(BuiltinAttributes.VA, "I:%@")
+        .setAttribute(BuiltinAttributes.VB, "before:%@ [objeval(#3,u(#3/VA))] after:%@");
+    box.setAttribute(BuiltinAttributes.VA, "I:%@");
+    // production-verified: the caller is the executor making the call, recorded before the
+    // evaluation and never restored
+    assertEquals("I:#2 #2", evalAs(wizard, "[u(me/VA)] %@"));
+    assertEquals("I:#3 #3", evalAs(wizard, "[objeval(#3,u(#3/VA))] %@"));
+    assertEquals("before:#2 I:#3 after:#3 #3", evalAs(wizard, "[u(me/VB)] %@"));
+    // game-wide: the next command still sees it
+    assertEquals("#3", evalAs(objects[2], "%@"));
+    assertEquals("I:#2I:#3 #3", evalAs(wizard, "[u(me/VA)][objeval(#3,ulocal(#3/VA))] %@"));
+    assertEquals("I:#2I:#3 #3", evalAs(wizard, "[u(me/VA)][objeval(#3,get_eval(#3/VA))] %@"));
+    assertEquals("I:#2I:#3 #3", evalAs(wizard, "[u(me/VA)][objeval(#3,eval(#3,VA))] %@"));
+    // these don't record it
+    assertEquals("I:#2I:#2 #2", evalAs(wizard, "[u(me/VA)][objeval(#3,map(#3/VA,a))] %@"));
+    assertEquals("I:#2I:#2 #2", evalAs(wizard, "[u(me/VA)][objeval(#3,obju(#3,#3/VA))] %@"));
+    assertEquals("I:#2I:#2 #2", evalAs(wizard, "[u(me/VA)][objeval(#3,udefault(#3/VA,x))] %@"));
+    assertEquals("I:#2I:#2 #2", evalAs(wizard, "[u(me/VA)][objeval(#3,edefault(#3/VA,x))] %@"));
+    assertEquals("I:#2 #2", evalAs(wizard, "[u(me/VA)][objeval(#3,u(#3/NOPE))] %@"));
+    assertEquals("I:#2 #2", evalAs(wizard, "[u(me/VA)][objeval(#3,get_eval(#3/NOPE))] %@"));
+  }
+
+  @Test
+  void withoutSaveInvokerPercentAtIsAnAt() throws IOException {
+    use("");
+    MushObject wizard = world()[0];
+    wizard.setAttribute(BuiltinAttributes.VA, "I:%@");
+    assertEquals("I:@ @", evalAs(wizard, "[u(me/VA)] %@"));
+    assertEquals("#0", db.invoker().toString());
   }
 
   @Test

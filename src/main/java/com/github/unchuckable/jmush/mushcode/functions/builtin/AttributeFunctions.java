@@ -12,6 +12,7 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
+import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.ReadCheck;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
@@ -139,7 +140,11 @@ public final class AttributeFunctions {
     if (denied != null) {
       return denied;
     }
-    return evaluate ? evaluateAsGetEval(ctx, target) : Value.of(target.resolved().text());
+    if (!evaluate) {
+      return Value.of(target.resolved().text());
+    }
+    recordInvoker(ctx);
+    return evaluateAsGetEval(ctx, target);
   }
 
   /**
@@ -338,15 +343,45 @@ public final class AttributeFunctions {
     }
   }
 
+  /**
+   * {@code u()}'s body. {@link #callAttribute} is the same with another executor, kept separate so
+   * {@code u()}'s hot path stays one method (a shared helper with a branch measurably slowed {@code
+   * EvalBenchmark.ufunByName} under C2).
+   */
   private static Value ufun(ExecutionContext ctx, List<Value> args) {
-    return callAttribute(ctx, args.get(0).asString(), null, args.subList(1, args.size()));
+    Target code = findCode(ctx, args.get(0).asString());
+    if (code == null || code.resolved().isEmpty()) {
+      return Value.of("");
+    }
+    Value denied = readDenied(ctx, code);
+    if (denied != null) {
+      return denied;
+    }
+    recordInvoker(ctx);
+    return evaluate(
+        ctx,
+        code.resolved().text(),
+        UFUN_FLAGS,
+        ctx.withFrame(code.thing(), args.subList(1, args.size())));
   }
 
   /**
-   * {@code u()}'s body: the attribute {@code spec} names, found and read-checked as the executor,
-   * evaluated with {@code args} as {@code %0}-{@code %9} and as executor {@code as} -- the
-   * attribute's object when {@code null}, as {@code u()} does; production's {@code obju()} passes
-   * another.
+   * Production's {@code SAVE_INVOKER}: {@code u()}, {@code ulocal()}, {@code eval(obj,attr)} and
+   * {@code get_eval()} record their caller as {@code %@} once they've found an attribute they may
+   * read, before evaluating it -- and nothing restores it (production-verified; {@code edefault()},
+   * {@code udefault()}, {@code map()} and the other attribute-driven functions don't).
+   */
+  private static void recordInvoker(ExecutionContext ctx) {
+    Database db = ctx.database();
+    if (db.config().patchEnabled(ProductionPatch.SAVE_INVOKER)) {
+      db.setInvoker(ctx.getExecutor().getDbRef());
+    }
+  }
+
+  /**
+   * {@link #ufun} evaluated as {@code as} instead of the attribute's object, and without recording
+   * {@code %@} -- production's {@code obju()}: the attribute {@code spec} names, found and
+   * read-checked as the executor, evaluated with {@code args} as {@code %0}-{@code %9}.
    */
   static Value callAttribute(ExecutionContext ctx, String spec, MushObject as, List<Value> args) {
     Target code = findCode(ctx, spec);
@@ -357,11 +392,7 @@ public final class AttributeFunctions {
     if (denied != null) {
       return denied;
     }
-    return evaluate(
-        ctx,
-        code.resolved().text(),
-        UFUN_FLAGS,
-        ctx.withFrame(as == null ? code.thing() : as, args));
+    return evaluate(ctx, code.resolved().text(), UFUN_FLAGS, ctx.withFrame(as, args));
   }
 
   /**
