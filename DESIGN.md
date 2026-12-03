@@ -955,6 +955,14 @@ handful of commands needed for a minimal experience, not the full command table.
       purpose: the `parse_to` scanner, number scanners, `Regexp`, `WildcardMatcher`, C-locale
       whitespace, `safe_str`'s cut rule, linked contents lists, drifting counters.
   Later batches: ANSI.
+- [x] **Vanilla leftovers** (`world-misc-functions.json`, 60 cases): `html_unescape` (an unknown
+      `&` is dropped), `encrypt`/`decrypt` (`crypt_code`), `r`, `beep` (`CA_WIZARD`), `pfind`
+      (`lookup_player`, now `ObjectMatching.lookupPlayer` with a doer), `programmer` (always `#-1`
+      until `@program` exists) and `lastcreate` (`NewObjs`; the corpus only reaches its failure
+      paths, `LastcreateTest` the rest). What vanilla functions remain need commands (`pemit`,
+      `set`, `create`, `tel`, `force`, `trigger`, `wait`, `command`, `link`, `wipe`,
+      `remit`), connections (`conn`, `idle`, `lwho`, `doing`, `ports`, `cwho`, `pmatch`),
+      mail, SQL, or are `search`, `stats`, `money`, `objmem`/`playmem`; Tcl is out of scope.
 - [x] **Parser: C's `parse_to` closers** (`parser-closers.json`, 35 cases). A `)` or `]` that
       isn't on `parse_to`'s 32-entry nesting stack still ends the scan when it's the delimiter
       (C only unwinds to a closer it finds on the stack), so `regmatch(abc,[a)` calls `regmatch`

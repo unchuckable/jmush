@@ -470,23 +470,43 @@ public final class ObjectMatching {
    * no one.
    */
   private MushObject lookupPlayer(String name) {
+    return lookupPlayer(db, null, name);
+  }
+
+  /**
+   * {@code lookup_player(doer, name, 1)}: {@code me} is {@code doer}; {@code #n} names a player
+   * (any object for God); else the player of that exact name (case-insensitive; C's {@code
+   * player_htab}), else the one connected player whose name starts with it ({@code
+   * find_connected_name}, which skips DARK players for a {@code doer} without See_Hidden) -- never
+   * a DARK one. {@code doer} may be {@code null} (C's {@code NOTHING}).
+   */
+  public static MushObject lookupPlayer(Database db, MushObject doer, String name) {
     if (NameMatching.stringCompare(db.text(), name, "me")) {
-      return null;
+      return doer;
     }
     if (name.startsWith("#")) {
       if (!CNumbers.isNumber(name, 1, name.length())) {
         return null;
       }
       MushObject object = db.get(CNumbers.atoi(name, 1, name.length()));
-      return good(object) && object.getType() == ObjectType.PLAYER ? object : null;
+      if (!good(object)) {
+        return null;
+      }
+      return object.getType() == ObjectType.PLAYER || (doer != null && AttributeAccess.isGod(doer))
+          ? object
+          : null;
     }
     MushObject named = db.playerByName(name);
     if (named != null) {
       return good(named) ? named : null;
     }
+    boolean skipHidden = doer != null && !AttributeAccess.seeHidden(db, doer);
     MushObject connected = null;
     boolean ambiguous = false;
     for (MushObject object : db.connectedPlayers()) {
+      if (skipHidden && object.hasFlag(Flag.DARK)) {
+        continue;
+      }
       if (NameMatching.stringPrefix(db.text(), object.getName(), 0, name)) {
         // a second prefix match: find_connected_name says NOTHING
         ambiguous |= connected != null;

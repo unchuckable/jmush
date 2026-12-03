@@ -6,6 +6,7 @@ import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
+import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.Database;
@@ -774,5 +775,70 @@ public final class ObjectFunctions {
       return Value.ofInt(0);
     }
     return Value.ofInt(AttributeAccess.examinable(ctx, it, thing) ? 1 : 0);
+  }
+
+  /**
+   * {@code pfind(name)}: a {@code #n} goes through the noisy {@code match_thing} (any object);
+   * anything else is {@code lookup_player} -- {@code me}, an exact player name, or a unique
+   * connected-player prefix -- else {@code #-1 NO MATCH}.
+   */
+  @MushFunction(name = "pfind")
+  public static Value pfind(ExecutionContext ctx, Value name) {
+    String text = name.asString();
+    if (text.startsWith("#")) {
+      MushObject thing = matchThing(ctx, text);
+      return Value.ofDbRef(thing == null ? DbRef.NOTHING : thing.getDbRef());
+    }
+    MushObject player = ObjectMatching.lookupPlayer(ctx.database(), ctx.getExecutor(), text);
+    return player == null ? Value.of("#-1 NO MATCH") : Value.ofDbRef(player.getDbRef());
+  }
+
+  /**
+   * {@code programmer(player)}: who has {@code player} in a {@code @program} -- {@code #-1} unless
+   * {@code player} ({@code lookup_player}) is connected and examinable. There is no
+   * {@code @program} yet, so even then nobody does: always {@code #-1} for now.
+   */
+  @MushFunction(name = "programmer")
+  public static Value programmer(ExecutionContext ctx, Value name) {
+    return BuiltinSupport.NOTHING;
+  }
+
+  /**
+   * {@code lastcreate(obj, type)}: the last room, exit, thing or player ({@code type}'s first
+   * letter, any case) {@code obj} created, from its {@code NewObjs} attribute -- {@code #-1} unless
+   * the executor controls {@code obj} and it has one. Any other type notifies the executor "Invalid
+   * object type." A {@code NewObjs} with fewer than four numbers gives {@code #-1} for the missing
+   * ones (C reads uninitialized memory there; the server always writes four).
+   */
+  @MushFunction(name = "lastcreate")
+  public static Value lastcreate(ExecutionContext ctx, Value object, Value type) {
+    MushObject player = ctx.getExecutor();
+    MushObject thing = matchThing(ctx, object.asString());
+    if (!MushObject.isGood(thing) || !AttributeAccess.controls(ctx, player, thing)) {
+      return BuiltinSupport.NOTHING;
+    }
+    String t = type.asString();
+    int index =
+        t.isEmpty()
+            ? -1
+            : switch (t.charAt(0)) {
+              case 'R', 'r' -> 0;
+              case 'E', 'e' -> 1;
+              case 'T', 't' -> 2;
+              case 'P', 'p' -> 3;
+              default -> -1;
+            };
+    if (index < 0) {
+      ctx.command().notify(player.getDbRef(), "Invalid object type.");
+      return BuiltinSupport.NOTHING;
+    }
+    String list = AttributeAccess.get(thing, BuiltinAttributes.NEWOBJS).text();
+    if (list.isEmpty()) {
+      return BuiltinSupport.NOTHING;
+    }
+    List<String> numbers = BuiltinSupport.splitList(list, ' ');
+    return index < numbers.size()
+        ? Value.ofDbRef(DbRef.of(Value.of(numbers.get(index)).atoi()))
+        : BuiltinSupport.NOTHING;
   }
 }

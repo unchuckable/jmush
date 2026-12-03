@@ -47,4 +47,17 @@ public final class RegisterFunctions {
   private RegisterFunctions() {
     // static provider class, do not instantiate
   }
+
+  /**
+   * {@code r(n)}: register {@code %qn} ({@code atoi}); {@code #-1 INVALID GLOBAL REGISTER} outside
+   * 0-9.
+   */
+  @MushFunction(name = "r")
+  public static Value r(ExecutionContext ctx, Value register) {
+    int n = register.atoi();
+    if (!CommandState.isValidRegister(n)) {
+      return Value.of("#-1 INVALID GLOBAL REGISTER");
+    }
+    return ctx.command().getRegister(n);
+  }
 }

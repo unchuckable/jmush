@@ -1,0 +1,287 @@
+{
+  "notes": "Leftover vanilla functions: html_unescape, encrypt/decrypt, r, beep, pfind, programmer, lastcreate. mortal owns box; wiz is WIZARD-flagged. No world object has a NewObjs, so lastcreate covers only its failure paths here.",
+  "world": {
+    "players": {
+      "mortal": {},
+      "stranger": {},
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal"
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "html_unescape(a&lt;b&gt;c&amp;d&quot;e)",
+      "expected": "a<b>c&d\"e"
+    },
+    {
+      "input": "html_unescape(x&y)",
+      "expected": "xy"
+    },
+    {
+      "input": "html_unescape(&amp;lt;)",
+      "expected": "&lt;"
+    },
+    {
+      "input": "html_unescape(a,b)",
+      "expected": "a,b"
+    },
+    {
+      "input": "html_unescape(&lt)",
+      "expected": "lt"
+    },
+    {
+      "input": "html_unescape(&&quot;)",
+      "expected": "\""
+    },
+    {
+      "input": "html_unescape(html_escape(<a href=\"x\">))",
+      "expected": "<a href=\"x\">"
+    },
+    {
+      "input": "html_unescape()",
+      "expected": ""
+    },
+    {
+      "input": "strlen(html_unescape(&amp;amp;))",
+      "expected": "5"
+    },
+    {
+      "input": "encrypt(hello world,key)",
+      "expected": "TKfXUycUlXJ"
+    },
+    {
+      "input": "decrypt(encrypt(hello world,key),key)",
+      "expected": "hello world"
+    },
+    {
+      "input": "encrypt(abc,)",
+      "expected": "abc"
+    },
+    {
+      "input": "encrypt(,key)",
+      "expected": ""
+    },
+    {
+      "input": "encrypt(abc,%t%t)",
+      "expected": "abc"
+    },
+    {
+      "input": "encrypt(a~z,~)",
+      "expected": "`}y"
+    },
+    {
+      "input": "decrypt(xyz,abc)",
+      "expected": "777"
+    },
+    {
+      "input": "decrypt(~ !,~)",
+      "expected": " !\""
+    },
+    {
+      "input": "encrypt(abc,a%tb)",
+      "expected": "CEE"
+    },
+    {
+      "input": "translate(encrypt(ansi(r,red) text,k),p)",
+      "expected": "%xr^QP%xnk`Qd`"
+    },
+    {
+      "input": "encrypt(abc,ansi(r,b))",
+      "expected": "DEF"
+    },
+    {
+      "input": "encrypt(a)",
+      "expected": "#-1 FUNCTION (ENCRYPT) EXPECTS 2 ARGUMENTS"
+    },
+    {
+      "input": "decrypt(a,b,c)",
+      "expected": "#-1 FUNCTION (DECRYPT) EXPECTS 2 ARGUMENTS"
+    },
+    {
+      "input": "encrypt(Hello%tWorld,xyz)",
+      "expected": "A_gei\tRhlg]"
+    },
+    {
+      "input": "decrypt(encrypt(The quick brown fox!,Secret 99),Secret 99)",
+      "expected": "The quick brown fox!"
+    },
+    {
+      "input": "[setq(3,x)][r(3)]",
+      "expected": "x"
+    },
+    {
+      "input": "r(10)",
+      "expected": "#-1 INVALID GLOBAL REGISTER"
+    },
+    {
+      "input": "r(-1)",
+      "expected": "#-1 INVALID GLOBAL REGISTER"
+    },
+    {
+      "input": "[setq(0,zero)][r(abc)]",
+      "expected": "zero"
+    },
+    {
+      "input": "[setq(0,zero)][r()]",
+      "expected": "zero"
+    },
+    {
+      "input": "r(1,2)",
+      "expected": "#-1 FUNCTION (R) EXPECTS 1 ARGUMENTS"
+    },
+    {
+      "input": "[setq(9,nine)][r(9)]",
+      "expected": "nine"
+    },
+    {
+      "input": "r(3.7)",
+      "expected": ""
+    },
+    {
+      "input": "strlen(beep())",
+      "expected": "1"
+    },
+    {
+      "input": "strlen(beep())",
+      "expected": "1",
+      "as": "wiz"
+    },
+    {
+      "input": "beep()",
+      "expected": "#-1 PERMISSION DENIED",
+      "as": "mortal"
+    },
+    {
+      "input": "beep(x)",
+      "expected": "#-1 FUNCTION (BEEP) EXPECTS 0 ARGUMENTS"
+    },
+    {
+      "input": "beep(x)",
+      "expected": "#-1 FUNCTION (BEEP) EXPECTS 0 ARGUMENTS",
+      "as": "mortal"
+    },
+    {
+      "input": "pfind(me)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "pfind(JmushMortal)",
+      "expected": "<<mortal>>",
+      "as": "mortal"
+    },
+    {
+      "input": "pfind(jmushmortal)",
+      "expected": "<<mortal>>",
+      "as": "stranger"
+    },
+    {
+      "input": "pfind(*JmushMortal)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "pfind(#1)",
+      "expected": "#1",
+      "as": "mortal"
+    },
+    {
+      "input": "pfind(<<box>>)",
+      "expected": "<<box>>",
+      "as": "mortal"
+    },
+    {
+      "input": "pfind(#-5)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "pfind(#abc)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "pfind(nosuchplayer)",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "pfind()",
+      "expected": "#-1 NO MATCH",
+      "as": "mortal"
+    },
+    {
+      "input": "pfind(<<mortal>>)",
+      "expected": "<<mortal>>",
+      "as": "stranger"
+    },
+    {
+      "input": "programmer(me)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "programmer(JmushStranger)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "programmer(nosuch)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "programmer(<<box>>)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lastcreate(me,t)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lastcreate(me,x)",
+      "expected": "Invalid object type.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lastcreate(me,)",
+      "expected": "Invalid object type.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lastcreate(<<box>>,t)",
+      "expected": "#-1",
+      "as": "stranger"
+    },
+    {
+      "input": "lastcreate(<<box>>,thing)",
+      "expected": "#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lastcreate(nosuch,t)",
+      "expected": "I don't see that here.\r\n#-1",
+      "as": "mortal"
+    },
+    {
+      "input": "lastcreate(me)",
+      "expected": "#-1 FUNCTION (LASTCREATE) EXPECTS 2 ARGUMENTS",
+      "as": "mortal"
+    },
+    {
+      "input": "lastcreate(<<mortal>>,R)",
+      "expected": "#-1",
+      "as": "wiz"
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
+import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.NameMatching;
@@ -1164,5 +1165,127 @@ public final class StringFunctions {
     for (long i = 0; i < count && out.length() < Lbuf.MAX_LENGTH; i++) {
       out.append(' ');
     }
+  }
+
+  /**
+   * {@code html_unescape(str)}: {@code &quot;}, {@code &lt;}, {@code &gt;} and {@code &amp;} back
+   * to their characters. Any other {@code &} is dropped, as C's loop writes nothing for it. Not
+   * comma-split.
+   */
+  @MushFunction(name = "html_unescape", catenateArgs = true)
+  public static Value htmlUnescape(ExecutionContext ctx, Value str) {
+    String s = str.asString();
+    if (s.indexOf('&') < 0) {
+      return str;
+    }
+    StringBuilder out = new StringBuilder(s.length());
+    for (int i = 0; i < s.length(); i++) {
+      char c = s.charAt(i);
+      if (c != '&') {
+        out.append(c);
+      } else if (s.startsWith("&quot;", i)) {
+        out.append('"');
+        i += 5;
+      } else if (s.startsWith("&lt;", i)) {
+        out.append('<');
+        i += 3;
+      } else if (s.startsWith("&gt;", i)) {
+        out.append('>');
+        i += 3;
+      } else if (s.startsWith("&amp;", i)) {
+        out.append('&');
+        i += 4;
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /** {@code crypt_code}'s printable range: space to tilde, 95 characters. */
+  private static final int CRYPT_LO = 32;
+
+  private static final int CRYPT_HI = 126;
+  private static final int CRYPT_MOD = 95;
+
+  /**
+   * {@code encrypt(text, code)}: {@code crypt_code}'s Vigenere shift over the printable characters
+   * (space to tilde) of {@code text}, by the printable characters of {@code code}; other characters
+   * and ANSI codes (ESC to the next {@code m}) pass through and don't use up a code character. An
+   * empty text is empty, a code without printable characters leaves the text as it is.
+   */
+  @MushFunction(name = "encrypt")
+  public static Value encrypt(ExecutionContext ctx, Value text, Value code) {
+    return cryptCode(text.asString(), code.asString(), true);
+  }
+
+  /** {@code decrypt(text, code)}: undoes {@link #encrypt}. */
+  @MushFunction(name = "decrypt")
+  public static Value decrypt(ExecutionContext ctx, Value text, Value code) {
+    return cryptCode(text.asString(), code.asString(), false);
+  }
+
+  private static Value cryptCode(String text, String rawCode, boolean encrypt) {
+    if (text.isEmpty()) {
+      return Value.of("");
+    }
+    String code = crunchCode(rawCode);
+    if (code.isEmpty()) {
+      return Value.of(text);
+    }
+    StringBuilder out = new StringBuilder(text.length());
+    int q = 0;
+    int i = 0;
+    while (i < text.length()) {
+      char c = text.charAt(i);
+      if (c >= CRYPT_LO && c <= CRYPT_HI) {
+        int k = code.charAt(q);
+        int shifted =
+            encrypt
+                ? ((c - CRYPT_LO) + (k - CRYPT_LO)) % CRYPT_MOD
+                : ((c - k) + 2 * CRYPT_MOD) % CRYPT_MOD;
+        out.append((char) (shifted + CRYPT_LO));
+        i++;
+        q = q + 1 == code.length() ? 0 : q + 1;
+      } else if (c == Ansi.ESC) {
+        int end = text.indexOf('m', i);
+        end = end < 0 ? text.length() : end + 1;
+        out.append(text, i, end);
+        i = end;
+      } else {
+        out.append(c);
+        i++;
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /** {@code crunch_code}: only the printable characters of {@code code}, ANSI codes left out. */
+  private static String crunchCode(String code) {
+    StringBuilder out = new StringBuilder(code.length());
+    int i = 0;
+    while (i < code.length()) {
+      char c = code.charAt(i);
+      if (c >= CRYPT_LO && c <= CRYPT_HI) {
+        out.append(c);
+        i++;
+      } else if (c == Ansi.ESC) {
+        int end = code.indexOf('m', i);
+        i = end < 0 ? code.length() : end + 1;
+      } else {
+        i++;
+      }
+    }
+    return out.toString();
+  }
+
+  /** {@code BEEP_CHAR}. */
+  private static final Value BEL = Value.of(String.valueOf((char) 7));
+
+  /** {@code beep()}: the BEL character. Wizards only ({@code CA_WIZARD}). */
+  @MushFunction(name = "beep")
+  public static Value beep(ExecutionContext ctx) {
+    if (!AttributeAccess.isWizard(ctx.database(), ctx.getExecutor())) {
+      return Value.of("#-1 PERMISSION DENIED");
+    }
+    return BEL;
   }
 }
