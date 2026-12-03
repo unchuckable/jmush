@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.functions;
 
+import com.github.unchuckable.jmush.config.ProductionPatch;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -61,6 +62,10 @@ import java.lang.annotation.Target;
  * com.github.unchuckable.jmush.mushcode.MushcodeParser} is what actually skips comma-splitting for
  * a {@code catenateArgs} function, both for statically- and dynamically-resolved names (see {@link
  * com.github.unchuckable.jmush.mushcode.expressions.DynamicFunctionExpression}).
+ *
+ * <p>Set {@link #patch} for a function that only exists with a production patch switched on (see
+ * {@link ProductionPatch}). It may share its name with a vanilla function, which it then replaces
+ * while the switch is on ({@code BOOLFIX}'s lazy {@code andbool}).
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
@@ -85,6 +90,12 @@ public @interface MushFunction {
   boolean rawArgs() default false;
 
   ArityMessage arityMessage() default ArityMessage.FUNCTION_EXPECTS;
+
+  /**
+   * The production patch this function belongs to -- none (vanilla) or one; {@link
+   * FunctionRegistry#forConfig} includes it only when that patch's switch is on.
+   */
+  ProductionPatch[] patch() default {};
 
   /** How a wrong argument count is reported; see the class javadoc. */
   enum ArityMessage {

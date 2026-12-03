@@ -152,6 +152,15 @@ public final class AttributeFunctions {
    */
   @MushFunction(name = "lattr")
   public static Value lattr(ExecutionContext ctx, Value spec) {
+    return listAttributes(ctx, spec, 0, 0);
+  }
+
+  /**
+   * {@code lattr()}'s list, from the {@code start}th match (0-based) and at most {@code max} of
+   * them (0: no limit, negative: none) -- production's {@code lattrlimit()} slices it, {@code
+   * lattr()} doesn't.
+   */
+  static Value listAttributes(ExecutionContext ctx, Value spec, int start, int max) {
     String text = spec.asString();
     int slash = text.indexOf('/');
     String objectName = slash < 0 ? text : text.substring(0, slash);
@@ -163,11 +172,16 @@ public final class AttributeFunctions {
       return db.config().lattrOldstyle() ? Value.of("") : NO_MATCH;
     }
     StringBuilder out = new StringBuilder();
-    for (AttributeDefinition attribute : wildAttributes(ctx, thing, pattern)) {
+    List<AttributeDefinition> found = wildAttributes(ctx, thing, pattern);
+    int end =
+        max > 0
+            ? (int) Math.min((long) start + max, found.size())
+            : max == 0 ? found.size() : start;
+    for (int i = start; i < end; i++) {
       if (out.length() > 0) {
         appendSafeChar(out, ' ');
       }
-      appendSafeStr(out, attribute.name());
+      appendSafeStr(out, found.get(i).name());
     }
     return Value.of(out.toString());
   }

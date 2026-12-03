@@ -36,7 +36,7 @@ class CompatibilityOracleTest {
   // the parser keeps no per-evaluation state (that lives in ExecutionContext), so one instance
   // serves every snippet; the registry is the shared one plus the oracle config's aliases
   private static final MushcodeParser PARSER =
-      new MushcodeParser(TestParsers.BUILTINS.withAliases(OracleWorld.ORACLE_CONFIG));
+      new MushcodeParser(TestParsers.BUILTINS.forConfig(OracleWorld.ORACLE_CONFIG));
 
   /**
    * One test container per corpus file, discovered from the corpus directory on the test classpath

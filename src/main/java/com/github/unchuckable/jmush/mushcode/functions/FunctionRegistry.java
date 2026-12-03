@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.functions;
 
 import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
@@ -20,6 +21,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -82,8 +84,17 @@ public final class FunctionRegistry {
 
   private final Map<String, FunctionEntry> functions;
 
-  private FunctionRegistry(Map<String, FunctionEntry> functions) {
+  /**
+   * The functions production patches add or replace, by patch: not resolvable until {@link
+   * #forConfig} switches their patch on.
+   */
+  private final Map<ProductionPatch, Map<String, FunctionEntry>> patched;
+
+  private FunctionRegistry(
+      Map<String, FunctionEntry> functions,
+      Map<ProductionPatch, Map<String, FunctionEntry>> patched) {
     this.functions = Map.copyOf(functions);
+    this.patched = patched;
   }
 
   /**
@@ -100,7 +111,7 @@ public final class FunctionRegistry {
           CLocale.toLower(entry.getKey()),
           new FunctionEntry(entry.getValue(), false, false, false));
     }
-    return new FunctionRegistry(functions);
+    return new FunctionRegistry(functions, Map.of());
   }
 
   /**
@@ -109,12 +120,13 @@ public final class FunctionRegistry {
    * @throws IllegalArgumentException if a provider class isn't a {@code final} class with only
    *     private constructors (the static-provider convention, machine-checked here), or a
    *     {@code @MushFunction} method has an unsupported shape
-   * @throws IllegalStateException if two methods register the same (case-insensitive) name --
-   *     {@code getDeclaredMethods()} order is unspecified, so silently letting one shadow the other
-   *     would pick a winner nondeterministically
+   * @throws IllegalStateException if two methods register the same (case-insensitive) name for the
+   *     same patch (or both for none) -- {@code getDeclaredMethods()} order is unspecified, so
+   *     silently letting one shadow the other would pick a winner nondeterministically
    */
   public static FunctionRegistry build(List<Class<?>> providerClasses) {
     Map<String, FunctionEntry> registry = new HashMap<>();
+    Map<ProductionPatch, Map<String, FunctionEntry>> patched = new EnumMap<>(ProductionPatch.class);
     Map<String, Method> registeredBy = new HashMap<>();
     MethodHandles.Lookup lookup = MethodHandles.lookup();
     for (Class<?> providerClass : providerClasses) {
@@ -125,7 +137,12 @@ public final class FunctionRegistry {
           continue;
         }
         String name = CLocale.toLower(annotation.name());
-        Method previous = registeredBy.putIfAbsent(name, method);
+        if (annotation.patch().length > 1) {
+          throw new IllegalArgumentException("@MushFunction names more than one patch: " + method);
+        }
+        ProductionPatch patch = annotation.patch().length == 0 ? null : annotation.patch()[0];
+        Method previous =
+            registeredBy.putIfAbsent(patch == null ? name : patch.directive() + ":" + name, method);
         if (previous != null) {
           throw new IllegalStateException(
               "Duplicate @MushFunction name '" + name + "': " + previous + " and " + method);
@@ -134,13 +151,17 @@ public final class FunctionRegistry {
         if (annotation.rawArgs() && !annotation.lazy()) {
           throw new IllegalArgumentException("rawArgs needs lazy = true: " + method);
         }
-        registry.put(
-            name,
+        FunctionEntry entry =
             new FunctionEntry(
-                handler, annotation.catenateArgs(), annotation.lazy(), annotation.rawArgs()));
+                handler, annotation.catenateArgs(), annotation.lazy(), annotation.rawArgs());
+        if (patch == null) {
+          registry.put(name, entry);
+        } else {
+          patched.computeIfAbsent(patch, p -> new HashMap<>()).put(name, entry);
+        }
       }
     }
-    return new FunctionRegistry(registry);
+    return new FunctionRegistry(registry, patched);
   }
 
   private static void checkProviderConvention(Class<?> providerClass) {
@@ -158,17 +179,24 @@ public final class FunctionRegistry {
   }
 
   /**
-   * A copy with the config's {@code function_alias} entries added: each alias resolves to its
-   * target's entry. Like C's {@code hashadd}, an alias can't take an existing function's name; and
-   * since jmush doesn't have every C function yet, an alias to one it lacks is reported (to the
-   * config's diagnostics) rather than silently dropped.
+   * The functions as {@code config} has them: those of the production patches it switches on added
+   * (replacing a vanilla function of the same name), then its {@code function_alias} entries, each
+   * resolving to its target's entry. Like C's {@code hashadd}, an alias can't take an existing
+   * function's name; and since jmush doesn't have every C function yet, an alias to one it lacks is
+   * reported (to the config's diagnostics) rather than silently dropped.
    */
-  public FunctionRegistry withAliases(MushConfig config) {
+  public FunctionRegistry forConfig(MushConfig config) {
     Map<String, FunctionEntry> extended = new HashMap<>(functions);
+    for (Map.Entry<ProductionPatch, Map<String, FunctionEntry>> patch : patched.entrySet()) {
+      if (config.patchEnabled(patch.getKey())) {
+        extended.putAll(patch.getValue());
+      }
+    }
+    Map<String, FunctionEntry> base = Map.copyOf(extended);
     for (Map.Entry<String, String> alias : config.functionAliases().entrySet()) {
-      FunctionEntry target = functions.get(alias.getValue());
+      FunctionEntry target = base.get(alias.getValue());
       String problem =
-          functions.containsKey(alias.getKey())
+          base.containsKey(alias.getKey())
               ? "name already taken by a function"
               : target == null ? "target not implemented in jmush (yet)" : null;
       if (problem != null) {
@@ -183,7 +211,7 @@ public final class FunctionRegistry {
         extended.put(alias.getKey(), target);
       }
     }
-    return new FunctionRegistry(extended);
+    return new FunctionRegistry(extended, patched);
   }
 
   /** Returns {@code null} if {@code name} doesn't resolve to a known function. */

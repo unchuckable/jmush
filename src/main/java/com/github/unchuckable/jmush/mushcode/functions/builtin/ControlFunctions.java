@@ -173,14 +173,22 @@ public final class ControlFunctions {
     char sep = args.size() > 2 ? parseFillChar(args.get(2).evaluateExpression(context), ' ') : ' ';
     String osep =
         args.size() > 3 ? parseOutputSeparator(args.get(3).evaluateExpression(context)) : " ";
+    return iterate(context, list, sep, args.get(1), osep);
+  }
 
+  /**
+   * {@code iter()}'s loop: {@code body} once per element of {@code list} (split on {@code sep}),
+   * the results joined with {@code osep}. Also production's {@code itersq()}, with no separator.
+   */
+  static Value iterate(
+      ExecutionContext context, String list, char sep, Expression body, String osep) {
     List<String> elements = splitList(list, sep);
 
     StringBuilder result = new StringBuilder();
     for (int i = 0; i < elements.size() && !context.command().invocationLimitReached(); i++) {
       context.command().pushLoop(Value.of(elements.get(i)), i + 1);
       try {
-        String elementResult = args.get(1).evaluateExpression(context).asString();
+        String elementResult = body.evaluateExpression(context).asString();
         if (result.length() > 0) {
           appendSafeSep(result, osep);
         }

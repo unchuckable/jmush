@@ -30,10 +30,10 @@ import java.util.regex.Pattern;
  * and resolved by their consumers, which also report targets that don't exist.
  *
  * <p>jmush's own directives have a description in the table instead of a catalog entry: {@code
- * text_mode}, and one boolean per production patch (a {@code -D} flag of the production build,
- * named after it in lowercase, default off = vanilla; see DESIGN.md's production patches), so far
- * {@code fix_ansi}. {@link #describe()} lists them; {@code config()} doesn't know them, as neither
- * C build would.
+ * text_mode}; and, outside the table, one boolean per production patch ({@link ProductionPatch}: a
+ * {@code -D} flag of the production build, named after it in lowercase, default off = vanilla; see
+ * DESIGN.md's production patches). {@link #describe()} lists both; {@code config()} shows the patch
+ * switches (as {@code cf_bool}s) but not {@code text_mode}, which no C build has.
  */
 public final class MushConfig {
 
@@ -159,12 +159,6 @@ public final class MushConfig {
     INSTANCE_LIMIT("instance_limit", Kind.INT, "100"),
     NO_AMBIGUOUS_MATCH("no_ambiguous_match", Kind.BOOL, "0"),
     ANSI_COLORS("ansi_colors", Kind.BOOL, "1"),
-    FIX_ANSI(
-        "fix_ansi",
-        Kind.BOOL,
-        "0",
-        "jmush only, production patch FIX_ANSI (assumed): ansi() restarts its colors after every"
-            + " reset in its text, so nested ansi() calls don't end the outer colors"),
     TEXT_MODE(
         "text_mode",
         Kind.TEXT_MODE,
@@ -221,6 +215,9 @@ public final class MushConfig {
   private final String[] strings = new String[Setting.values().length];
 
   private TextMode textMode = TextMode.COMPATIBLE;
+
+  /** The production-patch switches, by {@link ProductionPatch} ordinal; all off by default. */
+  private final boolean[] patches = new boolean[ProductionPatch.values().length];
 
   private final Map<String, String> flagAliases = new LinkedHashMap<>();
   private final Map<String, String> attributeAliases = new LinkedHashMap<>();
@@ -397,7 +394,15 @@ public final class MushConfig {
    * codes again. Default off, as vanilla TinyMUSH.
    */
   public boolean fixAnsi() {
-    return bool(Setting.FIX_ANSI);
+    return patchEnabled(ProductionPatch.FIX_ANSI);
+  }
+
+  /**
+   * Whether a production patch's switch ({@link ProductionPatch#directive}, jmush only) is on.
+   * Default off, as vanilla TinyMUSH.
+   */
+  public boolean patchEnabled(ProductionPatch patch) {
+    return patches[patch.ordinal()];
   }
 
   /**
@@ -445,24 +450,24 @@ public final class MushConfig {
 
   /**
    * A jmush-only directive for {@code config()}, readable by everyone: the production-patch
-   * switches ({@code fix_ansi}, shown as C shows a {@code cf_bool}, 0 or 1), so softcode can tell
-   * which behaviour a server runs. {@code null} (no such directive) for the others, e.g. {@code
-   * text_mode}, which no C build has.
+   * switches (e.g. {@code fix_ansi}, shown as C shows a {@code cf_bool}, 0 or 1), so softcode can
+   * tell which behaviour a server runs. {@code null} (no such directive) for the others, i.e.
+   * {@code text_mode}, which no C build has.
    */
   private ConfigValue displayJmushOnly(String name) {
-    Setting setting = Setting.BY_NAME.get(name);
-    if (setting == null || setting.jmushDescription == null || setting.kind != Kind.BOOL) {
-      return null;
+    ProductionPatch patch = ProductionPatch.byDirective(name);
+    if (patch != null) {
+      ConfigDirective directive =
+          ConfigDirective.builder()
+              .name(patch.directive())
+              .handler("cf_bool")
+              .cDefault("0")
+              .description(patch.description())
+              .readAccess("CA_PUBLIC")
+              .build();
+      return new ConfigValue(directive, patchEnabled(patch) ? "1" : "0");
     }
-    ConfigDirective directive =
-        ConfigDirective.builder()
-            .name(setting.directive)
-            .handler("cf_bool")
-            .cDefault(setting.cDefault)
-            .description(setting.jmushDescription)
-            .readAccess("CA_PUBLIC")
-            .build();
-    return new ConfigValue(directive, Integer.toString(integer(setting)));
+    return null;
   }
 
   /** C's default as {@code cf_display} shows it: the catalog's {@code cf_init} literal. */
@@ -510,7 +515,7 @@ public final class MushConfig {
   /**
    * For consumers resolving aliases (e.g. a function alias whose target isn't ported yet). A
    * diagnostic equal to one already reported is dropped, so consumers that resolve the aliases each
-   * time they are built (every {@code Database}, every {@code FunctionRegistry.withAliases}) leave
+   * time they are built (every {@code Database}, every {@code FunctionRegistry.forConfig}) leave
    * the list as one resolution would.
    */
   public void report(Diagnostic diagnostic) {
@@ -539,6 +544,14 @@ public final class MushConfig {
         out.append(" -- ").append(setting.jmushDescription);
       }
       out.append('\n');
+    }
+    for (ProductionPatch patch : ProductionPatch.values()) {
+      out.append(patch.directive())
+          .append(" = ")
+          .append(patchEnabled(patch))
+          .append(" (default false)");
+      sourceOf(patch.directive()).ifPresent(s -> out.append(" [").append(s).append(']'));
+      out.append(" -- ").append(patch.description()).append('\n');
     }
     out.append(flagAliases.size())
         .append(" flag aliases, ")
@@ -584,6 +597,12 @@ public final class MushConfig {
    * {@code cf_set}: applies one directive, recording its source; {@code include} is the loader's.
    */
   void set(String name, String value, Source source) {
+    ProductionPatch patch = ProductionPatch.byDirective(name);
+    if (patch != null) {
+      patches[patch.ordinal()] = cfBool(name, value, source) != 0;
+      sources.put(name, source);
+      return;
+    }
     Setting setting = Setting.BY_NAME.get(name);
     if (setting != null && setting.jmushDescription != null) {
       // jmush's own directives: not in C's catalog

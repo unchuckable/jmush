@@ -273,10 +273,10 @@ class ConfigLoaderTest {
   void aliasDiagnosticsAreReportedOnce() throws IOException {
     MushConfig config =
         load("function_alias nosuch=nofunction\nflag_alias nosuch=noflag\nattr_alias x=noattr\n");
-    TestParsers.BUILTINS.withAliases(config);
+    TestParsers.BUILTINS.forConfig(config);
     new Database(config);
     int once = config.diagnostics().size();
-    TestParsers.BUILTINS.withAliases(config);
+    TestParsers.BUILTINS.forConfig(config);
     new Database(config);
     new Database(config);
     assertEquals(once, config.diagnostics().size());

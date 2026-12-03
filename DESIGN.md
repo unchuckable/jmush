@@ -323,6 +323,9 @@ Mostly these are places where C's behavior is random, a memory-aliasing accident
 state that leaks between checks; the rule of thumb is that being more deterministic (e.g. a
 stable sort where C's is unstable) is safe to add, while removing determinism isn't.
 
+- **No Tcl.** 3.0's optional Tcl integration (`tclclear`, `tcleval`, `tclmodule`,
+  `tclparams`, `tclregs`) is deliberately not ported (maintainer decision 2026-12-03); structured
+  scripting is to come from another embedded language, likely Lua (see Future considerations).
 - **`sortby()` is stable.** C's `sane_qsort` picks a random pivot, so how it orders elements
   the comparison calls equal varies from run to run; jmush's merge sort keeps their order. Like
   C's, it tolerates inconsistent comparisons (never fails).
@@ -419,6 +422,15 @@ from a diff, and each one is switched separately (maintainer decision 2026-12-03
   the flags are compile-time and `config()` answers `#-1 NO MATCH`. A switch costs nothing when off -- one config read where the patch acts.
 - Which flag a described change belongs to is inferred from the names, so each entry says how sure
   that is. When the patched source turns up, each entry gets checked against its diff.
+- The switches are `config.ProductionPatch` (one constant per modeled flag; `MushConfig.patchEnabled`).
+  A patch that adds functions marks them `@MushFunction(patch = ...)` (bodies in
+  `PatchFunctions`); `FunctionRegistry.forConfig` includes them only with the switch on, so with
+  it off the name doesn't resolve at all, as on vanilla (`posall(a,b)` stays literal text). A
+  patch function may share a vanilla function's name and then replaces it (`BOOLFIX`'s lazy
+  `andbool`/`orbool`).
+- Where a description leaves a case open, the code's javadoc says *guess* and the entry below
+  lists it; cases checked by hand on production (2026-12-03) say *production-verified*. Tests:
+  `PatchFunctionsTest` (none of this is oracle-checkable).
 
 Entries:
 
@@ -431,7 +443,50 @@ Entries:
   back to the outer colors too (accepted). With only unknown letters (no start code) or
   `ansi_colors` off nothing changes. The description's caveat -- with many functions inside, it
   "may forget where it is" (a TinyMUX issue) -- is not modeled: jmush never forgets. Tests:
-  `AnsiTest`.
+  `AnsiTest`. Now that the full flag list is known, `ANSI_SUBST_FIX` reads as the "Modified
+  Substitutions" entry (`%c`), which makes this mapping likelier.
+- **`boolfix` (`BOOLFIX`)** -- "Boolean Fix": `andbool`/`orbool` evaluate their arguments in
+  order and stop at the deciding one (lazy, like C's `FN_NO_EVAL`; so, like every lazy function,
+  they don't pass `[...]`'s `EV_FMAND` into their arguments). Production-verified 2026-12-03.
+- **`anyof` (`ANYOF`)** -- `anyof(a,...)`: `or()` over `atoi`, but 0 if any argument is
+  negative (the description also says -1: production gives 0). Production-verified: one argument
+  and eleven are fine, `1.9` is true. Guess: no arguments is 0.
+- **`andbinary`** is documented in `denver-functions.txt` but production doesn't have it (`#-1
+  FUNCTION (andbinary) NOT FOUND`), so jmush doesn't either.
+- **`strspn` (`STRSPN`)** -- `strspn(match,string[,start])`/`strnspn`: 0-based index of the
+  first character in (not in) `match`, counted from the string's start, case-sensitive, else
+  -1; a negative start is 0 (production-verified). Guess: ANSI codes count as characters.
+- **`posall` (`POSALL`)** -- `posall(target,search[,start])`: every 0-based position,
+  space-separated; matches don't overlap (`posall(aaa,aa)` is `0`), an empty search finds
+  nothing, a negative start is 0 (production-verified). Guess: ANSI codes count as characters.
+- **`matchdelim` (`MATCHDELIM`)** -- `matchdelim(string,open,close[,start[,osep]])`: 0-based
+  positions of the first pair that closes (an opener from `open`, the `close` character at the
+  same index; only that pair's own characters nest), `%`/`\` escaping. Production-verified: an
+  opener that never closes is skipped and the search goes on (`matchdelim(<a<b>,<,>)` is `2 4`,
+  while `a(b(c)d)e` finds the outer `1 7`); none closing gives the string's length and `#-1`
+  (`a<bcd`: `5 #-1`), no opener at all `#-1 #-1`; escapes work; `open`/`close` of different
+  lengths is `#-1 DELIMITER STRINGS MUST BE SAME LENGTH`, a wrong count is its own
+  `#-1 FUNCTION (MATCHDELIM) EXPECTS FROM 3 TO 5 ARGUMENTS`. Guess: different kinds don't nest
+  inside each other's matching.
+- **`itersq` (`ITERSQ`)** -- `itersq(list,body[,sep])`: `iter()` with no output separator.
+- **`invokctr` (`INVOKCTR`)** -- `invokctr()`/`recurctr()`: the command's invocation count and
+  the nesting level (`func_invk_ctr`/`func_nest_lev`), each counting the call itself; arguments
+  are evaluated before their function is entered, so `add(0,add(0,recurctr()))` is 1
+  (production-verified).
+- **`lattrlimit` (`LATTRLIMIT`)** -- `lattrlimit(obj[/pattern],start[,max])`: a slice of
+  `lattr()` (0-based start, max 0 = all). Production-verified: negative start is 0, negative max
+  lists nothing, an unmatched object answers as `lattr()`.
+- **`crypt_function` (`CRYPT_FUNCTION`)** -- `crypt(string,salt)`: Unix `crypt(3)`, via
+  commons-codec's `Crypt` (DES for a two-character salt, `$1$`/`$5$`/`$6$` as glibc).
+  Production-verified: a salt under two characters is `#-1 SALT MUST BE TWO CHARACTERS`, one
+  `crypt(3)` refuses gives libxcrypt's `*0` (`*1` if the salt starts with `*0`, by libxcrypt's
+  rule -- that case untested).
+- **Not yet modeled**: `ELOCKSTR`, `FUNCTION_OBJU` (next step), `ANSI_SUBST_FIX` (`%c` as
+  color, old `%c` as `%-`) and `SAVE_INVOKER` (`%@`) (the step after), and the command-side
+  ones (`PROGRAM_FUNCTION`, `TELEXIT`, `PEMIT_FIX`, `MOVEHOOK`, `COMSYS_BUG`, `DECOMPILE_DB`,
+  `ATTRIB_WILDCARDS`, `MAIL_SEPARATOR`, ...), which need the command layer. Several flags have
+  no description at all (`STRING_MODS`, `FIXVATTRFUCKER`, `INV_CONFORMAT`, `RAWSTRING_FIX`,
+  ...).
 
 ## Implementation checklist
 
@@ -450,8 +505,13 @@ Entries:
       functions, identical object-graph setup on both sides for traversal-order tests.
 - [x] **Validate that vanilla 3.0-p4 is actually the spec** — settled, and the answer is no.
       Production's in-game `version` (build #206, 2022-02-20) reports 34 local `-D` flags
-      (`ANSI_SUBST_FIX`, `FIX_ANSI`, `STRING_MODS`, `BOOLFIX`, `PEMIT_FIX`, `COMSYS_BUG`,
-      `ITERSQ`, `POSALL`, `ANYOF`, `MOVEHOOK`, and 24 more — see git history for the full list)
+      (besides the vanilla build options `USE_COMSYS`, `USE_MAIL`, `FLOATING_POINTS`): `ELOCKSTR`,
+      `FUNCTION_OBJU`, `ANSI_SUBST_FIX`, `STRING_MODS`, `FIX_ANSI`, `ATTRIB_WILDCARDS`,
+      `DECOMPILE_DB`, `SAVE_INVOKER`, `MATCHDELIM`, `INVOKCTR`, `CRYPT_FUNCTION`, `PEMIT_FIX`,
+      `ITERSQ`, `COMSYS_BUG`, `MAIL_SEPARATOR`, `STRSPN`, `BOOLFIX`, `LATTRLIMIT`,
+      `NEWBIE_CHANNEL`, `INV_CONFORMAT`, `MOVEHOOK`, `PROGRAM_FUNCTION`, `POSALL`, `ANYOF`,
+      `FIXVATTRFUCKER`, `FATAL_LOGROTATE`, `LOGIPINFO`, `TELEXIT`, `DISABLE_BLINK`, `LOGTEXT`,
+      `SQLRAMLEAKFIX`, `NOPLAYERFWDLIST`, `ACONNECTPORT`, `RAWSTRING_FIX`, `GETMAILMESSAGE_FIX`
       that **do not exist anywhere in our vanilla `../tinymush` checkout** — not inert, the
       `#ifdef`-guarded code itself is absent. This confirms real source patches beyond added
       functions, several touching core string/ANSI/evaluator behavior, not just
@@ -933,6 +993,7 @@ handful of commands needed for a minimal experience, not the full command table.
   limits). Stored in attributes via an `AF_LUA`-style flag, reusing the Phase 1a attribute
   cache (same key, different compiled-value type). A host-function bridge exposes game
   operations to Lua through the same permission checks `MushFunction`s already enforce.
+  This takes the place of 3.0's Tcl integration, which jmush leaves out (see the divergences).
 - **REST/OpenAPI layer**: endpoints defined as stored mushcode expressions (same mechanism as
   `$command:`, different trigger source), executed via the same evaluator/cache, output
   returned as the HTTP response instead of written to a connection buffer. Session key ≈

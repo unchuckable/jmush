@@ -215,6 +215,22 @@ public final class CommandState {
     }
   }
 
+  /**
+   * The function invocations so far this command ({@code mudstate.func_invk_ctr}), the running one
+   * included.
+   */
+  public int invocationCount() {
+    return invocations;
+  }
+
+  /**
+   * How many function dispatches are running right now ({@code mudstate.func_nest_lev}), the
+   * innermost included.
+   */
+  public int nestingLevel() {
+    return nesting;
+  }
+
   /** Leaves a dispatch entered with {@link #enterFunction}. */
   public void exitFunction() {
     nesting--;
