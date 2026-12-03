@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.mushcode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.model.Database;
@@ -9,8 +10,7 @@ import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
-import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
-import com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinFunctions;
+import java.util.Collections;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,8 +21,7 @@ import org.junit.jupiter.api.Test;
  */
 class OutputLimitsTest {
 
-  private static final MushcodeParser PARSER =
-      new MushcodeParser(FunctionRegistry.build(BuiltinFunctions.providers()));
+  private static final MushcodeParser PARSER = TestParsers.PARSER;
   private static final int THINGS = 2000;
 
   private Database db;
@@ -89,5 +88,20 @@ class OutputLimitsTest {
     assertEquals(7999, eval("children(#0)").length());
     assertEquals(full(2, 2001, false).substring(0, 7999), eval("children(#0)"));
     assertEquals(7999, eval("xcon(#0,1,3000)").length());
+  }
+
+  @Test
+  void catStopsAtTheBufferEnd() {
+    // C's fun_cat writes through safe_str/safe_chr: thirty full-LBUF arguments still give one LBUF
+    String code =
+        "strlen(cat(" + String.join(",", Collections.nCopies(30, "repeat(a,7999)")) + "))";
+    assertEquals("7999", eval(code));
+  }
+
+  @Test
+  void structureReadersCreateNoState() {
+    eval("[z(inst,comp)][unload(inst)][lstructures()][linstances()]");
+    eval("[modify(inst,comp,x)][destruct(inst)][unstructure(struct)]");
+    assertNull(god.findTransientState());
   }
 }

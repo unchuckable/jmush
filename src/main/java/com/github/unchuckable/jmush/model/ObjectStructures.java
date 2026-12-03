@@ -104,9 +104,14 @@ public final class ObjectStructures {
     return data.get(key);
   }
 
-  /** Defines {@code structure}, with its components in the component table (first one wins). */
+  /**
+   * Defines {@code structure}, with its components in the component table -- each only if its key
+   * is new (first one wins), so redefining an existing name changes nothing.
+   */
   public void addStructure(Structure structure) {
-    structures.put(structure.name(), structure);
+    if (structures.putIfAbsent(structure.name(), structure) != null) {
+      return;
+    }
     for (Component component : structure.components()) {
       components.putIfAbsent(structure.name() + "." + component.name(), component);
     }
@@ -122,10 +127,13 @@ public final class ObjectStructures {
 
   /**
    * Creates instance {@code key} of {@code structure} with one value per component, in order --
-   * each added only if its key is new, as C's {@code hashadd}.
+   * each added only if its key is new, as C's {@code hashadd}; an existing instance {@code key} is
+   * left as it is.
    */
   public void addInstance(String key, Structure structure, List<String> values) {
-    instances.put(key, structure);
+    if (instances.putIfAbsent(key, structure) != null) {
+      return;
+    }
     for (int i = 0; i < structure.components().size(); i++) {
       data.putIfAbsent(key + "." + structure.components().get(i).name(), values.get(i));
     }
@@ -141,9 +149,12 @@ public final class ObjectStructures {
     return true;
   }
 
-  /** {@code destruct()}'s removal: the instance and its data entries. */
+  /** {@code destruct()}'s removal: the instance and its data entries; nothing if there's none. */
   public void removeInstance(String key) {
     Structure structure = instances.remove(key);
+    if (structure == null) {
+      return;
+    }
     for (Component component : structure.components()) {
       data.remove(key + "." + component.name());
     }

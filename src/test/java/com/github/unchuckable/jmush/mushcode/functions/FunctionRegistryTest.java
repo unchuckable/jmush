@@ -9,15 +9,15 @@ import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
+import com.github.unchuckable.jmush.mushcode.TestParsers;
 import com.github.unchuckable.jmush.mushcode.Value;
-import com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinFunctions;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 public class FunctionRegistryTest {
 
-  private static final MushcodeParser PARSER =
-      new MushcodeParser(FunctionRegistry.build(BuiltinFunctions.providers()));
+  private static final MushcodeParser PARSER = TestParsers.PARSER;
 
   private Expression parse(String code) {
     return PARSER.parse(code);
@@ -173,7 +173,7 @@ public class FunctionRegistryTest {
   public void testZeroArityCollapsesLoneEmptyArgument() {
     FunctionRegistry registry = FunctionRegistry.build(List.of(Provider.class));
     MushFunctionHandler zero = registry.lookup("zero").handler();
-    ExecutionContext ctx = ExecutionContext.forCommand(null);
+    ExecutionContext ctx = ExecutionContext.forCommand(new MushObject());
     assertEquals("z", zero.execute(ctx, List.of()).asString());
     assertEquals("z", zero.execute(ctx, List.of(Value.of(""))).asString());
     assertEquals(
@@ -260,5 +260,23 @@ public class FunctionRegistryTest {
 
   static final class PublicConstructorProvider {
     public PublicConstructorProvider() {}
+  }
+
+  @Test
+  public void stubRegistryNamesAreCaseInsensitive() {
+    MushFunctionHandler stub = (ctx, args) -> Value.of("stub");
+    FunctionRegistry registry = FunctionRegistry.of(Map.of("Foo", stub));
+    assertEquals(stub, registry.lookup("foo").handler());
+    assertEquals(stub, registry.lookup("FOO").handler());
+  }
+
+  @Test
+  public void arityErrorWording() {
+    assertEquals("#-1 FUNCTION (X) EXPECTS 2 ARGUMENTS", FunctionRegistry.arityError("x", 2, 2));
+    assertEquals(
+        "#-1 FUNCTION (X) EXPECTS 1 OR 2 ARGUMENTS", FunctionRegistry.arityError("x", 1, 2));
+    assertEquals(
+        "#-1 FUNCTION (X) EXPECTS BETWEEN 1 AND 3 ARGUMENTS",
+        FunctionRegistry.arityError("x", 1, 3));
   }
 }

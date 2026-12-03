@@ -5,6 +5,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Perspective;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * One evaluation's view: who is evaluating, on whose behalf, with which arguments -- the parameters
@@ -65,7 +66,8 @@ public final class ExecutionContext implements Perspective {
   /**
    * Builds a top-level (command) context: a fresh {@link CommandState}, no arguments. Defaults: a
    * new empty {@link Database}; no parser (functions that evaluate attribute text then can't run);
-   * function limits from the database's config; executor and enactor both the {@code player}.
+   * function limits and {@code output_limit} from the database's config. There is no default
+   * executor or enactor: set both, or {@link #player}.
    */
   public static final class Builder {
     private MushcodeParser parser;
@@ -111,7 +113,12 @@ public final class ExecutionContext implements Perspective {
       return this;
     }
 
+    /**
+     * @throws NullPointerException if the executor or the enactor wasn't set
+     */
     public ExecutionContext build() {
+      Objects.requireNonNull(executor, "executor (or player) must be set");
+      Objects.requireNonNull(enactor, "enactor (or player) must be set");
       Database db = database != null ? database : new Database();
       CommandState.Limits effective =
           limits != null
@@ -119,7 +126,12 @@ public final class ExecutionContext implements Perspective {
               : new CommandState.Limits(
                   db.config().functionInvocationLimit(), db.config().functionRecursionLimit());
       return new ExecutionContext(
-          parser, db, new CommandState(effective), executor, enactor, List.of());
+          parser,
+          db,
+          new CommandState(effective, db.config().outputLimit()),
+          executor,
+          enactor,
+          List.of());
     }
   }
 

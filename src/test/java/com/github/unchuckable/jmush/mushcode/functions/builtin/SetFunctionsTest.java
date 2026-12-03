@@ -10,7 +10,7 @@ class SetFunctionsTest {
 
   @Test
   void floatSortPutsNanLast() {
-    // deliberate divergence from C, which yields "nan 1 2 nan 0" -- see sortByFloatKey
+    // deliberate divergence from C, which yields "nan 1 2 nan 0" -- see SetFunctions.compareFloat
     assertEquals(
         List.of("0", "1", "2", "nan", "nan"),
         SetFunctions.sortList(List.of("nan", "2", "1", "nan", "0"), SetFunctions.ListType.FLOAT));

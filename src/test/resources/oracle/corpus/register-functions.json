@@ -1,5 +1,5 @@
 {
-  "notes": "setq()/setr() write the %q<digit> register as a side effect. setq() returns \"\"; setr() returns the value itself. Only digit registers %q0-%q9 are modeled (see RegisterFunctions javadoc) -- setq(a,text)/setr(a,text) (letter-named extended registers) are deliberately excluded, matching the divergence documented for dynamic-function-names.json.",
+  "notes": "setq()/setr() write the %q<digit> register as a side effect. setq() returns \"\"; setr() returns the value itself. The register is read with atoi, as C's fun_setq does: setq(a,x) and setq(,x) set %q0, setq(1abc,x) sets %q1, setq(4294967297,x) wraps to %q1; anything outside 0-9 is #-1 INVALID GLOBAL REGISTER. 3.0 has only the digit registers.",
   "cases": [
     {
       "input": "setq(0,add)",
@@ -36,6 +36,34 @@
     {
       "input": "setr(0)",
       "expected": "#-1 FUNCTION (SETR) EXPECTS 2 ARGUMENTS"
+    },
+    {
+      "input": "[setq(1abc,x)]%q1",
+      "expected": "x"
+    },
+    {
+      "input": "[setq(,x)]%q0",
+      "expected": "x"
+    },
+    {
+      "input": "[setq(a,x)]%q0",
+      "expected": "x"
+    },
+    {
+      "input": "setq(4294967297,x)%q1",
+      "expected": "x"
+    },
+    {
+      "input": "setq(-1,x)",
+      "expected": "#-1 INVALID GLOBAL REGISTER"
+    },
+    {
+      "input": "setq( 2,x)%q2",
+      "expected": "x"
+    },
+    {
+      "input": "[setr(3xyz,y)]%q3",
+      "expected": "yy"
     }
   ]
 }

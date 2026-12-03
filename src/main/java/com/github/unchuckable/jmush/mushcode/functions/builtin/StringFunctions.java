@@ -1,21 +1,19 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
+import static com.github.unchuckable.jmush.mushcode.Lbuf.appendTruncating;
 import static com.github.unchuckable.jmush.mushcode.functions.MushFunction.ArityMessage.TOO_FEW_ARGUMENTS;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.LBUF_SIZE_MINUS_ONE;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeChar;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendTruncating;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkOneOrTwoArgs;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isInteger;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isNumber;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.pad;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -26,12 +24,37 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Character-level string functions: length, case, substring, trimming/padding, and the
- * substring-separator {@code before}/{@code after} pair. Element-oriented list functions live in
- * {@link ListFunctions}; argument/separator/splitting helpers shared by both live in {@link
- * BuiltinSupport}.
+ * Character-level string functions: length, case, substrings, trimming/padding, the
+ * substring-separator {@code before}/{@code after} pair, comparison and search ({@code comp},
+ * {@code streq}, {@code pos}, {@code lpos}, {@code alphamax}/{@code alphamin}, {@code strmatch}),
+ * editing ({@code delete}, {@code edit}, {@code cat}, {@code strcat}, {@code strtrunc}, {@code
+ * chomp}, {@code merge}, {@code translate}), escaping ({@code escape}, {@code secure}, {@code
+ * reverse}, {@code html_escape}, {@code url_escape}/{@code url_unescape}) and the {@code
+ * isnum}/{@code isword}/{@code art} predicates. Element-oriented list functions live in {@link
+ * ListFunctions}; argument/separator/splitting helpers shared by both live in {@link
+ * BuiltinSupport}. Output that can outgrow its input stops at LBUF the way C's writer for each
+ * piece cuts.
  */
 public final class StringFunctions {
+
+  /** The characters {@link #urlEscape} writes as {@code %xx}. */
+  private static final String URL_ESCAPED_CHARS = "<>#%{}|\\^~[]';/?:@=&\"+";
+
+  /**
+   * C's {@code sprintf("%%%2x")} of each {@link #URL_ESCAPED_CHARS} character, made once: {@code
+   * url_escape} appends these per character, so it shouldn't format (or allocate) each time.
+   */
+  private static final String[] URL_ESCAPES = new String[128];
+
+  static {
+    for (char c : URL_ESCAPED_CHARS.toCharArray()) {
+      URL_ESCAPES[c] = String.format(Locale.ROOT, "%%%2x", (int) c);
+    }
+  }
+
+  private StringFunctions() {
+    // static provider class, do not instantiate
+  }
 
   /** {@code comp(a, b)}: C {@code strcmp} sign -- {@code 1}, {@code -1} or {@code 0}. */
   @MushFunction(name = "comp")
@@ -209,13 +232,6 @@ public final class StringFunctions {
   }
 
   /**
-   * {@code translate(str, type)}: type {@code s} (or {@code 0}) turns newlines into spaces and
-   * drops carriage returns; {@code p} (or any other non-zero {@code atoi}) rewrites characters into
-   * the {@code %}-substitutions that reproduce them ({@code %r}, {@code %b} for a space followed by
-   * another space, {@code %%}, {@code %[}, ...). Either argument empty gives {@code ""}. (C also
-   * converts ANSI codes to {@code %x} substitutions; not modeled yet.)
-   */
-  /**
    * {@code translate()}'s {@code %}-escape of one special character, as the constant string C's
    * {@code safe_str} appends (so a piece that doesn't fit is dropped whole, as in C).
    */
@@ -251,7 +267,7 @@ public final class StringFunctions {
       return Value.of("#-1 TOO MANY CHARACTERS");
     }
     char target = c.isEmpty() ? ' ' : c.charAt(0);
-    int n = (int) Math.min(s1.length(), LBUF_SIZE_MINUS_ONE);
+    int n = Math.min(s1.length(), Lbuf.MAX_LENGTH);
     StringBuilder out = new StringBuilder(n);
     for (int i = 0; i < n; i++) {
       out.append(s1.charAt(i) == target ? s2.charAt(i) : s1.charAt(i));
@@ -267,6 +283,13 @@ public final class StringFunctions {
     return Value.of(c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' ? "an" : "a");
   }
 
+  /**
+   * {@code translate(str, type)}: type {@code s} (or {@code 0}) turns newlines into spaces and
+   * drops carriage returns; {@code p} (or any other non-zero {@code atoi}) rewrites characters into
+   * the {@code %}-substitutions that reproduce them ({@code %r}, {@code %b} for a space followed by
+   * another space, {@code %%}, {@code %[}, ...). Either argument empty gives {@code ""}. (C also
+   * converts ANSI codes to {@code %x} substitutions; not modeled yet.)
+   */
   @MushFunction(name = "translate")
   public static Value translate(ExecutionContext ctx, Value str, Value typeArg) {
     String s = str.asString();
@@ -384,20 +407,6 @@ public final class StringFunctions {
    * < > # % { } | \ ^ ~ [ ] ' ; / ? : @ = & " +}, {@code +} for a space. Not comma-split. Stops at
    * the first piece that doesn't fit in LBUF.
    */
-  private static final String URL_ESCAPED_CHARS = "<>#%{}|\\^~[]';/?:@=&\"+";
-
-  /**
-   * C's {@code sprintf("%%%2x")} of each {@link #URL_ESCAPED_CHARS} character, made once: {@code
-   * url_escape} appends these per character, so it shouldn't format (or allocate) each time.
-   */
-  private static final String[] URL_ESCAPES = new String[128];
-
-  static {
-    for (char c : URL_ESCAPED_CHARS.toCharArray()) {
-      URL_ESCAPES[c] = String.format(Locale.ROOT, "%%%2x", (int) c);
-    }
-  }
-
   @MushFunction(name = "url_escape", catenateArgs = true)
   public static Value urlEscape(ExecutionContext ctx, Value str) {
     String s = str.asString();
@@ -408,7 +417,7 @@ public final class StringFunctions {
       if (URL_ESCAPED_CHARS.indexOf(c) >= 0) {
         over = appendSafeStr(out, URL_ESCAPES[c]);
       } else {
-        over = out.length() >= LBUF_SIZE_MINUS_ONE;
+        over = out.length() >= Lbuf.MAX_LENGTH;
         appendSafeChar(out, c == ' ' ? '+' : c);
       }
       if (over) {
@@ -428,7 +437,7 @@ public final class StringFunctions {
     String s = str.asString();
     StringBuilder out = new StringBuilder();
     int i = 0;
-    while (i < s.length() && out.length() < LBUF_SIZE_MINUS_ONE) {
+    while (i < s.length() && out.length() < Lbuf.MAX_LENGTH) {
       char c = s.charAt(i);
       if (c == '+') {
         out.append(' ');
@@ -467,7 +476,7 @@ public final class StringFunctions {
   /** {@code isnum(str)}: {@code 1} if {@code predicates.c}'s {@code is_number} accepts it. */
   @MushFunction(name = "isnum")
   public static Value isnum(ExecutionContext ctx, Value str) {
-    return Value.ofInt(isNumber(str.asString()) ? 1 : 0);
+    return Value.ofInt(CNumbers.isNumber(str.asString()) ? 1 : 0);
   }
 
   /** {@code isword(str)}: {@code 1} if every character is an ASCII letter (so {@code ""} is 1). */
@@ -477,27 +486,32 @@ public final class StringFunctions {
     return Value.ofInt(s.chars().allMatch(c -> CLocale.isAlpha((char) c)) ? 1 : 0);
   }
 
-  private StringFunctions() {
-    // static provider class, do not instantiate
-  }
-
+  /**
+   * {@code cat(a, ...)}: the arguments joined with single spaces. Written as C's {@code fun_cat}
+   * does, each argument with {@code safe_str} and each space with {@code safe_chr}, so it stops at
+   * LBUF: an argument that doesn't fit is cut only if more than 7 characters of room remain, else
+   * dropped (see {@link Lbuf#appendSafeStr}).
+   */
   @MushFunction(name = "cat")
   public static Value cat(ExecutionContext ctx, List<Value> args) {
-    StringBuilder builder = new StringBuilder();
+    StringBuilder out = new StringBuilder();
     for (int i = 0; i < args.size(); i++) {
       if (i > 0) {
-        builder.append(' ');
+        appendSafeChar(out, ' ');
       }
-      builder.append(args.get(i).asString());
+      appendSafeStr(out, args.get(i).asString());
     }
-    return Value.of(builder.toString());
+    return Value.of(out.toString());
   }
 
-  // functions.c's strlen() runs the argument through strip_ansi() first -- jmush never produces
-  // ANSI escape codes yet (see DESIGN.md's deferred "ANSI-aware string handling" item), so plain
-  // String.length() is equivalent for now. catenateArgs = true: STRLEN has nargs = -1 in
-  // functions.c's table, so its argument is never comma-split (oracle-verified strlen(a,b) is 3,
-  // the length of literal "a,b", not an arg-count error) -- see @MushFunction#catenateArgs.
+  /**
+   * {@code strlen(str)}. C runs the argument through {@code strip_ansi()} first -- jmush never
+   * produces ANSI escape codes yet (see DESIGN.md's deferred "ANSI-aware string handling" item), so
+   * plain {@link String#length()} is equivalent for now. {@code catenateArgs = true}: {@code
+   * STRLEN} has {@code nargs = -1} in functions.c's table, so its argument is never comma-split
+   * (oracle-verified {@code strlen(a,b)} is 3, the length of literal {@code a,b}, not an arg-count
+   * error) -- see {@code @MushFunction#catenateArgs}.
+   */
   @MushFunction(name = "strlen", catenateArgs = true)
   public static Value strlen(ExecutionContext ctx, Value a) {
     return Value.ofInt(a.asString().length());
@@ -528,8 +542,8 @@ public final class StringFunctions {
 
   /**
    * {@code capstr(str)} -- like {@link #lcstr}/{@link #ucstr} (same {@code catenateArgs}
-   * semantics), but leaves {@code str} otherwise unchanged and uppercases only its first character
-   * (a no-op via {@link Character#toUpperCase} if that character isn't a cased letter). Empty
+   * semantics), but leaves {@code str} otherwise unchanged and uppercases only its first character,
+   * by the server's {@code TextRules} (a no-op if that character isn't a cased letter). Empty
    * {@code str} (including zero args, since {@code catenateArgs} parses an empty span to {@code
    * Value.of("")}) returns {@code ""}.
    */
@@ -578,17 +592,17 @@ public final class StringFunctions {
 
   /**
    * {@code mid(str, start, len)}. Both args {@code atoi()}-truncated. Unlike {@link #left}/{@link
-   * #right}, negative or too-large (see {@link BuiltinSupport#LBUF_SIZE_MINUS_ONE}) input is an
-   * error ({@link MushErrors#OUT_OF_RANGE}), not silently clamped -- after {@code atoi()}'s 32-bit
-   * wrap, so {@code mid(abcdef,4294967297,2)} is {@code bc}, not an error (oracle-verified).
-   * Returns "" (not an error) if {@code start} is past the end of the string or {@code len == 0};
-   * otherwise clamps {@code start + len} down to the string's length.
+   * #right}, negative or too-large (see {@link Lbuf#MAX_LENGTH}) input is an error ({@link
+   * MushErrors#OUT_OF_RANGE}), not silently clamped -- after {@code atoi()}'s 32-bit wrap, so
+   * {@code mid(abcdef,4294967297,2)} is {@code bc}, not an error (oracle-verified). Returns "" (not
+   * an error) if {@code start} is past the end of the string or {@code len == 0}; otherwise clamps
+   * {@code start + len} down to the string's length.
    */
   @MushFunction(name = "mid")
   public static Value mid(ExecutionContext ctx, Value str, Value startArg, Value lenArg) {
     long start = startArg.atoi();
     long len = lenArg.atoi();
-    if (start < 0 || len < 0 || start > LBUF_SIZE_MINUS_ONE || len > LBUF_SIZE_MINUS_ONE) {
+    if (start < 0 || len < 0 || start > Lbuf.MAX_LENGTH || len > Lbuf.MAX_LENGTH) {
       throw new MushValueException(MushErrors.OUT_OF_RANGE);
     }
     String s = str.asString();
@@ -600,9 +614,13 @@ public final class StringFunctions {
   }
 
   /**
-   * {@code trim(str[, side[, char]])}. {@code side} is {@code "l"}/{@code "r"} (case-insensitive)
-   * to trim only that end, anything else (including omitted) trims both. {@code char} is a single
-   * trim character (see {@link BuiltinSupport#parseFillChar}), defaulting to space.
+   * {@code trim(str[, side[, char]])}. Only {@code side}'s first character counts, as C's {@code
+   * switch}: {@code l}/{@code r} (case-insensitive) trim only that end, so {@code left} is {@code
+   * l}; anything else (including empty or omitted) trims both. {@code char} is a single trim
+   * character (see {@link BuiltinSupport#parseFillChar}), defaulting to space. C's right trim never
+   * removes the first character ({@code lastchar} starts there), so a string made only of trim
+   * characters keeps one when trimming right only: {@code trim(xxx,r,x)} is {@code x}
+   * (oracle-verified), while trimming both ends then removes that one too.
    */
   // No annotation arity: C's fun_trim returns "" for zero arguments *before* its own 1-3 range
   // check (oracle-verified trim() and trim(%q9) are empty), which a registry-level check can't
@@ -616,19 +634,25 @@ public final class StringFunctions {
     String s = args.get(0).asString();
     String side = args.size() > 1 ? args.get(1).asString() : "";
     char trimChar = sepArg(args, 2);
-    boolean trimLeft = !CLocale.equalsIgnoreCase("r", side);
-    boolean trimRight = !CLocale.equalsIgnoreCase("l", side);
+    char sideLetter = side.isEmpty() ? 0 : CLocale.toLower(side.charAt(0));
+    boolean trimLeft = sideLetter != 'r';
+    boolean trimRight = sideLetter != 'l';
 
-    int start = 0;
     int end = s.length();
+    if (trimRight) {
+      // C's lastchar: the last non-trim character, or the first character if there is none
+      end = Math.min(1, s.length());
+      for (int i = s.length() - 1; i >= 0; i--) {
+        if (s.charAt(i) != trimChar) {
+          end = i + 1;
+          break;
+        }
+      }
+    }
+    int start = 0;
     if (trimLeft) {
       while (start < end && s.charAt(start) == trimChar) {
         start++;
-      }
-    }
-    if (trimRight) {
-      while (end > start && s.charAt(end - 1) == trimChar) {
-        end--;
       }
     }
     return Value.of(s.substring(start, end));
@@ -638,7 +662,7 @@ public final class StringFunctions {
    * {@code ljust(str, width[, fillchar])}. {@code width} is {@code atoi()}-truncated. Pads on the
    * right with {@code fillchar} (see {@link BuiltinSupport#parseFillChar}, defaulting to space); if
    * {@code width} doesn't exceed the string's length (including a negative width), the string is
-   * returned unchanged -- this never truncates. Output past LBUF_SIZE-1 is silently truncated, not
+   * returned unchanged -- this never truncates. Output past Lbuf.SIZE-1 is silently truncated, not
    * an error (see {@link BuiltinSupport#pad}).
    */
   @MushFunction(name = "ljust", minArgs = 2, maxArgs = 3)
@@ -673,24 +697,24 @@ public final class StringFunctions {
    * {@code before(str[, sep])} / {@code after(str[, sep])}. {@code sep} is an arbitrary-length
    * literal substring (not a single char, not a wildcard), defaulting to {@code " "} if omitted or
    * empty. Zero args returns {@code ""} (oracle-verified, same {@code nfargs == 0} pattern as
-   * {@link ListFunctions#words}/{@link ListFunctions#first}/{@link ListFunctions#rest}); see {@link
-   * BuiltinSupport#checkOneOrTwoArgs} for the 1-2 arg range and its exact error wording.
-   * <b>Only</b> if {@code sep} ends up exactly a single space does {@code str} get
-   * leading/trailing-trimmed first ({@code trim_space_sep(str,' ')}, i.e. plain {@link
-   * String#trim}) -- oracle-verified {@code before(hello world,wor)} is {@code "hello "}
-   * (untrimmed, {@code sep} isn't a space) vs {@code before( a b c )} is {@code "a"} (trimmed
-   * first, default {@code sep} is a space). The search itself is a plain literal substring find --
-   * {@code String.indexOf(String)} is exactly equivalent to functions.c's char-by-char {@code
-   * index()} + {@code strncmp} scan, no need to hand-roll it. {@code before()} returns everything
-   * up to (not including) the match, or the whole (possibly-trimmed) string if there's no match;
-   * {@code after()} returns everything after the match, or {@code ""} if there's no match.
+   * {@link ListFunctions#words}/{@link ListFunctions#first}/{@link ListFunctions#rest}), before the
+   * 1-2 range check ({@link BuiltinSupport#checkArgRange}). <b>Only</b> if {@code sep} ends up
+   * exactly a single space does {@code str} get leading/trailing-trimmed first ({@link
+   * BuiltinSupport#trimSpaceSep}: spaces only, not tabs or newlines) -- oracle-verified {@code
+   * before(hello world,wor)} is {@code "hello "} (untrimmed, {@code sep} isn't a space) vs {@code
+   * before( a b c )} is {@code "a"} (trimmed first, default {@code sep} is a space). The search
+   * itself is a plain literal substring find -- {@code String.indexOf(String)} is exactly
+   * equivalent to functions.c's char-by-char {@code index()} + {@code strncmp} scan, no need to
+   * hand-roll it. {@code before()} returns everything up to (not including) the match, or the whole
+   * (possibly-trimmed) string if there's no match; {@code after()} returns everything after the
+   * match, or {@code ""} if there's no match.
    */
   @MushFunction(name = "before")
   public static Value before(ExecutionContext ctx, List<Value> args) {
-    checkOneOrTwoArgs("BEFORE", args);
     if (args.isEmpty()) {
       return Value.of("");
     }
+    checkArgRange("BEFORE", args, 1, 2);
     Split split = split(args);
     return Value.of(split.at() < 0 ? split.text() : split.text().substring(0, split.at()));
   }
@@ -698,10 +722,10 @@ public final class StringFunctions {
   /** See {@link #before} -- same rules, but returns everything after the match. */
   @MushFunction(name = "after")
   public static Value after(ExecutionContext ctx, List<Value> args) {
-    checkOneOrTwoArgs("AFTER", args);
     if (args.isEmpty()) {
       return Value.of("");
     }
+    checkArgRange("AFTER", args, 1, 2);
     Split split = split(args);
     return Value.of(
         split.at() < 0 ? "" : split.text().substring(split.at() + split.separator().length()));
@@ -731,10 +755,10 @@ public final class StringFunctions {
    * {@code str}, silently returns {@code ""}; {@code n == 1} returns {@code str} unchanged.
    * Otherwise concatenates {@code n} copies of {@code str} -- but functions.c bounds-checks {@code
    * str}'s length, {@code n} itself, and their product against {@code LBUF_SIZE - 1} (the same
-   * {@link BuiltinSupport#LBUF_SIZE_MINUS_ONE} {@link #mid} uses) first, erroring {@link
-   * MushErrors#STRING_TOO_LONG} if any is exceeded (oracle-verified {@code repeat(a,999999)}) --
-   * checked in that order so the multiplication only runs once both operands are individually
-   * known-small, no overflow handling needed.
+   * {@link Lbuf#MAX_LENGTH} {@link #mid} uses) first, erroring {@link MushErrors#STRING_TOO_LONG}
+   * if any is exceeded (oracle-verified {@code repeat(a,999999)}) -- checked in that order so the
+   * multiplication only runs once both operands are individually known-small, no overflow handling
+   * needed.
    */
   @MushFunction(name = "repeat")
   public static Value repeat(ExecutionContext ctx, Value str, Value n) {
@@ -747,9 +771,7 @@ public final class StringFunctions {
       return Value.of(s);
     }
     long len = s.length();
-    if (len > LBUF_SIZE_MINUS_ONE
-        || times > LBUF_SIZE_MINUS_ONE
-        || len * times > LBUF_SIZE_MINUS_ONE) {
+    if (len > Lbuf.MAX_LENGTH || times > Lbuf.MAX_LENGTH || len * times > Lbuf.MAX_LENGTH) {
       return Value.of(MushErrors.STRING_TOO_LONG);
     }
     return Value.of(s.repeat((int) times));
@@ -759,18 +781,18 @@ public final class StringFunctions {
    * {@code space(n)}. Empty/missing {@code n} returns a single space. Otherwise {@code n} is {@code
    * atoi()}-truncated, except for one asymmetric wrinkle matching functions.c's {@code fun_space}
    * exactly: if the lenient parse gives {@code < 1}, the result defaults to a single space
-   * <b>unless</b> {@code n}'s raw text is a strict, cleanly-formatted integer literal (see {@link
-   * #isStrictInteger}) <b>and</b> that value is exactly {@code 0} -- in which case the result is
-   * {@code ""} (zero spaces), not one. So {@code space(0)} is {@code ""}, but {@code
-   * space(-5)}/{@code space(abc)}/{@code space(0.0)} (not strictly-formatted, or non-zero) are all
-   * a single space -- all oracle-verified. Output past LBUF_SIZE-1 is silently truncated, not an
-   * error (see {@link BuiltinSupport#pad}).
+   * <b>unless</b> {@code n}'s raw text is a strict, cleanly-formatted integer literal (C's {@code
+   * is_integer}, {@link CNumbers#isInteger}) <b>and</b> that value is exactly {@code 0} -- in which
+   * case the result is {@code ""} (zero spaces), not one. So {@code space(0)} is {@code ""}, but
+   * {@code space(-5)}/{@code space(abc)}/{@code space(0.0)} (not strictly-formatted, or non-zero)
+   * are all a single space -- all oracle-verified. Output past Lbuf.SIZE-1 is silently truncated,
+   * not an error (see {@link BuiltinSupport#pad}).
    */
   @MushFunction(name = "space")
   public static Value space(ExecutionContext ctx, Value n) {
     String s = n.asString();
     long num = s.isEmpty() ? 1 : n.atoi();
-    if (num < 1 && !(isInteger(s) && num == 0)) {
+    if (num < 1 && !(CNumbers.isInteger(s) && num == 0)) {
       num = 1;
     }
     return pad("", ' ', num, 0);
@@ -786,7 +808,7 @@ public final class StringFunctions {
    * center(hi,-3)} both {@code "hi"}). Otherwise pads both sides with {@code sep}: {@code leadChars
    * = width/2 - len/2} (plain integer division both terms -- functions.c's literal {@code + .5}
    * float promotion is a no-op once truncated back to an int, so it's dropped here), {@code
-   * trailChars = width - leadChars - len}. Output past LBUF_SIZE-1 is silently truncated, not an
+   * trailChars = width - leadChars - len}. Output past Lbuf.SIZE-1 is silently truncated, not an
    * error (see {@link BuiltinSupport#pad}).
    */
   @MushFunction(name = "center", minArgs = 2, maxArgs = 3)
@@ -797,7 +819,7 @@ public final class StringFunctions {
     long len = s.length();
     // C clamps width before anything else, so an over-long width shifts the centering point
     // (oracle-verified: center(hi,8000) puts "hi" at offset 3998, as center(hi,7999) does)
-    width = Math.min(width, LBUF_SIZE_MINUS_ONE);
+    width = Math.min(width, Lbuf.MAX_LENGTH);
     if (len >= width) {
       return Value.of(s);
     }

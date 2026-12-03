@@ -157,7 +157,7 @@ public final class TimeFunctions {
       }
     }
     String dayText = c.token();
-    int day = dayText == null ? 0 : Value.of(dayText).atoi();
+    int day = dayText == null ? 0 : CNumbers.atoi(dayText);
     if (day < 1) {
       return null;
     }
@@ -184,7 +184,7 @@ public final class TimeFunctions {
     if (space >= 0) {
       yearText = yearText.substring(0, space);
     }
-    int year = Value.of(yearText).atoi(); // years since 1900, or a full year above 100
+    int year = CNumbers.atoi(yearText); // years since 1900, or a full year above 100
     if (year == 0 && !startsWithZero(yearText)) {
       return null;
     }
@@ -203,7 +203,7 @@ public final class TimeFunctions {
 
   /** One clock field: {@code atoi} in 0 to {@code max}, a zero only if written starting with 0. */
   private static int clockField(String text, int max) {
-    int value = Value.of(text).atoi();
+    int value = CNumbers.atoi(text);
     if (value < 0 || value > max || (value == 0 && !startsWithZero(text))) {
       return -1;
     }

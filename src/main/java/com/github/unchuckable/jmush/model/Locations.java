@@ -39,11 +39,6 @@ public final class Locations {
     return exit.getLocation();
   }
 
-  /** {@code Good_obj}: a dbref naming an object that isn't garbage. */
-  public static boolean isGood(Database db, MushObject x) {
-    return x != null && x.getType().isGood();
-  }
-
   /**
    * The objects of a contents or exits list from {@code head}, like C's {@code DOLIST}: it stops at
    * {@code NOTHING} and also at a member whose {@code next} is itself (that member is left out, as
@@ -80,7 +75,7 @@ public final class Locations {
    * leads out of ({@code Exits}); {@code NOTHING} for rooms and bad objects.
    */
   public static DbRef whereIs(MushObject what) {
-    if (what == null || !what.getType().isGood()) {
+    if (!MushObject.isGood(what)) {
       return DbRef.NOTHING;
     }
     return switch (what.getType()) {
@@ -97,7 +92,7 @@ public final class Locations {
   public static MushObject whereRoom(Database db, MushObject what) {
     MushObject current = what;
     for (int count = db.config().notifyRecursionLimit(); count > 0; count--) {
-      if (current == null || !current.getType().isGood()) {
+      if (!MushObject.isGood(current)) {
         break;
       }
       if (current.getType() == ObjectType.ROOM) {
@@ -116,10 +111,7 @@ public final class Locations {
    * place, or {@code thing} is where {@code player} is.
    */
   public static boolean nearby(MushObject player, MushObject thing) {
-    if (player == null
-        || !player.getType().isGood()
-        || thing == null
-        || !thing.getType().isGood()) {
+    if (!MushObject.isGood(player) || !MushObject.isGood(thing)) {
       return false;
     }
     DbRef thingLoc = whereIs(thing);

@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -48,7 +49,7 @@ public final class ConfigDirectives {
         if (line.isEmpty() || line.startsWith("#")) {
           continue;
         }
-        String[] parts = java.util.Arrays.copyOf(line.split("\t", -1), 6);
+        String[] parts = Arrays.copyOf(line.split("\t", -1), 7);
         for (int i = 0; i < parts.length; i++) {
           parts[i] = parts[i] == null ? "" : parts[i];
         }
@@ -60,7 +61,8 @@ public final class ConfigDirectives {
                 .field(parts[2])
                 .cDefault(parts[3])
                 .description(parts[4])
-                .readAccess(parts[5] == null ? "" : parts[5])
+                .readAccess(parts[5])
+                .extra(parts[6])
                 .build());
       }
     } catch (IOException e) {

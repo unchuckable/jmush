@@ -2,10 +2,13 @@ package com.github.unchuckable.jmush.config;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.regex.Pattern;
 
 /**
@@ -13,6 +16,13 @@ import java.util.regex.Pattern;
  * C's defaults ({@link #defaults()}). Typed getters for the directives implemented so far; every
  * other directive is still read and classified (see {@link #diagnostics()}) so nothing in a real
  * config file is silently lost.
+ *
+ * <p>The honored directives are one table ({@link Setting}): its rows drive applying a directive,
+ * {@link #display} ({@code config()}) and {@link #describe()}. Values are applied by C's handler
+ * rules: {@code cf_bool}'s prefix words, {@code cf_int}'s cap check and 64-bit {@code sscanf("%d")}
+ * (which wraps: {@code 4294967298} is {@code 2}), {@code cf_string}'s truncation to its buffer
+ * (catalog {@code extra}, e.g. {@code mud_name} keeps 63 characters). Booleans are stored as C's
+ * {@code int}s.
  *
  * <p>For debugging, each set value remembers where it came from ({@link #sourceOf}), and {@link
  * #describe()} renders the honored settings with their defaults, sources and C's descriptions. The
@@ -38,12 +48,20 @@ public final class MushConfig {
        * A real C directive jmush doesn't implement yet; its value is recorded but has no effect.
        */
       NOT_HONORED,
-      /** A value C would reject or read differently (C's behavior is kept). */
+      /** A value C would reject, cut or read differently (C's behavior is kept). */
       INVALID_VALUE,
-      /** An {@code include}d file couldn't be read. */
+      /**
+       * An {@code include}d file couldn't be read -- or wasn't: an include cycle, too deep a
+       * nesting or too many includes (limits C doesn't have, see {@link ConfigLoader}).
+       */
       INCLUDE_FAILED,
       /** An alias whose target doesn't exist (in C, or not yet in jmush), or that's shadowed. */
-      ALIAS_PROBLEM
+      ALIAS_PROBLEM,
+      /**
+       * A line C never reads: a file's last line without a newline ({@code cf_include}'s {@code
+       * fgets}/{@code feof} loop stops before it). jmush skips it too.
+       */
+      IGNORED_LINE
     }
 
     @Override
@@ -86,100 +104,160 @@ public final class MushConfig {
 
       public Diagnostic build() {
         return new Diagnostic(
-            java.util.Objects.requireNonNull(kind, "kind"),
-            java.util.Objects.requireNonNull(directive, "directive"),
+            Objects.requireNonNull(kind, "kind"),
+            Objects.requireNonNull(directive, "directive"),
             detail,
             source);
       }
     }
   }
 
-  /** The directives jmush honors, with how to describe their effect where C has no text. */
-  static final List<String> HONORED =
-      List.of(
-          "read_remote_name",
-          "read_remote_desc",
-          "public_flags",
-          "lattr_default_oldstyle",
-          "function_invocation_limit",
-          "function_recursion_limit",
-          "parent_recursion_limit",
-          "notify_recursion_limit",
-          "lock_recursion_limit",
-          "mud_name",
-          "dark_sleepers",
-          "see_owned_dark",
-          "have_zones",
-          "zone_recursion_limit",
-          "stack_limit",
-          "variables_limit",
-          "structure_limit",
-          "instance_limit",
-          "no_ambiguous_match",
-          "text_mode",
-          "flag_alias",
-          "attr_alias",
-          "function_alias",
-          "include");
+  /** A directive's value as {@code config()} shows it ({@code null}: not a displayable kind). */
+  public record ConfigValue(ConfigDirective directive, String value) {}
 
-  private boolean readRemoteName = false;
-  private boolean readRemoteDesc = false;
-  private boolean publicFlags = true;
-  private boolean lattrOldstyle = false;
-  private int functionInvocationLimit = 2500;
-  private int functionRecursionLimit = 50;
-  private int parentRecursionLimit = 10;
-  private int notifyRecursionLimit = 20;
-  private boolean noAmbiguousMatch = false;
-  private int lockRecursionLimit = 20;
-  private int stackLimit = 50;
-  private int variablesLimit = 50;
-  private int structureLimit = 100;
-  private int instanceLimit = 100;
-  private String mudName = "TinyMUSH";
-  private boolean darkSleepers = true;
-  private boolean seeOwnedDark = true;
-  private boolean haveZones = true;
-  private int zoneRecursionLimit = 20;
-  private TextMode textMode = TextMode.COMPATIBLE;
+  /** How an honored directive's value is read and stored. */
+  private enum Kind {
+    /** {@code cf_bool}, stored as C's {@code int} 0/1. */
+    BOOL,
+    /** {@code cf_int}. */
+    INT,
+    /** {@code cf_string}. */
+    STRING,
+    /** jmush's {@code text_mode}. */
+    TEXT_MODE
+  }
 
   /**
-   * Directives jmush adds beyond TinyMUSH's (C would report them as unknown), with their
-   * descriptions -- {@link ConfigDirectives}' catalog only holds C's.
+   * The directives jmush honors -- one row each, with C's default ({@code cf_init}, checked against
+   * the catalog by the tests) and, for jmush's own directives, a description.
    */
-  static final Map<String, String> JMUSH_DIRECTIVES =
-      Map.of(
-          "text_mode",
-          "jmush only: compatible (ISO-8859-1, C-locale character rules, as TinyMUSH) or unicode"
-              + " (planned)");
+  private enum Setting {
+    READ_REMOTE_NAME("read_remote_name", Kind.BOOL, "0"),
+    READ_REMOTE_DESC("read_remote_desc", Kind.BOOL, "0"),
+    PUBLIC_FLAGS("public_flags", Kind.BOOL, "1"),
+    LATTR_DEFAULT_OLDSTYLE("lattr_default_oldstyle", Kind.BOOL, "0"),
+    FUNCTION_INVOCATION_LIMIT("function_invocation_limit", Kind.INT, "2500"),
+    FUNCTION_RECURSION_LIMIT("function_recursion_limit", Kind.INT, "50"),
+    PARENT_RECURSION_LIMIT("parent_recursion_limit", Kind.INT, "10"),
+    NOTIFY_RECURSION_LIMIT("notify_recursion_limit", Kind.INT, "20"),
+    LOCK_RECURSION_LIMIT("lock_recursion_limit", Kind.INT, "20"),
+    MUD_NAME("mud_name", Kind.STRING, "TinyMUSH"),
+    DARK_SLEEPERS("dark_sleepers", Kind.BOOL, "1"),
+    SEE_OWNED_DARK("see_owned_dark", Kind.BOOL, "1"),
+    HAVE_ZONES("have_zones", Kind.BOOL, "1"),
+    ZONE_RECURSION_LIMIT("zone_recursion_limit", Kind.INT, "20"),
+    STACK_LIMIT("stack_limit", Kind.INT, "50"),
+    OUTPUT_LIMIT("output_limit", Kind.INT, "16384"),
+    VARIABLES_LIMIT("variables_limit", Kind.INT, "50"),
+    STRUCTURE_LIMIT("structure_limit", Kind.INT, "100"),
+    INSTANCE_LIMIT("instance_limit", Kind.INT, "100"),
+    NO_AMBIGUOUS_MATCH("no_ambiguous_match", Kind.BOOL, "0"),
+    TEXT_MODE(
+        "text_mode",
+        Kind.TEXT_MODE,
+        "compatible",
+        "jmush only: compatible (ISO-8859-1, C-locale character rules, as TinyMUSH) or unicode"
+            + " (planned)");
+
+    private static final Map<String, Setting> BY_NAME = new HashMap<>();
+
+    static {
+      for (Setting setting : values()) {
+        BY_NAME.put(setting.directive, setting);
+      }
+    }
+
+    final String directive;
+    final Kind kind;
+    final String cDefault;
+
+    /** jmush's own directives' description ({@link ConfigDirectives} only knows C's); else null. */
+    final String jmushDescription;
+
+    Setting(String directive, Kind kind, String cDefault) {
+      this(directive, kind, cDefault, null);
+    }
+
+    Setting(String directive, Kind kind, String cDefault, String jmushDescription) {
+      this.directive = directive;
+      this.kind = kind;
+      this.cDefault = cDefault;
+      this.jmushDescription = jmushDescription;
+    }
+  }
+
+  // cf_bool's words, in C's order: the first one the value is a prefix of wins
+  private static final List<Map.Entry<String, Boolean>> BOOL_WORDS =
+      List.of(
+          Map.entry("true", true),
+          Map.entry("false", false),
+          Map.entry("yes", true),
+          Map.entry("no", false),
+          Map.entry("1", true),
+          Map.entry("0", false));
+
+  /** {@link #boolWord}'s "not a boolean word" ({@code search_nametab}'s {@code -1}). */
+  private static final int NO_WORD = -1;
+
+  private static final Pattern ALIAS_SEPARATORS = Pattern.compile("[ \\t=,]+");
+
+  /** int and bool settings by {@link Setting} ordinal (booleans as C's 0/1). */
+  private final int[] ints = new int[Setting.values().length];
+
+  /** string settings by {@link Setting} ordinal. */
+  private final String[] strings = new String[Setting.values().length];
+
+  private TextMode textMode = TextMode.COMPATIBLE;
 
   private final Map<String, String> flagAliases = new LinkedHashMap<>();
   private final Map<String, String> attributeAliases = new LinkedHashMap<>();
   private final Map<String, String> functionAliases = new LinkedHashMap<>();
   private final Map<String, Source> sources = new LinkedHashMap<>();
   private final Map<String, String> unhonoredValues = new LinkedHashMap<>();
+
+  /** What C would display for unhonored directives the file set, after C's handler rules. */
+  private final Map<String, String> unhonoredDisplay = new HashMap<>();
+
   private final List<Diagnostic> diagnostics = new ArrayList<>();
 
-  MushConfig() {}
+  MushConfig() {
+    for (Setting setting : Setting.values()) {
+      switch (setting.kind) {
+        case BOOL, INT -> ints[setting.ordinal()] = Integer.parseInt(setting.cDefault);
+        case STRING -> strings[setting.ordinal()] = setting.cDefault;
+        case TEXT_MODE -> {
+          // the field's initializer
+        }
+      }
+    }
+  }
 
   /** TinyMUSH's built-in defaults ({@code cf_init}), as with no config file at all. */
   public static MushConfig defaults() {
     return new MushConfig();
   }
 
+  private boolean bool(Setting setting) {
+    return ints[setting.ordinal()] != 0;
+  }
+
+  private int integer(Setting setting) {
+    return ints[setting.ordinal()];
+  }
+
   /** {@code read_remote_name}: names are public, even to players not nearby. Default off. */
   public boolean readRemoteName() {
-    return readRemoteName;
+    return bool(Setting.READ_REMOTE_NAME);
   }
 
   /** {@code read_remote_desc}: {@code Desc} is public, even to players not nearby. Default off. */
   public boolean readRemoteDesc() {
-    return readRemoteDesc;
+    return bool(Setting.READ_REMOTE_DESC);
   }
 
   /** {@code public_flags}: flag information is public. Default on. */
   public boolean publicFlags() {
-    return publicFlags;
+    return bool(Setting.PUBLIC_FLAGS);
   }
 
   /**
@@ -187,17 +265,25 @@ public final class MushConfig {
    * MATCH}.
    */
   public boolean lattrOldstyle() {
-    return lattrOldstyle;
+    return bool(Setting.LATTR_DEFAULT_OLDSTYLE);
   }
 
   /** {@code function_invocation_limit}: function calls per command. Default 2500. */
   public int functionInvocationLimit() {
-    return functionInvocationLimit;
+    return integer(Setting.FUNCTION_INVOCATION_LIMIT);
   }
 
   /** {@code function_recursion_limit}: function-body nesting depth. Default 50. */
   public int functionRecursionLimit() {
-    return functionRecursionLimit;
+    return integer(Setting.FUNCTION_RECURSION_LIMIT);
+  }
+
+  /**
+   * {@code output_limit} ({@code mudconf.output_limit}): the most bytes of output queued for one
+   * connection -- in jmush, for one notification target during a command. Default 16384.
+   */
+  public int outputLimit() {
+    return integer(Setting.OUTPUT_LIMIT);
   }
 
   /**
@@ -205,7 +291,7 @@ public final class MushConfig {
    * checked against C's drifting per-object count, see {@code TransientState}. Default 50.
    */
   public int stackLimit() {
-    return stackLimit;
+    return integer(Setting.STACK_LIMIT);
   }
 
   /**
@@ -213,7 +299,7 @@ public final class MushConfig {
    * Default 50.
    */
   public int variablesLimit() {
-    return variablesLimit;
+    return integer(Setting.VARIABLES_LIMIT);
   }
 
   /**
@@ -221,7 +307,7 @@ public final class MushConfig {
    * refuses only once the count <em>exceeds</em> it, so one more fits. Default 100.
    */
   public int structureLimit() {
-    return structureLimit;
+    return integer(Setting.STRUCTURE_LIMIT);
   }
 
   /**
@@ -229,12 +315,12 @@ public final class MushConfig {
    * also one more than it says. Default 100.
    */
   public int instanceLimit() {
-    return instanceLimit;
+    return integer(Setting.INSTANCE_LIMIT);
   }
 
   /** {@code parent_recursion_limit}: {@code @parent} levels walked. Default 10. */
   public int parentRecursionLimit() {
-    return parentRecursionLimit;
+    return integer(Setting.PARENT_RECURSION_LIMIT);
   }
 
   /**
@@ -242,32 +328,54 @@ public final class MushConfig {
    * many locations {@code room()}/{@code rloc()}/{@code where_room} follow outward. Default 20.
    */
   public int notifyRecursionLimit() {
-    return notifyRecursionLimit;
+    return integer(Setting.NOTIFY_RECURSION_LIMIT);
   }
 
   /** {@code have_zones}: zones (and control through them) exist at all. Default on. */
   public boolean haveZones() {
-    return haveZones;
+    return bool(Setting.HAVE_ZONES);
   }
 
   /** {@code zone_recursion_limit}: how far up a zone chain control is looked for. Default 20. */
   public int zoneRecursionLimit() {
-    return zoneRecursionLimit;
+    return integer(Setting.ZONE_RECURSION_LIMIT);
   }
 
   /** {@code mud_name}: the game's name ({@code mudname()}). Default {@code TinyMUSH}. */
   public String mudName() {
-    return mudName;
+    return strings[Setting.MUD_NAME.ordinal()];
   }
 
   /** {@code dark_sleepers}: disconnected players can't be seen. Default on. */
   public boolean darkSleepers() {
-    return darkSleepers;
+    return bool(Setting.DARK_SLEEPERS);
   }
 
   /** {@code see_owned_dark}: you see your own DARK objects. Default on. */
   public boolean seeOwnedDark() {
-    return seeOwnedDark;
+    return bool(Setting.SEE_OWNED_DARK);
+  }
+
+  /** {@code lock_recursion_limit}: how deep {@code @obj} lock indirection may nest. Default 20. */
+  public int lockRecursionLimit() {
+    return integer(Setting.LOCK_RECURSION_LIMIT);
+  }
+
+  /**
+   * {@code no_ambiguous_match}: an ambiguous object match resolves to one of the candidates instead
+   * of failing ("I don't know which one you mean!"). C picks randomly; jmush the last candidate.
+   * Default off.
+   */
+  public boolean noAmbiguousMatch() {
+    return bool(Setting.NO_AMBIGUOUS_MATCH);
+  }
+
+  /**
+   * {@code text_mode} (jmush only): how text behaves -- see {@link TextMode}. Default {@link
+   * TextMode#COMPATIBLE}.
+   */
+  public TextMode textMode() {
+    return textMode;
   }
 
   /**
@@ -275,10 +383,10 @@ public final class MushConfig {
    * bool} or {@code const} directive as a number (booleans {@code 1}/{@code 0}), a {@code string}
    * one as text. {@code null} for a name C doesn't know; a {@link ConfigValue} without a value for
    * one of another kind (C answers those with a permission error). The value is jmush's own where
-   * it honors the directive, else what the file set, else C's default.
+   * it honors the directive, else what the file set (read by C's handler rules), else C's default.
    */
   public ConfigValue display(String name) {
-    ConfigDirective directive = ConfigDirectives.byName(asciiLower(name)).orElse(null);
+    ConfigDirective directive = ConfigDirectives.byName(CText.toLower(name)).orElse(null);
     if (directive == null) {
       return null;
     }
@@ -288,63 +396,31 @@ public final class MushConfig {
     if (!numeric && !handler.equals("cf_string")) {
       return new ConfigValue(directive, null);
     }
-    String key = directive.name();
-    String text;
-    if (HONORED.contains(key) && !valueOf(key).equals("?")) {
-      text = valueOf(key);
-    } else if (unhonoredValues.containsKey(key)) {
-      text = unhonoredValues.get(key);
+    Setting setting = Setting.BY_NAME.get(directive.name());
+    String value;
+    if (setting != null) {
+      value =
+          setting.kind == Kind.STRING
+              ? strings[setting.ordinal()]
+              : Integer.toString(integer(setting));
     } else {
-      text = directive.cDefault();
-      if (text.length() >= 2 && text.startsWith("\"") && text.endsWith("\"")) {
-        text = text.substring(1, text.length() - 1);
+      value = unhonoredDisplay.get(directive.name());
+      if (value == null) {
+        value = defaultDisplay(directive, numeric);
       }
     }
+    return new ConfigValue(directive, value);
+  }
+
+  /** C's default as {@code cf_display} shows it: the catalog's {@code cf_init} literal. */
+  private static String defaultDisplay(ConfigDirective directive, boolean numeric) {
+    String text = directive.cDefault();
     if (!numeric) {
-      return new ConfigValue(directive, text);
+      return text.length() >= 2 && text.startsWith("\"") && text.endsWith("\"")
+          ? text.substring(1, text.length() - 1)
+          : text;
     }
-    if (handler.equals("cf_bool")) {
-      Boolean b = parseBool(text);
-      return new ConfigValue(directive, b == null ? "0" : b ? "1" : "0");
-    }
-    java.util.regex.Matcher m = LEADING_INT.matcher(text);
-    return new ConfigValue(directive, m.find() ? m.group(1).replaceFirst("^\\+", "") : "0");
-  }
-
-  /** A directive and its displayed value ({@code null}: not a displayable kind). */
-  public record ConfigValue(ConfigDirective directive, String value) {}
-
-  /** {@code cf_bool}'s reading without diagnostics; {@code null} if not a boolean word. */
-  private static Boolean parseBool(String value) {
-    if (value.equals("true")) {
-      return true;
-    }
-    if (value.equals("false")) {
-      return false;
-    }
-    return boolWord(value);
-  }
-
-  /** {@code lock_recursion_limit}: how deep {@code @obj} lock indirection may nest. Default 20. */
-  public int lockRecursionLimit() {
-    return lockRecursionLimit;
-  }
-
-  /**
-   * {@code no_ambiguous_match}: an ambiguous object match resolves to one of the candidates instead
-   * of failing ("I don't know which one you mean!"). C picks randomly; jmush the last candidate.
-   * Default off.
-   */
-  public boolean noAmbiguousMatch() {
-    return noAmbiguousMatch;
-  }
-
-  /**
-   * {@code text_mode} (jmush only): how text behaves -- see {@link TextMode}. Default {@link
-   * TextMode#COMPATIBLE}.
-   */
-  public TextMode textMode() {
-    return textMode;
+    return Integer.toString(CText.atoi(text));
   }
 
   /**
@@ -378,9 +454,16 @@ public final class MushConfig {
     return Collections.unmodifiableList(diagnostics);
   }
 
-  /** For consumers resolving aliases (e.g. a function alias whose target isn't ported yet). */
+  /**
+   * For consumers resolving aliases (e.g. a function alias whose target isn't ported yet). A
+   * diagnostic equal to one already reported is dropped, so consumers that resolve the aliases each
+   * time they are built (every {@code Database}, every {@code FunctionRegistry.withAliases}) leave
+   * the list as one resolution would.
+   */
   public void report(Diagnostic diagnostic) {
-    diagnostics.add(diagnostic);
+    if (!diagnostics.contains(diagnostic)) {
+      diagnostics.add(diagnostic);
+    }
   }
 
   /**
@@ -389,20 +472,18 @@ public final class MushConfig {
    */
   public String describe() {
     StringBuilder out = new StringBuilder();
-    for (String name : HONORED) {
-      if (name.endsWith("_alias") || name.equals("include")) {
-        continue;
-      }
+    for (Setting setting : Setting.values()) {
+      String name = setting.directive;
       ConfigDirective directive = ConfigDirectives.byName(name).orElse(null);
-      out.append(name).append(" = ").append(valueOf(name));
+      out.append(name).append(" = ").append(describeValue(setting));
       if (directive != null && !directive.cDefault().isEmpty()) {
         out.append(" (default ").append(directive.cDefault()).append(')');
       }
       sourceOf(name).ifPresent(s -> out.append(" [").append(s).append(']'));
       if (directive != null && !directive.description().isEmpty()) {
         out.append(" -- ").append(directive.description());
-      } else if (JMUSH_DIRECTIVES.containsKey(name)) {
-        out.append(" -- ").append(JMUSH_DIRECTIVES.get(name));
+      } else if (setting.jmushDescription != null) {
+        out.append(" -- ").append(setting.jmushDescription);
       }
       out.append('\n');
     }
@@ -435,29 +516,12 @@ public final class MushConfig {
     return out.toString();
   }
 
-  private String valueOf(String name) {
-    return switch (name) {
-      case "read_remote_name" -> Boolean.toString(readRemoteName);
-      case "read_remote_desc" -> Boolean.toString(readRemoteDesc);
-      case "public_flags" -> Boolean.toString(publicFlags);
-      case "lattr_default_oldstyle" -> Boolean.toString(lattrOldstyle);
-      case "function_invocation_limit" -> Integer.toString(functionInvocationLimit);
-      case "function_recursion_limit" -> Integer.toString(functionRecursionLimit);
-      case "parent_recursion_limit" -> Integer.toString(parentRecursionLimit);
-      case "notify_recursion_limit" -> Integer.toString(notifyRecursionLimit);
-      case "no_ambiguous_match" -> Boolean.toString(noAmbiguousMatch);
-      case "lock_recursion_limit" -> Integer.toString(lockRecursionLimit);
-      case "mud_name" -> mudName;
-      case "dark_sleepers" -> Boolean.toString(darkSleepers);
-      case "see_owned_dark" -> Boolean.toString(seeOwnedDark);
-      case "have_zones" -> Boolean.toString(haveZones);
-      case "zone_recursion_limit" -> Integer.toString(zoneRecursionLimit);
-      case "stack_limit" -> Integer.toString(stackLimit);
-      case "variables_limit" -> Integer.toString(variablesLimit);
-      case "structure_limit" -> Integer.toString(structureLimit);
-      case "instance_limit" -> Integer.toString(instanceLimit);
-      case "text_mode" -> asciiLower(textMode.name());
-      default -> "?";
+  private String describeValue(Setting setting) {
+    return switch (setting.kind) {
+      case BOOL -> bool(setting) ? "true" : "false";
+      case INT -> Integer.toString(integer(setting));
+      case STRING -> strings[setting.ordinal()];
+      case TEXT_MODE -> CText.toLower(textMode.name());
     };
   }
 
@@ -467,41 +531,29 @@ public final class MushConfig {
    * {@code cf_set}: applies one directive, recording its source; {@code include} is the loader's.
    */
   void set(String name, String value, Source source) {
-    if (JMUSH_DIRECTIVES.containsKey(name)) {
-      setJmush(name, value, source);
+    Setting setting = Setting.BY_NAME.get(name);
+    if (setting != null && setting.kind == Kind.TEXT_MODE) {
+      setTextMode(name, value, source);
       return;
     }
-    Optional<ConfigDirective> directive = ConfigDirectives.byName(name);
-    if (directive.isEmpty()) {
+    Optional<ConfigDirective> found = ConfigDirectives.byName(name);
+    if (found.isEmpty()) {
       report(Diagnostic.Kind.UNKNOWN_DIRECTIVE, name, value, source);
       return;
     }
+    ConfigDirective directive = found.get();
+    if (setting != null) {
+      int i = setting.ordinal();
+      switch (setting.kind) {
+        case BOOL -> ints[i] = cfBool(name, value, source);
+        case INT -> ints[i] = cfInt(directive, value, source).orElse(ints[i]);
+        case STRING -> strings[i] = cfString(directive, value, source);
+        case TEXT_MODE -> throw new IllegalStateException("handled above");
+      }
+      sources.put(name, source);
+      return;
+    }
     switch (name) {
-      case "read_remote_name" -> readRemoteName = bool(name, value, source);
-      case "read_remote_desc" -> readRemoteDesc = bool(name, value, source);
-      case "public_flags" -> publicFlags = bool(name, value, source);
-      case "lattr_default_oldstyle" -> lattrOldstyle = bool(name, value, source);
-      case "function_invocation_limit" ->
-          functionInvocationLimit = integer(name, value, source, functionInvocationLimit);
-      case "function_recursion_limit" ->
-          functionRecursionLimit = integer(name, value, source, functionRecursionLimit);
-      case "parent_recursion_limit" ->
-          parentRecursionLimit = integer(name, value, source, parentRecursionLimit);
-      case "notify_recursion_limit" ->
-          notifyRecursionLimit = integer(name, value, source, notifyRecursionLimit);
-      case "no_ambiguous_match" -> noAmbiguousMatch = bool(name, value, source);
-      case "lock_recursion_limit" ->
-          lockRecursionLimit = integer(name, value, source, lockRecursionLimit);
-      case "mud_name" -> mudName = value;
-      case "dark_sleepers" -> darkSleepers = bool(name, value, source);
-      case "see_owned_dark" -> seeOwnedDark = bool(name, value, source);
-      case "have_zones" -> haveZones = bool(name, value, source);
-      case "zone_recursion_limit" ->
-          zoneRecursionLimit = integer(name, value, source, zoneRecursionLimit);
-      case "stack_limit" -> stackLimit = integer(name, value, source, stackLimit);
-      case "variables_limit" -> variablesLimit = integer(name, value, source, variablesLimit);
-      case "structure_limit" -> structureLimit = integer(name, value, source, structureLimit);
-      case "instance_limit" -> instanceLimit = integer(name, value, source, instanceLimit);
       case "flag_alias" -> alias(flagAliases, name, value, source, false);
       case "attr_alias" -> alias(attributeAliases, name, value, source, true);
       case "function_alias" -> alias(functionAliases, name, value, source, false);
@@ -510,86 +562,76 @@ public final class MushConfig {
         report(
             Diagnostic.Kind.NOT_HONORED,
             name,
-            value.isEmpty() ? directive.get().description() : value,
+            value.isEmpty() ? directive.description() : value,
             source);
+        recordUnhonoredDisplay(directive, value, source);
         sources.put(name, source);
-        return;
       }
     }
-    sources.put(name, source);
+  }
+
+  /** What {@code config()} would show after C's handler took {@code value}. */
+  private void recordUnhonoredDisplay(ConfigDirective directive, String value, Source source) {
+    String name = directive.name();
+    switch (directive.handler()) {
+      case "cf_bool" -> unhonoredDisplay.put(name, Integer.toString(cfBool(name, value, source)));
+      case "cf_int" -> {
+        OptionalInt read = cfInt(directive, value, source);
+        if (read.isPresent()) {
+          unhonoredDisplay.put(name, Integer.toString(read.getAsInt()));
+        }
+      }
+      case "cf_string" -> unhonoredDisplay.put(name, cfString(directive, value, source));
+      default -> {
+        // cf_const refuses any change; other kinds aren't displayed
+      }
+    }
   }
 
   void includeFailed(String file, Source source) {
     report(Diagnostic.Kind.INCLUDE_FAILED, "include", file, source);
   }
 
-  // cf_bool's words, in C's order: the first one the value is a prefix of wins
-  private static final List<Map.Entry<String, Boolean>> BOOL_WORDS =
-      List.of(
-          Map.entry("true", true),
-          Map.entry("false", false),
-          Map.entry("yes", true),
-          Map.entry("no", false),
-          Map.entry("1", true),
-          Map.entry("0", false));
+  void ignoredLine(String directive, String line, Source source) {
+    report(
+        Diagnostic.Kind.IGNORED_LINE,
+        directive,
+        "no newline at the end of the file: " + line,
+        source);
+  }
 
-  // cf_int's sscanf("%d"): optional white space, a sign, digits (Java's \s is C's isspace)
-  private static final Pattern LEADING_INT = Pattern.compile("^\\s*([+-]?\\d+)");
-
-  private static final Pattern ALIAS_SEPARATORS = Pattern.compile("[ \\t=,]+");
-
-  /** {@link #BOOL_WORDS}' value for the first word {@code value} (lowercased) prefixes, or null. */
-  private static Boolean boolWord(String value) {
-    String v = asciiLower(value);
+  /**
+   * {@code cf_bool}'s {@code search_nametab}: 1 or 0 for the first of {@link #BOOL_WORDS} {@code
+   * value} (lowercased, non-empty) is a prefix of, else {@link #NO_WORD}.
+   */
+  private static int boolWord(String value) {
+    String v = CText.toLower(value);
     if (v.isEmpty()) {
-      return null;
+      return NO_WORD;
     }
     for (Map.Entry<String, Boolean> word : BOOL_WORDS) {
       if (word.getKey().startsWith(v)) {
-        return word.getValue();
+        return word.getValue() ? 1 : 0;
       }
     }
-    return null;
+    return NO_WORD;
   }
 
-  /** A {@link #JMUSH_DIRECTIVES} entry. */
-  private void setJmush(String name, String value, Source source) {
-    if (name.equals("text_mode")) {
-      String v = asciiLower(value);
-      if (v.equals("compatible")) {
-        textMode = TextMode.COMPATIBLE;
-      } else {
-        report(
-            Diagnostic.Kind.INVALID_VALUE,
-            name,
-            v.equals("unicode")
-                ? "unicode isn't implemented yet; staying compatible"
-                : "expected compatible or unicode: " + value,
-            source);
-        return;
-      }
+  /** A {@code text_mode} line (jmush's own directive). */
+  private void setTextMode(String name, String value, Source source) {
+    String v = CText.toLower(value);
+    if (!v.equals("compatible")) {
+      report(
+          Diagnostic.Kind.INVALID_VALUE,
+          name,
+          v.equals("unicode")
+              ? "unicode isn't implemented yet; staying compatible"
+              : "expected compatible or unicode: " + value,
+          source);
+      return;
     }
+    textMode = TextMode.COMPATIBLE;
     sources.put(name, source);
-  }
-
-  /** ASCII-only lowercase, as C's {@code tolower} in the C locale (Java's folds Latin-1 too). */
-  static String asciiLower(String s) {
-    StringBuilder out = new StringBuilder(s.length());
-    for (int i = 0; i < s.length(); i++) {
-      char c = s.charAt(i);
-      out.append(c >= 'A' && c <= 'Z' ? (char) (c + 32) : c);
-    }
-    return out.toString();
-  }
-
-  /** ASCII-only uppercase, as C's {@code toupper} in the C locale ({@code ß} stays {@code ß}). */
-  static String asciiUpper(String s) {
-    StringBuilder out = new StringBuilder(s.length());
-    for (int i = 0; i < s.length(); i++) {
-      char c = s.charAt(i);
-      out.append(c >= 'a' && c <= 'z' ? (char) (c - 32) : c);
-    }
-    return out.toString();
   }
 
   /**
@@ -597,33 +639,53 @@ public final class MushConfig {
    * no}/{@code 1}/{@code 0}, accepting any non-empty case-insensitive prefix; anything else is
    * false (reported as invalid).
    */
-  private boolean bool(String name, String value, Source source) {
-    Boolean word = boolWord(value);
-    if (word != null) {
+  private int cfBool(String name, String value, Source source) {
+    int word = boolWord(value);
+    if (word != NO_WORD) {
       return word;
     }
     report(Diagnostic.Kind.INVALID_VALUE, name, value + " (read as false)", source);
-    return false;
+    return 0;
+  }
+
+  /**
+   * {@code cf_int}: refused if the catalog's cap ({@code extra}, when positive) is below {@code
+   * atoi(value)}; else {@code sscanf("%d")} (see {@link CText#scanInt}). Empty: the value stays.
+   */
+  private OptionalInt cfInt(ConfigDirective directive, String value, Source source) {
+    int cap = directive.numericExtra();
+    if (cap > 0 && CText.atoi(value) > cap) {
+      report(
+          Diagnostic.Kind.INVALID_VALUE,
+          directive.name(),
+          value + " (value exceeds limit of " + cap + "; ignored)",
+          source);
+      return OptionalInt.empty();
+    }
+    OptionalInt read = CText.scanInt(value);
+    if (read.isEmpty()) {
+      report(Diagnostic.Kind.INVALID_VALUE, directive.name(), value + " (ignored)", source);
+    }
+    return read;
+  }
+
+  /** {@code cf_string}: cut to one less than the buffer size ({@code extra}), if that is set. */
+  private String cfString(ConfigDirective directive, String value, Source source) {
+    int size = directive.numericExtra();
+    if (size > 0 && value.length() >= size) {
+      report(
+          Diagnostic.Kind.INVALID_VALUE,
+          directive.name(),
+          value + " (string truncated to " + (size - 1) + " characters)",
+          source);
+      return value.substring(0, size - 1);
+    }
+    return value;
   }
 
   private void report(Diagnostic.Kind kind, String directive, String detail, Source source) {
     diagnostics.add(
         Diagnostic.builder().kind(kind).directive(directive).detail(detail).source(source).build());
-  }
-
-  /** {@code cf_int}'s {@code sscanf("%d")}: a leading integer; none leaves the value unchanged. */
-  private int integer(String name, String value, Source source, int current) {
-    java.util.regex.Matcher m = LEADING_INT.matcher(value);
-    if (!m.find()) {
-      report(Diagnostic.Kind.INVALID_VALUE, name, value + " (ignored)", source);
-      return current;
-    }
-    try {
-      return Integer.parseInt(m.group(1));
-    } catch (NumberFormatException e) {
-      report(Diagnostic.Kind.INVALID_VALUE, name, value + " (ignored)", source);
-      return current;
-    }
   }
 
   /**
@@ -640,12 +702,21 @@ public final class MushConfig {
       report(Diagnostic.Kind.INVALID_VALUE, name, "invalid original for alias " + value, source);
       return;
     }
-    String alias = upper ? asciiUpper(parts[0]) : asciiLower(parts[0]);
-    String original = upper ? asciiUpper(parts[1]) : asciiLower(parts[1]);
+    String alias = upper ? CText.toUpper(parts[0]) : CText.toLower(parts[0]);
+    String original = upper ? CText.toUpper(parts[1]) : CText.toLower(parts[1]);
     if (table.putIfAbsent(alias, original) == null) {
       sources.put(name + " " + alias, source);
     } else {
       report(Diagnostic.Kind.ALIAS_PROBLEM, name, alias + " already defined", source);
     }
+  }
+
+  /** The honored directives' names and C defaults, for tests checking them against the catalog. */
+  static Map<String, String> honoredDefaults() {
+    Map<String, String> defaults = new LinkedHashMap<>();
+    for (Setting setting : Setting.values()) {
+      defaults.put(setting.directive, setting.cDefault);
+    }
+    return defaults;
   }
 }

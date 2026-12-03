@@ -10,7 +10,7 @@ import com.github.unchuckable.jmush.model.CLocale;
  * caught at every argument boundary the failure can propagate through (each function-call argument,
  * the catenated single-argument span, and the {@code [...]} block itself), converting it to the
  * error {@link Value} in place -- oracle-verified: {@code [cat(add(1,2),badname(3))]} gives {@code
- * "3 #-1 FUNCTION (BADNAME) NOT FOUND"} (the sibling argument's output survives), not a whole-block
+ * "3 #-1 FUNCTION (badname) NOT FOUND"} (the sibling argument's output survives), not a whole-block
  * failure. Like {@link MushValueException}, this is an expected mushcode-level condition, not a
  * Java-level bug, so stack-trace capture is disabled.
  */

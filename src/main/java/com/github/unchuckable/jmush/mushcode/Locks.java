@@ -6,6 +6,7 @@ import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.Boolexp;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
@@ -27,11 +28,10 @@ public final class Locks {
     // static helpers, do not instantiate
   }
 
-  /** {@code command.c}'s {@code lock_sw}: the lock types by name, with C's minimum abbreviation. */
   /** A lock-type name, the shortest abbreviation C accepts, and the lock attribute it means. */
   private record LockName(String name, int minLength, AttributeDefinition attribute) {}
 
-  // C's lock_sw table, in its order: the first name an abbreviation matches wins
+  // command.c's lock_sw table, in its order: the first name an abbreviation matches wins
   private static final List<LockName> LOCK_NAMES =
       List.of(
           new LockName("chownlock", 2, BuiltinAttributes.LCHOWN),
@@ -109,14 +109,73 @@ public final class Locks {
    */
   public static boolean eval(
       ExecutionContext ctx, MushObject player, MushObject thing, MushObject from, Boolexp b) {
+    try {
+      return eval(ctx, player, thing, from, b, 0);
+    } catch (TooDeep e) {
+      return false;
+    }
+  }
+
+  /**
+   * A key nested past {@link Boolexp#MAX_TREE_DEPTH}: the whole key fails, even under a {@code !}.
+   */
+  private static final class TooDeep extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
+    TooDeep() {
+      super(null, null, false, false);
+    }
+  }
+
+  /**
+   * {@link #eval(ExecutionContext, MushObject, MushObject, MushObject, Boolexp)} at nesting {@code
+   * depth}: chains of one operator are walked in loops, and a key nested past {@link
+   * Boolexp#MAX_TREE_DEPTH} fails as a whole (see {@link Boolexp}'s javadoc; parsing never builds
+   * one that deep).
+   */
+  private static boolean eval(
+      ExecutionContext ctx,
+      MushObject player,
+      MushObject thing,
+      MushObject from,
+      Boolexp b,
+      int depth) {
+    if (depth > Boolexp.MAX_TREE_DEPTH) {
+      throw new TooDeep();
+    }
+    int inner = depth + 1;
     Database db = ctx.database();
     return switch (b) {
       case null -> true;
-      case Boolexp.And and ->
-          eval(ctx, player, thing, from, and.left()) && eval(ctx, player, thing, from, and.right());
-      case Boolexp.Or or ->
-          eval(ctx, player, thing, from, or.left()) || eval(ctx, player, thing, from, or.right());
-      case Boolexp.Not not -> !eval(ctx, player, thing, from, not.operand());
+      case Boolexp.And and -> {
+        Boolexp rest = and;
+        while (rest instanceof Boolexp.And link) {
+          if (!eval(ctx, player, thing, from, link.left(), inner)) {
+            yield false;
+          }
+          rest = link.right();
+        }
+        yield eval(ctx, player, thing, from, rest, inner);
+      }
+      case Boolexp.Or or -> {
+        Boolexp rest = or;
+        while (rest instanceof Boolexp.Or link) {
+          if (eval(ctx, player, thing, from, link.left(), inner)) {
+            yield true;
+          }
+          rest = link.right();
+        }
+        yield eval(ctx, player, thing, from, rest, inner);
+      }
+      case Boolexp.Not not -> {
+        boolean negate = false;
+        Boolexp rest = not;
+        while (rest instanceof Boolexp.Not link) {
+          negate = !negate;
+          rest = link.operand();
+        }
+        yield negate != eval(ctx, player, thing, from, rest, inner);
+      }
       case Boolexp.Indirect indirect -> evalIndirect(ctx, player, from, indirect);
       case Boolexp.Const c -> isOrCarries(db, player, c.object());
       case Boolexp.Attr attr -> {
@@ -165,7 +224,7 @@ public final class Locks {
       }
       DbRef ref = indirect.object().object();
       MushObject target = ctx.database().get(ref);
-      if (ref.getNumber() < 0) {
+      if (ref.number() < 0) {
         state.notify(player.getDbRef(), "Sorry, broken lock!");
         return false;
       }
@@ -261,7 +320,7 @@ public final class Locks {
       return false;
     }
     CommandState state = ctx.command();
-    Value[] saved = state.saveRegisters();
+    CommandState.RegisterSnapshot saved = state.saveRegisters();
     String result;
     try {
       result =
@@ -276,7 +335,7 @@ public final class Locks {
   }
 
   private static String nameOf(MushObject x) {
-    return x.getName() == null ? "" : x.getName();
+    return x.getName();
   }
 
   /**
@@ -290,7 +349,7 @@ public final class Locks {
       String value = pattern.substring(1);
       int cmp;
       if (!value.isEmpty() && (CLocale.isDigit(value.charAt(0)) || value.charAt(0) == '-')) {
-        cmp = Integer.compare(Value.of(value).atoi(), Value.of(text).atoi());
+        cmp = Integer.compare(CNumbers.atoi(value), CNumbers.atoi(text));
       } else {
         cmp = value.compareTo(text);
       }

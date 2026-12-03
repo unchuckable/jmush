@@ -1,0 +1,99 @@
+{
+  "notes": "sees() (can_see) with things zoned to a zone whose ControlLock key (SIDE) pushes onto sidezmo's stack, so items() shows whether the lock ran. The oracle runs with see_owned_dark off (compat.conf), so MyopicExam -- and with it the lock -- is never reached here: these cases pin the lit/dark/LIGHT paths. That MyopicExam runs only when the rest of can_see doesn't decide (with see_owned_dark on) is ObjectFunctionsTest's.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      }
+    },
+    "things": {
+      "sidezmo": {
+        "owner": "mortal",
+        "locks": {
+          "controllock": "side/1"
+        },
+        "attributes": [
+          {
+            "name": "SIDE",
+            "text": "[push(hit)]1"
+          }
+        ]
+      },
+      "sidething": {
+        "flags": [
+          "CONTROL_OK"
+        ],
+        "location": "hall",
+        "zone": "sidezmo"
+      },
+      "darkside": {
+        "flags": [
+          "CONTROL_OK",
+          "DARK"
+        ],
+        "location": "hall",
+        "zone": "sidezmo"
+      },
+      "lightside": {
+        "flags": [
+          "CONTROL_OK",
+          "LIGHT"
+        ],
+        "location": "cave",
+        "zone": "sidezmo"
+      },
+      "plainside": {
+        "flags": [
+          "CONTROL_OK"
+        ],
+        "location": "cave",
+        "zone": "sidezmo"
+      }
+    },
+    "rooms": {
+      "hall": {},
+      "cave": {
+        "flags": [
+          "DARK"
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "input": "[sees(me,<<sidething>>)]-[items(<<sidezmo>>)]",
+      "expected": "1-0",
+      "as": "mortal"
+    },
+    {
+      "input": "[sees(me,<<darkside>>)]-[items(<<sidezmo>>)]",
+      "expected": "0-0",
+      "as": "mortal"
+    },
+    {
+      "input": "[sees(me,<<lightside>>)]-[items(<<sidezmo>>)]",
+      "expected": "1-0",
+      "as": "mortal"
+    },
+    {
+      "input": "[sees(me,<<plainside>>)]-[items(<<sidezmo>>)]",
+      "expected": "0-0",
+      "as": "mortal"
+    },
+    {
+      "input": "[sees(me,<<sidething>>)][sees(me,<<lightside>>)]-[items(<<sidezmo>>)]",
+      "expected": "11-0",
+      "as": "mortal"
+    },
+    {
+      "input": "[sees(me,<<darkside>>)][sees(me,<<plainside>>)]-[items(<<sidezmo>>)]",
+      "expected": "00-0",
+      "as": "mortal"
+    },
+    {
+      "input": "[controls(me,<<sidething>>)]-[items(<<sidezmo>>)]",
+      "expected": "1-1",
+      "as": "mortal"
+    }
+  ]
+}

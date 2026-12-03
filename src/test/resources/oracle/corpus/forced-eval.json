@@ -1,5 +1,5 @@
 {
-  "notes": "EV_FMAND ([...] forced-eval turning a failed function-name match into a hard '#-1 FUNCTION (name) NOT FOUND' error instead of a literal fallback) localizes to the smallest enclosing argument/catenated-argument boundary, not the whole containing [...] block: [cat(add(1,2),badname(3))] keeps add(1,2)'s '3 ' and cat()'s join with the second argument despite badname(3) failing, and [lcstr(HELLO,add(1,2))extra] keeps the outer 'extra' -- lcstr() legitimately receives the (uppercase) error text as its own argument and lowercases it, which is why that one case's message looks lowercase (no special-casing of the message itself is needed). A bare/top-level failure (nothing else in that [...] block's own scan, e.g. [badname(1)]) or a failure that's the sole content of a nested [...] block (e.g. [stuff1 [%q0(1,2)] stuff2]) still collapses to just the error for that whole block, since there's no sibling content at that scan level to preserve.",
+  "notes": "EV_FMAND ([...] forced-eval turning a failed function-name match into a hard '#-1 FUNCTION (name) NOT FOUND' error instead of a literal fallback) localizes to the smallest enclosing argument/catenated-argument boundary, not the whole containing [...] block: [cat(add(1,2),badname(3))] keeps add(1,2)'s '3 ' and cat()'s join with the second argument despite badname(3) failing, and [lcstr(HELLO,add(1,2))extra] keeps the outer 'extra' -- lcstr() legitimately receives the (uppercase) error text as its own argument and lowercases it, which is why that one case's message looks lowercase (no special-casing of the message itself is needed). A bare/top-level failure (nothing else in that [...] block's own scan, e.g. [badname(1)]) or a failure that's the sole content of a nested [...] block (e.g. [stuff1 [%q0(1,2)] stuff2]) still collapses to just the error for that whole block, since there's no sibling content at that scan level to preserve. The call's result replaces its whole name text, including pieces from [...]/{...} groups ([ad]d(1,2) is 3), and under EV_FMAND (with space_compress) trailing isspace characters are stripped from the name ([add (1,2)], [add%t(1,2)] are 3; a bare add (1,2) stays literal).",
   "cases": [
     {
       "input": "[%#]",
@@ -56,6 +56,102 @@
     {
       "input": "[cat(cat(a,badname(1)),2)]",
       "expected": "a #-1 FUNCTION (badname) NOT FOUND 2"
+    },
+    {
+      "input": "[ad]d(1,2)",
+      "expected": "3"
+    },
+    {
+      "input": "[ad]d(1,2)x",
+      "expected": "3x"
+    },
+    {
+      "input": "x[ad]d(1,2)",
+      "expected": "xadd(1,2)"
+    },
+    {
+      "input": "[[ad]d(1,2)]",
+      "expected": "3"
+    },
+    {
+      "input": "[ [ad]d (1,2)]",
+      "expected": "3"
+    },
+    {
+      "input": "{[ad]d(1,2)}",
+      "expected": "{add(1,2)}"
+    },
+    {
+      "input": "[a[d]d(1,2)]",
+      "expected": "3"
+    },
+    {
+      "input": "[{ad}d(1,2)]",
+      "expected": "#-1 FUNCTION ({ad}d) NOT FOUND"
+    },
+    {
+      "input": "[ad{d}(1,2)]",
+      "expected": "#-1 FUNCTION (ad{d}) NOT FOUND"
+    },
+    {
+      "input": "[add (1,2)]",
+      "expected": "3"
+    },
+    {
+      "input": "[add%t(1,2)]",
+      "expected": "3"
+    },
+    {
+      "input": "[add%b(1,2)]",
+      "expected": "3"
+    },
+    {
+      "input": "[add%r(1,2)]",
+      "expected": "3"
+    },
+    {
+      "input": "[add  (1,2)]",
+      "expected": "3"
+    },
+    {
+      "input": "[add\\ (1,2)]",
+      "expected": "3"
+    },
+    {
+      "input": "add (1,2)",
+      "expected": "add (1,2)"
+    },
+    {
+      "input": "add%t(1,2)",
+      "expected": "add\t(1,2)"
+    },
+    {
+      "input": "[foo (1,2)]",
+      "expected": "#-1 FUNCTION (foo) NOT FOUND"
+    },
+    {
+      "input": "[foo%t(1,2)]",
+      "expected": "#-1 FUNCTION (foo) NOT FOUND"
+    },
+    {
+      "input": "[cat(add (1,2),x)]",
+      "expected": "3 x"
+    },
+    {
+      "input": "[lcstr (A,B)]",
+      "expected": "a,b"
+    },
+    {
+      "input": "[switch (1,1,yes,no)]",
+      "expected": "yes"
+    },
+    {
+      "input": "[{x}add(1,2)]",
+      "expected": "#-1 FUNCTION ({x}add) NOT FOUND"
+    },
+    {
+      "input": "[iter(1 2,[ad]d(##,1))]",
+      "expected": "2 3"
     }
   ]
 }

@@ -56,6 +56,14 @@
     {
       "input": "[setq(0,switch)][%q0(1,1,badname(1),2)stuff2]",
       "expected": "badname(1)stuff2"
+    },
+    {
+      "input": "switch(setq(0,hit))%q0",
+      "expected": ""
+    },
+    {
+      "input": "[switch(setr(0,hit))]|%q0",
+      "expected": "|"
     }
   ]
 }

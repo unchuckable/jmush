@@ -5,10 +5,12 @@ import com.github.unchuckable.jmush.config.MushConfig.Diagnostic;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.random.RandomGenerator;
 
 /**
@@ -17,6 +19,11 @@ import java.util.random.RandomGenerator;
  * interface: objects by dbref, nothing more yet. Like C's {@code db[]}, objects sit in an array
  * indexed by dbref number (dbrefs are dense), so a lookup is an index, with no key object to make
  * or hash -- it runs on every object reference softcode follows.
+ *
+ * <p>Players are also indexed by name, like C's {@code player_htab}, so {@code *player} lookups
+ * ({@link #playerByName}, {@link #connectedPlayers}) don't scan the database. The index follows the
+ * objects: {@link MushObject} reports name, type and CONNECTED changes to the database it was
+ * {@link #add}ed to.
  *
  * <p>On construction the config's {@code attr_alias} entries are added to the attribute table and
  * its {@code flag_alias} entries checked; aliases C would reject (unknown target, or a name that's
@@ -27,12 +34,24 @@ public final class Database {
   /** {@code GOD}: object #1, which no permission check restricts. */
   public static final DbRef GOD = DbRef.of(1);
 
+  /**
+   * The highest dbref number {@link #add} accepts, so a corrupt import (say {@code #2000000000})
+   * can't make the object array grow until memory runs out. Far beyond any real game's size.
+   */
+  public static final int MAX_DBREF = (1 << 24) - 1;
+
   private final ArrayList<MushObject> objects = new ArrayList<>();
   private int count;
   private final AttributeTable attributes = new AttributeTable();
   private final MushConfig config;
   private final TextRules text;
   private final Map<String, Flag> flagAliases = new HashMap<>();
+  // player_htab: lowercased name -> player; on a clash the lowest dbref holds the name
+  private final Map<String, MushObject> playerNames = new HashMap<>();
+  // the key each indexed player is filed under (identity: MushObject has no equals)
+  private final Map<MushObject, String> playerKeys = new IdentityHashMap<>();
+  // the players with the CONNECTED flag: find_connected_name's descriptor list
+  private final Set<MushObject> connected = Collections.newSetFromMap(new IdentityHashMap<>());
   private RandomGenerator random = RandomGenerator.of("L64X128MixRandom");
   private Clock clock = Clock.systemDefaultZone();
   private Instant startTime = clock.instant();
@@ -160,24 +179,93 @@ public final class Database {
     return flag.isPresent() ? flag : Optional.ofNullable(flagAliases.get(CLocale.toLower(name)));
   }
 
-  /** Adds (or replaces) {@code object} under its dbref, which must not be negative. */
+  /**
+   * Adds (or replaces) {@code object} under its dbref, which must be between {@code 0} and {@link
+   * #MAX_DBREF}.
+   */
   public Database add(MushObject object) {
-    int number = object.getDbRef().getNumber();
-    if (number < 0) {
+    int number = object.getDbRef().number();
+    if (number < 0 || number > MAX_DBREF) {
       throw new IllegalArgumentException("not a storable dbref: " + object.getDbRef());
     }
     while (objects.size() <= number) {
       objects.add(null);
     }
-    if (objects.set(number, object) == null) {
+    MushObject replaced = objects.set(number, object);
+    if (replaced == null) {
       count++;
+    } else if (replaced != object) {
+      replaced.setDatabase(null);
+      playerIndexChanged(replaced);
     }
+    object.setDatabase(this);
+    playerIndexChanged(object);
     return this;
+  }
+
+  /**
+   * {@code lookup_player}'s {@code player_htab} lookup: the player named {@code name} (ignoring
+   * case), or {@code null}. If several players share a name -- which C's {@code @name} prevents,
+   * but a test may set up -- the one with the lowest dbref.
+   */
+  public MushObject playerByName(String name) {
+    return playerNames.get(text.toLower(name));
+  }
+
+  /**
+   * The connected players (CONNECTED flag), in no particular order -- what C's {@code
+   * find_connected_name} walks; an unmodifiable view.
+   */
+  public Set<MushObject> connectedPlayers() {
+    return Collections.unmodifiableSet(connected);
+  }
+
+  /**
+   * Re-files {@code object} in the player index after a change to its name, type or flags, or to
+   * whether it's in this database. Cheap when nothing the index depends on changed.
+   *
+   * <p>C's {@code player_htab} also holds each player's {@code @alias} ({@code A_ALIAS}, added by
+   * {@code load_player_names} and {@code do_alias}). jmush doesn't model {@code @alias} yet; when
+   * it does, its keys belong in {@link #playerNames} too, filed here alongside the name.
+   */
+  void playerIndexChanged(MushObject object) {
+    boolean member = object.getDbRef().number() >= 0 && get(object.getDbRef()) == object;
+    boolean player = member && object.getType() == ObjectType.PLAYER;
+    String newKey = player ? text.toLower(object.getName()) : null;
+    String oldKey = playerKeys.get(object);
+    if (oldKey != null && !oldKey.equals(newKey)) {
+      playerKeys.remove(object);
+      if (playerNames.get(oldKey) == object) {
+        playerNames.remove(oldKey);
+        // another player of the same name takes it over (only possible outside C's rules)
+        for (Map.Entry<MushObject, String> other : playerKeys.entrySet()) {
+          if (other.getValue().equals(oldKey)) {
+            claimName(oldKey, other.getKey());
+          }
+        }
+      }
+    }
+    if (newKey != null && !newKey.equals(oldKey)) {
+      playerKeys.put(object, newKey);
+      claimName(newKey, object);
+    }
+    if (player && object.hasFlag(Flag.CONNECTED)) {
+      connected.add(object);
+    } else {
+      connected.remove(object);
+    }
+  }
+
+  private void claimName(String key, MushObject player) {
+    MushObject holder = playerNames.get(key);
+    if (holder == null || holder.getDbRef().number() > player.getDbRef().number()) {
+      playerNames.put(key, player);
+    }
   }
 
   /** The object with {@code ref}, or {@code null}. */
   public MushObject get(DbRef ref) {
-    return get(ref.getNumber());
+    return get(ref.number());
   }
 
   /** The object with dbref number {@code number}, or {@code null} -- no {@link DbRef} needed. */
@@ -190,30 +278,17 @@ public final class Database {
     return count;
   }
 
-  /** All objects, by ascending dbref (a snapshot). */
   /**
    * One past the highest dbref number in use (C's {@code mudstate.db_top}): {@link #get(int)} over
-   * {@code 0} to {@code top() - 1} walks every object in ascending order without copying, unlike
-   * {@link #objects()}.
+   * {@code 0} to {@code top() - 1} walks every object in ascending order.
    */
   public int top() {
     return objects.size();
   }
 
-  public List<MushObject> objects() {
-    List<MushObject> all = new ArrayList<>(count);
-    for (MushObject object : objects) {
-      if (object != null) {
-        all.add(object);
-      }
-    }
-    return all;
-  }
-
   /** C's {@code Good_obj}: an existing object whose type isn't garbage. */
   public boolean isGood(DbRef ref) {
-    MushObject object = get(ref);
-    return object != null && object.getType().isGood();
+    return MushObject.isGood(get(ref));
   }
 
   public AttributeTable attributes() {

@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.LBUF_SIZE_MINUS_ONE;
+import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
+import static com.github.unchuckable.jmush.mushcode.Lbuf.appendTruncating;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
@@ -8,6 +9,7 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
 
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.util.Collections;
@@ -21,6 +23,9 @@ import java.util.random.RandomGenerator;
  * permutations, and C's argument handling and output -- is the same.
  */
 public final class RandomFunctions {
+
+  // C's Lbuf.SIZE: lrand() makes at most this many numbers
+  private static final int MAX_TIMES = Lbuf.SIZE;
 
   private RandomFunctions() {
     // static provider class, do not instantiate
@@ -58,9 +63,6 @@ public final class RandomFunctions {
     return Value.ofInt(total);
   }
 
-  // C's LBUF_SIZE: lrand() makes at most this many numbers
-  private static final int MAX_TIMES = 8000;
-
   /**
    * {@code lrand(low, high, times[, osep])}: {@code times} numbers from {@code low} to {@code
    * high}, joined by {@code osep}; empty for no numbers or {@code high < low}. As in C, a negative
@@ -90,9 +92,7 @@ public final class RandomFunctions {
           range == 1
               ? Integer.toString(low)
               : Long.toString(Integer.toUnsignedLong(low + (int) random.nextLong(range)));
-      for (int k = 0; k < digits.length() && out.length() < LBUF_SIZE_MINUS_ONE; k++) {
-        out.append(digits.charAt(k));
-      }
+      appendTruncating(out, digits);
     }
     return Value.of(out.toString());
   }
@@ -116,7 +116,7 @@ public final class RandomFunctions {
       if (i > 0) {
         appendSafeSep(out, osep);
       }
-      BuiltinSupport.appendSafeStr(out, words.get(i));
+      appendSafeStr(out, words.get(i));
     }
     return Value.of(out.toString());
   }

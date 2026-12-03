@@ -172,6 +172,66 @@
     {
       "input": "right(rjust(abcdefghij,8001),9)",
       "expected": " abcdefgh"
+    },
+    {
+      "input": "trim(xxhixx,left,x)",
+      "expected": "hixx"
+    },
+    {
+      "input": "trim(xxhixx,right,x)",
+      "expected": "xxhi"
+    },
+    {
+      "input": "trim(xxhixx,LEFT,x)",
+      "expected": "hixx"
+    },
+    {
+      "input": "trim(xxhixx,Rabbit,x)",
+      "expected": "xxhi"
+    },
+    {
+      "input": "trim(xxx,r,x)",
+      "expected": "x"
+    },
+    {
+      "input": "trim(xxx,b,x)",
+      "expected": ""
+    },
+    {
+      "input": "trim(xxx,l,x)",
+      "expected": ""
+    },
+    {
+      "input": "trim(xx,,x)",
+      "expected": ""
+    },
+    {
+      "input": "trim(xxhixx,,x)",
+      "expected": "hi"
+    },
+    {
+      "input": "trim(xxhixx,%b,x)",
+      "expected": "hi"
+    },
+    {
+      "input": "trim(xhx,r,x)",
+      "expected": "xh"
+    },
+    {
+      "input": "trim(x,r,x)",
+      "expected": "x"
+    },
+    {
+      "input": "trim(,r,x)",
+      "expected": ""
+    },
+    {
+      "input": "before(a b,c,d)",
+      "expected": "#-1 FUNCTION (BEFORE) EXPECTS 1 OR 2 ARGUMENTS"
+    },
+    {
+      "input": "words(a,b,c)",
+      "expected": "#-1 FUNCTION (WORDS) EXPECTS 1 OR 2 ARGUMENTS"
     }
   ]
 }

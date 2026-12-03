@@ -514,6 +514,36 @@
       "input": "default(<<lib>>/ADD2,fallback)",
       "expected": "fallback",
       "as": "stranger"
+    },
+    {
+      "input": "strlen(v(0[repeat(x,100)]))",
+      "expected": "61",
+      "as": "mortal"
+    },
+    {
+      "input": "v(#[repeat(x,70)])",
+      "expected": "<<mortal>>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "as": "mortal"
+    },
+    {
+      "input": "[udefault(<<lib>>/ARGS,d,a,b,c,d,e,f,g,h,i,j,k)]",
+      "expected": "a|b|c|j",
+      "as": "mortal"
+    },
+    {
+      "input": "[udefault(<<lib>>/ADD2,d,1,2,3,4,5,6,7,8,9,10,setq(0,hit))]-%q0",
+      "expected": "3-",
+      "as": "mortal"
+    },
+    {
+      "input": "[udefault(<<lib>>/ADD2,d,1,2,3,4,5,6,7,8,9,setq(0,hit))]-%q0",
+      "expected": "3-hit",
+      "as": "mortal"
+    },
+    {
+      "input": "[udefault(<<lib>>/NOSUCH,d,1,2,3,4,5,6,7,8,9,setq(0,hit))]-%q0",
+      "expected": "d-",
+      "as": "mortal"
     }
   ]
 }

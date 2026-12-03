@@ -54,7 +54,7 @@ public final class LockFunctions {
       }
     }
     MushObject thing = matchThing(ctx, spec);
-    if (thing == null || !thing.getType().isGood()) {
+    if (!MushObject.isGood(thing)) {
       return ObjectLock.failed(NOT_FOUND);
     }
     return new ObjectLock(thing, BuiltinAttributes.LOCK, null);
@@ -100,7 +100,7 @@ public final class LockFunctions {
     }
     MushObject player = ctx.getExecutor();
     MushObject victim = matchThing(ctx, victimName.asString());
-    if (victim == null || !victim.getType().isGood()) {
+    if (!MushObject.isGood(victim)) {
       return NOT_FOUND;
     }
     if (!AttributeAccess.nearbyOrControl(ctx, player, victim)

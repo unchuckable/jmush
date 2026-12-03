@@ -1,16 +1,16 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isInteger;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isNumber;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.osepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
 
 import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.util.ArrayList;
@@ -28,20 +28,21 @@ import java.util.function.ToDoubleFunction;
  * List.sort}, which gives identical output for any consistent comparator. <b>Caveat:</b> glibc's
  * {@code qsort} isn't guaranteed stable across versions; a production server whose {@code qsort}
  * isn't could order equal-key elements differently, and no implementation could match that
- * reliably. Float sorting with NaN is a deliberate divergence, see {@link #sortByFloatKey}.
+ * reliably. Float sorting with NaN is a deliberate divergence, see {@link #compareFloat}.
  */
 public final class SetFunctions {
+
+  /** C's {@code list2arr} bound for {@code sort()} ({@code LBUF_SIZE / 2}). */
+  private static final int SORT_MAX_ELEMENTS = Lbuf.SIZE / 2;
+
+  /** C's {@code list2arr} bound for the set functions ({@code LBUF_SIZE}). */
+  private static final int SET_MAX_ELEMENTS = Lbuf.SIZE;
 
   private SetFunctions() {
     // static provider class, do not instantiate
   }
 
-  /** C's {@code list2arr} bound for {@code sort()} ({@code LBUF_SIZE / 2}). */
-  private static final int SORT_MAX_ELEMENTS = 4000;
-
-  /** C's {@code list2arr} bound for the set functions ({@code LBUF_SIZE}). */
-  private static final int SET_MAX_ELEMENTS = 8000;
-
+  // ListType and sortList are package-private for SetFunctionsTest
   enum ListType {
     ALPHANUM,
     NUMERIC,
@@ -126,10 +127,10 @@ public final class SetFunctions {
     String last = "";
 
     switch (op) {
-      case UNION:
+      case UNION -> {
         if (n1 == 1 && n2 == 1 && l1.get(0).equals(l2.get(0))) {
           appendSafeStr(out, l1.get(0));
-          break;
+          return Value.of(out.toString());
         }
         while (i1 < n1 && i2 < n2) {
           if (i1 > 0 || i2 > 0) {
@@ -158,8 +159,8 @@ public final class SetFunctions {
             last = writeElement(out, osep, l2.get(i2));
           }
         }
-        break;
-      case INTERSECT:
+      }
+      case INTERSECT -> {
         while (i1 < n1 && i2 < n2) {
           int val = l1.get(i1).compareTo(l2.get(i2));
           if (val == 0) {
@@ -178,8 +179,8 @@ public final class SetFunctions {
             i2++;
           }
         }
-        break;
-      case DIFF:
+      }
+      case DIFF -> {
         while (i1 < n1 && i2 < n2) {
           int val = l1.get(i1).compareTo(l2.get(i2));
           if (val == 0) {
@@ -210,7 +211,7 @@ public final class SetFunctions {
             i1++;
           }
         }
-        break;
+      }
     }
     return Value.of(out.toString());
   }
@@ -229,7 +230,7 @@ public final class SetFunctions {
   }
 
   /** C's {@code get_list_type}, reading the type letter from the 0-based {@code typeIndex}. */
-  static ListType listType(List<Value> args, int typeIndex, List<String> items) {
+  private static ListType listType(List<Value> args, int typeIndex, List<String> items) {
     if (args.size() > typeIndex) {
       String type = args.get(typeIndex).asString();
       if (type.isEmpty()) {
@@ -246,42 +247,45 @@ public final class SetFunctions {
   }
 
   /**
-   * C's {@code autodetect_list}: numeric while every element is a number ({@link #isNumber}), float
-   * once one contains a {@code '.'}, dbref if the <em>first</em> element is {@code #} plus an
-   * integer and all the rest are too, otherwise alphanumeric. Oracle-verified {@code sort(#2 #1
-   * #10)} is {@code #1 #2 #10} and {@code sort(10 9 x)} is alphanumeric {@code 10 9 x}.
+   * C's {@code autodetect_list}: numeric while every element is a number ({@link
+   * CNumbers#isNumber}), float once one contains a {@code '.'}, dbref if the <em>first</em> element
+   * is {@code #} plus an integer and all the rest are too, otherwise alphanumeric. Oracle-verified
+   * {@code sort(#2 #1 #10)} is {@code #1 #2 #10} and {@code sort(10 9 x)} is alphanumeric {@code 10
+   * 9 x}.
    */
-  static ListType autodetect(List<String> items) {
+  private static ListType autodetect(List<String> items) {
     ListType type = ListType.NUMERIC;
     for (int i = 0; i < items.size(); i++) {
       String item = items.get(i);
-      switch (type) {
-        case NUMERIC:
-          if (!isNumber(item)) {
-            if (i == 0 && item.startsWith("#") && isInteger(item.substring(1))) {
-              type = ListType.DBREF;
-            } else {
-              return ListType.ALPHANUM;
+      boolean fits =
+          switch (type) {
+            case NUMERIC -> {
+              if (CNumbers.isNumber(item)) {
+                if (item.indexOf('.') >= 0) {
+                  type = ListType.FLOAT;
+                }
+                yield true;
+              }
+              if (i == 0 && isDbrefText(item)) {
+                type = ListType.DBREF;
+                yield true;
+              }
+              yield false;
             }
-          } else if (item.indexOf('.') >= 0) {
-            type = ListType.FLOAT;
-          }
-          break;
-        case FLOAT:
-          if (!isNumber(item)) {
-            return ListType.ALPHANUM;
-          }
-          break;
-        case DBREF:
-          if (!item.startsWith("#") || !isInteger(item.substring(1))) {
-            return ListType.ALPHANUM;
-          }
-          break;
-        default:
-          return ListType.ALPHANUM;
+            case FLOAT -> CNumbers.isNumber(item);
+            case DBREF -> isDbrefText(item);
+            case ALPHANUM -> false;
+          };
+      if (!fits) {
+        return ListType.ALPHANUM;
       }
     }
     return type;
+  }
+
+  /** {@code #} followed by an {@code is_integer}. */
+  private static boolean isDbrefText(String item) {
+    return item.startsWith("#") && CNumbers.isInteger(item, 1, item.length());
   }
 
   /**
@@ -290,19 +294,16 @@ public final class SetFunctions {
    * class javadoc), so elements with equal keys keep their input order.
    */
   static List<String> sortList(List<String> items, ListType type) {
-    List<String> result = new ArrayList<>(items);
-    switch (type) {
-      case ALPHANUM:
+    return switch (type) {
+      case ALPHANUM -> {
+        List<String> result = new ArrayList<>(items);
         result.sort(null);
-        return result;
-      case NUMERIC:
-        return sortByKey(result, s -> Value.of(s).atoi());
-      case DBREF:
-        return sortByKey(result, SetFunctions::dbnum);
-      case FLOAT:
-        return sortByKey(result, s -> Value.of(s).aton());
-    }
-    throw new AssertionError(type);
+        yield result;
+      }
+      case NUMERIC -> sortByKey(items, CNumbers::atoi);
+      case DBREF -> sortByKey(items, SetFunctions::dbnum);
+      case FLOAT -> sortByKey(items, s -> CNumbers.atof(s));
+    };
   }
 
   /** C's {@code dbnum}: {@code atoi} of what follows a leading {@code #}, else 0. */
@@ -310,7 +311,7 @@ public final class SetFunctions {
     if (s.length() < 2 || s.charAt(0) != '#') {
       return 0;
     }
-    return Value.of(s.substring(1)).atoi();
+    return CNumbers.atoi(s, 1, s.length());
   }
 
   /** An item with its sort key, computed once (a Value per comparison would re-parse it). */
@@ -342,7 +343,7 @@ public final class SetFunctions {
    * (oracle: {@code sort(nan 2 1 nan 0,f)} is {@code nan 1 2 nan 0}; jmush gives {@code 0 1 2 nan
    * nan}), and {@code List.sort} may throw on an inconsistent comparator.
    */
-  static int compareFloat(double a, double b) {
+  private static int compareFloat(double a, double b) {
     if (a < b) {
       return -1;
     }

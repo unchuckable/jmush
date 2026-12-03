@@ -113,6 +113,20 @@ class AttributeTableTest {
   }
 
   @Test
+  void defineRejectsBuiltinIdsTakenIdsAndTakenNames() {
+    AttributeTable table = new AttributeTable();
+    assertTrue(table.define("LOW", 255, Set.of()).isEmpty(), "a built-in's id");
+    assertTrue(table.define("DESCRIPTION", 300, Set.of()).isPresent(), "valid, unused id: ok");
+    assertTrue(table.define("Desc", 301, Set.of()).isEmpty(), "a built-in's name");
+    assertTrue(table.define("OTHER", 300, Set.of()).isEmpty(), "id 300 is taken");
+    assertTrue(table.addAlias("DSC", "Desc"));
+    assertTrue(table.define("DSC", 302, Set.of()).isEmpty(), "an alias");
+    AttributeDefinition kept = table.byId(300).orElseThrow();
+    assertEquals("DESCRIPTION", kept.name());
+    assertSame(kept, table.define("description", 999, Set.of()).orElseThrow(), "existing name");
+  }
+
+  @Test
   void objectAttributesKeepCPerObjectOrder() {
     AttributeTable table = new AttributeTable();
     AttributeDefinition a = table.getOrCreate("A").orElseThrow();

@@ -566,3 +566,246 @@ com.github.unchuckable.jmush
    convenient. (9.1/9.3 happen automatically via 8.2/2.3.)
 9. **Structural items (8.1–8.3)** — as design discussions when the triggering
    feature (`u()`, the next `functions.c` flag) gets scheduled.
+
+---
+
+# Follow-up review — 2026-12-03
+
+Full-project review (five parallel passes: parser/evaluator core, string/list/
+math functions, attribute/control functions, object model, config/build/
+oracle harness), checked against `../tinymush/src`; most runtime claims
+reproduced against `target/classes`. Items still open above are not repeated.
+Permission checks (`u`/`get_eval`/`map`/`default`, attribute/object
+access, zones, locks) were found to match C's `See_attr`/`check_read_perms`.
+
+Each vulnerability says whether the oracle (C 3.0-p4) has it too.
+
+## 10. Vulnerabilities (resource exhaustion from untrusted softcode)
+
+- [x] **10.1 No central LBUF cap on output.** `ConcatExpression.java:40`,
+  `setq`/`setr`, argument evaluation, `cat()` (`StringFunctions.java:484`,
+  plain `append`). `[repeat(a,7999)][repeat(b,7999)]` is 15998 chars;
+  doubling a register with `[setq(0,%q0%q0)]` 22 times (389-char snippet)
+  OOMs a 512 MB heap in 0.6 s — one invocation per round, so the invocation
+  limit doesn't help. **C: not present** — every buffer is an LBUF written
+  through `safe_str`/`safe_chr`. Fix: stop appending at
+  `LBUF_SIZE_MINUS_ONE` in `ConcatExpression`, register writes and `cat`.
+- [x] **10.2 Notifications are unbounded.** `CommandState.java:41,85`;
+  `list()`/`loop()` queue one per element.
+  `iter(lnum(200),list(lnum(4000),<1000 x>##))` queued ~360 MB in 0.6 s.
+  **C: not present** — output goes straight to the connection queue, capped at
+  `output_limit` (default 16384 bytes, `netcommon.c:292`), excess dropped.
+  Fix: cap stored bytes per target the same way (or stream to a sink).
+- [x] **10.3 Regexp backtracking has no budget.** `Regexp.java:460,570`.
+  `(a|aa)*[bc]` on ~40 `a`s takes minutes; `a*a*a*a*[bc]` on 200 `a`s took
+  27 s. **C: present** — Spencer's engine has no step limit either, and since
+  the C server is single-threaded a pathological `regmatch()` freezes the
+  whole game. Fix: step budget, exhaustion = no match; list as a deliberate
+  divergence.
+- [ ] **10.4 `StackOverflowError` on deep nesting within LBUF.** (Depth guard done: nesting past 200 levels reads as literal text, a listed divergence. Still open: the `StackOverflowError` backstop at the command boundary, which waits for a command layer to exist.)
+  `MushcodeParser.java:363` (`handleLiteralGroup`), `:385`
+  (`handleForcedEval`). 2600 nested `{` (5201 chars) or `"[{"×1500` overflow;
+  alternating `[{` defeats the 32-entry `parse_to` stack because `{...}` is
+  skipped by plain brace counting. `Error`s escape every catch.
+  **C: effectively not present** — `exec()` recurses too, but input is capped
+  at LBUF and the C stack (8 MB, small frames) holds that depth; Java's thread
+  stack with deeper frames doesn't. Fix: depth counter in `ParseRun`, literal
+  fallback past a fixed depth; plus a `StackOverflowError` guard at the command
+  boundary as a backstop.
+- [x] **10.5 Lock keys recurse the same way.** `Boolexp.java:194-299`,
+  `Boolexp.unparse`, `Locks.eval`: 7990 `!` + `#1`, or `#1&(#1|(...` 1600
+  deep, overflows. Latent until `@lock`/import exists. **C: effectively not
+  present** (`parse_boolexp_F` recurses per `!`, but LBUF-bounded depth fits
+  C's stack). Fix: depth cap returning `TRUE_BOOLEXP`/`null`.
+- [x] **10.6 `parse()`/`loop()` substitute `##` with no length cap.**
+  `ControlFunctions.java:256`. A 3000×`##` body with a 7999-char element
+  builds and parses 24M chars (~120 ms per call, ×2500 calls). Also a
+  behaviour divergence: `[parse(repeat(x,7990),##[setq(0,hit)])]%q0` runs the
+  `setq` here; C cuts the text at LBUF so it never runs. **C: not present**
+  (`replace_string` writes into one LBUF). Fix: port `replace_string`'s
+  truncation.
+- [x] **10.7 Parse cache bounded by entry count, not size.**
+  `MushcodeParser.java:54,60`; `s()`/`subeval()` feed it user-built text.
+  4096 distinct 8000-char texts ≈ 1 GB per flag set (and those two use
+  different flag sets). **C: not present** (no parse cache). Fix: bound by total
+  text length, or skip caching above a size threshold / for `s()`/`subeval()`.
+- [x] **10.8 `stack_limit`/`variables_limit` cap nothing in practice.**
+  `VariableFunctions.java:74,94,260`, `TransientState.java:63,163`. The
+  counter drift is ported from C: default limit 50, yet
+  `iter(lnum(2000),push(##))` leaves 1822 items; `xvars(a b … j,)`×30 drives
+  the variable count negative. Persists across commands. **C: present** (same
+  drift). Fix: keep the drifting counter for what softcode observes, add a hard
+  cap on real size as a listed divergence (cf. "stability over C quirks").
+- [x] **10.9 `*player` lookup scans the whole database.**
+  `ObjectMatching.java:486-500`. Up to 2500 lookups per command × O(objects).
+  **C: not present** (`player_htab`). Fix: lowercased name index on `Database`.
+- [x] **10.10 Zone walk with `zone_recursion_limit` ≤ 0.**
+  `AttributeAccess.java:344` tests `level + 1 == limit`; with a non-positive
+  limit and a CONTROL_OK zone cycle it spins ~2³² times. **C: present** in a
+  different form (same `==` test at `db.c:2977`; C recurses and crashes on
+  stack overflow). Fix: `>=`, or reject non-positive limits in `MushConfig`.
+
+## 11. Correctness bugs (undocumented C divergences)
+
+- [x] **11.1 Name text before a static call is printed twice.**
+  `MushcodeParser.java:438-476`: `[ad]d(1,2)` → `ad3` (C: `3`). The static
+  found-branch clears `builder` but not `finishedExpressions` past
+  `nameBoundary`; the dynamic path does.
+- [x] **11.2 Trailing whitespace before `(` isn't stripped under `EV_FMAND`.**
+  `MushcodeParser.java:445`, `DynamicFunctionExpression`: `[add (1,2)]`,
+  `[add%t(1,2)]` → `#-1 FUNCTION (add ) NOT FOUND` (C, `eval.c` ~877 with
+  `space_compress`: `3`).
+- [x] **11.3 `setq`/`setr` parse the register strictly.**
+  `RegisterFunctions.java:38` via `Value.asInt` (`Long.parseLong`, the only
+  caller): `setq(1abc,x)`, `setq(,x)`, `setq(4294967297,x)` error; C uses
+  `atoi`. The "letter-named register" notes in `register-functions.json`,
+  `dynamic-function-names.json` and DESIGN.md are wrong — `setq(a,x)` is
+  `%q0` in 3.0.
+- [x] **11.4 `trim()` side argument.** `StringFunctions.java:619` compares the
+  whole word; C switches on the first character: `trim(xxhixx,left,x)` →
+  `hi` (C: `hixx`). Right-trim of an all-trim-char string should keep one
+  char (`trim(xxx,r,x)` → `x` in C, `""` here).
+- [x] **11.5 `switch()` with one argument evaluates it.**
+  `ControlFunctions.java:50`; C returns on `nfargs < 2` first. Dead
+  `args == null` check there.
+- [x] **11.6 `udefault()` evaluates all arguments**
+  (`AttributeFunctions.java:853`); C evaluates at most 12.
+- [x] **11.7 `v()` doesn't cut `%`+arg to 63 chars** (`AttributeFunctions.java:316`,
+  C's `safe_sb_str`).
+- [x] **11.8 `sees()` evaluates `myopicExam` unconditionally**
+  (`ObjectFunctions.java:619`), which can run zone ControlLock softcode and
+  spend the function budget where C (`can_see`) doesn't.
+- [x] **11.9 `valid(name,…)` accepts an ANSI-only name**
+  (`ObjectFunctions.java:647`); C's `ok_name` rejects `strip_ansi`-empty names.
+- [x] **11.10 Config value limits.** `tools/GenerateConfigDirectives.java` drops
+  conftable's `extra` column, so `mud_name` isn't cut at 63 chars and
+  `cf_int` caps aren't applied. `MushConfig.java:615` uses `Integer.parseInt`
+  where C's `%d` wraps (`4294967298` → 2). A last line without newline is
+  applied (C's `fgets`/`feof` loop skips it) — match or list as divergence.
+- [x] **11.11 Alias diagnostics are appended repeatedly.** Each
+  `FunctionRegistry.withAliases(config)` / `new Database(config)` appends the
+  same problems to the shared mutable list (339 → 343 → 347). Check once at
+  load, or return diagnostics instead of mutating the config.
+- [x] **11.12 Latent:** `Regexp` maps chars ≥ 0x100 to NUL (breaks the future
+  Unicode text mode); `AttributeTable.define` accepts built-in ids and
+  shadowed names (import path); `Database.add` pads nulls up to any dbref
+  (`#2000000000` from a corrupt import OOMs).
+
+## 12. Duplication / smells
+
+- [x] **12.1** `BuiltinSupport.checkOneOrTwoArgs` duplicates the
+  `isEmpty` + `checkArgRange` pattern; the arity message is built in three
+  places and `checkArgRange(…,2,2)` prints `BETWEEN 2 AND 2`.
+- [x] **12.2** `landbool`/`lorbool` (`MathFunctions.java:439`) hand-spell
+  `list2arr` and live apart from `land`/`lor`; `vdim` re-implements
+  `splitList(...).size()`; `elements()` clamps by hand instead of
+  `list2arr(list, sep, max)`.
+- [x] **12.3** `AttributeFunctions`: `evaluate(ctx, text, LIST_FLAGS,
+  ctx.withFrame(ctx.getExecutor(), …))` written out ~10×; `read`/`getEval`/
+  `handleDefault` repeat parse → `NO_MATCH` → `checkRead`.
+- [x] **12.4** `x != null && x.getType().isGood()` in 6+ places
+  (`Locations.isGood` unused, `ObjectFunctions.isGoodDbref` allocates a
+  `DbRef`). One helper.
+- [x] **12.5** Space-separated dbref-list loop copied 5× (`children`,
+  `scanZone`, `lcon`, `lexits`, `xcon`); three `ref`/`NOTHING` helpers.
+- [x] **12.6** `getName() == null ? "" : …` 5×; `Boolexp.java:134` misses it
+  (`*null`). Default the name to `""`.
+- [x] **12.7** `ObjectFunctions.flagList` re-implements
+  `AttributeAccess.hasVisibleFlag`.
+- [x] **12.8** `StructureFunctions` (`z`/`unload`/`lstructures`/
+  `linstances`) read via `getTransientState()`, creating state per object;
+  use `findTransientState()`. `ObjectStructures` uses `put` despite promising
+  first-add-wins; `removeInstance` NPEs on unknown keys.
+- [x] **12.9** `MushConfig`: each honored directive listed in three places
+  (`HONORED`, `valueOf`, `set`); `display()` uses a `"?"` sentinel and
+  round-trips booleans through strings. One descriptor table.
+- [x] **12.10** Dead code: `Value.asDouble`/`asDbRef` + their caches (tests
+  only), `MushErrors.MUST_BE_NUMBER`/`NOT_A_DBREF`, `Database.objects()`.
+- [x] **12.11** ~16 sites parse list elements via `Value.of(tok).atoi()/aton()`
+  (also `Locks.wildMatch`, `TimeFunctions`); use `CNumbers` directly.
+  `DynamicFunctionExpression` re-parses raw arguments per evaluation.
+- [x] **12.12** `let()` restores variables without try/finally, unlike
+  `ulocal`/`localize`.
+- [x] **12.13 Stale javadoc:** `MushcodeParser` "stateless, share freely" (holds
+  a non-thread-safe LRU); `(BADNAME)` vs actual lowercase; class javadocs of
+  `AttributeFunctions`, `ControlFunctions` (says all lazy), `ZoneFunctions`,
+  `ObjectMatching` (lock checks "not modeled"), `InfoFunctions`,
+  `BuiltinSupport`, `StringFunctions`; `Regexp` "recursive like C's";
+  misplaced `translate`/`url_escape` docs; `space` → nonexistent
+  `#isStrictInteger`; `before` "plain String#trim"; `capstr`
+  "Character#toUpperCase"; `match` "splitList"; orphaned blocks at
+  `Locks.java:30`, `ObjectFunctions.java:352`, `AttributeFunctions.java:203`,
+  `Database.java:193`; broken links `{@link #EvalFlags.FIGNORE}`,
+  `{@link MushcodeParser}` in `FunctionRegistry`.
+- [x] **12.14 Member order regressed (cf. 4.4):** constructors/static init
+  mid-class in `StringFunctions`/`MathFunctions`, `MAX_LIST_ELEMENTS`
+  declared after use, `CommandState` fields scattered between methods.
+
+## 13. Un-Java-esque code
+
+- [x] **13.1** `DbRef` → `record DbRef(int number)`; its `parse` uses
+  `Integer.parseInt` (accepts `#+5`, non-ASCII digits) against the CNumbers
+  rule.
+- [x] **13.2** `ObjectMatching`'s public `int` bit flags → enum/`EnumSet`;
+  `exitVisible(…, boolean, boolean, boolean)` boolean trap.
+- [x] **13.3** `Boolexp.Parser` is public by accident (nested in an interface).
+- [x] **13.4** `FunctionRegistry`: not `final`; `of(Map)` keeps key case but
+  `lookup` lowercases (a stub `"Foo"` is unreachable); mutable `HashMap`;
+  handler interfaces lack `@FunctionalInterface`.
+- [x] **13.5** Old-style `switch` + `throw new AssertionError` in
+  `SetFunctions.sortList`/`ListFunctions.itemFunction`; `SetFunctions`
+  helpers package-private needlessly.
+- [x] **13.6** `LBUF_SIZE_MINUS_ONE` is a `long` (forces casts); 4000/8000
+  magic numbers in `ListFunctions`/`SetFunctions`/`RandomFunctions` should
+  derive from one `int LBUF_SIZE`.
+- [x] **13.7** `CommandState.saveRegisters()` exposes a raw `Value[]`; use an
+  opaque snapshot record.
+- [x] **13.8** `ExecutionContext.Builder.build()` accepts a missing executor
+  (every `%#` then NPEs); `requireNonNull`.
+- [x] **13.9** Inline fully-qualified names (`java.util.Comparator`,
+  `Objects`, `Arrays`, `regex.Matcher`, `java.time.*`); `InfoFunctions.mayRead`
+  switches on `"CA_*"` strings; tri-state `Boolean` in `parseBool`/`boolWord`;
+  `BuiltinSupport.isInteger/isNumber/isSpace/appendRepeated` are pure
+  forwarders.
+
+## 14. Infrastructure
+
+- [x] **14.1 Config include cycles.** `ConfigLoader.java:62`: depth-limited
+  only; a file including itself twice → 2¹⁶ reads (4 s), three times hangs.
+  `InvalidPathException` escapes `load()`; `load(Path.of("/"))` NPEs. Track the
+  include chain, cap total includes.
+- [x] **14.2 CI/build reproducibility.** `image: maven:latest` (JaCoCo 0.8.12
+  breaks on newer JDKs; pin `maven:3.9-eclipse-temurin-21`, bump JaCoCo);
+  core plugins pinned only in the `bench` profile; `sourceEncoding` unset;
+  `MAVEN_CLI_OPTS` unused, stale `-Dhttps.protocols`.
+- [x] **14.3 Oracle harness safety.** `OracleClient.sendLine` doesn't reject
+  CR/LF (a fixture newline runs an extra command as God); no guard against a
+  non-loopback `ORACLE_HOST` (hard-coded passwords, `@admin`/`@wipe`/`@dbck`).
+- [x] **14.4 Oracle harness robustness.** Recorder doesn't validate the world
+  like the test does (`OracleWorld.build`); `OracleWorldSession.close()` leaks
+  the socket if `quit()` throws and drops later failures; no connect timeout;
+  reset replies (`@wipe`, `@unlock`, …) unchecked despite the javadoc.
+  `GenerateConfigDirectives` fails with a bare `StringIndexOutOfBounds` on
+  missing markers.
+- [x] **14.5 Tests.** Parser/registry setup copied into 5 test classes;
+  `ConfigLoaderTest` lacks include-cycle/depth, `display()`, `text_mode` cases;
+  `CompatibilityOracleTest:57` `Paths.get(uri)` breaks on a jar classpath;
+  oracle config loaded twice.
+
+## 15. Suggested priority order (follow-up)
+
+**Status 2026-12-03:** everything in 10–14 is done except the 10.4 backstop. New deliberate
+divergences (all in DESIGN.md): regexp step budget, parser and lock-key depth limits, notification
+`output_limit` dropping, hard stack/variable caps, per-function-result LBUF cut, zone limit ≤ 0,
+import checks in `AttributeTable.define`/`Database.add`, config include limits. The
+`parseLoop` benchmark is ~15% slower (re-parse per element now pays for the depth guard and the
+`replace_string` LBUF cut); every other `EvalBenchmark` case allocates the same or less.
+
+
+1. **One resource-budget change** — LBUF cap (10.1, 10.6), notification cap
+   (10.2), parse/lock depth guard (10.4, 10.5), regexp step budget (10.3),
+   parse-cache size bound (10.7).
+2. **Quick behaviour fixes with new corpus cases** — 11.1–11.7.
+3. **Config include cycles and CI pinning** (14.1, 14.2).
+4. Hard caps for stacks/variables (10.8), player index (10.9), 10.10.
+5. Duplication, javadoc and style sweep (12.x, 13.x).

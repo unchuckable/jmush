@@ -29,8 +29,15 @@ import java.util.Map;
  * {@code [...]} forced evaluation, {@code name(args)} function calls (resolved against a {@link
  * FunctionRegistry}, statically where the name is literal and at evaluation time where it comes
  * from a substitution), {@code %} and {@code #} substitutions, and space compression -- all
- * governed by {@link EvalFlags}. Stateless between calls: each {@code parse} runs on its own
- * scanner, so one instance can be shared freely.
+ * governed by {@link EvalFlags}. Each {@code parse} runs on its own scanner; the only state an
+ * instance keeps is {@link #parseCached}'s cache, which isn't thread-safe -- share an instance only
+ * within the single game thread.
+ *
+ * <p>Nesting ({@code [...]}, {@code {...}} and function arguments, each a recursive scan here as in
+ * C's {@code exec()}) is cut off at {@link #MAX_NESTING_DEPTH}: past it those characters are plain
+ * text. C has no such limit, but its input is LBUF-bounded and its stack holds that depth; Java's
+ * thread stack, with bigger frames, doesn't (2600 nested {@code {} overflowed it). A deliberate
+ * divergence (DESIGN.md), unreachable for any realistic softcode.
  */
 public class MushcodeParser {
 
@@ -47,44 +54,101 @@ public class MushcodeParser {
 
   /** Parses {@code string} under the given eval flags. */
   public Expression parse(String string, EvalFlags flags) {
-    return new ParseRun(string, flags).run();
+    return parse(string, flags, 0);
   }
+
+  private Expression parse(String string, EvalFlags flags, int depth) {
+    return new ParseRun(string, flags, depth).run();
+  }
+
+  /**
+   * How deep {@code [...]}, {@code {...}} and function arguments nest before the scanner stops
+   * recursing and reads them as plain text (see the class javadoc). Each level costs a few stack
+   * frames at parse time and again at evaluation time, so this keeps both well inside a default
+   * thread stack even under {@code u()}'s nesting.
+   */
+  public static final int MAX_NESTING_DEPTH = 200;
 
   /** How many parsed attribute texts {@link #parseCached} keeps, per flag combination. */
   private static final int CACHE_SIZE = 4096;
 
   /**
+   * How many characters of text {@link #parseCached} keeps, per flag combination: {@code s()} and
+   * {@code subeval()} feed it user-built text, so an entry count alone would let it hold 4096
+   * LBUF-sized texts (and their trees). Least recently used entries go first.
+   */
+  static final int CACHE_CHARS = 1 << 20;
+
+  /** Texts longer than this aren't cached at all: one would push out too many others. */
+  static final int MAX_CACHED_TEXT = CACHE_CHARS / 64;
+
+  /**
    * One LRU map per flag combination, keyed by text: a lookup then allocates no key object (there
    * are only a handful of distinct {@code EvalFlags} in use).
    */
-  private final Map<EvalFlags, Map<String, Expression>> cache = new HashMap<>();
+  private final Map<EvalFlags, ParseCache> cache = new HashMap<>();
 
-  private static Map<String, Expression> newLruMap() {
-    return new LinkedHashMap<>(256, 0.75f, true) {
-      @Override
-      protected boolean removeEldestEntry(Map.Entry<String, Expression> eldest) {
-        return size() > CACHE_SIZE;
+  /** An LRU map bounded by entry count and by the total length of its keys. */
+  private static final class ParseCache extends LinkedHashMap<String, Expression> {
+    private static final long serialVersionUID = 1L;
+
+    private long chars;
+
+    ParseCache() {
+      super(256, 0.75f, true);
+    }
+
+    void add(String text, Expression parsed) {
+      if (put(text, parsed) == null) {
+        chars += text.length();
       }
-    };
+      if (chars > CACHE_CHARS) {
+        var eldest = entrySet().iterator();
+        while (chars > CACHE_CHARS && eldest.hasNext()) {
+          chars -= eldest.next().getKey().length();
+          eldest.remove();
+        }
+      }
+    }
+
+    @Override
+    protected boolean removeEldestEntry(Map.Entry<String, Expression> eldest) {
+      if (size() > CACHE_SIZE) {
+        chars -= eldest.getKey().length();
+        return true;
+      }
+      return false;
+    }
+  }
+
+  /** The total length of the texts {@link #parseCached} holds for {@code flags} (for tests). */
+  long cachedChars(EvalFlags flags) {
+    ParseCache byText = cache.get(flags);
+    return byText == null ? 0 : byText.chars;
   }
 
   /**
    * {@link #parse(String, EvalFlags)} through a bounded, least-recently-used cache -- for attribute
    * text, which {@code u()} and friends evaluate over and over. Keyed by the text itself, so an
    * attribute write (which replaces the text) can never be served a stale parse; the cache is safe
-   * to share because parsing is a pure function of text and flags. Not thread-safe, like the game
-   * state it serves (single game thread, see DESIGN.md).
+   * to share because parsing is a pure function of text and flags. Bounded both by entry count and
+   * by total text length ({@link #CACHE_CHARS}); a text over {@link #MAX_CACHED_TEXT} characters is
+   * parsed every time. Not thread-safe, like the game state it serves (single game thread, see
+   * DESIGN.md).
    */
   public Expression parseCached(String string, EvalFlags flags) {
-    Map<String, Expression> byText = cache.get(flags);
+    if (string.length() > MAX_CACHED_TEXT) {
+      return parse(string, flags);
+    }
+    ParseCache byText = cache.get(flags);
     if (byText == null) {
-      byText = newLruMap();
+      byText = new ParseCache();
       cache.put(flags, byText);
     }
     Expression cached = byText.get(string);
     if (cached == null) {
       cached = parse(string, flags);
-      byText.put(string, cached);
+      byText.add(string, cached);
     }
     return cached;
   }
@@ -112,21 +176,40 @@ public class MushcodeParser {
    */
   public List<Expression> getParameters(
       String string, int startIndex, int endIndex, EvalFlags flags, boolean raw) {
+    return getParameters(string, startIndex, endIndex, flags, raw, 0);
+  }
+
+  /**
+   * A function call's whole argument text {@code text} parsed as its arguments: comma-split like
+   * {@link #getParameters}, or as one argument when {@code catenate}, each wrapped in a {@link
+   * RawArgument} when {@code raw}; {@code depth} is the nesting depth of the call (see {@link
+   * #MAX_NESTING_DEPTH}). For {@link DynamicFunctionExpression}, which learns at evaluation time
+   * which form the resolved function needs.
+   */
+  public List<Expression> parseArguments(
+      String text, EvalFlags flags, boolean catenate, boolean raw, int depth) {
+    return catenate
+        ? List.of(argument(text, 0, text.length(), flags, raw, depth))
+        : getParameters(text, 0, text.length(), flags, raw, depth);
+  }
+
+  private List<Expression> getParameters(
+      String string, int startIndex, int endIndex, EvalFlags flags, boolean raw, int depth) {
     List<Expression> parameters = new ArrayList<>();
     int currentIndex = startIndex;
     int nextIndex = StringUtils.parseTo(',', string, currentIndex, endIndex);
     while (nextIndex != -1 && parameters.size() < MAX_FUNCTION_ARGS - 1) {
-      parameters.add(argument(string, currentIndex, nextIndex, flags, raw));
+      parameters.add(argument(string, currentIndex, nextIndex, flags, raw, depth));
       currentIndex = nextIndex + 1;
       nextIndex = StringUtils.parseTo(',', string, currentIndex, endIndex);
     }
-    parameters.add(argument(string, currentIndex, endIndex, flags, raw));
+    parameters.add(argument(string, currentIndex, endIndex, flags, raw, depth));
     return parameters;
   }
 
   private Expression argument(
-      String string, int startIndex, int endIndex, EvalFlags flags, boolean raw) {
-    Expression parsed = parseArgument(string, startIndex, endIndex, flags);
+      String string, int startIndex, int endIndex, EvalFlags flags, boolean raw, int depth) {
+    Expression parsed = parseArgument(string, startIndex, endIndex, flags, depth);
     return raw
         ? new RawArgument(noEvalText(string.substring(startIndex, endIndex), flags), parsed)
         : parsed;
@@ -216,18 +299,36 @@ public class MushcodeParser {
   }
 
   /**
+   * The function name {@code exec()} looks up for the text before a {@code (}: under {@code
+   * EV_FMAND} (inside {@code [...]}) with {@code space_compress} (always on in jmush) trailing
+   * {@code isspace} characters go -- oracle-verified {@code [add (1,2)]} and {@code [add%t(1,2)]}
+   * are {@code 3}, while a bare {@code add (1,2)} stays literal. Shared with {@link
+   * DynamicFunctionExpression}, which resolves its name at evaluation time.
+   */
+  public static String functionName(CharSequence text, EvalFlags flags) {
+    int end = text.length();
+    if (flags.fmand()) {
+      while (end > 0 && CLocale.isSpace(text.charAt(end - 1))) {
+        end--;
+      }
+    }
+    return text.subSequence(0, end).toString();
+  }
+
+  /**
    * Parses one function-call argument (or the catenated single-argument span), localizing a {@link
    * MandatoryMatchException} (an EV_FMAND name-resolution failure inside {@code [...]}) to just
    * this argument's {@link Value} instead of letting it unwind past sibling arguments and the whole
    * containing {@code [...]} block -- oracle-verified: {@code [cat(add(1,2),badname(3))]} evaluates
-   * to {@code "3 #-1 FUNCTION (BADNAME) NOT FOUND"} (add(1,2)'s result and cat()'s join survive),
+   * to {@code "3 #-1 FUNCTION (badname) NOT FOUND"} (add(1,2)'s result and cat()'s join survive),
    * not a whole-block failure. This is the parse-time half of that scoping; {@link
    * com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry}'s argument evaluation is the
    * eval-time half (for dynamically-resolved names, which can only fail at evaluation time).
    */
-  private Expression parseArgument(String string, int startIndex, int endIndex, EvalFlags flags) {
+  private Expression parseArgument(
+      String string, int startIndex, int endIndex, EvalFlags flags, int depth) {
     try {
-      return parse(string.substring(startIndex, endIndex), flags);
+      return parse(string.substring(startIndex, endIndex), flags, depth);
     } catch (MandatoryMatchException e) {
       return Value.of(e.getMessage());
     }
@@ -244,6 +345,9 @@ public class MushcodeParser {
 
     private final String string;
     private final EvalFlags flags;
+
+    /** How many scans enclose this one; at {@link #MAX_NESTING_DEPTH} it no longer recurses. */
+    private final int depth;
 
     /** Completed sibling expressions of the tree level being built. */
     private final List<Expression> finishedExpressions = new ArrayList<>();
@@ -295,10 +399,11 @@ public class MushcodeParser {
 
     private int index = 0;
 
-    private ParseRun(String string, EvalFlags flags) {
+    private ParseRun(String string, EvalFlags flags, int depth) {
       this.string = string;
       this.flags = flags;
-      this.functionCheckAvailable = flags.functionCheck();
+      this.depth = depth;
+      this.functionCheckAvailable = flags.functionCheck() && depth < MAX_NESTING_DEPTH;
     }
 
     private Expression run() {
@@ -361,6 +466,10 @@ public class MushcodeParser {
      * %-substitutions evaluated but not function calls (eval.c:552-582).
      */
     private void handleLiteralGroup() {
+      if (depth >= MAX_NESTING_DEPTH) {
+        builder.append('{');
+        return;
+      }
       int endIndex = StringUtils.parseTo('}', string, index + 1, string.length());
       if (endIndex == -1) {
         builder.append('{');
@@ -371,7 +480,7 @@ public class MushcodeParser {
       }
       flushBuilder();
       EvalFlags innerFlags = flags.withFunctionCheck(false).withStrip(false);
-      finishedExpressions.add(parse(string.substring(index + 1, endIndex), innerFlags));
+      finishedExpressions.add(parse(string.substring(index + 1, endIndex), innerFlags, depth + 1));
       if (!flags.strip()) {
         builder.append('}');
       }
@@ -383,8 +492,8 @@ public class MushcodeParser {
      * ambient flags (eval.c:527-551, "eval | EV_FCHECK | EV_FMAND").
      */
     private void handleForcedEval() {
-      if (!flags.bracketEval()) {
-        // EV_NOFCHECK: the bracket is plain text, and scanning carries on inside it
+      if (!flags.bracketEval() || depth >= MAX_NESTING_DEPTH) {
+        // EV_NOFCHECK (or too deep): the bracket is plain text, and scanning carries on inside it
         builder.append('[');
         return;
       }
@@ -397,7 +506,7 @@ public class MushcodeParser {
       EvalFlags innerFlags = flags.withFunctionCheck(true).withFmand(true);
       Expression inner;
       try {
-        inner = parse(string.substring(index + 1, endIndex), innerFlags);
+        inner = parse(string.substring(index + 1, endIndex), innerFlags, depth + 1);
       } catch (MandatoryMatchException e) {
         // A statically-named call failed to resolve -- resolved eagerly here, at parse time,
         // discarding the rest of this [...] block's text (matches eval.c's alldone = 1).
@@ -442,7 +551,7 @@ public class MushcodeParser {
         for (Expression piece : pendingName) {
           nameBuilder.append(piece.evaluateExpression(null).asString());
         }
-        String name = nameBuilder.toString();
+        String name = functionName(nameBuilder, flags);
         FunctionRegistry.FunctionEntry entry = functionRegistry.lookup(name);
         if (entry == null) {
           // EV_FMAND ([...] forced-eval): a failed match is a hard error, not a literal
@@ -471,8 +580,11 @@ public class MushcodeParser {
         List<Expression> parameters =
             entry.catenateArgs()
                 ? Collections.singletonList(
-                    argument(string, index + 1, endIndex, argumentFlags, entry.rawArgs()))
-                : getParameters(string, index + 1, endIndex, argumentFlags, entry.rawArgs());
+                    argument(string, index + 1, endIndex, argumentFlags, entry.rawArgs(), depth))
+                : getParameters(string, index + 1, endIndex, argumentFlags, entry.rawArgs(), depth);
+        // The call's result replaces its name text (C writes it at oldp), including pieces that
+        // came from a [...] or {...} group: [ad]d(1,2) is 3.
+        finishedExpressions.subList(nameBoundary, finishedExpressions.size()).clear();
         builder.setLength(0);
         finishedExpressions.add(new FunctionExpression(entry.handler(), parameters));
       } else {
@@ -480,12 +592,13 @@ public class MushcodeParser {
         // invoke-vs-literal-fallback decision) to evaluation time (see DynamicFunctionExpression).
         // Arguments are eagerly comma-split here too (the common case -- most resolved names
         // won't catenate), but the raw span/flags are also retained so DynamicFunctionExpression
-        // can re-parse as one un-split expression in the rare case the resolved name does.
+        // can parse the other forms (catenated, lazy, raw) once it knows which one it needs.
         finishedExpressions.subList(nameBoundary, finishedExpressions.size()).clear();
         builder.setLength(0);
         Expression nameExpression =
             pendingName.size() == 1 ? pendingName.get(0) : new ConcatExpression(pendingName);
-        List<Expression> arguments = getParameters(string, index + 1, endIndex, flags);
+        List<Expression> arguments =
+            getParameters(string, index + 1, endIndex, flags, false, depth);
         String rawArguments = string.substring(index + 1, endIndex);
         finishedExpressions.add(
             new DynamicFunctionExpression(
@@ -494,7 +607,8 @@ public class MushcodeParser {
                 arguments,
                 rawArguments,
                 flags,
-                MushcodeParser.this));
+                MushcodeParser.this,
+                depth));
       }
       index = endIndex;
       nameBoundary = finishedExpressions.size();

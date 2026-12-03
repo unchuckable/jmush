@@ -1,21 +1,15 @@
 package com.github.unchuckable.jmush.mushcode;
 
-import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.DbRef;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.HexFormat;
 
 /**
  * Immutable wrapper around mushcode's string-typed values -- matching the C reference, where every
  * function call parses string input and formats string output; there is no persistent typed value
- * between calls. Construction only via the static {@code of*} factories; consumption only via the
- * {@code as*} accessors.
- *
- * <p>Numeric/dbref accessors are parse-on-demand and memoized (safe since {@code Value} is
- * immutable); the matching factory pre-populates both the canonical string and the cached field to
- * skip a redundant round-trip when a function already knows its native result type.
+ * between calls. Construction only via the static {@code of*} factories; consumption via {@link
+ * #asString} and C's lenient number readers ({@link #atoi}, {@link #aton}), parsed on demand.
  *
  * <p>Also implements {@link Expression} directly, evaluating to itself: a {@code Value} already
  * *is* a constant expression (a literal), so there's no need for a separate wrapper node -- {@code
@@ -26,14 +20,10 @@ public class Value implements Expression {
 
   private final String value;
 
-  private Long intCache;
-  private Double doubleCache;
-  private DbRef dbRefCache;
-
   /**
    * Shared instances for the empty string and small integers -- the values evaluation produces most
    * (empty arguments, unset registers, counters, booleans). Sharing is safe: a {@code Value} is
-   * immutable apart from its parse memos, which are deterministic.
+   * immutable.
    */
   private static final Value EMPTY = new Value("");
 
@@ -44,7 +34,6 @@ public class Value implements Expression {
   static {
     for (int i = SMALL_INT_MIN; i <= SMALL_INT_MAX; i++) {
       Value cached = new Value(Integer.toString(i));
-      cached.intCache = (long) i;
       SMALL_INTS[i - SMALL_INT_MIN] = cached;
     }
   }
@@ -58,20 +47,15 @@ public class Value implements Expression {
       return SMALL_INTS[(int) value - SMALL_INT_MIN];
     }
     Value result = new Value(Long.toString(value));
-    result.intCache = value;
     return result;
   }
 
   public static Value ofDouble(double value) {
-    Value result = new Value(formatDouble(value));
-    result.doubleCache = value;
-    return result;
+    return new Value(formatDouble(value));
   }
 
   public static Value ofDbRef(DbRef value) {
-    Value result = new Value(value.toString());
-    result.dbRefCache = value;
-    return result;
+    return new Value(value.toString());
   }
 
   private Value(String value) {
@@ -82,178 +66,16 @@ public class Value implements Expression {
     return value;
   }
 
-  public long asInt() {
-    return asInt(MushErrors.MUST_BE_INTEGER);
-  }
-
-  public long asInt(String errorMessage) {
-    if (intCache == null) {
-      try {
-        intCache = Long.parseLong(CLocale.strip(value));
-      } catch (NumberFormatException e) {
-        throw new MushValueException(errorMessage);
-      }
-    }
-    return intCache;
-  }
-
-  public double asDouble() {
-    return asDouble(MushErrors.MUST_BE_NUMBER);
-  }
-
-  public double asDouble(String errorMessage) {
-    if (doubleCache == null) {
-      try {
-        doubleCache = Double.parseDouble(CLocale.strip(value));
-      } catch (NumberFormatException e) {
-        throw new MushValueException(errorMessage);
-      }
-    }
-    return doubleCache;
-  }
-
-  public DbRef asDbRef() {
-    return asDbRef(MushErrors.NOT_A_DBREF);
-  }
-
-  public DbRef asDbRef(String errorMessage) {
-    if (dbRefCache == null) {
-      try {
-        dbRefCache = DbRef.parse(CLocale.strip(value));
-      } catch (IllegalArgumentException e) {
-        throw new MushValueException(errorMessage);
-      }
-    }
-    return dbRefCache;
-  }
-
   /**
    * Matches {@code functions.c}'s {@code aton()} (which is {@code atof} when compiled with {@code
    * FLOATING_POINTS}, as production is): parses the longest leading numeric prefix and defaults to
-   * {@code 0.0} on anything that doesn't even start looking like a number -- never throws.
-   * Deliberately separate from the strict, throwing {@link #asDouble()}: many arithmetic functions
-   * (e.g. {@code add()}/{@code sub()}) are this lenient by design, oracle-verified (e.g. {@code
-   * add(12abc,3)} -> {@code 15}, {@code add(abc,3)} -> {@code 3}).
+   * {@code 0.0} on anything that doesn't even start looking like a number -- never throws. There is
+   * no strict floating-point accessor: C's arithmetic functions (e.g. {@code add()}/{@code sub()})
+   * are all this lenient, oracle-verified (e.g. {@code add(12abc,3)} -> {@code 15}, {@code
+   * add(abc,3)} -> {@code 3}).
    */
   public double aton() {
-    // C99 strtod (which aton()/atof() ultimately delegate to) also recognizes NaN, Inf[inity] and
-    // hex-float leading forms -- oracle-verified: e.g. eq(NaN,0) -> 0 (a real NaN compares unequal
-    // to everything, including itself), add(Infinity,1) -> Inf, add(0x10,1) -> 17 (hex, no exponent
-    // required despite the C99 grammar technically mandating one -- glibc's strtod accepts it).
-    // A hand-written scanner for strtod's leading forms (whitespace, sign, then NaN, Inf[inity],
-    // 0x hex float or decimal); no regex, and no allocation on the common plain-integer path.
-    String s = value;
-    int n = s.length();
-    int i = skipSpaces(s, 0);
-    boolean negative = false;
-    if (i < n && (s.charAt(i) == '+' || s.charAt(i) == '-')) {
-      negative = s.charAt(i) == '-';
-      i++;
-    }
-    if (CLocale.regionMatchesIgnoreCase(s, i, "nan", 0, 3)) {
-      return Double.NaN;
-    }
-    if (CLocale.regionMatchesIgnoreCase(s, i, "inf", 0, 3)) {
-      return negative ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
-    }
-    if (i + 1 < n && s.charAt(i) == '0' && (s.charAt(i + 1) == 'x' || s.charAt(i + 1) == 'X')) {
-      double hex = scanHexFloat(s, i + 2);
-      if (!Double.isNaN(hex)) {
-        return negative ? -hex : hex;
-      }
-    }
-    int numberStart = i;
-    long mantissa = 0;
-    int digits = 0;
-    while (i < n && CLocale.isDigit(s.charAt(i))) {
-      if (digits < 18) {
-        mantissa = mantissa * 10 + (s.charAt(i) - '0');
-      }
-      digits++;
-      i++;
-    }
-    boolean simple = digits > 0 && digits <= 15;
-    if (i < n && s.charAt(i) == '.') {
-      int fractionStart = ++i;
-      while (i < n && CLocale.isDigit(s.charAt(i))) {
-        i++;
-      }
-      if (digits == 0 && i == fractionStart) {
-        return 0.0; // a lone "." is no number
-      }
-      simple &= i == fractionStart;
-    } else if (digits == 0) {
-      return 0.0;
-    }
-    if (i < n && (s.charAt(i) == 'e' || s.charAt(i) == 'E')) {
-      int j = i + 1;
-      if (j < n && (s.charAt(j) == '+' || s.charAt(j) == '-')) {
-        j++;
-      }
-      if (j < n && CLocale.isDigit(s.charAt(j))) {
-        while (j < n && CLocale.isDigit(s.charAt(j))) {
-          j++;
-        }
-        i = j;
-        simple = false;
-      }
-    }
-    if (simple) {
-      // Up to 15 digits are exact in a double: no need for the decimal parser.
-      return negative ? -(double) mantissa : (double) mantissa;
-    }
-    double magnitude = Double.parseDouble(s.substring(numberStart, i));
-    return negative ? -magnitude : magnitude;
-  }
-
-  /**
-   * The hex-float body after {@code 0x}: hex digits, an optional {@code .} and fraction digits, an
-   * optional binary exponent {@code p[+-]digits}. NaN if there's no digit at all (then strtod reads
-   * just the {@code 0}). The span is handed to {@link Double#parseDouble}, which rounds once and
-   * correctly, as glibc's {@code strtod} does ({@code 0x1000000000000081} is {@code 2^60 + 256});
-   * adding digits up in a double would round at every step.
-   */
-  private static double scanHexFloat(String s, int i) {
-    int n = s.length();
-    int start = i;
-    boolean any = false;
-    while (i < n && HexFormat.isHexDigit(s.charAt(i))) {
-      i++;
-      any = true;
-    }
-    int mantissaEnd = i;
-    if (i < n && s.charAt(i) == '.') {
-      i++;
-      while (i < n && HexFormat.isHexDigit(s.charAt(i))) {
-        i++;
-        any = true;
-      }
-      mantissaEnd = i;
-    }
-    if (!any) {
-      return Double.NaN;
-    }
-    int exponent = 0;
-    if (i < n && (s.charAt(i) == 'p' || s.charAt(i) == 'P')) {
-      int j = i + 1;
-      boolean negativeExponent = false;
-      if (j < n && (s.charAt(j) == '+' || s.charAt(j) == '-')) {
-        negativeExponent = s.charAt(j) == '-';
-        j++;
-      }
-      while (j < n && CLocale.isDigit(s.charAt(j))) {
-        exponent = Math.min(exponent * 10 + (s.charAt(j++) - '0'), 100_000);
-      }
-      exponent = negativeExponent ? -exponent : exponent;
-    }
-    return Double.parseDouble("0x" + s.substring(start, mantissaEnd) + "p" + exponent);
-  }
-
-  private static int skipSpaces(String s, int i) {
-    while (i < s.length() && CLocale.isSpace(s.charAt(i))) {
-      i++;
-    }
-    return i;
+    return CNumbers.atof(value);
   }
 
   /**

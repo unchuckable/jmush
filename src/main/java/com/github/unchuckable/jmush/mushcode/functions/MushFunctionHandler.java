@@ -13,6 +13,7 @@ import java.util.List;
  * {@code FN_NO_EVAL}, e.g. {@code switch()} only evaluating its matching branch) -- see {@code
  * functions/builtin/ControlFunctions}.
  */
+@FunctionalInterface
 public interface MushFunctionHandler {
 
   Value execute(ExecutionContext context, List<Expression> parameters);

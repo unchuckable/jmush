@@ -1,5 +1,5 @@
 {
-  "notes": "Functions whose output can outgrow their input stop at C's 7999-character output buffer, cut as C's writer for that piece cuts: safe_chr/safe_ltos/print_sep character by character (separators, dbrefs), safe_str only with more than 7 characters of room (iter's body text, elements, splice, insert/replace pieces) -- so a full iter() ends in a run of separators. Each case's function writes from the start of the buffer; the buffer shared with surrounding text is DESIGN.md's central LBUF item.",
+  "notes": "Functions whose output can outgrow their input stop at C's 7999-character output buffer, cut as C's writer for that piece cuts: safe_chr/safe_ltos/print_sep character by character (separators, dbrefs), safe_str only with more than 7 characters of room (iter's body text, elements, splice, insert/replace pieces) -- so a full iter() ends in a run of separators. The text an evaluation builds around function calls, register writes and every function's result stop at the same LBUF (ConcatExpression, Lbuf): literal text and %q registers are cut anywhere, a [...] block past LBUF_SIZE-SBUF_SIZE is a nested exec() copied back with safe_str (dropped with 7 or fewer characters of room). parse()/loop() cut the substituted body text at LBUF before evaluating it (replace_string).",
   "cases": [
     {
       "input": "strlen(iter(lnum(2000),abcde))|[right(iter(lnum(2000),abcde),10)]",
@@ -60,6 +60,110 @@
     {
       "input": "[strlen(iter(lnum(2000),abcde,,@@))]|[right(iter(lnum(2000),abcde,,@@),8)]",
       "expected": "7995|cdeabcde"
+    },
+    {
+      "input": "strlen([repeat(a,7999)][repeat(b,7999)])",
+      "expected": "7999"
+    },
+    {
+      "input": "strlen([repeat(a,7995)]bcdefghij)|[right([repeat(a,7995)]bcdefghij,6)]",
+      "expected": "7999|aabcde"
+    },
+    {
+      "input": "strlen([repeat(a,7995)][cat(bcdefghij)])|[strlen([repeat(a,7995)][add(1000000,1)])]",
+      "expected": "7995|7995"
+    },
+    {
+      "input": "right([repeat(a,7995)][setq(0,bcdefghij)]%q0,10)",
+      "expected": "aaaaaabcde"
+    },
+    {
+      "input": "right([repeat(a,7990)][setq(0,repeat(b,20))]%q0,12)",
+      "expected": "aaabbbbbbbbb"
+    },
+    {
+      "input": "[setq(0,repeat(a,5000))][setq(0,%q0%q0)][setq(0,%q0%q0)][strlen(%q0)]",
+      "expected": "7999"
+    },
+    {
+      "input": "strlen([setr(0,repeat(a,5000))][setr(0,repeat(b,5000))])|[strlen(%q0)]",
+      "expected": "7999|5000"
+    },
+    {
+      "input": "[setq(0,repeat(a,7995))][strlen(setr(1,%q0bcdefghij))]|[strlen(setr(1,%q0[cat(bcdefghij)]))]",
+      "expected": "7999|7995"
+    },
+    {
+      "input": "strlen(cat(repeat(a,7999),repeat(b,7999)))",
+      "expected": "7999"
+    },
+    {
+      "input": "strlen(cat(repeat(a,7999),b))",
+      "expected": "7999"
+    },
+    {
+      "input": "strlen(cat(repeat(a,7990),bcdefghijk))",
+      "expected": "7999"
+    },
+    {
+      "input": "strlen(cat(repeat(a,7991),bcdefghijk))",
+      "expected": "7992"
+    },
+    {
+      "input": "strlen(cat(repeat(a,7998),b))|[right(cat(repeat(a,7998),b),2)]",
+      "expected": "7999|a "
+    },
+    {
+      "input": "right(cat(repeat(a,7997),bc),3)",
+      "expected": "aa "
+    },
+    {
+      "input": "right(cat(repeat(a,7995),bcdefghij),10)",
+      "expected": "aaaaaaaaa "
+    },
+    {
+      "input": "right([repeat(a,7990)][iter(1 2 3 4 5 6,##)],12)",
+      "expected": "aaa1 2 3 4 5"
+    },
+    {
+      "input": "right([repeat(a,7990)][lnum(100)],20)",
+      "expected": "aaaaaaaaaaa0 1 2 3 4"
+    },
+    {
+      "input": "strlen([repeat(a,7998)]%r)",
+      "expected": "7999"
+    },
+    {
+      "input": "right([repeat(a,7990)]{bcdefghij},12)",
+      "expected": "aaa{bcdefghi"
+    },
+    {
+      "input": "strlen(parse(repeat(x,7990),##[setq(0,hit)]))|%q0",
+      "expected": "7999|"
+    },
+    {
+      "input": "right(parse(repeat(x,7990),##[setq(0,hit)]),12)",
+      "expected": "xxx[setq(0,h"
+    },
+    {
+      "input": "right(parse(repeat(x,7995),##abcdefghij),12)",
+      "expected": "xxxxxxxxabcd"
+    },
+    {
+      "input": "right(parse(repeat(x,7990),z##abcdefghij),12)",
+      "expected": "xxxxabcdefgh"
+    },
+    {
+      "input": "strlen(parse(repeat(x,4000),####))",
+      "expected": "7999"
+    },
+    {
+      "input": "right(parse(repeat(x,7995),#@##),12)",
+      "expected": "xxxxxxxxxxxx"
+    },
+    {
+      "input": "right(parse(repeat(x,7997),###@),12)",
+      "expected": "xxxxxxxxxxx1"
     }
   ]
 }

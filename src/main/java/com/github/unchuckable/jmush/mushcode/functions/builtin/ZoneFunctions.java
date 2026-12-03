@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.NOTHING;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.ObjectFunctions.matchThing;
 
 import com.github.unchuckable.jmush.model.AttributeAccess;
@@ -18,8 +19,9 @@ import java.util.List;
 /**
  * Zones: {@code zone}, {@code inzone}, {@code zwho} and {@code zfun} ({@code funceval.c}). Control
  * through zones (CONTROL_OK objects and their zone's ControlLock) is {@link AttributeAccess}'s
- * {@code controls}/{@code examinable}. Everything here answers as if there were no zones when
- * {@code have_zones} is off.
+ * {@code controls}/{@code examinable}. With {@code have_zones} off, {@code zone()} is empty, {@code
+ * inzone()}/{@code zwho()} refuse ({@code #-1 NO PERMISSION TO USE}) and {@code zfun()} is {@code
+ * #-1 ZONES DISABLED}.
  */
 public final class ZoneFunctions {
 
@@ -38,9 +40,9 @@ public final class ZoneFunctions {
     }
     MushObject it = matchThing(ctx, name.asString());
     if (it == null || !AttributeAccess.examinable(ctx, ctx.getExecutor(), it)) {
-      return Value.of(DbRef.NOTHING.toString());
+      return NOTHING;
     }
-    return Value.of(it.getZone().toString());
+    return Value.ofDbRef(it.getZone());
   }
 
   /** {@code inzone(zone)}: the rooms zoned to {@code zone} -- see {@link #scanZone}. */
@@ -79,10 +81,7 @@ public final class ZoneFunctions {
         continue;
       }
       if (object.getType() == type && object.getZone().equals(target)) {
-        if (out.length() > 0) {
-          BuiltinSupport.appendSafeChar(out, ' ');
-        }
-        BuiltinSupport.appendDbRef(out, object.getDbRef());
+        BuiltinSupport.appendDbRefWord(out, object.getDbRef());
       }
     }
     return Value.of(out.toString());

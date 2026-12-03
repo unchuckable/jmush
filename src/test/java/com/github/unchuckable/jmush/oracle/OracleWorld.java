@@ -15,8 +15,8 @@ import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Perspective;
 import com.github.unchuckable.jmush.model.TextRules;
 import com.github.unchuckable.jmush.mushcode.Locks;
-import java.net.URISyntaxException;
-import java.nio.file.Path;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.EnumSet;
@@ -72,7 +72,7 @@ final class OracleWorld {
     this.refs = refs;
     for (Map.Entry<String, DbRef> entry : refs.entrySet()) {
       if (!entry.getKey().equals(GOD)) {
-        keysByNumber.put(entry.getValue().getNumber(), entry.getKey());
+        keysByNumber.put(entry.getValue().number(), entry.getKey());
       }
     }
   }
@@ -156,18 +156,17 @@ final class OracleWorld {
    * The oracle server's own configuration -- copies of its {@code netmush.conf}, {@code alias.conf}
    * and {@code compat.conf} under {@code src/test/resources/oracle/conf/} -- so jmush runs with
    * exactly the settings the fixtures were recorded under (e.g. {@code read_remote_name yes}, ~200
-   * flag aliases), without needing {@code ../tinymush} at test time.
+   * flag aliases), without needing {@code ../tinymush} at test time. Loaded once.
    */
-  static MushConfig oracleConfig() {
+  static final MushConfig ORACLE_CONFIG = loadOracleConfig();
+
+  private static MushConfig loadOracleConfig() {
     try {
-      return ConfigLoader.load(
-          Path.of(OracleWorld.class.getResource("/oracle/conf/netmush.conf").toURI()));
-    } catch (URISyntaxException e) {
-      throw new IllegalStateException(e);
+      return ConfigLoader.load(OracleCorpus.classpathResource("/oracle/conf/netmush.conf"));
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
     }
   }
-
-  private static final MushConfig ORACLE_CONFIG = oracleConfig();
 
   /**
    * The oracle host's local time zone (its {@code /etc/localtime}), which C's {@code ctime} uses:
@@ -384,7 +383,7 @@ final class OracleWorld {
         MushObject setter =
             require(
                 objects,
-                lockSetter(entry.getKey(), entry.getValue(), players.containsKey(entry.getKey())));
+                ownerKey(entry.getKey(), entry.getValue(), players.containsKey(entry.getKey())));
         String typed = TextRules.COMPATIBLE.filterInput(placeholders.substitute(lock.getValue()));
         AttributeDefinition lockAttribute = Locks.lockType(lock.getKey());
         Boolexp key =
@@ -402,27 +401,24 @@ final class OracleWorld {
     return new Built(db, objects, placeholders);
   }
 
-  /** Who {@code @lock}s an object: its owner (a player locks itself). */
-  static String lockSetter(String objectKey, OracleCorpus.ObjectSpec object, boolean isPlayer) {
+  /**
+   * The key of an object's owner -- who {@code @lock}s it and, by default, sets its attributes (a
+   * player owns itself).
+   */
+  static String ownerKey(String objectKey, OracleCorpus.ObjectSpec object, boolean isPlayer) {
     if (isPlayer) {
       return objectKey;
     }
     return object.owner == null ? GOD : object.owner;
   }
 
-  /** Who sets an attribute: {@code setBy}, else the object's owner (a player sets its own). */
+  /** Who sets an attribute: {@code setBy}, else the object's owner ({@link #ownerKey}). */
   static String setter(
       OracleCorpus.AttributeSpec spec,
       String objectKey,
       OracleCorpus.ObjectSpec object,
       boolean isPlayer) {
-    if (spec.setBy != null) {
-      return spec.setBy;
-    }
-    if (isPlayer) {
-      return objectKey;
-    }
-    return object.owner == null ? GOD : object.owner;
+    return spec.setBy != null ? spec.setBy : ownerKey(objectKey, object, isPlayer);
   }
 
   private static MushObject require(Map<String, MushObject> objects, String key) {

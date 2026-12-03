@@ -1,17 +1,17 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeChar;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isInteger;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isNumber;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
 
 import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.ObjectStructures;
 import com.github.unchuckable.jmush.model.ObjectStructures.Component;
 import com.github.unchuckable.jmush.model.ObjectStructures.Structure;
+import com.github.unchuckable.jmush.model.TransientState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -55,8 +55,18 @@ public final class StructureFunctions {
     return ZERO;
   }
 
+  /** The executor's tables, created on first use: for the functions that add to them. */
   private static ObjectStructures tables(ExecutionContext ctx) {
     return ctx.getExecutor().getTransientState().structures();
+  }
+
+  /**
+   * The executor's tables if it has any yet, else {@code null}: for readers and removers, which
+   * mustn't create state on an object that has none.
+   */
+  private static ObjectStructures findTables(ExecutionContext ctx) {
+    TransientState state = ctx.getExecutor().findTransientState();
+    return state == null ? null : state.findStructures();
   }
 
   /**
@@ -137,8 +147,8 @@ public final class StructureFunctions {
     return switch (type) {
       case 'c' -> value.length() == 1;
       case 'd' -> ObjectFunctions.isGoodDbref(ctx.database(), value);
-      case 'i' -> isInteger(value);
-      case 'f' -> isNumber(value);
+      case 'i' -> CNumbers.isInteger(value);
+      case 'f' -> CNumbers.isNumber(value);
       case 's' -> value.chars().noneMatch(c -> CLocale.isSpace((char) c));
       default -> true;
     };
@@ -255,7 +265,7 @@ public final class StructureFunctions {
   /** {@code z(instance, component)}: the component's value, empty if there's none. */
   @MushFunction(name = "z")
   public static Value z(ExecutionContext ctx, Value instance, Value component) {
-    ObjectStructures tables = ctx.getExecutor().getTransientState().findStructures();
+    ObjectStructures tables = findTables(ctx);
     if (tables == null) {
       return Value.of("");
     }
@@ -269,9 +279,9 @@ public final class StructureFunctions {
   @MushFunction(name = "modify")
   public static Value modify(
       ExecutionContext ctx, Value instance, Value component, Value newValue) {
-    ObjectStructures tables = tables(ctx);
+    ObjectStructures tables = findTables(ctx);
     String key = CLocale.toLower(instance.asString());
-    Structure structure = tables.instance(key);
+    Structure structure = tables == null ? null : tables.instance(key);
     if (structure == null) {
       return fail(ctx, "No such instance.");
     }
@@ -300,7 +310,7 @@ public final class StructureFunctions {
   @MushFunction(name = "unload", minArgs = 1, maxArgs = 2)
   public static Value unload(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
-    ObjectStructures tables = ctx.getExecutor().getTransientState().findStructures();
+    ObjectStructures tables = findTables(ctx);
     String key = CLocale.toLower(args.get(0).asString());
     Structure structure = tables == null ? null : tables.instance(key);
     if (structure == null) {
@@ -326,9 +336,9 @@ public final class StructureFunctions {
   /** {@code destruct(instance)}: removes an instance and its values. */
   @MushFunction(name = "destruct")
   public static Value destruct(ExecutionContext ctx, Value instance) {
-    ObjectStructures tables = tables(ctx);
+    ObjectStructures tables = findTables(ctx);
     String key = CLocale.toLower(instance.asString());
-    if (tables.instance(key) == null) {
+    if (tables == null || tables.instance(key) == null) {
       return fail(ctx, "No such instance.");
     }
     tables.removeInstance(key);
@@ -338,8 +348,9 @@ public final class StructureFunctions {
   /** {@code unstructure(name)}: removes a structure that has no instances. */
   @MushFunction(name = "unstructure")
   public static Value unstructure(ExecutionContext ctx, Value name) {
-    ObjectStructures tables = tables(ctx);
-    Structure structure = tables.structure(CLocale.toLower(name.asString()));
+    ObjectStructures tables = findTables(ctx);
+    Structure structure =
+        tables == null ? null : tables.structure(CLocale.toLower(name.asString()));
     if (structure == null) {
       return fail(ctx, "No such structure.");
     }
@@ -353,14 +364,14 @@ public final class StructureFunctions {
   /** {@code lstructures()}: the executor's structure names, in no particular order. */
   @MushFunction(name = "lstructures")
   public static Value lstructures(ExecutionContext ctx) {
-    ObjectStructures tables = ctx.getExecutor().getTransientState().findStructures();
+    ObjectStructures tables = findTables(ctx);
     return tables == null ? Value.of("") : list(tables.structureNames());
   }
 
   /** {@code linstances()}: the executor's instance names, in no particular order. */
   @MushFunction(name = "linstances")
   public static Value linstances(ExecutionContext ctx) {
-    ObjectStructures tables = ctx.getExecutor().getTransientState().findStructures();
+    ObjectStructures tables = findTables(ctx);
     return tables == null ? Value.of("") : list(tables.instanceNames());
   }
 

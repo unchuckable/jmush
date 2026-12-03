@@ -7,7 +7,6 @@ import com.github.unchuckable.jmush.mushcode.MandatoryMatchException;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -24,12 +23,14 @@ import java.util.List;
  * [setq(0,lcstr)]%q0(HELLO,add(1,2))} resolves identically to calling {@code lcstr(...)} directly
  * -- there's no static/dynamic split in the real mechanism, since C resolves the name from
  * accumulated text regardless of where that text came from), the raw, not-yet-comma-split argument
- * span ({@link #rawArguments}) is also retained and re-parsed as a single expression on demand via
- * {@link #parser}. This can't be memoized across evaluations of the same parsed tree, since the
- * resolved name -- and thus the split decision -- can legitimately differ between separate
- * evaluations (e.g. inside a loop where the register holds a different function name each
- * iteration); it's cheap enough to just re-parse each time it's actually needed, and the common
- * (non-catenating) path pays nothing extra either way.
+ * span ({@link #rawArguments}) is also retained and parsed as a single expression on demand via
+ * {@link #parser}. The resolved name -- and thus the form -- can differ between evaluations (e.g.
+ * inside a loop where the register holds a different function name each iteration), but each form
+ * depends only on the function's {@code catenateArgs}/{@code lazy}/{@code rawArgs} flags, so each
+ * of those (at most eight) forms is parsed once, on first use, and kept.
+ *
+ * <p>Under {@code EV_FMAND} trailing whitespace is stripped from the resolved name, as on the
+ * static path ({@link MushcodeParser#functionName}): {@code [setq(0,add)][%q0 (1,2)]} is {@code 3}.
  *
  * <p>Known divergence from the oracle: when the resolved name doesn't match a function, real
  * TinyMUSH continues scanning the parenthesized text char-by-char with a *contaminated* accumulator
@@ -46,6 +47,13 @@ public class DynamicFunctionExpression implements Expression {
   private final String rawArguments;
   private final EvalFlags flags;
   private final MushcodeParser parser;
+  private final int depth;
+
+  /**
+   * The argument forms parsed so far, indexed by {@link #form}; the plain comma-split one is {@link
+   * #arguments}, parsed up front.
+   */
+  private final List<?>[] forms = new List<?>[8];
 
   public DynamicFunctionExpression(
       FunctionRegistry functionRegistry,
@@ -53,52 +61,24 @@ public class DynamicFunctionExpression implements Expression {
       List<Expression> arguments,
       String rawArguments,
       EvalFlags flags,
-      MushcodeParser parser) {
+      MushcodeParser parser,
+      int depth) {
     this.functionRegistry = functionRegistry;
     this.nameExpression = nameExpression;
     this.arguments = arguments;
     this.rawArguments = rawArguments;
     this.flags = flags;
     this.parser = parser;
+    this.depth = depth;
   }
 
   @Override
   public Value evaluateExpression(ExecutionContext context) {
-    String name = nameExpression.evaluateExpression(context).asString();
+    String evaluatedName = nameExpression.evaluateExpression(context).asString();
+    String name = MushcodeParser.functionName(evaluatedName, flags);
     FunctionRegistry.FunctionEntry entry = functionRegistry.lookup(name);
     if (entry != null) {
-      // FN_NO_EVAL (lazy) functions don't inherit EV_FMAND into their own arguments -- see
-      // FunctionEntry's javadoc -- but that's only knowable once the name resolves, here, at
-      // evaluation time; MushcodeParser.handleFunctionCall applies the same suppression at parse
-      // time, but only for a *statically*-named call, since it knows the resolved entry already.
-      EvalFlags argumentFlags = entry.lazy() ? flags.withFmand(false) : flags;
-      List<Expression> resolvedArguments;
-      if (entry.catenateArgs()) {
-        // Localizes a MandatoryMatchException from this re-parse to just this (sole) argument,
-        // matching MushcodeParser.parseArgument's parse-time equivalent -- e.g. once %q0 resolves
-        // to "lcstr", a failure inside its catenated argument becomes that argument's error Value,
-        // and lcstr() runs normally on it (which is why the result ends up lowercased).
-        Expression catenated;
-        try {
-          catenated = parser.parse(rawArguments, argumentFlags);
-        } catch (MandatoryMatchException e) {
-          catenated = Value.of(e.getMessage());
-        }
-        resolvedArguments = Collections.singletonList(catenated);
-      } else if (entry.lazy()) {
-        // The pre-split arguments field was parsed at parse time under the *ambient* flags, before
-        // this name was known to resolve to a lazy function -- e.g. a static name-resolution
-        // failure inside one of switch()'s own branches would already have been converted to a
-        // hard-error Value under fmand=true, which real TinyMUSH never does here. Re-parse from
-        // the raw span with fmand off to get this right (oracle-verified:
-        // [setq(0,switch)][%q0(1,1,badname(1),2)] literal-falls-back to "badname(1)").
-        resolvedArguments =
-            parser.getParameters(
-                rawArguments, 0, rawArguments.length(), argumentFlags, entry.rawArgs());
-      } else {
-        resolvedArguments = arguments;
-      }
-      return entry.handler().execute(context, resolvedArguments);
+      return entry.handler().execute(context, argumentsFor(entry));
     }
 
     // EV_FMAND ([...] forced-eval): a failed match is a hard error, not a literal fallback --
@@ -111,7 +91,7 @@ public class DynamicFunctionExpression implements Expression {
       throw MandatoryMatchException.functionNotFound(name);
     }
 
-    StringBuilder fallback = new StringBuilder(name).append('(');
+    StringBuilder fallback = new StringBuilder(evaluatedName).append('(');
     for (int i = 0; i < arguments.size(); i++) {
       if (i > 0) {
         fallback.append(',');
@@ -119,6 +99,34 @@ public class DynamicFunctionExpression implements Expression {
       fallback.append(arguments.get(i).evaluateExpression(context).asString());
     }
     return Value.of(fallback.append(')').toString());
+  }
+
+  /**
+   * The arguments in the form {@code entry} takes. FN_NO_EVAL (lazy) functions don't inherit
+   * EV_FMAND into their own arguments -- see FunctionEntry's javadoc -- which is only knowable once
+   * the name resolves; the up-front {@link #arguments} were parsed under the ambient flags, where a
+   * static name failure inside one of switch()'s branches would already be a hard error, which real
+   * TinyMUSH never makes it (oracle-verified: {@code [setq(0,switch)][%q0(1,1,badname(1),2)]}
+   * literal-falls-back to {@code badname(1)}). A catenated argument localizes a
+   * MandatoryMatchException to itself, like {@code MushcodeParser.parseArgument}: once {@code %q0}
+   * resolves to {@code lcstr}, a failure inside its argument becomes that argument's error value,
+   * and lcstr() lowercases it.
+   */
+  @SuppressWarnings("unchecked")
+  private List<Expression> argumentsFor(FunctionRegistry.FunctionEntry entry) {
+    int form = (entry.catenateArgs() ? 4 : 0) | (entry.lazy() ? 2 : 0) | (entry.rawArgs() ? 1 : 0);
+    if (form == 0) {
+      return arguments;
+    }
+    List<Expression> parsed = (List<Expression>) forms[form];
+    if (parsed == null) {
+      EvalFlags argumentFlags = entry.lazy() ? flags.withFmand(false) : flags;
+      parsed =
+          parser.parseArguments(
+              rawArguments, argumentFlags, entry.catenateArgs(), entry.rawArgs(), depth);
+      forms[form] = parsed;
+    }
+    return parsed;
   }
 
   @Override

@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import com.github.unchuckable.jmush.config.ConfigDirective;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.MushObject;
@@ -8,8 +9,8 @@ import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 
 /**
- * Server-information functions: {@code version}, {@code mudname}, {@code config} (later {@code
- * starttime}, {@code restarts}, ...).
+ * Server-information functions: {@code version}, {@code mudname}, {@code config}. (The server-time
+ * ones, {@code starttime}/{@code restarttime}/{@code restarts}, are in {@link TimeFunctions}.)
  */
 public final class InfoFunctions {
 
@@ -44,20 +45,20 @@ public final class InfoFunctions {
     if (value == null) {
       return Value.of("#-1 NO MATCH");
     }
-    if (!mayRead(ctx, value.directive().readAccess()) || value.value() == null) {
+    if (!mayRead(ctx, value.directive().readLevel()) || value.value() == null) {
       return Value.of("#-1 PERMISSION DENIED");
     }
     return Value.of(value.value());
   }
 
   /** {@code check_access} for a directive's read permission ({@code CA_*}). */
-  private static boolean mayRead(ExecutionContext ctx, String access) {
+  private static boolean mayRead(ExecutionContext ctx, ConfigDirective.ReadAccess access) {
     MushObject player = ctx.getExecutor();
     return switch (access) {
-      case "CA_PUBLIC" -> true;
-      case "CA_WIZARD" -> AttributeAccess.isWizard(ctx.database(), player);
-      case "CA_GOD" -> AttributeAccess.isGod(player);
-      default -> false; // CA_DISABLED, and anything C would need more to grant
+      case PUBLIC -> true;
+      case WIZARD -> AttributeAccess.isWizard(ctx.database(), player);
+      case GOD -> AttributeAccess.isGod(player);
+      case RESTRICTED -> false; // CA_DISABLED, and anything C would need more to grant
     };
   }
 

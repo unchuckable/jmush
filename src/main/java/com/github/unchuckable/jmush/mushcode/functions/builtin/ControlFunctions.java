@@ -1,17 +1,19 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseOutputSeparator;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitList;
 
 import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
+import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.expressions.RawArgument;
@@ -20,12 +22,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Functions that need raw, unevaluated access to their arguments (functions.c's {@code FN_NO_EVAL})
- * -- e.g. {@code switch()} evaluates its subject once, then only the winning branch, never the
- * losing ones (oracle-verified: a losing branch's side effect, e.g. a {@code setq()}, never fires).
- * Marked {@code lazy = true} so {@link
- * com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry} registers the method as-is,
- * with no eager-evaluation wrapper -- see {@code @MushFunction}'s javadoc.
+ * Control and evaluation functions. Most need raw, unevaluated access to their arguments
+ * (functions.c's {@code FN_NO_EVAL}) -- e.g. {@code switch()} evaluates its subject once, then only
+ * the winning branch, never the losing ones (oracle-verified: a losing branch's side effect, e.g. a
+ * {@code setq()}, never fires). Those are marked {@code lazy = true}, so {@code FunctionRegistry}
+ * registers the method as-is, with no eager-evaluation wrapper -- see {@code @MushFunction}'s
+ * javadoc -- and {@code list}/{@code parse}/{@code loop}/{@code lit}/{@code objeval} also {@code
+ * rawArgs}, receiving the unevaluated text. {@code s}, {@code subeval} and {@code null} are
+ * ordinary eager functions.
  *
  * <p>Unlike an ordinary eager function's arguments, these bodies' branches never see EV_FMAND at
  * all -- {@code MushcodeParser.handleFunctionCall} and {@code DynamicFunctionExpression} both
@@ -43,11 +47,12 @@ public final class ControlFunctions {
    * wildcard-matches, at which point only that pattern's branch is evaluated and returned -- later
    * patterns/branches are never touched. Falls through to a trailing unpaired argument (the
    * default) if present. Oracle-verified: fewer than 2 arguments (including zero) returns "", not
-   * an error.
+   * an error, and without evaluating the one argument there is ({@code fun_switch} checks {@code
+   * nfargs} first).
    */
   @MushFunction(name = "switch", lazy = true)
   public static Value switchFunction(ExecutionContext context, List<Expression> args) {
-    if (args == null || args.isEmpty()) {
+    if (args.size() < 2) {
       return Value.of("");
     }
     Value subjectValue = args.get(0).evaluateExpression(context);
@@ -253,7 +258,8 @@ public final class ControlFunctions {
       if (!notify && out.length() > 0) {
         appendSafeSep(out, osep);
       }
-      String text = body.replace("##", elements.get(i)).replace("#@", Integer.toString(i + 1));
+      String text =
+          replaceString("#@", Integer.toString(i + 1), replaceString("##", elements.get(i), body));
       String result =
           context.parser().parse(text, LOOP_BODY_FLAGS).evaluateExpression(context).asString();
       if (notify) {
@@ -263,6 +269,31 @@ public final class ControlFunctions {
       }
     }
     return Value.of(out.toString());
+  }
+
+  /**
+   * C's {@code replace_string}: {@code s} with every {@code old} replaced by {@code with}, built in
+   * one LBUF -- the other characters written with {@code safe_chr} (cut anywhere), each {@code
+   * with} with {@code safe_str} (dropped whole with 7 or fewer characters of room). So text past
+   * the LBUF is gone before it's evaluated (oracle-verified: {@code
+   * parse(repeat(x,7990),##[setq(0,hit)])} never sets the register).
+   */
+  static String replaceString(String old, String with, String s) {
+    if (s.length() <= Lbuf.MAX_LENGTH && !s.contains(old)) {
+      return s;
+    }
+    StringBuilder out = new StringBuilder(Math.min(s.length() + 16, Lbuf.MAX_LENGTH));
+    int i = 0;
+    while (out.length() < Lbuf.MAX_LENGTH) {
+      int hit = s.indexOf(old, i);
+      Lbuf.appendTruncating(out, s, i, hit < 0 ? s.length() : hit); // safe_chr: cut anywhere
+      if (hit < 0) {
+        break;
+      }
+      Lbuf.appendSafeStr(out, with);
+      i = hit + old.length();
+    }
+    return out.toString();
   }
 
   /**
@@ -281,7 +312,7 @@ public final class ControlFunctions {
   @MushFunction(name = "localize", lazy = true, minArgs = 1, maxArgs = 1)
   public static Value localize(ExecutionContext context, List<Expression> args) {
     CommandState state = context.command();
-    Value[] saved = state.saveRegisters();
+    CommandState.RegisterSnapshot saved = state.saveRegisters();
     try {
       return args.get(0).evaluateExpression(context);
     } finally {
@@ -326,7 +357,7 @@ public final class ControlFunctions {
   public static Value nonzero(ExecutionContext context, List<Expression> args) {
     Value test = args.get(0).evaluateExpression(context);
     String s = test.asString();
-    boolean zero = s.isEmpty() || (test.atoi() == 0 && BuiltinSupport.isNumber(s));
+    boolean zero = s.isEmpty() || (test.atoi() == 0 && CNumbers.isNumber(s));
     return args.get(zero ? 2 : 1).evaluateExpression(context);
   }
 

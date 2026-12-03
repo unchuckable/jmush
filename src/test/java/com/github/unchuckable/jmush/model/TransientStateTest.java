@@ -14,6 +14,42 @@ import org.junit.jupiter.api.Test;
 class TransientStateTest {
 
   @Test
+  void stackSizeIsHardCappedDespiteTheDrift() {
+    TransientState state = new TransientState();
+    for (int i = 0; i < 3000; i++) {
+      state.push(Integer.toString(i), 50); // the drifting count never passes 1
+    }
+    assertEquals(TransientState.HARD_LIMIT_FLOOR, state.stackSize());
+    assertEquals("999", state.stackItem(0));
+  }
+
+  @Test
+  void aLargerConfiguredStackLimitRaisesTheHardCap() {
+    TransientState state = new TransientState();
+    for (int i = 0; i < 3000; i++) {
+      state.push(Integer.toString(i), 2000);
+    }
+    assertEquals(2000, TransientState.hardLimit(2000));
+    assertEquals(2000, state.stackSize());
+  }
+
+  @Test
+  void variableCountIsHardCappedDespiteTheDrift() {
+    TransientState state = new TransientState();
+    List<String> unset = new java.util.ArrayList<>();
+    for (int i = 0; i < 5000; i++) {
+      unset.add("nothing" + i);
+    }
+    state.clearVariables(unset); // C's count goes to -5000
+    for (int i = 0; i < 3000; i++) {
+      state.setVariable("v" + i, "x", 50);
+    }
+    assertEquals(TransientState.HARD_LIMIT_FLOOR, state.variableNames().size());
+    state.setVariable("v0", "changed", 50); // existing variables can still change
+    assertEquals("changed", state.variable("v0"));
+  }
+
+  @Test
   void stackLimitOfOneStopsTheSecondPush() {
     TransientState state = new TransientState();
     state.push("a", 1);

@@ -1,5 +1,9 @@
 package com.github.unchuckable.jmush.model;
 
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.Set;
+
 /**
  * {@code match.c}: resolving a name to an object as seen by {@code player}. An instance is C's
  * match state ({@code md}): {@link #init} it with the name, run the {@code match_*} steps wanted --
@@ -17,22 +21,27 @@ package com.github.unchuckable.jmush.model;
  * <p><b>Deliberate divergence:</b> C picks randomly between equally confident candidates ({@code
  * random() % 2}). That only shows when {@code no_ambiguous_match} is on or the caller ignores
  * ambiguity ({@link #lastResult()}); jmush deterministically keeps the last one offered, which is
- * what {@code no_ambiguous_match}'s help text promises. Not modeled yet: player aliases
- * ({@code @alias}) in {@code *player} lookups, and lock checks ({@code init_match_check_keys}).
+ * what {@code no_ambiguous_match}'s help text promises. Lock checks ({@code
+ * init_match_check_keys}) are {@link #initCheckKeys}. Not modeled yet: player aliases ({@code
+ * @alias}) in {@code *player} lookups (see {@link Database#playerIndexChanged}).
  */
 public final class ObjectMatching {
 
-  /** {@code MAT_NO_EXITS}: don't check for exits. */
-  public static final int NO_EXITS = 1;
+  /** {@code match_everything}'s {@code MAT_*} key bits. */
+  public enum Option {
+    /** {@code MAT_NO_EXITS}: don't check for exits. */
+    NO_EXITS,
+    /** {@code MAT_EXIT_PARENTS}: check for exits in parents. */
+    EXIT_PARENTS,
+    /** {@code MAT_NUMERIC}: check for un-#ified dbrefs. */
+    NUMERIC,
+    /** {@code MAT_HOME}: check for {@code home}. */
+    HOME
+  }
 
-  /** {@code MAT_EXIT_PARENTS}: check for exits in parents. */
-  public static final int EXIT_PARENTS = 2;
-
-  /** {@code MAT_NUMERIC}: check for un-#ified dbrefs. */
-  public static final int NUMERIC = 4;
-
-  /** {@code MAT_HOME}: check for {@code home}. */
-  public static final int HOME = 8;
+  /** {@code MAT_EXIT_PARENTS} alone, the key nearly every lookup uses ({@code match_thing}). */
+  public static final Set<Option> EXIT_PARENTS =
+      Collections.unmodifiableSet(EnumSet.of(Option.EXIT_PARENTS));
 
   private static final int CON_LOCAL = 0x01;
   private static final int CON_TYPE = 0x02;
@@ -152,8 +161,8 @@ public final class ObjectMatching {
     matchIsHome = home;
   }
 
-  private boolean good(MushObject x) {
-    return x != null && x.getType().isGood();
+  private static boolean good(MushObject x) {
+    return MushObject.isGood(x);
   }
 
   /** {@code match_player}: a player by absolute dbref, or {@code *name}. */
@@ -234,7 +243,7 @@ public final class ObjectMatching {
           promote(loc, CON_DBREF | CON_LOCAL);
         } else if (NameMatching.stringCompare(db.text(), string, "here")) {
           promote(loc, CON_TOKEN | CON_LOCAL);
-        } else if (NameMatching.stringCompare(db.text(), string, name(loc))) {
+        } else if (NameMatching.stringCompare(db.text(), string, loc.getName())) {
           promote(loc, CON_COMPLETE | CON_LOCAL);
         }
       }
@@ -258,7 +267,7 @@ public final class ObjectMatching {
         promote(member, CON_DBREF | local);
         return;
       }
-      String name = name(member);
+      String name = member.getName();
       if (NameMatching.stringCompare(db.text(), name, string)) {
         promote(member, CON_COMPLETE | local);
       } else if (NameMatching.stringMatch(db.text(), name, string)) {
@@ -308,20 +317,13 @@ public final class ObjectMatching {
       }
       current = exit.getNext();
       if (exit == absoluteForm) {
-        boolean visible =
-            AttributeAccess.exitVisible(
-                pv,
-                exit,
-                player,
-                AttributeAccess.examinable(pv, player, loc),
-                AttributeAccess.isDark(db, loc),
-                AttributeAccess.isDark(db, baseloc));
-        if (visible) {
+        if (AttributeAccess.exitVisible(
+            pv, exit, player, AttributeAccess.exitKey(pv, player, loc, baseloc))) {
           promote(exit, CON_DBREF | local);
           return true;
         }
       }
-      if (NameMatching.matchesExitFromList(db.text(), string, name(exit))) {
+      if (NameMatching.matchesExitFromList(db.text(), string, exit.getName())) {
         promote(exit, CON_COMPLETE | local);
         result = true;
       }
@@ -385,24 +387,25 @@ public final class ObjectMatching {
 
   /**
    * {@code match_everything(key)}: me, here, absolute, (numeric, home,) player; and unless that
-   * found a token or dbref, exits ({@link #EXIT_PARENTS}: with parents), neighbors, possessions.
+   * found a token or dbref, exits ({@link Option#EXIT_PARENTS}: with parents), neighbors,
+   * possessions.
    */
-  public void matchEverything(int key) {
+  public void matchEverything(Set<Option> key) {
     matchMe();
     matchHere();
     matchAbsolute();
-    if ((key & NUMERIC) != 0) {
+    if (key.contains(Option.NUMERIC)) {
       matchNumeric();
     }
-    if ((key & HOME) != 0) {
+    if (key.contains(Option.HOME)) {
       matchHome();
     }
     matchPlayer();
     if (confidence >= CON_TOKEN) {
       return;
     }
-    if ((key & NO_EXITS) == 0) {
-      if ((key & EXIT_PARENTS) != 0) {
+    if (!key.contains(Option.NO_EXITS)) {
+      if (key.contains(Option.EXIT_PARENTS)) {
         matchCarriedExitWithParents();
         matchExitWithParents();
       } else {
@@ -438,11 +441,6 @@ public final class ObjectMatching {
     return match;
   }
 
-  /** {@code PureName}: the name as stored (no ANSI to strip yet), for an exit with its aliases. */
-  private static String name(MushObject x) {
-    return x.getName() == null ? "" : x.getName();
-  }
-
   /** {@code absolute_name(1)}: {@code #} plus all digits ({@code parse_dbref}), a good object. */
   private static MushObject absolute(Database db, String string) {
     if (string.length() < 2 || string.charAt(0) != '#') {
@@ -461,14 +459,15 @@ public final class ObjectMatching {
     }
     int number = CNumbers.parseDbref(string, from, to);
     MushObject object = number < 0 ? null : db.get(number);
-    return object != null && object.getType().isGood() ? object : null;
+    return good(object) ? object : null;
   }
 
   /**
    * {@code lookup_player(NOTHING, name, 1)}: {@code #n} naming a player (C's {@code is_number} +
-   * {@code atoi}), else the player of that exact name (case-insensitive), else the one connected
-   * player whose name starts with it ({@code find_connected_name}) -- unless that one is DARK
-   * ({@code Hidden}). With no doer, {@code me} is no one.
+   * {@code atoi}), else the player of that exact name (case-insensitive; the database's index, C's
+   * {@code player_htab}), else the one connected player whose name starts with it ({@code
+   * find_connected_name}) -- unless that one is DARK ({@code Hidden}). With no doer, {@code me} is
+   * no one.
    */
   private MushObject lookupPlayer(String name) {
     if (NameMatching.stringCompare(db.text(), name, "me")) {
@@ -481,18 +480,14 @@ public final class ObjectMatching {
       MushObject object = db.get(CNumbers.atoi(name, 1, name.length()));
       return good(object) && object.getType() == ObjectType.PLAYER ? object : null;
     }
+    MushObject named = db.playerByName(name);
+    if (named != null) {
+      return good(named) ? named : null;
+    }
     MushObject connected = null;
     boolean ambiguous = false;
-    for (int i = 0; i < db.top(); i++) {
-      MushObject object = db.get(i);
-      if (object == null || object.getType() != ObjectType.PLAYER || object.getName() == null) {
-        continue;
-      }
-      if (db.text().equalsIgnoreCase(object.getName(), name)) {
-        return good(object) ? object : null;
-      }
-      if (object.hasFlag(Flag.CONNECTED)
-          && NameMatching.stringPrefix(db.text(), object.getName(), 0, name)) {
+    for (MushObject object : db.connectedPlayers()) {
+      if (NameMatching.stringPrefix(db.text(), object.getName(), 0, name)) {
         // a second prefix match: find_connected_name says NOTHING
         ambiguous |= connected != null;
         connected = object;

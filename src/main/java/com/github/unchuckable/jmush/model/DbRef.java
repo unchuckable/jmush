@@ -1,7 +1,7 @@
 package com.github.unchuckable.jmush.model;
 
 /** An object reference number ({@code dbref} in the C reference, a plain {@code int}). */
-public final class DbRef {
+public record DbRef(int number) {
 
   /** {@code NOTHING} in db.h -- the null dbref. */
   public static final DbRef NOTHING = new DbRef(-1);
@@ -12,36 +12,29 @@ public final class DbRef {
   /** {@code HOME}: the virtual destination "the mover's home". */
   public static final DbRef HOME = new DbRef(-3);
 
-  private final int number;
-
-  private DbRef(int number) {
-    this.number = number;
-  }
-
   public static DbRef of(int number) {
     return new DbRef(number);
   }
 
   /**
-   * Parses the canonical {@code #<int>} form (e.g. {@code "#123"}, {@code "#-1"}) -- no surrounding
-   * whitespace allowed; callers that want lenience trim first. The single dbref parser shared by
-   * {@code Value.asDbRef} and anything model-side.
+   * Parses the canonical {@code #<int>} form (e.g. {@code "#123"}, {@code "#-1"}): {@code #}, an
+   * optional {@code -} and ASCII digits, nothing else. The number is read by C's {@link
+   * CNumbers#atoi}, so a huge one wraps to 32 bits. For tools and the oracle harness, which read
+   * dbrefs back from server output; softcode reads dbrefs through {@link CNumbers#parseDbref}.
    *
-   * @throws IllegalArgumentException if {@code text} isn't {@code #} followed by an {@code int}
+   * @throws IllegalArgumentException if {@code text} isn't in that form
    */
   public static DbRef parse(String text) {
-    if (text.length() < 2 || text.charAt(0) != '#') {
+    int digits = text.length() > 1 && text.charAt(1) == '-' ? 2 : 1;
+    if (text.length() <= digits || text.charAt(0) != '#') {
       throw new IllegalArgumentException("Not a valid dbref: " + text);
     }
-    try {
-      return new DbRef(Integer.parseInt(text.substring(1)));
-    } catch (NumberFormatException e) {
-      throw new IllegalArgumentException("Not a valid dbref: " + text, e);
+    for (int i = digits; i < text.length(); i++) {
+      if (!CLocale.isDigit(text.charAt(i))) {
+        throw new IllegalArgumentException("Not a valid dbref: " + text);
+      }
     }
-  }
-
-  public int getNumber() {
-    return number;
+    return new DbRef(CNumbers.atoi(text, 1, text.length()));
   }
 
   @Override
@@ -55,15 +48,5 @@ public final class DbRef {
    */
   public StringBuilder appendTo(StringBuilder out) {
     return out.append('#').append(number);
-  }
-
-  @Override
-  public boolean equals(Object other) {
-    return (other instanceof DbRef) && ((DbRef) other).number == number;
-  }
-
-  @Override
-  public int hashCode() {
-    return number;
   }
 }

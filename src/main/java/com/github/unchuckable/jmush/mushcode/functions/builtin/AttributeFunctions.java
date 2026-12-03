@@ -1,9 +1,9 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.MushFunction.ArityMessage.TOO_FEW_ARGUMENTS;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.osepArg;
@@ -18,6 +18,7 @@ import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
+import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
@@ -30,16 +31,27 @@ import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
- * Attribute-reading functions: {@code get}, {@code xget}, {@code lattr}. All read as the
- * <em>executor</em> ({@code player} in C), with {@code model.AttributeAccess}'s permission checks
- * and {@code model.ObjectMatching}'s object lookup.
+ * Attribute functions: reading ({@code get}, {@code xget}, {@code lattr}, {@code v}) and evaluating
+ * attribute text -- {@code u}/{@code ulocal}, {@code eval}/{@code get_eval}, the list functions
+ * {@code map}/{@code filter}/{@code filterbool}/{@code fold}/{@code foreach}/{@code while}/{@code
+ * step}/{@code mix}/{@code munge}/{@code sortby}, and the lazy {@code default}/{@code
+ * edefault}/{@code udefault}, each with C's executor/enactor/{@code %0}-{@code %9} frame and eval
+ * flags. All read as the <em>executor</em> ({@code player} in C), with {@code
+ * model.AttributeAccess}'s permission checks and {@code model.ObjectMatching}'s object lookup.
  */
 public final class AttributeFunctions {
 
   private static final Value NO_MATCH = Value.of("#-1 NO MATCH");
+
+  /** C's {@code SBUF_SIZE} minus the terminating NUL: the longest small-buffer string. */
+  private static final int SBUF_LIMIT = 63;
+
+  /** C's {@code NUM_ENV_VARS}: the arguments {@code %0}-{@code %9} a frame can hold. */
+  private static final int NUM_ENV_VARS = 10;
 
   private AttributeFunctions() {
     // static provider class, do not instantiate
@@ -99,7 +111,7 @@ public final class AttributeFunctions {
   // the held buffer, so C returns "" for a readable value. jmush returns the value.
   @MushFunction(name = "get")
   public static Value get(ExecutionContext ctx, Value spec) {
-    return read(ctx, spec.asString());
+    return read(ctx, spec.asString(), false);
   }
 
   /** {@code xget(obj, attr)}: {@code get(obj/attr)}, but {@code ""} if either part is empty. */
@@ -108,10 +120,14 @@ public final class AttributeFunctions {
     if (object.asString().isEmpty() || attribute.asString().isEmpty()) {
       return Value.of("");
     }
-    return read(ctx, object.asString() + "/" + attribute.asString());
+    return read(ctx, object.asString() + "/" + attribute.asString(), false);
   }
 
-  private static Value read(ExecutionContext ctx, String spec) {
+  /**
+   * {@code get}/{@code get_eval}: {@link #parseAttrib}, then {@code check_read_perms}; the text, or
+   * with {@code evaluate} its {@link #evaluateAsGetEval} result.
+   */
+  private static Value read(ExecutionContext ctx, String spec, boolean evaluate) {
     Target target = parseAttrib(ctx, spec);
     if (target == null) {
       return NO_MATCH;
@@ -119,11 +135,11 @@ public final class AttributeFunctions {
     if (target.attribute() == null) {
       return Value.of("");
     }
-    Resolved resolved = target.resolved();
-    ReadCheck check =
-        AttributeAccess.checkRead(
-            ctx, ctx.getExecutor(), target.thing(), target.attribute(), resolved);
-    return Value.of(check == ReadCheck.ALLOWED ? resolved.text() : check.message());
+    Value denied = readDenied(ctx, target);
+    if (denied != null) {
+      return denied;
+    }
+    return evaluate ? evaluateAsGetEval(ctx, target) : Value.of(target.resolved().text());
   }
 
   /**
@@ -205,6 +221,7 @@ public final class AttributeFunctions {
    * name(args)} stays literal text and only {@code [...]} and substitutions evaluate -- {@code
    * get_eval}, two-argument {@code eval}, {@code edefault}.
    */
+  private static final EvalFlags GET_EVAL_FLAGS = EvalFlags.FIGNORE;
 
   /**
    * {@code do_ufun}'s lookup, shared by {@code u}/{@code map}/{@code filter}/...: {@code obj/attr}
@@ -252,6 +269,39 @@ public final class AttributeFunctions {
   }
 
   /**
+   * How the list functions ({@code map}/{@code filter}/{@code fold}/{@code while}/...) evaluate
+   * their attribute: {@link #LIST_FLAGS}, as the executor itself, with {@code args} as {@code
+   * %0}-{@code %9}.
+   */
+  private static Value evaluateAsExecutor(ExecutionContext ctx, String text, List<Value> args) {
+    return evaluate(ctx, text, LIST_FLAGS, ctx.withFrame(ctx.getExecutor(), args));
+  }
+
+  /**
+   * How {@code get_eval}/{@code edefault} evaluate a readable attribute: {@link #GET_EVAL_FLAGS},
+   * with the attribute's object as the executor, the caller's executor as the enactor, and no
+   * arguments.
+   */
+  private static Value evaluateAsGetEval(ExecutionContext ctx, Target target) {
+    return evaluate(
+        ctx,
+        target.resolved().text(),
+        GET_EVAL_FLAGS,
+        ctx.withFrame(target.thing(), ctx.getExecutor(), List.of()));
+  }
+
+  /**
+   * {@code check_read_perms} on a found attribute: {@code null} if the executor may read it, else
+   * C's message.
+   */
+  private static Value readDenied(ExecutionContext ctx, Target target) {
+    ReadCheck check =
+        AttributeAccess.checkRead(
+            ctx, ctx.getExecutor(), target.thing(), target.attribute(), target.resolved());
+    return check == ReadCheck.ALLOWED ? null : Value.of(check.message());
+  }
+
+  /**
    * {@code u(obj/attr, args...)}: evaluates the attribute with {@code obj} as the executor, the
    * enactor unchanged, and {@code args} as {@code %0}-{@code %9}. Registers are shared with the
    * caller ({@link #ulocal} doesn't). Nothing found, or empty, is {@code ""}; unreadable is {@code
@@ -266,7 +316,7 @@ public final class AttributeFunctions {
   @MushFunction(name = "ulocal", minArgs = 1, arityMessage = TOO_FEW_ARGUMENTS)
   public static Value ulocal(ExecutionContext ctx, List<Value> args) {
     CommandState state = ctx.command();
-    Value[] saved = state.saveRegisters();
+    CommandState.RegisterSnapshot saved = state.saveRegisters();
     try {
       return ufun(ctx, args);
     } finally {
@@ -279,11 +329,9 @@ public final class AttributeFunctions {
     if (code == null || code.resolved().isEmpty()) {
       return Value.of("");
     }
-    ReadCheck check =
-        AttributeAccess.checkRead(
-            ctx, ctx.getExecutor(), code.thing(), code.attribute(), code.resolved());
-    if (check != ReadCheck.ALLOWED) {
-      return Value.of(check.message());
+    Value denied = readDenied(ctx, code);
+    if (denied != null) {
+      return denied;
     }
     return evaluate(
         ctx,
@@ -295,12 +343,14 @@ public final class AttributeFunctions {
   /**
    * {@code v(name)}: a name of two or more characters starting with a letter is an attribute on the
    * executor (inherited, {@code See_attr}-checked, else {@code ""}); anything else is the
-   * substitution {@code %name} -- {@code v(0)} is {@code %0}, {@code v(N)} is {@code %N}.
+   * substitution {@code %name} -- {@code v(0)} is {@code %0}, {@code v(N)} is {@code %N} -- with
+   * {@code %name} cut to C's 63-character sbuf ({@code strlen(v(0[repeat(x,100)]))} is 61,
+   * oracle-verified).
    */
   @MushFunction(name = "v")
   public static Value v(ExecutionContext ctx, Value name) {
     String text = name.asString();
-    if (text.length() >= 2 && isAsciiLetter(text.charAt(0))) {
+    if (text.length() >= 2 && CLocale.isAlpha(text.charAt(0))) {
       Database db = ctx.database();
       MushObject player = ctx.getExecutor();
       AttributeDefinition attribute = db.attributes().lookup(text);
@@ -313,11 +363,9 @@ public final class AttributeFunctions {
               ctx, player, player, attribute, resolved.owner(), resolved.flags());
       return Value.of(visible ? resolved.text() : "");
     }
-    return evaluate(ctx, "%" + text, EvalFlags.FIGNORE, ctx);
-  }
-
-  private static boolean isAsciiLetter(char c) {
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    // C builds "%<name>" in an sbuf (safe_sb_str), so it's cut to 63 characters
+    String substitution = "%" + text.substring(0, Math.min(text.length(), SBUF_LIMIT - 1));
+    return evaluate(ctx, substitution, EvalFlags.FIGNORE, ctx);
   }
 
   /**
@@ -339,29 +387,11 @@ public final class AttributeFunctions {
   /**
    * {@code get_eval(obj/attr)}: like {@link #get}, then evaluates the text with {@code obj} as the
    * executor and the caller's executor as the <em>enactor</em>, without a function check ({@link
-   * #EvalFlags.FIGNORE}) and without arguments.
+   * EvalFlags#FIGNORE}) and without arguments.
    */
   @MushFunction(name = "get_eval")
   public static Value getEval(ExecutionContext ctx, Value spec) {
-    Target target = parseAttrib(ctx, spec.asString());
-    if (target == null) {
-      return NO_MATCH;
-    }
-    if (target.attribute() == null) {
-      return Value.of("");
-    }
-    MushObject thing = target.thing();
-    Resolved resolved = target.resolved();
-    ReadCheck check =
-        AttributeAccess.checkRead(ctx, ctx.getExecutor(), thing, target.attribute(), resolved);
-    if (check != ReadCheck.ALLOWED) {
-      return Value.of(check.message());
-    }
-    return evaluate(
-        ctx,
-        resolved.text(),
-        EvalFlags.FIGNORE,
-        ctx.withFrame(thing, ctx.getExecutor(), List.of()));
+    return read(ctx, spec.asString(), true);
   }
 
   /**
@@ -389,12 +419,7 @@ public final class AttributeFunctions {
         appendSafeSep(out, osep);
       }
       String result =
-          evaluate(
-                  ctx,
-                  code.resolved().text(),
-                  LIST_FLAGS,
-                  ctx.withFrame(ctx.getExecutor(), List.of(Value.of(element))))
-              .asString();
+          evaluateAsExecutor(ctx, code.resolved().text(), List.of(Value.of(element))).asString();
       appendSafeStr(out, result);
     }
     return Value.of(out.toString());
@@ -425,12 +450,7 @@ public final class AttributeFunctions {
     }
     StringBuilder out = new StringBuilder();
     for (String element : list2arr(args.get(1).asString(), sep)) {
-      Value result =
-          evaluate(
-              ctx,
-              code.resolved().text(),
-              LIST_FLAGS,
-              ctx.withFrame(ctx.getExecutor(), List.of(Value.of(element))));
+      Value result = evaluateAsExecutor(ctx, code.resolved().text(), List.of(Value.of(element)));
       boolean keep = bool ? result.isTruthy() : result.asString().startsWith("1");
       if (keep) {
         if (out.length() > 0) {
@@ -467,13 +487,10 @@ public final class AttributeFunctions {
       first = Value.of(tokens.get(next++));
       second = next < tokens.size() ? Value.of(tokens.get(next++)) : Value.of("");
     }
-    Value result =
-        evaluate(ctx, text, LIST_FLAGS, ctx.withFrame(ctx.getExecutor(), List.of(first, second)));
+    Value result = evaluateAsExecutor(ctx, text, List.of(first, second));
     while (next < tokens.size() && !ctx.command().invocationLimitReached()) {
       Value element = Value.of(tokens.get(next++));
-      result =
-          evaluate(
-              ctx, text, LIST_FLAGS, ctx.withFrame(ctx.getExecutor(), List.of(result, element)));
+      result = evaluateAsExecutor(ctx, text, List.of(result, element));
     }
     return result;
   }
@@ -513,16 +530,9 @@ public final class AttributeFunctions {
         appendSafeSep(out, osep);
       }
       List<Value> frameArgs = List.of(Value.of(element));
-      String result =
-          evaluate(ctx, bodyText, LIST_FLAGS, ctx.withFrame(ctx.getExecutor(), frameArgs))
-              .asString();
+      String result = evaluateAsExecutor(ctx, bodyText, frameArgs).asString();
       appendSafeStr(out, result);
-      String verdict =
-          same
-              ? result
-              : evaluate(
-                      ctx, conditionText, LIST_FLAGS, ctx.withFrame(ctx.getExecutor(), frameArgs))
-                  .asString();
+      String verdict = same ? result : evaluateAsExecutor(ctx, conditionText, frameArgs).asString();
       if (verdict.equals(stop)) {
         break;
       }
@@ -559,8 +569,7 @@ public final class AttributeFunctions {
       for (int i = 0; i < size && next < tokens.size(); i++) {
         group.add(Value.of(tokens.get(next++)));
       }
-      appendSafeStr(
-          out, evaluate(ctx, text, LIST_FLAGS, ctx.withFrame(ctx.getExecutor(), group)).asString());
+      appendSafeStr(out, evaluateAsExecutor(ctx, text, group).asString());
     }
     return Value.of(out.toString());
   }
@@ -597,8 +606,7 @@ public final class AttributeFunctions {
       if (out.length() > 0) {
         appendSafeChar(out, sep);
       }
-      appendSafeStr(
-          out, evaluate(ctx, text, LIST_FLAGS, ctx.withFrame(ctx.getExecutor(), row)).asString());
+      appendSafeStr(out, evaluateAsExecutor(ctx, text, row).asString());
     }
     return Value.of(out.toString());
   }
@@ -628,12 +636,7 @@ public final class AttributeFunctions {
       return Value.of("#-1 LISTS MUST BE OF EQUAL SIZE");
     }
     String result =
-        evaluate(
-                ctx,
-                code.resolved().text(),
-                LIST_FLAGS,
-                ctx.withFrame(ctx.getExecutor(), List.of(args.get(1))))
-            .asString();
+        evaluateAsExecutor(ctx, code.resolved().text(), List.of(args.get(1))).asString();
     String[] keys = first.toArray(new String[0]);
     StringBuilder out = new StringBuilder();
     for (String wanted : list2arr(result, sep)) {
@@ -700,16 +703,15 @@ public final class AttributeFunctions {
 
   /**
    * A stable top-down merge sort that only ever asks "does the right one go first?" -- so an
-   * inconsistent comparison can't make it fail (unlike {@link java.util.List#sort}, which may throw
-   * on one).
+   * inconsistent comparison can't make it fail (unlike {@link List#sort}, which may throw on one).
    */
-  private static void mergeSort(String[] items, java.util.Comparator<String> order) {
+  private static void mergeSort(String[] items, Comparator<String> order) {
     String[] buffer = new String[items.length];
     mergeSort(items, buffer, 0, items.length, order);
   }
 
   private static void mergeSort(
-      String[] items, String[] buffer, int from, int to, java.util.Comparator<String> order) {
+      String[] items, String[] buffer, int from, int to, Comparator<String> order) {
     if (to - from < 2) {
       return;
     }
@@ -772,10 +774,7 @@ public final class AttributeFunctions {
         continue;
       }
       Value character = Value.of(String.valueOf(s.charAt(i++)));
-      appendSafeStr(
-          out,
-          evaluate(ctx, text, LIST_FLAGS, ctx.withFrame(ctx.getExecutor(), List.of(character)))
-              .asString());
+      appendSafeStr(out, evaluateAsExecutor(ctx, text, List.of(character)).asString());
     }
     return Value.of(out.toString());
   }
@@ -809,22 +808,12 @@ public final class AttributeFunctions {
     if (target != null
         && target.attribute() != null
         && !target.attribute().hasFlag(AttributeFlag.IS_LOCK)) {
-      MushObject thing = target.thing();
-      Resolved resolved = target.resolved();
-      if (!resolved.isEmpty()) {
-        ReadCheck check =
-            AttributeAccess.checkRead(ctx, ctx.getExecutor(), thing, target.attribute(), resolved);
-        if (check == ReadCheck.ALLOWED) {
-          if (!evaluate) {
-            return Value.of(resolved.text());
-          }
-          return evaluate(
-              ctx,
-              resolved.text(),
-              EvalFlags.FIGNORE,
-              ctx.withFrame(thing, ctx.getExecutor(), List.of()));
+      if (!target.resolved().isEmpty()) {
+        Value denied = readDenied(ctx, target);
+        if (denied == null) {
+          return evaluate ? evaluateAsGetEval(ctx, target) : Value.of(target.resolved().text());
         }
-        out.append(check.message());
+        out.append(denied.asString());
       }
     }
     out.append(args.get(1).evaluateExpression(ctx).asString());
@@ -835,7 +824,9 @@ public final class AttributeFunctions {
    * {@code udefault(obj/attr, fallback, args...)}: {@code u(obj/attr, args...)} if the attribute
    * exists and is readable, else {@code fallback} evaluated (after the permission message, as with
    * {@link #defaultFunction}). Fewer than two arguments is {@code ""}. The {@code args} are only
-   * evaluated if the attribute is used.
+   * evaluated if the attribute is used, and only the first ten of them ({@code NUM_ENV_VARS}, what
+   * {@code %0}-{@code %9} can reach): as in C, any further ones are never evaluated, so their side
+   * effects don't happen.
    */
   @MushFunction(name = "udefault", lazy = true)
   public static Value udefault(ExecutionContext ctx, List<Expression> args) {
@@ -846,18 +837,17 @@ public final class AttributeFunctions {
     StringBuilder out = new StringBuilder();
     Target code = findCode(ctx, spec);
     if (code != null && !code.resolved().isEmpty()) {
-      ReadCheck check =
-          AttributeAccess.checkRead(
-              ctx, ctx.getExecutor(), code.thing(), code.attribute(), code.resolved());
-      if (check == ReadCheck.ALLOWED) {
-        List<Value> values = new ArrayList<>();
-        for (int i = 2; i < args.size(); i++) {
+      Value denied = readDenied(ctx, code);
+      if (denied == null) {
+        int end = Math.min(args.size(), 2 + NUM_ENV_VARS);
+        List<Value> values = new ArrayList<>(end - 2);
+        for (int i = 2; i < end; i++) {
           values.add(args.get(i).evaluateExpression(ctx));
         }
         return evaluate(
             ctx, code.resolved().text(), UFUN_FLAGS, ctx.withFrame(code.thing(), values));
       }
-      out.append(check.message());
+      out.append(denied.asString());
     }
     out.append(args.get(1).evaluateExpression(ctx).asString());
     return Value.of(out.toString());

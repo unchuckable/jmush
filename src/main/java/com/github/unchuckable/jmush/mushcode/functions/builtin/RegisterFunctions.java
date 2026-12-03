@@ -10,9 +10,9 @@ import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 public final class RegisterFunctions {
 
   /**
-   * Sets the {@code %q<digit>} register and returns "" (side-effect only, oracle-verified). Only
-   * the digit registers {@code %q0}-{@code %q9} are modeled -- see {@link
-   * MushErrors#INVALID_GLOBAL_REGISTER}.
+   * Sets the {@code %q<digit>} register and returns "" (side-effect only, oracle-verified). 3.0 has
+   * only the digit registers {@code %q0}-{@code %q9} -- see {@link #setRegister} for how the
+   * register argument is read.
    */
   @MushFunction(name = "setq")
   public static Value setq(ExecutionContext ctx, Value register, Value value) {
@@ -32,14 +32,16 @@ public final class RegisterFunctions {
 
   /**
    * Sets {@code %q<register>}, or throws {@code #-1 INVALID GLOBAL REGISTER} (which the function
-   * registry returns as the result) for anything but 0-9.
+   * registry returns as the result) if the register's {@code atoi} isn't 0-9 -- C's {@code
+   * fun_setq} reads it with {@code atoi}, so {@code 1abc} is register 1 and {@code a} or an empty
+   * name is register 0 (oracle-verified; 3.0 has no letter-named registers).
    */
   private static void setRegister(ExecutionContext ctx, Value register, Value value) {
-    long index = register.asInt(MushErrors.INVALID_GLOBAL_REGISTER);
+    int index = register.atoi();
     if (!CommandState.isValidRegister(index)) {
       throw new MushValueException(MushErrors.INVALID_GLOBAL_REGISTER);
     }
-    ctx.command().setRegister((int) index, value);
+    ctx.command().setRegister(index, value);
   }
 
   private RegisterFunctions() {

@@ -109,7 +109,11 @@ public final class AttributeTable {
 
   /**
    * {@code vattr_define}: defines a user attribute with a given id and flags (for import), or
-   * returns the existing user definition of that name. Empty if the name is invalid.
+   * returns the existing user definition of that name. Empty if the name is invalid, if it's
+   * already a built-in attribute's name or an alias (the user attribute could never be found by
+   * it), if {@code id} is below {@link #FIRST_USER_ID} (a built-in's number) or if another
+   * attribute already has {@code id}. C trusts its own database there; jmush checks, since an
+   * import could otherwise shadow or replace a definition.
    */
   public Optional<AttributeDefinition> define(String name, int id, Set<AttributeFlag> flags) {
     String key = normalize(name);
@@ -119,6 +123,12 @@ public final class AttributeTable {
     AttributeDefinition existing = userByName.get(key);
     if (existing != null) {
       return Optional.of(existing);
+    }
+    if (id < FIRST_USER_ID
+        || byId.containsKey(id)
+        || BUILTIN_BY_NAME.containsKey(key)
+        || aliases.containsKey(key)) {
+      return Optional.empty();
     }
     AttributeDefinition definition = new AttributeDefinition(id, key, flags);
     userByName.put(key, definition);

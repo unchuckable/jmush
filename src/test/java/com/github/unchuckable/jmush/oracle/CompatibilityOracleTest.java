@@ -9,14 +9,10 @@ import com.github.unchuckable.jmush.model.TextRules;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
-import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
-import com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinFunctions;
+import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.io.IOException;
-import java.net.URISyntaxException;
-import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -33,28 +29,21 @@ import org.junit.jupiter.api.TestFactory;
  * needs re-verification, run {@link OracleFixtureRecorder} against a live oracle to (re-)populate
  * the {@code expected} fields, then commit the updated fixtures.
  */
-public class CompatibilityOracleTest {
+class CompatibilityOracleTest {
 
-  // the parser is stateless (all per-evaluation state lives in ExecutionContext), so one
-  // instance serves every snippet -- rebuilding the reflection/LambdaMetafactory registry per
-  // dynamic test was pure waste
+  // the parser keeps no per-evaluation state (that lives in ExecutionContext), so one instance
+  // serves every snippet; the registry is the shared one plus the oracle config's aliases
   private static final MushcodeParser PARSER =
-      new MushcodeParser(
-          FunctionRegistry.build(BuiltinFunctions.providers())
-              .withAliases(OracleWorld.oracleConfig()));
+      new MushcodeParser(TestParsers.BUILTINS.withAliases(OracleWorld.ORACLE_CONFIG));
 
   /**
    * One test container per corpus file, discovered from the corpus directory on the test classpath
    * -- adding a category needs only a new JSON file, no code.
    */
   @TestFactory
-  Stream<DynamicContainer> corpusMatchesOracle() throws IOException, URISyntaxException {
-    URL dir = CompatibilityOracleTest.class.getResource("/oracle/corpus");
-    if (dir == null) {
-      throw new IOException("corpus directory not found on the classpath");
-    }
+  Stream<DynamicContainer> corpusMatchesOracle() throws IOException {
     List<String> names;
-    try (Stream<Path> files = Files.list(Paths.get(dir.toURI()))) {
+    try (Stream<Path> files = Files.list(OracleCorpus.classpathResource("/oracle/corpus"))) {
       names =
           files
               .map(path -> path.getFileName().toString())
@@ -70,7 +59,7 @@ public class CompatibilityOracleTest {
   }
 
   private Stream<DynamicTest> corpusTests(String resourceName) throws IOException {
-    OracleCorpus.File corpus = OracleCorpus.loadFromClasspath(resourceName);
+    OracleCorpus.CorpusFile corpus = OracleCorpus.loadFromClasspath(resourceName);
     // fail early on a malformed world, rather than once per case
     OracleWorld.build(corpus.world);
     return corpus.cases.stream()

@@ -1,14 +1,14 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.osepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitList;
 
+import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
@@ -152,8 +152,7 @@ public final class VectorFunctions {
     // C answers the no-argument case before its range check, so the message says "1 OR 2"
     checkArgRange("VDIM", args, 1, 2);
     char sep = sepArg(args, 1);
-    String trimmed = trimSpaceSep(args.get(0).asString(), sep);
-    return Value.ofInt(trimmed.isEmpty() ? 0 : splitTokens(trimmed, sep).size());
+    return Value.ofInt(splitList(args.get(0).asString(), sep).size());
   }
 
   /** {@code list2arr} + {@code aton}: the elements as numbers. */
@@ -161,7 +160,7 @@ public final class VectorFunctions {
     List<String> tokens = list2arr(list, sep);
     double[] values = new double[tokens.size()];
     for (int i = 0; i < values.length; i++) {
-      values[i] = Value.of(tokens.get(i)).aton();
+      values[i] = CNumbers.atof(tokens.get(i));
     }
     return values;
   }

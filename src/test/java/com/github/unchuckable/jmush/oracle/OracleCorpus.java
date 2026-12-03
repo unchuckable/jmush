@@ -7,8 +7,12 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.Writer;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemAlreadyExistsException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -20,7 +24,7 @@ import java.util.Map;
  * classpath, no oracle connection required) and written by {@link OracleFixtureRecorder} (from the
  * filesystem, after querying a live oracle).
  */
-public class OracleCorpus {
+final class OracleCorpus {
 
   private static final Gson GSON =
       new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -33,7 +37,8 @@ public class OracleCorpus {
     public String as;
   }
 
-  public static class File {
+  /** One corpus file: notes, an optional world, and the cases. */
+  public static class CorpusFile {
     public String notes;
 
     /** Objects to set up before the cases, on both the oracle and jmush; may be {@code null}. */
@@ -122,24 +127,50 @@ public class OracleCorpus {
     public String setBy;
   }
 
-  public static File loadFromClasspath(String resourceName) throws IOException {
+  private OracleCorpus() {}
+
+  static CorpusFile loadFromClasspath(String resourceName) throws IOException {
     URL url = OracleCorpus.class.getResource("/oracle/corpus/" + resourceName);
     if (url == null) {
       throw new IOException("Corpus resource not found: " + resourceName);
     }
     try (InputStream in = url.openStream();
         Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
-      return GSON.fromJson(reader, File.class);
+      return GSON.fromJson(reader, CorpusFile.class);
     }
   }
 
-  public static File loadFromFile(Path path) throws IOException {
+  static CorpusFile loadFromFile(Path path) throws IOException {
     try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-      return GSON.fromJson(reader, File.class);
+      return GSON.fromJson(reader, CorpusFile.class);
     }
   }
 
-  public static void save(Path path, File corpus) throws IOException {
+  /**
+   * A classpath resource ({@code /oracle/...}) as a {@link Path}, whether the test classes are a
+   * directory or a jar (whose file system is opened once and left open).
+   */
+  static Path classpathResource(String name) throws IOException {
+    URL url = OracleCorpus.class.getResource(name);
+    if (url == null) {
+      throw new IOException("resource not found on the classpath: " + name);
+    }
+    try {
+      URI uri = url.toURI();
+      if (uri.getScheme().equals("jar")) {
+        try {
+          FileSystems.newFileSystem(uri, Map.of());
+        } catch (FileSystemAlreadyExistsException e) {
+          // opened by an earlier call
+        }
+      }
+      return Path.of(uri);
+    } catch (URISyntaxException e) {
+      throw new IOException(e);
+    }
+  }
+
+  static void save(Path path, CorpusFile corpus) throws IOException {
     try (Writer writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
       GSON.toJson(corpus, writer);
       writer.write("\n");

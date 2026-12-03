@@ -149,20 +149,17 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   every function call parses string input and formats string output — there is no persistent
   typed value between calls in the real implementation). Construction only via static factories
   (`Value.of(String)`, `Value.ofInt(long)`, `Value.ofDouble(double)`, `Value.ofDbRef(DbRef)`);
-  consumption only via accessors (`asString()`, `asInt()`, `asDouble()`, `asDbRef()`), never a
-  public constructor or exposed field. Numeric/dbref accessors are parse-on-demand and memoized
-  (safe since `Value` is immutable); factories pre-populate both the canonical string and the
-  matching cached field to skip a redundant round-trip when a function already knows its native
-  result type. Because everything routes through this factory/accessor surface, the internal
+  consumption only via accessors (`asString()`, the C-style `atoi()`/`aton()`), never a
+  public constructor or exposed field. Because everything routes through this factory/accessor surface, the internal
   representation (single class vs. a future sealed-type union) is fully swappable later without
   touching any of the ~300 function implementations — no need to over-decide this now.
-  `asInt()`/`asDouble()`/`asDbRef()` each have a zero-arg form (using a sensible default
-  `#-1 ...` message) and an overload taking a custom error message, thrown as a
+  (2026-12: the strict `asInt()`/`asDouble()`/`asDbRef()` accessors were removed as unused --
+  C reads every number leniently.) Strict validation failures are thrown as a
   `MushValueException` and caught/converted to the returned `Value` by the same wrapper that
   already handles arg-count validation — needed because some functions return bespoke error
   text rather than the generic message, and exact error-string text is part of the
   compatibility surface. Error message strings that recur across many functions (e.g. the
-  generic `#-1 ARGUMENT MUST BE INTEGER`) are collected as named constants in one place (a
+  variadic functions' `#-1 TOO FEW ARGUMENTS`) are collected as named constants in one place (a
   small `MushErrors` holder), so there's exactly one spot to get each shared message right and
   verify against the oracle — not applied to genuinely one-off, function-specific messages.
   `MushValueException` disables stack-trace capture (`super(message, null, false, false)`)
@@ -333,7 +330,13 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   the equally good candidates at random; jmush takes the last one offered.
 - **NaN in `sort()`** sorts last; C's comparator calls NaN equal to everything.
 - **The zone-control depth** (`check_zone`) is counted per check, not in C's
-  `mudstate.zone_nest_num`, which some failing paths don't reset.
+  `mudstate.zone_nest_num`, which some failing paths don't reset. And the walk stops once the
+  depth reaches *or passes* `zone_recursion_limit` (C: `==`), so a limit of 0 or less grants
+  no zone control instead of recursing around a CONTROL_OK zone cycle until the stack overflows;
+  positive limits behave as in C.
+- **Imports are checked** where C trusts its own database: `AttributeTable.define` refuses a
+  built-in's id, a taken id, and a built-in or alias name; `Database.add` refuses dbrefs above
+  `Database.MAX_DBREF` (2^24 - 1) instead of growing the object array to any size.
 - **`get()` keeps a readable value** when its permission check evaluates a zone ControlLock with
   an `attr/value` key; C's buffer for the value gets clobbered by the lock's own attribute
   fetch, so it returns `""`.
@@ -343,6 +346,11 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
 - **`structure()` with an empty default list** gives instances empty defaults. C leaves its
   default array uninitialized there, so its instances start with stale stack memory (the
   oracle shows fragments of earlier hash keys).
+- **Config `include`s are bounded.** C follows them without any limit, so a file including
+  itself recurses until descriptors or stack run out. `ConfigLoader` refuses an include of a
+  file already being read (by real path), nesting past 16 and more than 256 includes in all,
+  each reported as `INCLUDE_FAILED`. (A last line without a newline is skipped as C's
+  `fgets`/`feof` loop skips it, reported as `IGNORED_LINE` -- matched, not a divergence.)
 - **`lvars()`, `lstructures()` and `linstances()` order** is a `HashMap`'s; C's is its hash
   table's bucket order, which changes as the table is resized. Neither is specified, so the
   corpus only checks them sorted.
@@ -357,10 +365,32 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   `compat.c`'s replacement, whose offset comes out 0 (`convtime(time())` there differs from
   `secs()` by the zone offset). Production, built in 2022, most likely has the real `mktime`.
   Rebuilding the oracle with the detected functions would settle it.
+- **Resource guards against untrusted softcode** (C has none; its LBUF-bounded input fits its
+  stack, Java's frames are bigger): parser nesting (`[...]`, `{...}`, function arguments) past
+  `MushcodeParser.MAX_NESTING_DEPTH` (200) is plain text; a lock key nesting parentheses past
+  `Boolexp.MAX_DEPTH` (256) doesn't parse (TRUE_BOOLEXP: a typed key is refused, an imported
+  stored one would pass, as unparsable stored keys do in C), and a hand-built tree past
+  `MAX_TREE_DEPTH` fails; one regexp `exec` gives up with no match after 1,000,000 steps plus 16
+  per subject character (C can backtrack exponentially and freeze the game). Same-operator lock
+  chains (`a|b|...`, `!!!a`) are handled in loops, so their length is unlimited as in C.
 - **`convsecs()` past Java's year range** (about a billion years) is empty; C's `ctime` gives up
   later (past the `int` year range) and the server then crashes on the null result.
-- Not modeled at all (rather than divergent): letter-named `%q` registers, player aliases in
-  `*player` lookups, and `objeval_requires_control` (C's default rule applies).
+- **Notifications past `output_limit`** (per target, bytes) drop the oldest ones, as C's
+  `queue_write` does for a connection that can't keep up. With no connection layer yet, all of a
+  command's output is still queued when it ends, so jmush behaves like a C client that reads
+  nothing during the command; a fast C client loses nothing.
+- **Object stacks and x-variables have a hard size cap** (`TransientState.hardLimit`: the
+  configured limit, at least 1000), on top of C's drifting `stack_limit`/`variables_limit`
+  counters, which softcode still sees. C's drift lets them grow without bound and they outlive
+  the command (`iter(lnum(2000),push(##))` leaves 1822 items in C, 1000 here).
+- **The LBUF cut of a function's output written after other text** is applied to its finished
+  result (cut anywhere, or `safe_str`'s rule for a `[...]` block once the buffer is past
+  `LBUF_SIZE - SBUF_SIZE`), where C's function writes its pieces into the shared buffer with
+  its own primitives: when the buffer fills inside such a function, the last piece can differ
+  (`[repeat(a,7930)][lnum(100)]` ends `25 ` in C, `25 2` here). A constant `{...}` group
+  near the end is cut as literal text, where C copies it back with `safe_str`.
+- Not modeled at all (rather than divergent): player aliases in `*player` lookups, and
+  `objeval_requires_control` (C's default rule applies).
 
 ## Implementation checklist
 

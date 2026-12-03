@@ -1,7 +1,9 @@
 package com.github.unchuckable.jmush.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +48,47 @@ class BoolexpTest {
     assertEquals("!*Wizard&(#2|Sex:m*)", Boolexp.unparseFunction(db, b));
     // stored keys accept dbrefs only
     assertNull(Boolexp.parse(Perspective.withoutLocks(db), god, "me", true, m -> {}));
+  }
+
+  private Boolexp stored(String key) {
+    return Boolexp.parse(Perspective.withoutLocks(db), god, key, true, m -> {});
+  }
+
+  @Test
+  void longChainsParseAndPrintWithoutDeepRecursion() {
+    String nots = "!".repeat(7990) + "(#1)";
+    assertEquals(nots, Boolexp.unparseStored(db, stored(nots)));
+    String ors = "(#1)|".repeat(2000) + "(#2)";
+    assertEquals(ors, Boolexp.unparseStored(db, stored(ors)));
+    String ands = "(#1)&".repeat(2000) + "(#2)";
+    assertEquals(ands, Boolexp.unparseStored(db, stored(ands)));
+  }
+
+  @Test
+  void parenthesesNestOnlySoDeep() {
+    int ok = Boolexp.MAX_DEPTH;
+    assertNotNull(stored("(".repeat(ok) + "#1" + ")".repeat(ok)));
+    int tooDeep = 1600;
+    assertNull(stored("(".repeat(tooDeep) + "#1" + ")".repeat(tooDeep)));
+    assertNull(stored("#1&(#1|(".repeat(tooDeep) + "#1" + "))".repeat(tooDeep)));
+  }
+
+  @Test
+  void handBuiltTreesPastTheDepthLimitPrintCutOff() {
+    String printed = Boolexp.unparseStored(db, deepTree());
+    // the innermost (leftmost) part is cut off; the outer levels print
+    assertTrue(printed.endsWith("|(#2)"), printed);
+    assertTrue(printed.length() < 20 * Boolexp.MAX_TREE_DEPTH, "length " + printed.length());
+  }
+
+  /** A left-nested And/Or alternation deeper than {@link Boolexp#MAX_TREE_DEPTH}. */
+  static Boolexp deepTree() {
+    Boolexp b = new Boolexp.Const(DbRef.of(1));
+    for (int i = 0; i < 3 * Boolexp.MAX_TREE_DEPTH; i++) {
+      Boolexp leaf = new Boolexp.Const(DbRef.of(2));
+      b = i % 2 == 0 ? new Boolexp.And(b, leaf) : new Boolexp.Or(b, leaf);
+    }
+    return b;
   }
 
   @Test

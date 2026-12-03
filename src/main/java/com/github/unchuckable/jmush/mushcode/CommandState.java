@@ -5,9 +5,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * State shared by every evaluation within one command -- C's command-global {@code mudstate}
@@ -20,6 +22,13 @@ import java.util.List;
  * loop-frame stack ({@code mudstate.loop_token}/{@code loop_number}), and the function
  * invocation/recursion counters ({@code mudstate.func_invk_ctr}/{@code func_nest_lev}), which C
  * resets once per command in {@code process_command}.
+ *
+ * <p>Notifications are held per target up to {@code output_limit} bytes, as C's connection output
+ * queue holds them ({@code netcommon.c}'s {@code queue_write}): past that, the oldest are dropped.
+ * There is no connection layer yet, so everything a command notifies is still queued when it ends
+ * -- what a C client sees when it reads nothing while the command runs. A fast C client reads along
+ * and loses nothing; this is listed as a divergence in DESIGN.md until output streams to a real
+ * connection.
  */
 public final class CommandState {
 
@@ -35,22 +44,80 @@ public final class CommandState {
   static final Value RECURSION_LIMIT_EXCEEDED = Value.of("#-1 FUNCTION RECURSION LIMIT EXCEEDED");
   static final Value INVOCATION_LIMIT_EXCEEDED = Value.of("#-1 FUNCTION INVOCATION LIMIT EXCEEDED");
 
+  /** Number of {@code %q} registers modeled: the digit registers {@code %q0}-{@code %q9}. */
+  public static final int REGISTER_COUNT = 10;
+
+  /** {@code output_limit}'s default ({@code conf.c}): bytes queued per connection. */
+  public static final int DEFAULT_OUTPUT_LIMIT = 16384;
+
   /** A message C would {@code notify()} to an object during the command (e.g. a failed match). */
   public record Notification(DbRef target, String message) {}
 
-  private final List<Notification> notifications = new ArrayList<>();
+  /**
+   * One {@code iter()} frame: the current element ({@code ##}) and its 1-based index ({@code #@}).
+   */
+  public record LoopFrame(Value token, long index) {}
+
+  /**
+   * The {@code %q} registers at one moment ({@link #saveRegisters}), opaque: only {@link
+   * #restoreRegisters} reads it.
+   */
+  public static final class RegisterSnapshot {
+    private final Value[] values;
+
+    private RegisterSnapshot(Value[] values) {
+      this.values = values;
+    }
+  }
 
   private final Limits limits;
+  private final int outputLimit;
   private Instant now;
   private int invocations;
   private int nesting;
 
+  /**
+   * C's {@code mudstate.lock_nest_lev}: how many {@code @obj} lock indirections are being evaluated
+   * right now, across every nested evaluation of this command.
+   */
+  private int lockNestLevel;
+
+  /** Unset slots are {@code null}; {@link #getRegister} hides that as {@code ""}. */
+  private final Value[] registers = new Value[REGISTER_COUNT];
+
+  /**
+   * Active {@code iter()} loop frames, innermost on top, pushed/popped around each loop. An empty
+   * stack means "not currently in a loop," which is the runtime signal {@code LoopExpressions} (the
+   * {@code ##}/{@code #@}/{@code #!} substitutions) use to fall back to literal text.
+   */
+  private final Deque<LoopFrame> loopStack = new ArrayDeque<>();
+
+  /**
+   * {@code switch()}/{@code switchall()} subjects, innermost on top: C's {@code
+   * mudstate.switch_token} (read as {@code #$}) with {@code in_switch} as the depth.
+   */
+  private final Deque<Value> switchStack = new ArrayDeque<>();
+
+  /** Queued notifications per target, see {@link #notify}; created on the first one. */
+  private Map<DbRef, OutputQueue> output;
+
+  /** Numbers every notification, so {@link #notifications} can merge the targets' queues. */
+  private long notificationCount;
+
   public CommandState() {
-    this(Limits.DEFAULT);
+    this(Limits.DEFAULT, DEFAULT_OUTPUT_LIMIT);
   }
 
   public CommandState(Limits limits) {
+    this(limits, DEFAULT_OUTPUT_LIMIT);
+  }
+
+  /**
+   * @param outputLimit {@code output_limit}: the most bytes of notifications held per target
+   */
+  public CommandState(Limits limits, int outputLimit) {
     this.limits = limits;
+    this.outputLimit = outputLimit;
   }
 
   /**
@@ -81,14 +148,71 @@ public final class CommandState {
    * match_thing}'s "I don't see that here." to the executor. There's no connection layer yet;
    * whoever runs the command decides what to do with them (the oracle harness shows the viewer's
    * before the result, as {@code think} does).
+   *
+   * <p>Like C's {@code queue_write}, each target's queue holds at most {@code output_limit} bytes
+   * (a message counts with its CRLF): when a new message would pass that, the oldest of that
+   * target's messages are dropped until it fits, and counted in {@link #outputLost}. The newest
+   * message is always kept, as C always queues the text it's given.
    */
   public void notify(DbRef target, String message) {
-    notifications.add(new Notification(target, message));
+    if (output == null) {
+      output = new HashMap<>();
+    }
+    OutputQueue queue = output.get(target);
+    if (queue == null) {
+      queue = new OutputQueue();
+      output.put(target, queue);
+    }
+    queue.add(new Queued(notificationCount++, new Notification(target, message)), outputLimit);
   }
 
-  /** Every notification so far, in order. */
+  /** Every notification still queued, in the order they were made. */
   public List<Notification> notifications() {
-    return Collections.unmodifiableList(notifications);
+    if (output == null) {
+      return List.of();
+    }
+    List<Queued> all = new ArrayList<>();
+    for (OutputQueue queue : output.values()) {
+      all.addAll(queue.items);
+    }
+    all.sort(Comparator.comparingLong(Queued::sequence));
+    List<Notification> result = new ArrayList<>(all.size());
+    for (Queued queued : all) {
+      result.add(queued.notification());
+    }
+    return List.copyOf(result);
+  }
+
+  /**
+   * How many bytes of notifications to {@code target} were dropped for {@code output_limit} (C's
+   * {@code output_lost}).
+   */
+  public long outputLost(DbRef target) {
+    OutputQueue queue = output == null ? null : output.get(target);
+    return queue == null ? 0 : queue.lost;
+  }
+
+  private record Queued(long sequence, Notification notification) {
+    long bytes() {
+      return notification.message().length() + 2L; // the CRLF notify() adds
+    }
+  }
+
+  /** One target's queued notifications, oldest first. */
+  private static final class OutputQueue {
+    private final Deque<Queued> items = new ArrayDeque<>();
+    private long bytes;
+    private long lost;
+
+    void add(Queued queued, int limit) {
+      items.addLast(queued);
+      bytes += queued.bytes();
+      while (bytes > limit && items.size() > 1) {
+        long dropped = items.removeFirst().bytes();
+        bytes -= dropped;
+        lost += dropped;
+      }
+    }
   }
 
   /** Leaves a dispatch entered with {@link #enterFunction}. */
@@ -115,12 +239,6 @@ public final class CommandState {
     return now;
   }
 
-  /**
-   * C's {@code mudstate.lock_nest_lev}: how many {@code @obj} lock indirections are being evaluated
-   * right now, across every nested evaluation of this command.
-   */
-  private int lockNestLevel;
-
   /** Enters one more lock indirection; returns the new depth. */
   public int enterLock() {
     return ++lockNestLevel;
@@ -130,19 +248,6 @@ public final class CommandState {
   public void exitLock() {
     lockNestLevel--;
   }
-
-  /** Number of {@code %q} registers modeled: the digit registers {@code %q0}-{@code %q9}. */
-  public static final int REGISTER_COUNT = 10;
-
-  /** Unset slots are {@code null}; {@link #getRegister} hides that as {@code ""}. */
-  private final Value[] registers = new Value[REGISTER_COUNT];
-
-  /**
-   * Active {@code iter()} loop frames, innermost on top, pushed/popped around each loop. An empty
-   * stack means "not currently in a loop," which is the runtime signal {@code LoopExpressions} (the
-   * {@code ##}/{@code #@}/{@code #!} substitutions) use to fall back to literal text.
-   */
-  private final Deque<LoopFrame> loopStack = new ArrayDeque<>();
 
   /** Whether {@code index} names a modeled register, i.e. {@code 0 <= index < REGISTER_COUNT}. */
   public static boolean isValidRegister(long index) {
@@ -160,25 +265,26 @@ public final class CommandState {
   }
 
   /**
-   * Sets register {@code %q<index>}.
+   * Sets register {@code %q<index>}, cut to an LBUF ({@link Lbuf#MAX_LENGTH}) like C's register
+   * buffers.
    *
    * @throws IndexOutOfBoundsException if {@code index} isn't {@link #isValidRegister valid}
    */
   public void setRegister(int index, Value value) {
-    registers[checkRegister(index)] = value;
+    registers[checkRegister(index)] = Lbuf.cap(value);
   }
 
   /**
    * The {@code %q} registers as they are now, for {@link #restoreRegisters} -- what {@code
    * ulocal()}, {@code localize()} and lock evaluation put back afterwards.
    */
-  public Value[] saveRegisters() {
-    return registers.clone();
+  public RegisterSnapshot saveRegisters() {
+    return new RegisterSnapshot(registers.clone());
   }
 
   /** Puts back registers from {@link #saveRegisters}. */
-  public void restoreRegisters(Value[] saved) {
-    System.arraycopy(saved, 0, registers, 0, REGISTER_COUNT);
+  public void restoreRegisters(RegisterSnapshot saved) {
+    System.arraycopy(saved.values, 0, registers, 0, REGISTER_COUNT);
   }
 
   private static int checkRegister(int index) {
@@ -203,17 +309,6 @@ public final class CommandState {
   public int loopDepth() {
     return loopStack.size();
   }
-
-  /**
-   * One {@code iter()} frame: the current element ({@code ##}) and its 1-based index ({@code #@}).
-   */
-  public record LoopFrame(Value token, long index) {}
-
-  /**
-   * {@code switch()}/{@code switchall()} subjects, innermost on top: C's {@code
-   * mudstate.switch_token} (read as {@code #$}) with {@code in_switch} as the depth.
-   */
-  private final Deque<Value> switchStack = new ArrayDeque<>();
 
   /** Enters a switch branch whose {@code #$} is {@code subject}. */
   public void pushSwitch(Value subject) {

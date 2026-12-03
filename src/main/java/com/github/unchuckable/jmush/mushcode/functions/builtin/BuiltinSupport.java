@@ -1,26 +1,28 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
+import static com.github.unchuckable.jmush.mushcode.Lbuf.appendTruncating;
+
 import com.github.unchuckable.jmush.model.CLocale;
-import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.DbRef;
+import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
+import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Argument-parsing, list-splitting, and output-building helpers shared across the builtin provider
- * classes ({@link StringFunctions}, {@link ListFunctions}, {@link ControlFunctions}). Not itself a
- * provider -- it declares no {@code @MushFunction} methods and isn't registered.
+ * Argument-parsing, list-splitting, and output-building helpers shared across all the builtin
+ * provider classes: separator arguments ({@code delim_check}), C's token primitives ({@code
+ * trim_space_sep}, {@code split_token}, {@code next_token}, {@code list2arr}), range checks ({@code
+ * fn_range_check}), padding, and the LBUF-limited appends ({@code safe_str}, {@code safe_chr},
+ * {@code print_sep}, ...). Not itself a provider -- it declares no {@code @MushFunction} methods
+ * and isn't registered. C's number predicates are {@code model.CNumbers}, its ctype {@code
+ * model.CLocale}.
  */
 final class BuiltinSupport {
-
-  // functions.c's LBUF_SIZE (alloc.h) minus the terminating NUL: the longest string any function
-  // can produce. mid() rejects a start/len past this (oracle-verified mid(hello,8000,2) errors,
-  // mid(hello,7999,2) doesn't), repeat() errors past it, and the padding functions truncate to it
-  // (see pad()).
-  static final long LBUF_SIZE_MINUS_ONE = 7999;
 
   private BuiltinSupport() {
     // static helper class, do not instantiate
@@ -53,31 +55,15 @@ final class BuiltinSupport {
   }
 
   /**
-   * Shared arity check for functions whose valid shapes are zero args (a sentinel case each caller
-   * handles itself), one, or two -- {@code words}/{@code first}/{@code rest}/{@code
-   * revwords}/{@code before}/{@code after}. {@link
-   * com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry}'s generic {@code
-   * minArgs}/{@code maxArgs} check can't express this: anything above two must read {@code "1 OR 2
-   * ARGUMENTS"}, not the {@code "BETWEEN 0 AND 2"} a {@code minArgs = 0} annotation would generate
-   * (oracle-verified via {@code words(a,b,c)} and {@code before(a,b,c)}). So these methods take the
-   * registry's default (unchecked) arity and validate it here instead.
-   */
-  static void checkOneOrTwoArgs(String name, List<Value> args) {
-    if (args.size() > 2) {
-      throw new MushValueException("#-1 FUNCTION (" + name + ") EXPECTS 1 OR 2 ARGUMENTS");
-    }
-  }
-
-  /**
    * Port of {@code functions.c}'s {@code fn_range_check}, for a body that has to do something
-   * before its range check (e.g. {@code trim()}'s zero-argument early return). Message wording
-   * matches the registry's own check: {@code "N OR M"} for a two-value range, else {@code "BETWEEN
-   * N AND M"}.
+   * before its range check -- typically answering zero arguments first ({@code trim()} and {@code
+   * words()} return {@code ""}/{@code 0}, so {@code words(a,b,c)} reads {@code 1 OR 2}, not the
+   * {@code BETWEEN 0 AND 2} a {@code minArgs = 0} annotation would give; oracle-verified). The
+   * message is the registry's own ({@link FunctionRegistry#arityError}).
    */
   static void checkArgRange(String name, List<Value> args, int min, int max) {
     if (args.size() < min || args.size() > max) {
-      String expects = max == min + 1 ? min + " OR " + max : "BETWEEN " + min + " AND " + max;
-      throw new MushValueException("#-1 FUNCTION (" + name + ") EXPECTS " + expects + " ARGUMENTS");
+      throw new MushValueException(FunctionRegistry.arityError(name, min, max));
     }
   }
 
@@ -209,7 +195,7 @@ final class BuiltinSupport {
 
   /**
    * Returns {@code s} with {@code lead} copies of {@code fill} before it and {@code trail} copies
-   * after it, the whole result silently truncated to {@link #LBUF_SIZE_MINUS_ONE} characters -- the
+   * after it, the whole result silently truncated to {@link Lbuf#MAX_LENGTH} characters -- the
    * shared body of {@code ljust}/{@code rjust}/{@code center}/{@code space}. Mirrors functions.c,
    * where each piece is clamped to the space left in the LBUF-sized output buffer (oracle-verified:
    * {@code strlen(ljust(x,99999))}, {@code strlen(space(8000))} and {@code
@@ -224,63 +210,15 @@ final class BuiltinSupport {
    */
   static Value pad(String s, char fill, long lead, long trail) {
     StringBuilder result = new StringBuilder();
-    appendRepeated(result, fill, Math.min(lead, LBUF_SIZE_MINUS_ONE));
+    result.repeat(fill, (int) Math.min(lead, Lbuf.MAX_LENGTH));
     appendSafeStr(result, s);
-    appendRepeated(result, fill, Math.min(trail, LBUF_SIZE_MINUS_ONE - result.length()));
+    result.repeat(fill, (int) Math.min(trail, Lbuf.MAX_LENGTH - result.length()));
     return Value.of(result.toString());
-  }
-
-  /**
-   * Appends {@code s} to {@code buf} with C {@code safe_str}'s exact overflow behavior against an
-   * LBUF-sized buffer ({@code stringutil.c}'s {@code safe_copy_str}, max {@link
-   * #LBUF_SIZE_MINUS_ONE}): if {@code s} fits, it's appended whole. If it doesn't, the C code first
-   * copies up to 7 chars <i>without</i> advancing the buffer pointer, and only commits them if a
-   * bulk copy follows -- so the truncated prefix survives only when more than 7 chars of room
-   * remain; with 7 or fewer, <i>nothing</i> is written. Oracle-verified via {@code rjust}, which
-   * pads first and then {@code safe_str}s its argument: {@code strlen(rjust(abcdefghij,8001))} is
-   * {@code 7999} (8 chars of room, {@code abcdefgh} kept), {@code strlen(rjust(abcdefghij,8002))}
-   * is {@code 7992} (7 chars of room, string dropped), and {@code rjust(hi,8000)} is 7998 spaces
-   * with no {@code h}.
-   *
-   * @return {@code true} if {@code s} didn't fit whole (C {@code safe_str}'s nonzero return, which
-   *     e.g. {@code lnum()} uses to stop generating)
-   */
-  static boolean appendSafeStr(StringBuilder buf, String s) {
-    long room = LBUF_SIZE_MINUS_ONE - buf.length();
-    if (s.length() <= room) {
-      buf.append(s);
-      return false;
-    }
-    if (room > 7) {
-      buf.append(s, 0, (int) room);
-    }
-    return true;
-  }
-
-  /**
-   * Appends {@code s} character by character while there's room (C's {@code safe_chr} loops, and
-   * {@code safe_ltos} near the end of the buffer): unlike {@link #appendSafeStr}, a string that
-   * doesn't fit is cut wherever the buffer ends.
-   */
-  static void appendTruncating(StringBuilder buf, CharSequence s) {
-    int room = (int) (LBUF_SIZE_MINUS_ONE - buf.length());
-    if (room <= 0) {
-      return;
-    }
-    buf.append(s, 0, Math.min(s.length(), room));
-  }
-
-  /** {@link #appendTruncating(StringBuilder, CharSequence)} on {@code s[from, to)}. */
-  static void appendTruncating(StringBuilder buf, CharSequence s, int from, int to) {
-    int room = (int) (LBUF_SIZE_MINUS_ONE - buf.length());
-    if (room > 0) {
-      buf.append(s, from, Math.min(to, from + room));
-    }
   }
 
   /** C's {@code safe_dbref}: {@code #} and the number, cut wherever the buffer ends. */
   static void appendDbRef(StringBuilder buf, DbRef ref) {
-    if (LBUF_SIZE_MINUS_ONE - buf.length() >= 12) {
+    if (Lbuf.MAX_LENGTH - buf.length() >= 12) {
       ref.appendTo(buf); // "#-2147483648" is 12 characters: always fits
     } else {
       appendTruncating(buf, ref.toString());
@@ -293,33 +231,14 @@ final class BuiltinSupport {
    * nothing.
    */
   static void appendSafeSep(StringBuilder buf, String sep) {
-    for (int c = 0; c < sep.length() && buf.length() < LBUF_SIZE_MINUS_ONE; c++) {
+    for (int c = 0; c < sep.length() && buf.length() < Lbuf.MAX_LENGTH; c++) {
       buf.append(sep.charAt(c));
     }
   }
 
-  private static void appendRepeated(StringBuilder builder, char c, long count) {
-    builder.repeat(c, (int) count); // callers clamp count to LBUF
-  }
-
-  /** {@code predicates.c}'s {@code is_integer} ({@link CNumbers#isInteger}). */
-  static boolean isInteger(String s) {
-    return CNumbers.isInteger(s);
-  }
-
-  /** {@code predicates.c}'s {@code is_number} ({@link CNumbers#isNumber}). */
-  static boolean isNumber(String s) {
-    return CNumbers.isNumber(s);
-  }
-
-  /** C {@code isspace} in the "C" locale: space, or tab through carriage return (codes 9-13). */
-  static boolean isSpace(char c) {
-    return CLocale.isSpace(c);
-  }
-
-  /** Index of the first non-{@link #isSpace} character at or after {@code i}. */
+  /** Index of the first non-{@link CLocale#isSpace} character at or after {@code i}. */
   static int skipSpace(String s, int i) {
-    while (i < s.length() && isSpace(s.charAt(i))) {
+    while (i < s.length() && CLocale.isSpace(s.charAt(i))) {
       i++;
     }
     return i;
@@ -327,8 +246,23 @@ final class BuiltinSupport {
 
   /** C {@code safe_chr}: appends {@code c} only while there's room left in LBUF. */
   static void appendSafeChar(StringBuilder buf, char c) {
-    if (buf.length() < LBUF_SIZE_MINUS_ONE) {
+    if (buf.length() < Lbuf.MAX_LENGTH) {
       buf.append(c);
     }
+  }
+
+  /** {@code #-1}: C's {@code NOTHING} as a function result. */
+  static final Value NOTHING = Value.ofDbRef(DbRef.NOTHING);
+
+  /**
+   * Appends {@code ref} to the space-separated dbref list in {@code out} -- C's {@code if (*bufc !=
+   * bb_p) safe_chr(' ', ...); safe_dbref(...)} -- for {@code lcon()}, {@code children()} and the
+   * like.
+   */
+  static void appendDbRefWord(StringBuilder out, DbRef ref) {
+    if (out.length() > 0) {
+      appendSafeChar(out, ' ');
+    }
+    appendDbRef(out, ref);
   }
 }

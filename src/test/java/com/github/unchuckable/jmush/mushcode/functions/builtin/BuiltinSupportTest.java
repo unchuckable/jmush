@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -28,15 +29,15 @@ class BuiltinSupportTest {
   @Test
   void appendSafeStrDropsAnOverflowingStringWhenSevenOrFewerCharsRemain() {
     StringBuilder roomFor8 = new StringBuilder(" ".repeat(7991));
-    BuiltinSupport.appendSafeStr(roomFor8, "abcdefghij");
+    Lbuf.appendSafeStr(roomFor8, "abcdefghij");
     assertEquals(" ".repeat(7991) + "abcdefgh", roomFor8.toString());
 
     StringBuilder roomFor7 = new StringBuilder(" ".repeat(7992));
-    BuiltinSupport.appendSafeStr(roomFor7, "abcdefghij");
+    Lbuf.appendSafeStr(roomFor7, "abcdefghij");
     assertEquals(7992, roomFor7.length());
 
     StringBuilder fits = new StringBuilder(" ".repeat(7997));
-    BuiltinSupport.appendSafeStr(fits, "ab");
+    Lbuf.appendSafeStr(fits, "ab");
     assertEquals(7999, fits.length());
   }
 

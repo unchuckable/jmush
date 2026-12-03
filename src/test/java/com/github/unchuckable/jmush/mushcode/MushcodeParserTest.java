@@ -1,15 +1,82 @@
 package com.github.unchuckable.jmush.mushcode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
+import com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinFunctions;
 import java.util.Collections;
 import org.junit.jupiter.api.Test;
 
 public class MushcodeParserTest {
+
+  private static final MushcodeParser BUILTINS =
+      new MushcodeParser(FunctionRegistry.build(BuiltinFunctions.providers()));
+
+  private static String evalBuiltin(String text) {
+    ExecutionContext ctx =
+        ExecutionContext.builder()
+            .parser(BUILTINS)
+            .player(new MushObject().setName("Vexy").setDbRef(DbRef.parse("#1")))
+            .build();
+    return BUILTINS.parse(text).evaluateExpression(ctx).asString();
+  }
+
+  @Test
+  public void deepBraceNestingIsCutOffNotOverflowed() {
+    String text = "{".repeat(2600) + "x" + "}".repeat(2600);
+    // braces are kept at every level, and past the depth limit they're plain text anyway
+    assertEquals(text, evalBuiltin(text));
+  }
+
+  @Test
+  public void alternatingBracketsAndBracesDontOverflow() {
+    String text = "[{".repeat(1500) + "x" + "}]".repeat(1500);
+    assertTrue(evalBuiltin(text).contains("x"));
+    // and unterminated
+    assertEquals("[{".repeat(1500), evalBuiltin("[{".repeat(1500)));
+  }
+
+  @Test
+  public void deepFunctionNestingDoesntOverflow() {
+    String text = "add(1,".repeat(1300) + "1" + ")".repeat(1300);
+    assertTrue(!evalBuiltin(text).isEmpty());
+  }
+
+  @Test
+  public void nestingBelowTheLimitEvaluatesNormally() {
+    // (not nested [...]: parse_to's 32-entry stack makes deep [[[...]]] close early, as in C)
+    int depth = MushcodeParser.MAX_NESTING_DEPTH - 10;
+    assertEquals(
+        "{".repeat(depth) + "3" + "}".repeat(depth),
+        evalBuiltin("{".repeat(depth) + "[add(1,2)]" + "}".repeat(depth)));
+  }
+
+  @Test
+  public void nestingPastTheLimitIsPlainText() {
+    int depth = MushcodeParser.MAX_NESTING_DEPTH + 10;
+    String result = evalBuiltin("{".repeat(depth) + "[add(1,2)]" + "}".repeat(depth));
+    assertTrue(result.contains("[add(1,2)]"), result);
+  }
+
+  @Test
+  public void parseCacheIsBoundedByTextSize() {
+    MushcodeParser parser = new MushcodeParser(FunctionRegistry.of(Collections.emptyMap()));
+    for (int i = 0; i < 400; i++) {
+      parser.parseCached(i + "x".repeat(8000), EvalFlags.DEFAULT);
+    }
+    long cached = parser.cachedChars(EvalFlags.DEFAULT);
+    assertTrue(cached > 0 && cached <= MushcodeParser.CACHE_CHARS, "cached " + cached);
+    // a text over the per-entry threshold isn't cached at all
+    parser.parseCached("y".repeat(MushcodeParser.MAX_CACHED_TEXT + 1), EvalFlags.DEFAULT);
+    assertEquals(cached, parser.cachedChars(EvalFlags.DEFAULT));
+    // hits still come from the cache
+    Expression first = parser.parseCached("399" + "x".repeat(8000), EvalFlags.DEFAULT);
+    assertTrue(first == parser.parseCached("399" + "x".repeat(8000), EvalFlags.DEFAULT));
+  }
 
   @Test
   public void testParser() {

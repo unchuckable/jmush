@@ -22,6 +22,13 @@ import java.util.Map;
  * count can go negative and then allow more than {@code variables_limit}. Kept because it's what
  * softcode sees.
  *
+ * <p>A deliberate divergence on top of that (listed in DESIGN.md): the real number of stack items
+ * and of variables is capped too, at the configured limit or {@link #HARD_LIMIT_FLOOR}, whichever
+ * is larger -- a push or a new variable past it is refused like one the counter refuses. C has no
+ * such cap, so the drift lets softcode grow an object's stack or variables without bound, and the
+ * state outlives the command. The floor keeps everything the drift allows in ordinary use (C's
+ * default limit is 50; {@code iter(lnum(2000),push(##))} leaves 1822 items there, 1000 here).
+ *
  * <p>Variable names are stored as C's hash keys without the {@code <dbref>.} prefix: lowercased
  * (C-locale) and cut so the whole key fits C's 63-character sbuf -- see {@link #variableKey}. The
  * order {@link #variableNames()} lists them in is unspecified, as C's hash order is.
@@ -31,6 +38,12 @@ public final class TransientState {
   // C's SBUF_SIZE minus the NUL: the longest "<dbref>.<name>" key safe_sb_str builds.
   private static final int KEY_LIMIT = 63;
 
+  /**
+   * The least hard cap on stack items and on variables, whatever the configured limit (see the
+   * class javadoc).
+   */
+  public static final int HARD_LIMIT_FLOOR = 1000;
+
   // the stack, bottom first: the top (C's list head) is the last element
   private final List<String> stack = new ArrayList<>();
   private int stackCount;
@@ -39,6 +52,11 @@ public final class TransientState {
   private int variablesCount;
 
   private ObjectStructures structures;
+
+  /** The real-size cap for a configured {@code limit}: at least {@link #HARD_LIMIT_FLOOR}. */
+  public static int hardLimit(int limit) {
+    return Math.max(limit, HARD_LIMIT_FLOOR);
+  }
 
   // --- stack ---
 
@@ -54,14 +72,15 @@ public final class TransientState {
 
   /**
    * Pushes {@code data} on top ({@code stack_set} with a new head): ignored if the count is already
-   * at {@code limit}; only a push onto an empty stack counts.
+   * at {@code limit}, or the stack really holds {@link #hardLimit} items; only a push onto an empty
+   * stack counts.
    *
    * <p>C makes the same limit check when {@code pop()}/{@code swap()} replace a non-empty stack's
    * head, and frees live data when it fails; with the count never above 1, that needs a {@code
    * stack_limit} of 1 or less and is unreachable even then, so it isn't modeled.
    */
   public void push(String data, int limit) {
-    if (stackCount + 1 > limit) {
+    if (stackCount + 1 > limit || stack.size() >= hardLimit(limit)) {
       return;
     }
     if (stack.isEmpty()) {
@@ -120,7 +139,7 @@ public final class TransientState {
    * depends on the dbref's length). Returns {@code name} itself when it's already that.
    */
   public static String variableKey(MushObject object, String name) {
-    int max = KEY_LIMIT - prefixLength(object.getDbRef().getNumber());
+    int max = KEY_LIMIT - prefixLength(object.getDbRef().number());
     String key = name.length() > max ? name.substring(0, Math.max(max, 0)) : name;
     return CLocale.toLower(key);
   }
@@ -140,7 +159,8 @@ public final class TransientState {
 
   /**
    * {@code set_xvar}: sets the variable {@code key} to {@code data}, or deletes it if {@code data}
-   * is empty. A new variable is refused once the count is at {@code limit}.
+   * is empty. A new variable is refused once the count is at {@code limit}, or there really are
+   * {@link #hardLimit} variables.
    */
   public void setVariable(String key, String data, int limit) {
     if (variables.containsKey(key)) {
@@ -150,7 +170,9 @@ public final class TransientState {
       } else {
         variables.put(key, data);
       }
-    } else if (variablesCount + 1 <= limit && !data.isEmpty()) {
+    } else if (variablesCount + 1 <= limit
+        && variables.size() < hardLimit(limit)
+        && !data.isEmpty()) {
       variables.put(key, data);
       variablesCount++;
     }

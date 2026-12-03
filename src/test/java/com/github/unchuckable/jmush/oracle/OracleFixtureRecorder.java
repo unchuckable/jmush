@@ -3,8 +3,6 @@ package com.github.unchuckable.jmush.oracle;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,8 +21,10 @@ import org.junit.jupiter.api.Test;
  * *TestCase}, so Surefire's default include globs skip it during normal {@code mvn test}/{@code mvn
  * clean install} runs; invoke it explicitly with {@code mvn test -Dtest=OracleFixtureRecorder}
  * whenever a corpus file gains new snippets or oracle behavior needs re-verification. Requires a
- * live TinyMUSH server, same connection parameters
- * (ORACLE_HOST/ORACLE_PORT/ORACLE_USER/ORACLE_PASS) as the differential test itself.
+ * live TinyMUSH server, found through {@link OracleClient}'s connection parameters
+ * (ORACLE_HOST/ORACLE_PORT/ORACLE_USER/ORACLE_PASS; a loopback host unless explicitly allowed).
+ * Each file's world is first built on the jmush side ({@link OracleWorld#build}), so a malformed
+ * world fails before anything is sent to the oracle.
  *
  * <p>By default every corpus file is re-recorded. To limit a run to specific files (e.g. after a
  * small edit to just one category), pass their names -- with or without the {@code .json} extension
@@ -37,12 +37,7 @@ import org.junit.jupiter.api.Test;
  * recorder. To re-verify every case against the oracle (e.g. after a server rebuild), add {@code
  * -Doracle.rerecord=true}.
  */
-public class OracleFixtureRecorder {
-
-  private static final String HOST = getEnv("ORACLE_HOST", "127.0.0.1");
-  private static final int PORT = Integer.parseInt(getEnv("ORACLE_PORT", "6250"));
-  private static final String USER = getEnv("ORACLE_USER", "#1");
-  private static final String PASSWORD = getEnv("ORACLE_PASS", "potrzebie");
+class OracleFixtureRecorder {
 
   private static final Path CORPUS_DIR = Paths.get("src/test/resources/oracle/corpus");
 
@@ -50,10 +45,12 @@ public class OracleFixtureRecorder {
 
   @BeforeAll
   static void connect() {
-    assumeTrue(isReachable(HOST, PORT), "No oracle server reachable at " + HOST + ":" + PORT);
+    assumeTrue(
+        OracleClient.isReachable(),
+        "No oracle server reachable at " + OracleClient.HOST + ":" + OracleClient.PORT);
     try {
-      oracle = new OracleClient(HOST, PORT);
-      oracle.login(USER, PASSWORD);
+      oracle = new OracleClient();
+      oracle.login();
     } catch (IOException e) {
       throw new RuntimeException(e);
     }
@@ -62,8 +59,11 @@ public class OracleFixtureRecorder {
   @AfterAll
   static void disconnect() throws IOException {
     if (oracle != null) {
-      oracle.quit();
-      oracle.close();
+      try {
+        oracle.quit();
+      } finally {
+        oracle.close();
+      }
     }
   }
 
@@ -97,11 +97,13 @@ public class OracleFixtureRecorder {
 
   private void record(Path path) throws IOException {
     boolean rerecord = Boolean.getBoolean("oracle.rerecord");
-    OracleCorpus.File corpus = OracleCorpus.loadFromFile(path);
+    OracleCorpus.CorpusFile corpus = OracleCorpus.loadFromFile(path);
     boolean anyToRecord = corpus.cases.stream().anyMatch(c -> rerecord || c.expected == null);
     if (!anyToRecord) {
       return;
     }
+    // the same validation CompatibilityOracleTest does, before the oracle is touched
+    OracleWorld.build(corpus.world);
     int recorded = 0;
     try (OracleWorldSession world = OracleWorldSession.realize(oracle, corpus.world)) {
       for (OracleCorpus.Case c : corpus.cases) {
@@ -113,27 +115,5 @@ public class OracleFixtureRecorder {
     }
     OracleCorpus.save(path, corpus);
     System.out.println("Recorded " + recorded + " case(s) in " + path.getFileName());
-  }
-
-  static String host() {
-    return HOST;
-  }
-
-  static int port() {
-    return PORT;
-  }
-
-  private static boolean isReachable(String host, int port) {
-    try (Socket socket = new Socket()) {
-      socket.connect(new InetSocketAddress(host, port), 500);
-      return true;
-    } catch (IOException e) {
-      return false;
-    }
-  }
-
-  private static String getEnv(String name, String defaultValue) {
-    String value = System.getenv(name);
-    return value != null ? value : defaultValue;
   }
 }

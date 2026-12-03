@@ -3,8 +3,8 @@ package com.github.unchuckable.jmush.mushcode;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.github.unchuckable.jmush.model.Database;
-import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
-import com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinFunctions;
+import com.github.unchuckable.jmush.model.DbRef;
+import com.github.unchuckable.jmush.model.MushObject;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -16,14 +16,18 @@ import org.junit.jupiter.api.Test;
  */
 class TimeFunctionsTest {
 
-  private static final MushcodeParser PARSER =
-      new MushcodeParser(FunctionRegistry.build(BuiltinFunctions.providers()));
+  private static final MushcodeParser PARSER = TestParsers.PARSER;
 
   private static String eval(String code) {
     Database db =
         new Database()
             .setClock(Clock.fixed(Instant.ofEpochSecond(1720000000L), ZoneId.of("Europe/Berlin")));
-    ExecutionContext ctx = ExecutionContext.builder().parser(PARSER).database(db).build();
+    ExecutionContext ctx =
+        ExecutionContext.builder()
+            .parser(PARSER)
+            .database(db)
+            .player(new MushObject().setName("P").setDbRef(DbRef.of(1)))
+            .build();
     return PARSER.parse(code).evaluateExpression(ctx).asString();
   }
 

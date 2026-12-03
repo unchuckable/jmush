@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -22,7 +23,7 @@ import java.util.Set;
 public class MushObject {
 
   private DbRef dbRef = DbRef.NOTHING;
-  private String name;
+  private String name = "";
 
   private final EnumSet<Power> powers = EnumSet.noneOf(Power.class);
   private final EnumSet<Flag> flags = EnumSet.noneOf(Flag.class);
@@ -45,6 +46,28 @@ public class MushObject {
   // stack and x-variables, created on first use: most objects never have any
   private TransientState transientState;
 
+  // the database holding this object, told about changes to what its player index depends on
+  private Database database;
+
+  /**
+   * C's {@code Good_obj} on an object already looked up: it exists and its type isn't garbage.
+   * {@code null}-safe, since lookups return {@code null} for no object.
+   */
+  public static boolean isGood(MushObject x) {
+    return x != null && x.getType().isGood();
+  }
+
+  /** Called by {@link Database#add}: this object now lives in {@code database} (or none). */
+  void setDatabase(Database database) {
+    this.database = database;
+  }
+
+  private void indexChanged() {
+    if (database != null) {
+      database.playerIndexChanged(this);
+    }
+  }
+
   public MushObject setDbRef(DbRef dbRef) {
     this.dbRef = dbRef;
     return this;
@@ -55,11 +78,14 @@ public class MushObject {
     return dbRef;
   }
 
+  /** Sets the name, which must not be {@code null}. */
   public MushObject setName(String name) {
-    this.name = name;
+    this.name = Objects.requireNonNull(name, "name");
+    indexChanged();
     return this;
   }
 
+  /** The name as stored ({@code ""} until set), for an exit with its {@code ;} aliases. */
   public String getName() {
     return this.name;
   }
@@ -68,11 +94,15 @@ public class MushObject {
   public MushObject setFlags(Set<Flag> flags) {
     this.flags.clear();
     this.flags.addAll(flags);
+    indexChanged(); // CONNECTED
     return this;
   }
 
   public MushObject addFlag(Flag flag) {
     this.flags.add(flag);
+    if (flag == Flag.CONNECTED) {
+      indexChanged();
+    }
     return this;
   }
 
@@ -113,6 +143,7 @@ public class MushObject {
 
   public MushObject setType(ObjectType type) {
     this.type = type;
+    indexChanged();
     return this;
   }
 

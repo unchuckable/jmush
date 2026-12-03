@@ -6,14 +6,11 @@ import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.MushObject;
-import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
-import com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinFunctions;
 import org.junit.jupiter.api.Test;
 
 class VariableAttributeTest {
 
-  private static final MushcodeParser PARSER =
-      new MushcodeParser(FunctionRegistry.build(BuiltinFunctions.providers()));
+  private static final MushcodeParser PARSER = TestParsers.PARSER;
 
   @Test
   void percentVInheritsFromTheExecutorsParent() {

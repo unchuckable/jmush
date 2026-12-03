@@ -4,6 +4,8 @@ import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.TextRules;
 import java.io.Closeable;
 import java.io.IOException;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -11,6 +13,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The oracle side of a corpus file's {@link OracleCorpus.World}: realizes it on a live server with
@@ -23,14 +27,16 @@ import java.util.Set;
  * @dbck} (3.0's {@code @destroy} only marks a thing {@code GOING}; {@code @dbck} purges it). World
  * players are persistent ({@code JmushMortal} etc., created once with {@code @pcreate}, password
  * {@link OracleWorld#PLAYER_PASSWORD}) and reset -- teleported to Limbo (#0) and homed there,
- * attributes {@code @wipe}d, parent cleared, flags removed -- before and after each file. Rooms are
+ * attributes {@code @wipe}d, locks the world sets removed, parent and zone cleared, flags removed --
+ * before and after each file. Rooms are
  * {@code @dig}ged and destroyed like things. Exits can't be teleported, so God is teleported into
  * each exit's source to {@code @open} it there, and back to Limbo afterwards; they're destroyed
  * like things. #1 is never modified beyond that.
  *
- * <p>Every setup command's response is checked against the replies a successful command gives, and
- * anything else fails the recording, so a world that silently didn't take effect can't produce
- * fixtures.
+ * <p>Every setup and reset command's response is checked against the replies a successful command
+ * gives, and anything else fails the recording, so a world that silently didn't take effect (or
+ * wasn't cleaned up) can't produce fixtures. Only {@code @pcreate} goes unchecked: it fails
+ * whenever the persistent player already exists, which {@code num()} then confirms.
  */
 final class OracleWorldSession implements Closeable {
 
@@ -54,8 +60,7 @@ final class OracleWorldSession implements Closeable {
           "HTML", "html");
 
   /** {@code @dig}'s success reply. */
-  private static final java.util.regex.Pattern DUG =
-      java.util.regex.Pattern.compile(".* created with room number (\\d+)\\.");
+  private static final Pattern DUG = Pattern.compile(".* created with room number (\\d+)\\.");
 
   private final OracleClient god;
   private final OracleCorpus.World world;
@@ -75,7 +80,11 @@ final class OracleWorldSession implements Closeable {
     try {
       session.setUp();
     } catch (IOException | RuntimeException e) {
-      session.close();
+      try {
+        session.close();
+      } catch (IOException | RuntimeException cleanup) {
+        e.addSuppressed(cleanup);
+      }
       throw e;
     }
     return session;
@@ -104,14 +113,13 @@ final class OracleWorldSession implements Closeable {
       DbRef ref = DbRef.parse(god.eval("num(*" + name + ")").trim());
       refs.put(key, ref);
       resetPlayer(name);
-      OracleClient client =
-          new OracleClient(OracleFixtureRecorder.host(), OracleFixtureRecorder.port());
+      OracleClient client = new OracleClient();
       players.put(key, client);
       client.loginPlayer(name, OracleWorld.PLAYER_PASSWORD);
     }
     for (String key : roomSpecs.keySet()) {
       String reply = god.command("@dig " + OracleWorld.objectName(key, roomSpecs.get(key))).trim();
-      java.util.regex.Matcher dug = DUG.matcher(reply);
+      Matcher dug = DUG.matcher(reply);
       if (!dug.matches()) {
         throw new IOException("@dig failed for " + key + ": " + reply);
       }
@@ -226,7 +234,7 @@ final class OracleWorldSession implements Closeable {
           OracleWorld.orEmpty(entry.getValue().locks).entrySet()) {
         OracleClient client =
             client(
-                OracleWorld.lockSetter(
+                OracleWorld.ownerKey(
                     entry.getKey(), entry.getValue(), playerSpecs.containsKey(entry.getKey())));
         String command =
             "@lock/"
@@ -344,15 +352,20 @@ final class OracleWorldSession implements Closeable {
     // back to Limbo and homed there; teleporting also puts the player first in Limbo's contents
     expectTeleported(god.command("@tel *" + name + "=#0"), "@tel " + name + " to Limbo");
     expectOk(god.command("@link *" + name + "=#0"), "@link " + name + " to Limbo");
-    god.command("@wipe *" + name);
+    expectReply(
+        god.command("@wipe *" + name), "@wipe " + name, "Wiped.", "No matching attributes.");
     // @wipe leaves locks alone (lock attributes aren't Set_attr-able), so unlock what worlds set
     for (String lockType : playerLockTypes) {
-      god.command("@unlock/" + lockType + " *" + name);
+      expectReply(
+          god.command("@unlock/" + lockType + " *" + name),
+          "@unlock/" + lockType + " " + name,
+          "Unlocked.");
     }
-    god.command("@parent *" + name + "=");
-    god.command("@chzone *" + name + "=");
+    expectReply(god.command("@parent *" + name + "="), "@parent " + name, "Parent cleared.");
+    expectReply(god.command("@chzone *" + name + "="), "@chzone " + name, "Zone changed.");
     for (String flag : playerFlags) {
-      god.command("@set *" + name + "=!" + flag);
+      expectReply(
+          god.command("@set *" + name + "=!" + flag), "@set " + name + "=!" + flag, "Cleared.");
     }
   }
 
@@ -364,9 +377,8 @@ final class OracleWorldSession implements Closeable {
     for (long secs : new long[] {1704110400L, 1719835200L}) {
       String oracle = god.eval("convsecs(" + secs + ")").trim();
       String expected =
-          java.time.format.DateTimeFormatter.ofPattern(
-                  "EEE MMM ppd HH:mm:ss yyyy", java.util.Locale.ROOT)
-              .format(java.time.Instant.ofEpochSecond(secs).atZone(OracleWorld.ORACLE_ZONE));
+          DateTimeFormatter.ofPattern("EEE MMM ppd HH:mm:ss yyyy", Locale.ROOT)
+              .format(Instant.ofEpochSecond(secs).atZone(OracleWorld.ORACLE_ZONE));
       if (!oracle.equals(expected)) {
         throw new IOException(
             "the oracle's time zone isn't "
@@ -395,6 +407,16 @@ final class OracleWorldSession implements Closeable {
     }
   }
 
+  /** Fails unless the last line of {@code response} is one of the {@code accepted} replies. */
+  private static void expectReply(String response, String what, String... accepted)
+      throws IOException {
+    List<String> lines = response.trim().lines().toList();
+    String last = lines.isEmpty() ? "" : lines.get(lines.size() - 1);
+    if (!List.of(accepted).contains(last)) {
+      throw new IOException("world reset step failed: " + what + " -> " + response);
+    }
+  }
+
   /** Fails unless {@code response} is {@code @tel}'s success: departure notices, then this. */
   private static void expectTeleported(String response, String what) throws IOException {
     List<String> lines = response.trim().lines().toList();
@@ -407,17 +429,24 @@ final class OracleWorldSession implements Closeable {
     }
   }
 
+  /** One teardown step, run whatever the ones before it did. */
+  @FunctionalInterface
+  private interface Step {
+    void run() throws IOException;
+  }
+
+  /**
+   * Resets the world players, destroys the world's objects and logs the players out. Every step is
+   * attempted even if earlier ones failed, every player connection is closed, and the first failure
+   * is thrown with the later ones suppressed.
+   */
   @Override
   public void close() throws IOException {
-    List<IOException> failures = new ArrayList<>();
+    List<Exception> failures = new ArrayList<>();
     if (world != null) {
       // players first, out of the world's rooms before those go
       for (String key : OracleWorld.orEmpty(world.players).keySet()) {
-        try {
-          resetPlayer(OracleWorld.playerName(key));
-        } catch (IOException e) {
-          failures.add(e);
-        }
+        attempt(failures, () -> resetPlayer(OracleWorld.playerName(key)));
       }
       List<String> destroyed = new ArrayList<>(OracleWorld.orEmpty(world.exits).keySet());
       destroyed.addAll(OracleWorld.orEmpty(world.things).keySet());
@@ -425,31 +454,34 @@ final class OracleWorldSession implements Closeable {
       for (String key : destroyed) {
         DbRef ref = refs.get(key);
         if (ref != null) {
-          try {
-            god.command("@destroy " + ref);
-          } catch (IOException e) {
-            failures.add(e);
-          }
+          attempt(failures, () -> god.command("@destroy " + ref));
         }
       }
-      try {
-        // 3.0's @destroy only marks a thing GOING; @dbck purges GOING objects right away, so
-        // nothing lingers in #1's inventory for later files' lcon()/inventory-style cases
-        god.command("@dbck");
-      } catch (IOException e) {
-        failures.add(e);
-      }
+      // 3.0's @destroy only marks a thing GOING; @dbck purges GOING objects right away, so
+      // nothing lingers in #1's inventory for later files' lcon()/inventory-style cases
+      attempt(failures, () -> god.command("@dbck"));
     }
     for (OracleClient client : players.values()) {
-      try {
-        client.quit();
-        client.close();
-      } catch (IOException e) {
-        failures.add(e);
-      }
+      attempt(failures, client::quit);
+      attempt(failures, client::close);
     }
     if (!failures.isEmpty()) {
-      throw failures.get(0);
+      IOException first =
+          failures.get(0) instanceof IOException io
+              ? io
+              : new IOException("world teardown failed", failures.get(0));
+      for (Exception later : failures.subList(1, failures.size())) {
+        first.addSuppressed(later);
+      }
+      throw first;
+    }
+  }
+
+  private static void attempt(List<Exception> failures, Step step) {
+    try {
+      step.run();
+    } catch (IOException | RuntimeException e) {
+      failures.add(e);
     }
   }
 }

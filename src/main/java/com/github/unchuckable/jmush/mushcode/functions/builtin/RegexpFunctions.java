@@ -1,8 +1,8 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.isInteger;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 
+import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Regexp;
@@ -59,7 +59,7 @@ public final class RegexpFunctions {
       List<String> registers = targets(args.get(2).asString());
       for (int i = 0; i < registers.size(); i++) {
         String register = registers.get(i);
-        int q = !register.isEmpty() && isInteger(register) ? Value.of(register).atoi() : -1;
+        int q = CNumbers.isInteger(register) ? CNumbers.atoi(register) : -1;
         if (q >= 0 && q < CommandState.REGISTER_COUNT) {
           ctx.command().setRegister(q, Value.of(group(match, i)));
         }

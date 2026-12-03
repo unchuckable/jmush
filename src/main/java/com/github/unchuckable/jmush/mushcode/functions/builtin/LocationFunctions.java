@@ -1,8 +1,10 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.NOTHING;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.ObjectFunctions.matchThing;
 
 import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.AttributeAccess.ExitKey;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Locations;
@@ -12,7 +14,9 @@ import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Where things are: {@code loc}, {@code where}, {@code rloc}, {@code room}, {@code con}, {@code
@@ -27,16 +31,6 @@ public final class LocationFunctions {
     // static provider class, do not instantiate
   }
 
-  private static Value ref(DbRef ref) {
-    return Value.of(ref.toString());
-  }
-
-  private static final Value NOTHING = Value.of(DbRef.NOTHING.toString());
-
-  private static boolean good(MushObject x) {
-    return x != null && x.getType().isGood();
-  }
-
   private static boolean locatable(ExecutionContext ctx, MushObject it) {
     return AttributeAccess.locatable(ctx, ctx.getExecutor(), it, ctx.getEnactor());
   }
@@ -48,14 +42,14 @@ public final class LocationFunctions {
   @MushFunction(name = "loc")
   public static Value loc(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
-    return locatable(ctx, it) ? ref(it.getLocation()) : NOTHING;
+    return locatable(ctx, it) ? Value.ofDbRef(it.getLocation()) : NOTHING;
   }
 
   /** {@code where(obj)}: {@code where_is} -- like {@code loc()}, but an exit's source. */
   @MushFunction(name = "where")
   public static Value where(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
-    return locatable(ctx, it) ? ref(Locations.whereIs(it)) : NOTHING;
+    return locatable(ctx, it) ? Value.ofDbRef(Locations.whereIs(it)) : NOTHING;
   }
 
   /**
@@ -73,12 +67,12 @@ public final class LocationFunctions {
     DbRef current = it.getDbRef();
     for (int i = 0; i < levels; i++) {
       MushObject object = db.get(current);
-      if (!good(object) || !object.getType().hasLocation()) {
+      if (!MushObject.isGood(object) || !object.getType().hasLocation()) {
         break;
       }
       current = object.getLocation();
     }
-    return ref(current);
+    return Value.ofDbRef(current);
   }
 
   /**
@@ -93,16 +87,16 @@ public final class LocationFunctions {
       MushObject current = it;
       for (int count = db.config().notifyRecursionLimit(); count > 0; count--) {
         current = db.get(current.getLocation());
-        if (!good(current)) {
+        if (!MushObject.isGood(current)) {
           break;
         }
         if (current.getType() == ObjectType.ROOM) {
-          return ref(current.getDbRef());
+          return Value.ofDbRef(current.getDbRef());
         }
       }
       return NOTHING;
     }
-    return it != null && it.getType() == ObjectType.ROOM ? ref(it.getDbRef()) : NOTHING;
+    return it != null && it.getType() == ObjectType.ROOM ? Value.ofDbRef(it.getDbRef()) : NOTHING;
   }
 
   /**
@@ -118,7 +112,7 @@ public final class LocationFunctions {
         && (AttributeAccess.examinable(ctx, player, it)
             || Locations.whereIs(player).equals(it.getDbRef())
             || it == ctx.getEnactor())) {
-      return ref(it.getContents());
+      return Value.ofDbRef(it.getContents());
     }
     return NOTHING;
   }
@@ -141,10 +135,7 @@ public final class LocationFunctions {
     }
     StringBuilder out = new StringBuilder();
     for (MushObject thing : Locations.contents(db, it)) {
-      if (out.length() > 0) {
-        BuiltinSupport.appendSafeChar(out, ' ');
-      }
-      BuiltinSupport.appendDbRef(out, thing.getDbRef());
+      BuiltinSupport.appendDbRefWord(out, thing.getDbRef());
     }
     return Value.of(out.toString());
   }
@@ -158,15 +149,16 @@ public final class LocationFunctions {
   public static Value exit(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject it = matchThing(ctx, name.asString());
-    if (!good(it) || !it.getType().hasExits() || !good(db.get(it.getExits()))) {
+    if (!MushObject.isGood(it)
+        || !it.getType().hasExits()
+        || !MushObject.isGood(db.get(it.getExits()))) {
       return NOTHING;
     }
     MushObject player = ctx.getExecutor();
-    boolean examinable = AttributeAccess.examinable(ctx, player, it);
-    boolean dark = AttributeAccess.isDark(db, it);
+    Set<ExitKey> key = AttributeAccess.exitKey(ctx, player, it, null);
     for (MushObject exit : Locations.exits(db, it)) {
-      if (AttributeAccess.exitVisible(ctx, exit, player, examinable, dark, false)) {
-        return ref(exit.getDbRef());
+      if (AttributeAccess.exitVisible(ctx, exit, player, key)) {
+        return Value.ofDbRef(exit.getDbRef());
       }
     }
     return NOTHING;
@@ -183,7 +175,7 @@ public final class LocationFunctions {
   public static Value lexits(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject it = matchThing(ctx, name.asString());
-    if (!good(it) || !it.getType().hasExits()) {
+    if (!MushObject.isGood(it) || !it.getType().hasExits()) {
       return NOTHING;
     }
     MushObject player = ctx.getExecutor();
@@ -192,23 +184,18 @@ public final class LocationFunctions {
         && it != ctx.getEnactor()) {
       return NOTHING;
     }
-    boolean baseDark = AttributeAccess.isDark(db, it);
     StringBuilder out = new StringBuilder();
     MushObject parent = it;
     for (int level = 0;
-        good(parent) && level < db.config().parentRecursionLimit();
+        MushObject.isGood(parent) && level < db.config().parentRecursionLimit();
         level++, parent = db.get(parent.getParent())) {
       if (!parent.getType().hasExits()) {
         continue;
       }
-      boolean examinable = AttributeAccess.examinable(ctx, player, parent);
-      boolean dark = AttributeAccess.isDark(db, parent);
+      Set<ExitKey> key = AttributeAccess.exitKey(ctx, player, parent, it);
       for (MushObject exit : Locations.exits(db, parent)) {
-        if (AttributeAccess.exitVisible(ctx, exit, player, examinable, dark, baseDark)) {
-          if (out.length() > 0) {
-            BuiltinSupport.appendSafeChar(out, ' ');
-          }
-          BuiltinSupport.appendDbRef(out, exit.getDbRef());
+        if (AttributeAccess.exitVisible(ctx, exit, player, key)) {
+          BuiltinSupport.appendDbRefWord(out, exit.getDbRef());
         }
       }
     }
@@ -242,10 +229,7 @@ public final class LocationFunctions {
       int from = (int) Math.min(contents.size(), first - 1L);
       int to = (int) Math.min(contents.size(), first - 1L + last);
       for (MushObject thing : contents.subList(from, to)) {
-        if (out.length() > 0) {
-          BuiltinSupport.appendSafeChar(out, ' ');
-        }
-        BuiltinSupport.appendDbRef(out, thing.getDbRef());
+        BuiltinSupport.appendDbRefWord(out, thing.getDbRef());
       }
     }
     return Value.of(out.toString());
@@ -270,7 +254,7 @@ public final class LocationFunctions {
         AttributeAccess.seeAll(db, player)
             ? matchThing(ctx, lookerArg.asString())
             : ObjectFunctions.matchControlled(ctx, lookerArg.asString());
-    if (!good(looker)) {
+    if (!MushObject.isGood(looker)) {
       return Value.of("#-1 PERMISSION DENIED");
     }
     String flags = flagsArg.asString();
@@ -324,7 +308,7 @@ public final class LocationFunctions {
     if (ambiguous) {
       return Value.of(DbRef.AMBIGUOUS.toString());
     }
-    return what == null ? NOTHING : ref(what.getDbRef());
+    return what == null ? NOTHING : Value.ofDbRef(what.getDbRef());
   }
 
   /**
@@ -337,25 +321,31 @@ public final class LocationFunctions {
     Database db = ctx.database();
     MushObject it = matchThing(ctx, name.asString());
     MushObject player = ctx.getExecutor();
-    if (!good(it) || !it.getType().hasSiblings()) {
+    if (!MushObject.isGood(it) || !it.getType().hasSiblings()) {
       return NOTHING;
     }
     DbRef locRef = Locations.whereIs(it);
     MushObject loc = db.get(locRef);
-    boolean examinableHere = good(loc) && AttributeAccess.examinable(ctx, player, loc);
+    boolean examinableHere = MushObject.isGood(loc) && AttributeAccess.examinable(ctx, player, loc);
     if (!(examinableHere
         || locRef.equals(player.getDbRef())
         || locRef.equals(Locations.whereIs(player)))) {
       return NOTHING;
     }
     if (it.getType() != ObjectType.EXIT) {
-      return ref(it.getNext());
+      return Value.ofDbRef(it.getNext());
     }
-    boolean locationDark = loc != null && AttributeAccess.isDark(db, loc);
+    // C reuses ex_here rather than examining the location again (which can run zone locks)
+    Set<ExitKey> key = EnumSet.noneOf(ExitKey.class);
+    if (examinableHere) {
+      key.add(ExitKey.LOCATION_EXAMINABLE);
+    }
+    if (loc != null && AttributeAccess.isDark(db, loc)) {
+      key.add(ExitKey.LOCATION_DARK);
+    }
     for (MushObject exit : Locations.list(db, it.getDbRef())) {
-      if (exit != it
-          && AttributeAccess.exitVisible(ctx, exit, player, examinableHere, locationDark, false)) {
-        return ref(exit.getDbRef());
+      if (exit != it && AttributeAccess.exitVisible(ctx, exit, player, key)) {
+        return Value.ofDbRef(exit.getDbRef());
       }
     }
     return NOTHING;
@@ -369,17 +359,17 @@ public final class LocationFunctions {
   @MushFunction(name = "home")
   public static Value home(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
-    if (!good(it) || !AttributeAccess.examinable(ctx, ctx.getExecutor(), it)) {
+    if (!MushObject.isGood(it) || !AttributeAccess.examinable(ctx, ctx.getExecutor(), it)) {
       return NOTHING;
     }
     if (it.getType().hasHome()) {
-      return ref(Locations.home(it));
+      return Value.ofDbRef(Locations.home(it));
     }
     if (it.getType().hasDropto()) {
-      return ref(Locations.dropto(it));
+      return Value.ofDbRef(Locations.dropto(it));
     }
     if (it.getType() == ObjectType.EXIT) {
-      return ref(Locations.whereIs(it));
+      return Value.ofDbRef(Locations.whereIs(it));
     }
     return NOTHING;
   }

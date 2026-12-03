@@ -1,11 +1,9 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.LBUF_SIZE_MINUS_ONE;
+import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkOneOrTwoArgs;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.nextToken;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.osepArg;
@@ -16,7 +14,9 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
+import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
@@ -30,6 +30,9 @@ import java.util.List;
  * StringFunctions}.
  */
 public final class ListFunctions {
+
+  /** {@code list2arr}'s array bound in C ({@code LBUF_SIZE / 2}). */
+  private static final int MAX_LIST_ELEMENTS = Lbuf.SIZE / 2;
 
   private ListFunctions() {
     // static provider class, do not instantiate
@@ -45,10 +48,10 @@ public final class ListFunctions {
    */
   @MushFunction(name = "words")
   public static Value words(ExecutionContext ctx, List<Value> args) {
-    checkOneOrTwoArgs("WORDS", args);
     if (args.isEmpty()) {
       return Value.of("0");
     }
+    checkArgRange("WORDS", args, 1, 2);
     String list = args.get(0).asString();
     char sep = sepArg(args, 1);
     List<String> elements = splitList(list, sep);
@@ -63,10 +66,10 @@ public final class ListFunctions {
    */
   @MushFunction(name = "first")
   public static Value first(ExecutionContext ctx, List<Value> args) {
-    checkOneOrTwoArgs("FIRST", args);
     if (args.isEmpty()) {
       return Value.of("");
     }
+    checkArgRange("FIRST", args, 1, 2);
     String list = args.get(0).asString();
     char sep = sepArg(args, 1);
     List<String> elements = splitList(list, sep);
@@ -96,10 +99,10 @@ public final class ListFunctions {
    */
   @MushFunction(name = "rest")
   public static Value rest(ExecutionContext ctx, List<Value> args) {
-    checkOneOrTwoArgs("REST", args);
     if (args.isEmpty()) {
       return Value.of("");
     }
+    checkArgRange("REST", args, 1, 2);
     String list = args.get(0).asString();
     char sep = sepArg(args, 1);
     String trimmed = trimSpaceSep(list, sep);
@@ -109,11 +112,11 @@ public final class ListFunctions {
 
   /**
    * {@code match(list, pattern[, sep])}. Splits {@code list} on {@code sep} (default space, see
-   * {@link BuiltinSupport#parseFillChar}) the same way {@link #words}/{@link #first} do (reusing
-   * {@link BuiltinSupport#splitList} -- functions.c's {@code fun_match} calls {@code split_token}
-   * per element, which, unlike {@code next_token}, does collapse each token cleanly), then returns
-   * the 1-based index of the first element wildcard-matching {@code pattern} (see {@link
-   * WildcardMatcher#matches}, same matcher {@code switch()} uses), or {@code "0"} if none match.
+   * {@link BuiltinSupport#parseFillChar}) with {@link BuiltinSupport#list2arr} (functions.c's
+   * {@code fun_match} calls {@code split_token} per element, which, unlike {@code next_token}, does
+   * collapse each token cleanly), then returns the 1-based index of the first element
+   * wildcard-matching {@code pattern} (see {@link WildcardMatcher#matches}, same matcher {@code
+   * switch()} uses), or {@code "0"} if none match.
    *
    * <p>Unlike {@code words}/{@code first}/{@code rest}, an empty (post-trim) {@code list} is
    * <b>not</b> zero elements to check -- functions.c's matching loop is a {@code do}/{@code while}
@@ -285,22 +288,22 @@ public final class ListFunctions {
    * default space, see {@link BuiltinSupport#parseFillChar}), keeping each element's own characters
    * intact -- functions.c reverses the whole string then re-reverses each {@code split_token}-cut
    * word in place, which nets out to exactly that. Same arity shape as {@link #words}/{@link
-   * #first}/{@link #rest}/{@link StringFunctions#before}/{@link StringFunctions#after} (see {@link
-   * BuiltinSupport#checkOneOrTwoArgs}): zero args is {@code ""}, 1-2 is normal, 3+ errors {@code "1
-   * OR 2 ARGUMENTS"}. Plain join with {@code sep} -- no {@code iter()}-style "separator only after
+   * #first}/{@link #rest}/{@link StringFunctions#before}/{@link StringFunctions#after}: zero args
+   * is {@code ""}, then {@link BuiltinSupport#checkArgRange} (3+ errors {@code "1 OR 2
+   * ARGUMENTS"}). Plain join with {@code sep} -- no {@code iter()}-style "separator only after
    * something's been written" nuance -- oracle-verified {@code revwords(a--b,-)} is {@code "b--a"},
    * i.e. {@code ["a","","b"]} reversed to {@code ["b","","a"]} rejoined with {@code -}.
    */
   @MushFunction(name = "revwords")
   public static Value revwords(ExecutionContext ctx, List<Value> args) {
-    checkOneOrTwoArgs("REVWORDS", args);
     if (args.isEmpty()) {
       return Value.of("");
     }
+    checkArgRange("REVWORDS", args, 1, 2);
     String list = args.get(0).asString();
     char sep = sepArg(args, 1);
-    if (list.length() > LBUF_SIZE_MINUS_ONE) {
-      list = list.substring(0, (int) LBUF_SIZE_MINUS_ONE); // C cuts the input to what fits
+    if (list.length() > Lbuf.MAX_LENGTH) {
+      list = list.substring(0, Lbuf.MAX_LENGTH); // C cuts the input to what fits
     }
     List<String> elements = splitList(list, sep);
     StringBuilder result = new StringBuilder();
@@ -419,7 +422,7 @@ public final class ListFunctions {
 
     StringBuilder out = new StringBuilder();
     switch (op) {
-      case DELETE:
+      case DELETE -> {
         if (before != null) {
           appendSafeStr(out, before);
           if (after != null) {
@@ -429,8 +432,8 @@ public final class ListFunctions {
         if (after != null) {
           appendSafeStr(out, after);
         }
-        break;
-      case REPLACE:
+      }
+      case REPLACE -> {
         if (before != null) {
           appendSafeStr(out, before);
           appendSafeChar(out, sep);
@@ -440,8 +443,8 @@ public final class ListFunctions {
           appendSafeChar(out, sep);
           appendSafeStr(out, after);
         }
-        break;
-      case INSERT:
+      }
+      case INSERT -> {
         if (before != null) {
           appendSafeStr(out, before);
           appendSafeChar(out, sep);
@@ -455,7 +458,7 @@ public final class ListFunctions {
           appendSafeChar(out, sep);
           appendSafeStr(out, after);
         }
-        break;
+      }
     }
     return out.toString();
   }
@@ -566,12 +569,11 @@ public final class ListFunctions {
   public static Value elements(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 2);
     String osep = osepArg(args, 3, String.valueOf(sep));
-    List<String> words = list2arr(args.get(0).asString(), sep);
-    int count = Math.min(words.size(), MAX_LIST_ELEMENTS);
+    List<String> words = list2arr(args.get(0).asString(), sep, MAX_LIST_ELEMENTS);
     StringBuilder out = new StringBuilder();
     for (String position : list2arr(args.get(1).asString(), ' ')) {
-      int cur = Value.of(position).atoi() - 1;
-      if (cur >= 0 && cur < count) {
+      int cur = CNumbers.atoi(position) - 1;
+      if (cur >= 0 && cur < words.size()) {
         if (out.length() > 0) {
           appendSafeSep(out, osep);
         }
@@ -580,9 +582,6 @@ public final class ListFunctions {
     }
     return Value.of(out.toString());
   }
-
-  /** {@code list2arr}'s array bound in C ({@code LBUF_SIZE / 2}). */
-  private static final int MAX_LIST_ELEMENTS = 4000;
 
   /**
    * {@code splice(list1, list2, word[, sep[, osep]])}. Element-wise: where {@code list1}'s element
@@ -619,8 +618,8 @@ public final class ListFunctions {
   /**
    * {@code lnum(n)} is {@code 0..n-1}; {@code lnum(from, to[, osep])} counts from {@code from} to
    * {@code to} inclusive, in either direction. Output stops at the LBUF limit (C {@code safe_str}'s
-   * overflow return; see {@link BuiltinSupport#appendSafeStr}). Zero arguments is {@code ""} before
-   * the 1-3 range check.
+   * overflow return; see {@link Lbuf#appendSafeStr}). Zero arguments is {@code ""} before the 1-3
+   * range check.
    *
    * <p>Overflow follows the oracle binary, not the C abstract machine: the {@code int} loop counter
    * keeps counting past {@code INT_MAX}/{@code INT_MIN} instead of wrapping, and a bound of exactly
@@ -707,7 +706,7 @@ public final class ListFunctions {
     char sep = sepArg(args, 1);
     double sum = 0;
     for (String token : list2arr(args.get(0).asString(), sep)) {
-      sum += Value.of(token).aton();
+      sum += CNumbers.atof(token);
     }
     return Value.ofDouble(sum);
   }
@@ -717,9 +716,9 @@ public final class ListFunctions {
   public static Value lmax(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     List<String> tokens = list2arr(args.get(0).asString(), sep);
-    double max = Value.of(tokens.get(0)).aton();
+    double max = CNumbers.atof(tokens.get(0));
     for (int i = 1; i < tokens.size(); i++) {
-      double val = Value.of(tokens.get(i)).aton();
+      double val = CNumbers.atof(tokens.get(i));
       if (max < val) {
         max = val;
       }
@@ -732,9 +731,9 @@ public final class ListFunctions {
   public static Value lmin(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     List<String> tokens = list2arr(args.get(0).asString(), sep);
-    double min = Value.of(tokens.get(0)).aton();
+    double min = CNumbers.atof(tokens.get(0));
     for (int i = 1; i < tokens.size(); i++) {
-      double val = Value.of(tokens.get(i)).aton();
+      double val = CNumbers.atof(tokens.get(i));
       if (min > val) {
         min = val;
       }
@@ -750,7 +749,7 @@ public final class ListFunctions {
   public static Value land(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     for (String token : list2arr(args.get(0).asString(), sep)) {
-      if (Value.of(token).atoi() == 0) {
+      if (CNumbers.atoi(token) == 0) {
         return Value.ofInt(0);
       }
     }
@@ -762,7 +761,34 @@ public final class ListFunctions {
   public static Value lor(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     for (String token : list2arr(args.get(0).asString(), sep)) {
-      if (Value.of(token).atoi() != 0) {
+      if (CNumbers.atoi(token) != 0) {
+        return Value.ofInt(1);
+      }
+    }
+    return Value.ofInt(0);
+  }
+
+  /**
+   * {@code landbool(list[, sep])}: {@code 1} if every element is true by {@code xlate()} ({@link
+   * Value#isTruthy}); stops at the first false one. An empty list is one empty, false element.
+   */
+  @MushFunction(name = "landbool", minArgs = 1, maxArgs = 2)
+  public static Value landbool(ExecutionContext ctx, List<Value> args) {
+    char sep = sepArg(args, 1);
+    for (String element : list2arr(args.get(0).asString(), sep)) {
+      if (!Value.of(element).isTruthy()) {
+        return Value.ofInt(0);
+      }
+    }
+    return Value.ofInt(1);
+  }
+
+  /** {@code lorbool(list[, sep])}: {@code 1} if any element is true by {@code xlate()}. */
+  @MushFunction(name = "lorbool", minArgs = 1, maxArgs = 2)
+  public static Value lorbool(ExecutionContext ctx, List<Value> args) {
+    char sep = sepArg(args, 1);
+    for (String element : list2arr(args.get(0).asString(), sep)) {
+      if (Value.of(element).isTruthy()) {
         return Value.ofInt(1);
       }
     }

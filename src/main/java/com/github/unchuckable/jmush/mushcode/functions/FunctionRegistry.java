@@ -5,6 +5,7 @@ import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
+import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.MandatoryMatchException;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
@@ -26,7 +27,7 @@ import java.util.Map;
 /**
  * Reflects over an explicit list of provider classes (for the builtins, {@code
  * BuiltinFunctions.providers()}) and builds a lookup of {@code name -> FunctionEntry} (the handler
- * plus its per-function flags), one entry per {@code @MushFunction}-annotated method. {@link
+ * plus its per-function flags), one entry per {@code @MushFunction}-annotated method. {@code
  * MushcodeParser} holds a reference to a {@code FunctionRegistry} instance (via {@link
  * #build(List)}) rather than the raw {@code Map} directly -- separates "how function names resolve"
  * from "how mushcode gets scanned," and lets a future caller that only needs name resolution (not
@@ -37,7 +38,7 @@ import java.util.Map;
  * MushValueException} -> {@code #-1 ...} conversion are applied here too, so individual function
  * bodies stay free of that boilerplate.
  */
-public class FunctionRegistry {
+public final class FunctionRegistry {
 
   /**
    * The erased signature shared by the two {@code List}-taking method shapes: lazy methods take
@@ -56,6 +57,7 @@ public class FunctionRegistry {
    * MushFunction1}/{@link MushFunction2} call), and {@code lazy} methods are adapted straight to
    * {@link MushFunctionHandler} with no evaluation at all.
    */
+  @FunctionalInterface
   private interface EagerFunctionHandler {
     Value execute(ExecutionContext context, List<Value> parameters);
   }
@@ -67,10 +69,13 @@ public class FunctionRegistry {
    * controls its own argument evaluation -- {@code switch}/{@code ifelse}/{@code iter} -- and,
    * oracle-verified, does *not* inherit EV_FMAND into its arguments the way an ordinary eager
    * function does: {@code [switch(1,1,badname(1),2)]} literal-falls-back to {@code "badname(1)"}
-   * even directly inside {@code [...]}, it never hard-errors). Both {@code
-   * MushcodeParser.handleFunctionCall} and {@code DynamicFunctionExpression} need these flags
-   * alongside the handler at the same lookup, so bundling them here means one map lookup resolves
-   * both, rather than two separate lookups for the same name.
+   * even directly inside {@code [...]}, it never hard-errors) -- and {@code rawArgs} (only with
+   * {@code lazy}: the arguments arrive as {@code expressions.RawArgument}s carrying the unevaluated
+   * text C hands an {@code FN_NO_EVAL} function, for bodies that substitute into the text, e.g.
+   * {@code parse()}). Both {@code MushcodeParser.handleFunctionCall} and {@code
+   * DynamicFunctionExpression} need these flags alongside the handler at the same lookup, so
+   * bundling them here means one map lookup resolves both, rather than two separate lookups for the
+   * same name.
    */
   public record FunctionEntry(
       MushFunctionHandler handler, boolean catenateArgs, boolean lazy, boolean rawArgs) {}
@@ -78,19 +83,22 @@ public class FunctionRegistry {
   private final Map<String, FunctionEntry> functions;
 
   private FunctionRegistry(Map<String, FunctionEntry> functions) {
-    this.functions = functions;
+    this.functions = Map.copyOf(functions);
   }
 
   /**
    * Wraps an arbitrary, already-built {@code name -> MushFunctionHandler} map directly, bypassing
    * the {@code @MushFunction} reflection pipeline entirely -- for tests that want to inject a stub
-   * handler without a real provider class. No name catenates or is lazy under this constructor,
-   * since there's no annotation to read those flags from.
+   * handler without a real provider class. Names are case-insensitive, as {@link #lookup} reads
+   * them. No name catenates or is lazy under this constructor, since there's no annotation to read
+   * those flags from.
    */
   public static FunctionRegistry of(Map<String, MushFunctionHandler> handlers) {
     Map<String, FunctionEntry> functions = new HashMap<>();
     for (Map.Entry<String, MushFunctionHandler> entry : handlers.entrySet()) {
-      functions.put(entry.getKey(), new FunctionEntry(entry.getValue(), false, false, false));
+      functions.put(
+          CLocale.toLower(entry.getKey()),
+          new FunctionEntry(entry.getValue(), false, false, false));
     }
     return new FunctionRegistry(functions);
   }
@@ -263,7 +271,8 @@ public class FunctionRegistry {
       List<Expression> args =
           argExpressions == null ? Collections.<Expression>emptyList() : argExpressions;
       try {
-        return core.execute(ctx, args);
+        // every C function writes into an LBUF: no result is longer, whatever the body built
+        return Lbuf.cap(core.execute(ctx, args));
       } catch (MushValueException e) {
         return Value.of(e.getMessage());
       }
@@ -286,13 +295,7 @@ public class FunctionRegistry {
       Value tooFew = Value.of(MushErrors.TOO_FEW_ARGUMENTS);
       return count -> count < minArgs ? tooFew : null;
     }
-    Value expects =
-        Value.of(
-            "#-1 FUNCTION ("
-                + CLocale.toUpper(annotation.name())
-                + ") EXPECTS "
-                + expectedArgsDescription(minArgs, maxArgs)
-                + " ARGUMENTS");
+    Value expects = Value.of(arityError(annotation.name(), minArgs, maxArgs));
     return count -> count < minArgs || count > maxArgs ? expects : null;
   }
 
@@ -349,6 +352,19 @@ public class FunctionRegistry {
       }
     }
     return true;
+  }
+
+  /**
+   * The {@code #-1 FUNCTION (NAME) EXPECTS ... ARGUMENTS} message for a count outside {@code
+   * minArgs}-{@code maxArgs} ({@code fn_range_check}'s wording) -- the one place it's built, shared
+   * by the registry's own check and the bodies that check their range themselves.
+   */
+  public static String arityError(String name, int minArgs, int maxArgs) {
+    return "#-1 FUNCTION ("
+        + CLocale.toUpper(name)
+        + ") EXPECTS "
+        + expectedArgsDescription(minArgs, maxArgs)
+        + " ARGUMENTS";
   }
 
   private static String expectedArgsDescription(int minArgs, int maxArgs) {

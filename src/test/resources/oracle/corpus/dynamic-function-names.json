@@ -1,5 +1,5 @@
 {
-  "notes": "Function names resolved from evaluated (not literal source) text -- e.g. a register holding a function name. jmush's parser normally resolves names statically at parse time (MushcodeParser); DynamicFunctionExpression is only built when the accumulated name-candidate depends on a substitution. Two documented divergences are deliberately NOT in this corpus (see DynamicFunctionExpression's/RegisterFunctions' javadoc): unknownfunc(add(1,2),3) stays fully literal on the real oracle (contaminated-accumulator effect jmush doesn't replicate), and setq(a,text) succeeds silently on real TinyMUSH's letter-named extended registers, which jmush doesn't model.",
+  "notes": "Function names resolved from evaluated (not literal source) text -- e.g. a register holding a function name. jmush's parser normally resolves names statically at parse time (MushcodeParser); DynamicFunctionExpression is only built when the accumulated name-candidate depends on a substitution. One documented divergence is deliberately NOT in this corpus (see DynamicFunctionExpression's javadoc): unknownfunc(add(1,2),3) stays fully literal on the real oracle (contaminated-accumulator effect jmush doesn't replicate). Under EV_FMAND a dynamic name loses trailing whitespace too ([setq(0,add)][%q0 (1,2)] is 3), and the argument forms a resolved function needs (catenated, lazy, raw) are parsed once per call site and reused (iter over several names).",
   "cases": [
     {
       "input": "[setq(0,add)]%q0(1,2)",
@@ -36,6 +36,58 @@
     {
       "input": "setq(10,x)",
       "expected": "#-1 INVALID GLOBAL REGISTER"
+    },
+    {
+      "input": "[setq(0,add)][%q0 (1,2)]",
+      "expected": "3"
+    },
+    {
+      "input": "[setq(0,add)]%q0 (1,2)",
+      "expected": "add (1,2)"
+    },
+    {
+      "input": "[setq(0,add )][%q0(1,2)]",
+      "expected": "3"
+    },
+    {
+      "input": "[setq(0,add%t)][%q0(1,2)]",
+      "expected": "3"
+    },
+    {
+      "input": "[setq(0,foo)][%q0 (1,2)]",
+      "expected": "#-1 FUNCTION (foo) NOT FOUND"
+    },
+    {
+      "input": "[setq(0,foo )][%q0(1,2)]",
+      "expected": "#-1 FUNCTION (foo) NOT FOUND"
+    },
+    {
+      "input": "[setq(0,lit)][%q0(a,b)]",
+      "expected": "#-1 FUNCTION (LIT) EXPECTS 1 ARGUMENTS"
+    },
+    {
+      "input": "[setq(0,lit)]%q0(a  b,c)",
+      "expected": "#-1 FUNCTION (LIT) EXPECTS 1 ARGUMENTS"
+    },
+    {
+      "input": "[setq(0,lit)]%q0(a  b)",
+      "expected": "a b"
+    },
+    {
+      "input": "[setq(0,lcstr)][%q0(A,B)][%q0(C)]",
+      "expected": "a,bc"
+    },
+    {
+      "input": "[setq(0,add)][cat(%q0 (1,2),x)]",
+      "expected": "3 x"
+    },
+    {
+      "input": "[iter(add lcstr switch,[setq(0,##)][%q0(1,1,a,b)],,|)]",
+      "expected": "2|1,1,a,b|a"
+    },
+    {
+      "input": "[iter(add lcstr switch,[setq(0,##)]%q0(1,1,a,b),,|)]",
+      "expected": "2|1,1,a,b|a"
     }
   ]
 }

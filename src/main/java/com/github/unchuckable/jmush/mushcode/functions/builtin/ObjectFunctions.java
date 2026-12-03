@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.NOTHING;
+
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
@@ -16,6 +18,7 @@ import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.model.TextRules;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.expressions.ContextExpressions;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
@@ -38,6 +41,9 @@ public final class ObjectFunctions {
   static final String NOMATCH_MESSAGE = "I don't see that here.";
   static final String AMBIGUOUS_MESSAGE = "I don't know which one you mean!";
   static final String NOPERM_MESSAGE = "Permission denied.";
+
+  /** {@code ESC_CHAR}, which starts an ANSI code. */
+  private static final char ESC = 27;
 
   private ObjectFunctions() {
     // static provider class, do not instantiate
@@ -70,27 +76,18 @@ public final class ObjectFunctions {
    */
   static MushObject matchControlled(ExecutionContext ctx, String name) {
     MushObject found = matchThing(ctx, name);
-    if (found != null
-        && found.getType().isGood()
-        && !AttributeAccess.controls(ctx, ctx.getExecutor(), found)) {
+    if (MushObject.isGood(found) && !AttributeAccess.controls(ctx, ctx.getExecutor(), found)) {
       ctx.command().notify(ctx.getExecutor().getDbRef(), NOPERM_MESSAGE);
       return null;
     }
     return found;
   }
 
-  private static Value ref(MushObject object) {
-    return Value.of(object == null ? DbRef.NOTHING.toString() : object.getDbRef().toString());
-  }
-
-  private static Value ref(DbRef ref) {
-    return Value.of(ref.toString());
-  }
-
   /** {@code num(obj)}: the dbref, or {@code #-1}. */
   @MushFunction(name = "num")
   public static Value num(ExecutionContext ctx, Value name) {
-    return ref(matchThing(ctx, name.asString()));
+    MushObject it = matchThing(ctx, name.asString());
+    return it == null ? NOTHING : Value.ofDbRef(it.getDbRef());
   }
 
   /**
@@ -112,7 +109,7 @@ public final class ObjectFunctions {
         && !AttributeAccess.longFingers(db, player)) {
       return Value.of("#-1 TOO FAR AWAY TO SEE");
     }
-    String objectName = it.getName() == null ? "" : it.getName();
+    String objectName = it.getName();
     if (it.getType() == ObjectType.EXIT && objectName.indexOf(';') >= 0) {
       objectName = objectName.substring(0, objectName.indexOf(';'));
     }
@@ -133,14 +130,14 @@ public final class ObjectFunctions {
         && it.getType() != ObjectType.PLAYER) {
       return Value.of("#-1 TOO FAR AWAY TO SEE");
     }
-    return Value.of(it.getName() == null ? "" : it.getName());
+    return Value.of(it.getName());
   }
 
   /** {@code type(obj)}: ROOM, EXIT, PLAYER or THING; {@code #-1 NOT FOUND} without a match. */
   @MushFunction(name = "type")
   public static Value type(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
-    if (it == null || !it.getType().isGood()) {
+    if (!MushObject.isGood(it)) {
       return Value.of("#-1 NOT FOUND");
     }
     return Value.of(
@@ -199,7 +196,7 @@ public final class ObjectFunctions {
       return false;
     }
     int number = CNumbers.parseDbref(s, 1, s.length());
-    return number >= 0 && db.isGood(DbRef.of(number));
+    return number >= 0 && MushObject.isGood(db.get(number));
   }
 
   /**
@@ -210,10 +207,10 @@ public final class ObjectFunctions {
   public static Value owner(ExecutionContext ctx, Value spec) {
     AttributeFunctions.Target target = AttributeFunctions.parseAttrib(ctx, spec.asString());
     if (target != null) {
-      return target.attribute() == null ? ref(DbRef.NOTHING) : ref(target.resolved().owner());
+      return target.attribute() == null ? NOTHING : Value.ofDbRef(target.resolved().owner());
     }
     MushObject it = matchThing(ctx, spec.asString());
-    return it == null ? ref(DbRef.NOTHING) : ref(it.getOwner());
+    return it == null ? NOTHING : Value.ofDbRef(it.getOwner());
   }
 
   /**
@@ -223,12 +220,11 @@ public final class ObjectFunctions {
   @MushFunction(name = "parent")
   public static Value parent(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
-    if (it != null
-        && it.getType().isGood()
+    if (MushObject.isGood(it)
         && (AttributeAccess.examinable(ctx, ctx.getExecutor(), it) || it == ctx.getEnactor())) {
-      return ref(it.getParent());
+      return Value.ofDbRef(it.getParent());
     }
-    return ref(DbRef.NOTHING);
+    return NOTHING;
   }
 
   /**
@@ -240,7 +236,7 @@ public final class ObjectFunctions {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
     MushObject it = matchThing(ctx, name.asString());
-    if (it == null || !it.getType().isGood()) {
+    if (!MushObject.isGood(it)) {
       return Value.of("#-1 NO MATCH");
     }
     if (!AttributeAccess.examinable(ctx, player, it)) {
@@ -250,12 +246,11 @@ public final class ObjectFunctions {
     MushObject current = it;
     MushObject parent = db.get(it.getParent());
     for (int i = 1;
-        parent != null
-            && parent.getType().isGood()
+        MushObject.isGood(parent)
             && AttributeAccess.examinable(ctx, player, current)
             && i < db.config().parentRecursionLimit();
         i++) {
-      BuiltinSupport.appendSafeStr(out, " " + parent.getDbRef()); // C: safe_str(" #%d")
+      Lbuf.appendSafeStr(out, " " + parent.getDbRef()); // C: safe_str(" #%d")
       current = parent;
       parent = db.get(current.getParent());
     }
@@ -283,10 +278,7 @@ public final class ObjectFunctions {
         continue;
       }
       if (object.getParent().equals(target)) {
-        if (out.length() > 0) {
-          BuiltinSupport.appendSafeChar(out, ' ');
-        }
-        BuiltinSupport.appendDbRef(out, object.getDbRef());
+        BuiltinSupport.appendDbRefWord(out, object.getDbRef());
       }
     }
     return Value.of(out.toString());
@@ -338,7 +330,7 @@ public final class ObjectFunctions {
       return Value.ofInt(has ? 1 : 0);
     }
     MushObject it = matchThing(ctx, spec.asString());
-    if (it == null || !it.getType().isGood()) {
+    if (!MushObject.isGood(it)) {
       return Value.of("#-1 NOT FOUND");
     }
     if (!flagsPublicTo(ctx, it)) {
@@ -349,14 +341,13 @@ public final class ObjectFunctions {
         flag.isPresent() && AttributeAccess.hasVisibleFlag(db, player, it, flag.get()) ? 1 : 0);
   }
 
-  /**
-   * {@code atr_has_flag}'s names, matched as prefixes in this order (so {@code h} is {@code
-   * hidden}).
-   */
   /** An attribute flag's name for {@code hasflag(obj/attr, ...)}. */
   private record NamedAttributeFlag(String name, AttributeFlag flag) {}
 
-  // C's order: the first name the given text is a prefix of wins ("h" is hidden, not html)
+  /**
+   * {@code atr_has_flag}'s names, matched as prefixes in this order: the first name the given text
+   * is a prefix of wins ({@code h} is {@code hidden}, not {@code html}).
+   */
   private static final List<NamedAttributeFlag> ATTRIBUTE_FLAG_NAMES =
       List.of(
           new NamedAttributeFlag("dark", AttributeFlag.DARK),
@@ -391,7 +382,7 @@ public final class ObjectFunctions {
   @MushFunction(name = "haspower")
   public static Value haspower(ExecutionContext ctx, Value name, Value powerName) {
     MushObject it = matchThing(ctx, name.asString());
-    if (it == null || !it.getType().isGood()) {
+    if (!MushObject.isGood(it)) {
       return Value.of("#-1 NOT FOUND");
     }
     if (!flagsPublicTo(ctx, it)) {
@@ -449,17 +440,10 @@ public final class ObjectFunctions {
         }
         continue;
       }
-      boolean has;
-      if (type != null) {
-        has = it.getType() == type;
-      } else {
-        has =
-            it.hasFlag(flag)
-                && !(flag == Flag.CONNECTED
-                    && it.getType() == ObjectType.PLAYER
-                    && it.hasFlag(Flag.DARK)
-                    && !AttributeAccess.seeHidden(db, player));
-      }
+      boolean has =
+          type != null
+              ? it.getType() == type
+              : AttributeAccess.hasVisibleFlag(db, player, it, flag); // flag is visible, see above
       if (and && (negate == has)) {
         return false;
       }
@@ -532,8 +516,7 @@ public final class ObjectFunctions {
    */
   private static Value pronoun(ExecutionContext ctx, Value what, ContextExpressions kind) {
     MushObject it = matchThing(ctx, what.asString());
-    if (it == null
-        || !it.getType().isGood()
+    if (!MushObject.isGood(it)
         || (it.getType() != ObjectType.PLAYER
             && !AttributeAccess.nearbyOrControl(ctx, ctx.getExecutor(), it))) {
       return Value.of("#-1 NO MATCH");
@@ -598,7 +581,7 @@ public final class ObjectFunctions {
       return Value.ofInt(0);
     }
     MushObject thing = matchThing(ctx, thingName.asString());
-    if (thing == null || !thing.getType().isGood()) {
+    if (!MushObject.isGood(thing)) {
       return Value.ofInt(0);
     }
     MushObject location = db.get(thing.getLocation());
@@ -616,10 +599,10 @@ public final class ObjectFunctions {
     if (it == thing || thing.getType() == ObjectType.EXIT) {
       return Value.ofInt(0);
     }
+    // can_see: MyopicExam (which may run zone ControlLocks) only when the rest doesn't decide
     boolean dark = AttributeAccess.isDark(db, thing);
-    boolean ownDark = seeOwnDark && AttributeAccess.myopicExam(ctx, it, thing);
-    boolean sees =
-        canSeeLocation ? !dark || ownDark : (AttributeAccess.isLight(thing) && !dark) || ownDark;
+    boolean visible = canSeeLocation ? !dark : AttributeAccess.isLight(thing) && !dark;
+    boolean sees = visible || (seeOwnDark && AttributeAccess.myopicExam(ctx, it, thing));
     return Value.ofInt(sees ? 1 : 0);
   }
 
@@ -640,17 +623,17 @@ public final class ObjectFunctions {
   }
 
   /**
-   * {@code ok_name}: printable, no leading or trailing space, not starting with {@code *}, {@code
-   * #} or {@code !}, no {@code =}, {@code &} or {@code |}, and not {@code me}, {@code home} or
-   * {@code here}.
+   * {@code ok_name}: something left once ANSI codes are stripped, printable (ESC allowed), no
+   * leading or trailing space, not starting with {@code *}, {@code #} or {@code !}, no {@code =},
+   * {@code &} or {@code |}, and not {@code me}, {@code home} or {@code here}.
    */
-  private static boolean okName(ExecutionContext ctx, String name) {
-    if (name.isEmpty() || CLocale.isSpace(name.charAt(0))) {
+  static boolean okName(ExecutionContext ctx, String name) {
+    if (ansiOnly(name) || CLocale.isSpace(name.charAt(0))) {
       return false;
     }
     for (int i = 0; i < name.length(); i++) {
       char c = name.charAt(i);
-      if ((c < ' ' || c > '~') && c != 27) {
+      if ((c < ' ' || c > '~') && c != ESC) {
         return false;
       }
     }
@@ -668,6 +651,26 @@ public final class ObjectFunctions {
     return !NameMatching.stringCompare(text, name, "me")
         && !NameMatching.stringCompare(text, name, "home")
         && !NameMatching.stringCompare(text, name, "here");
+  }
+
+  /**
+   * Whether {@code strip_ansi(name)} is empty: {@code log.c}'s {@code strip_ansi} drops each ESC
+   * and everything up to and including the next ASCII letter (C-locale {@code isalpha}).
+   */
+  private static boolean ansiOnly(String name) {
+    int i = 0;
+    while (i < name.length()) {
+      if (name.charAt(i) != ESC) {
+        return false;
+      }
+      while (i < name.length() && !CLocale.isAlpha(name.charAt(i))) {
+        i++;
+      }
+      if (i < name.length()) {
+        i++;
+      }
+    }
+    return true;
   }
 
   /**
@@ -713,7 +716,7 @@ public final class ObjectFunctions {
         if (out.length() > 0) {
           BuiltinSupport.appendSafeChar(out, ' ');
         }
-        BuiltinSupport.appendSafeStr(out, attribute.name());
+        Lbuf.appendSafeStr(out, attribute.name());
       }
     }
     return Value.of(out.toString());
@@ -767,7 +770,7 @@ public final class ObjectFunctions {
               : 0);
     }
     MushObject thing = matchThing(ctx, spec.asString());
-    if (thing == null || !thing.getType().isGood()) {
+    if (!MushObject.isGood(thing)) {
       return Value.ofInt(0);
     }
     return Value.ofInt(AttributeAccess.examinable(ctx, it, thing) ? 1 : 0);

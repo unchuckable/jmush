@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.model;
 
+import java.util.EnumSet;
 import java.util.Set;
 
 /**
@@ -73,7 +74,7 @@ public final class AttributeAccess {
       Database db, MushObject thing, AttributeDefinition attribute) {
     MushObject current = thing;
     for (int level = 0;
-        current != null && current.getType().isGood() && level < db.config().parentRecursionLimit();
+        MushObject.isGood(current) && level < db.config().parentRecursionLimit();
         level++) {
       AttributeValue value = current.getAttribute(attribute);
       if (value != null && !value.text().isEmpty()) {
@@ -82,10 +83,7 @@ public final class AttributeAccess {
         }
       }
       MushObject parent = db.get(current.getParent());
-      if (level == 0
-          && parent != null
-          && parent.getType().isGood()
-          && attribute.hasFlag(AttributeFlag.PRIVATE)) {
+      if (level == 0 && MushObject.isGood(parent) && attribute.hasFlag(AttributeFlag.PRIVATE)) {
         break;
       }
       current = parent;
@@ -156,7 +154,7 @@ public final class AttributeAccess {
    */
   public static boolean controls(Perspective pv, MushObject p, MushObject x) {
     Database db = pv.database();
-    if (x == null || !x.getType().isGood()) {
+    if (!MushObject.isGood(x)) {
       return false;
     }
     if (isGod(x) && !isGod(p)) {
@@ -169,7 +167,7 @@ public final class AttributeAccess {
 
   /** {@code nearby_or_control}: {@code p} controls {@code x} or is near it. */
   public static boolean nearbyOrControl(Perspective pv, MushObject p, MushObject x) {
-    if (p == null || !p.getType().isGood() || x == null || !x.getType().isGood()) {
+    if (!MushObject.isGood(p) || !MushObject.isGood(x)) {
       return false;
     }
     return controls(pv, p, x) || Locations.nearby(p, x);
@@ -193,23 +191,51 @@ public final class AttributeAccess {
     return x.hasFlag(Flag.LIGHT);
   }
 
+  /** {@code exit_visible}'s {@code VE_*} key bits: what's known about the exit's location. */
+  public enum ExitKey {
+    /** {@code VE_LOC_XAM}: the player can examine the location whose exits are listed. */
+    LOCATION_EXAMINABLE,
+    /** {@code VE_LOC_DARK}: that location is dark. */
+    LOCATION_DARK,
+    /** {@code VE_BASE_DARK}: the object the listing started from (before parents) is dark. */
+    BASE_DARK
+  }
+
+  /**
+   * The {@code exit_visible} key C builds for listing {@code location}'s exits to {@code player}:
+   * {@link ExitKey#LOCATION_EXAMINABLE} if it can examine {@code location}, {@link
+   * ExitKey#LOCATION_DARK} if that's dark, {@link ExitKey#BASE_DARK} if {@code base} (may be {@code
+   * null}: none) is.
+   */
+  public static Set<ExitKey> exitKey(
+      Perspective pv, MushObject player, MushObject location, MushObject base) {
+    Database db = pv.database();
+    EnumSet<ExitKey> key = EnumSet.noneOf(ExitKey.class);
+    if (examinable(pv, player, location)) {
+      key.add(ExitKey.LOCATION_EXAMINABLE);
+    }
+    if (isDark(db, location)) {
+      key.add(ExitKey.LOCATION_DARK);
+    }
+    if (base != null && isDark(db, base)) {
+      key.add(ExitKey.BASE_DARK);
+    }
+    return key;
+  }
+
   /**
    * {@code exit_visible(exit, player, key)}: whether {@code lexits()} and friends show {@code exit}
-   * to {@code player}. {@code locationExaminable}, {@code locationDark} and {@code baseDark} are
-   * C's {@code VE_LOC_XAM}, {@code VE_LOC_DARK} and {@code VE_BASE_DARK} key bits.
+   * to {@code player}, given what {@code key} says about its location (see {@link #exitKey}).
    */
   public static boolean exitVisible(
-      Perspective pv,
-      MushObject exit,
-      MushObject player,
-      boolean locationExaminable,
-      boolean locationDark,
-      boolean baseDark) {
+      Perspective pv, MushObject exit, MushObject player, Set<ExitKey> key) {
     Database db = pv.database();
-    if (locationExaminable || examinable(pv, player, exit) || isLight(exit)) {
+    if (key.contains(ExitKey.LOCATION_EXAMINABLE)
+        || examinable(pv, player, exit)
+        || isLight(exit)) {
       return true;
     }
-    if (locationDark || baseDark) {
+    if (key.contains(ExitKey.LOCATION_DARK) || key.contains(ExitKey.BASE_DARK)) {
       return false;
     }
     return !isDark(db, exit);
@@ -225,7 +251,7 @@ public final class AttributeAccess {
   public static boolean locatable(
       Perspective pv, MushObject player, MushObject it, MushObject cause) {
     Database db = pv.database();
-    if (it == null || !it.getType().isGood()) {
+    if (!MushObject.isGood(it)) {
       return false;
     }
     DbRef locIt = Locations.whereIs(it);
@@ -239,8 +265,7 @@ public final class AttributeAccess {
       return true;
     }
     MushObject room = Locations.whereRoom(db, it);
-    boolean findableRoom =
-        room == null || !room.getType().isGood() || !room.hasFlag(Flag.UNFINDABLE);
+    boolean findableRoom = !MushObject.isGood(room) || !room.hasFlag(Flag.UNFINDABLE);
     return (room != null && examinable(pv, player, room))
         || player.hasPower(Power.FIND_UNFINDABLE)
         || (!it.hasFlag(Flag.UNFINDABLE) && findableRoom);
@@ -330,9 +355,13 @@ public final class AttributeAccess {
    * {@code OnControlLock(p,x)}, i.e. {@code check_zone}: {@code x} (not a player) is CONTROL_OK and
    * zoned, and {@code p} passes its zone's ControlLock -- an unset one grants nothing -- or,
    * failing that, control is granted the same way one zone further up, at most {@code
-   * zone_recursion_limit} levels. <b>Deliberate divergence:</b> C counts the levels in a global
+   * zone_recursion_limit} levels. <b>Deliberate divergences:</b> C counts the levels in a global
    * ({@code mudstate.zone_nest_num}) that some failing paths don't reset; here each check counts
    * its own (C resets the global on every check of an unzoned object, which is nearly all of them).
+   * And C stops when the count reaches the limit exactly ({@code ==}), so a limit of {@code 0} or
+   * less never stops a CONTROL_OK zone cycle (C recurses until its stack overflows); here the walk
+   * stops once the count reaches or passes it, so such a limit grants no zone control at all. For
+   * positive limits the two agree.
    */
   private static boolean onControlLock(Perspective pv, MushObject p, MushObject x) {
     Database db = pv.database();
@@ -341,7 +370,7 @@ public final class AttributeAccess {
       if (!db.config().haveZones()
           || thing.getZone().equals(DbRef.NOTHING)
           || thing.getType() == ObjectType.PLAYER
-          || level + 1 == db.config().zoneRecursionLimit()) {
+          || level + 1 >= db.config().zoneRecursionLimit()) {
         return false;
       }
       if (!thing.hasFlag(Flag.CONTROL_OK)) {

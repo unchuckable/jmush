@@ -17,8 +17,26 @@ import java.util.function.Consumer;
  * names objects only by dbref, as {@code (#123)}; a key as <em>typed</em> into {@code @lock} names
  * them any way {@code match.c} understands, matched as the locker (preferring things), with C's
  * messages when that fails.
+ *
+ * <p>Depth: chains of one operator ({@code a|b|c}, {@code a&b&c}, {@code !!a}) are parsed, printed
+ * and evaluated iteratively, so their length doesn't matter; what still nests is parentheses, cut
+ * off at {@link #MAX_DEPTH} levels. C has no such limit (its stack holds what fits in an LBUF,
+ * Java's may not); past it a key doesn't parse, so it is C's {@code TRUE_BOOLEXP} like any other
+ * unparsable key: a typed one is refused, and a stored one -- which jmush can only have written
+ * after the same check, so only an imported key could be that deep -- passes, as an unparsable
+ * stored key does in C. A tree built by hand deeper than {@link #MAX_TREE_DEPTH} is cut off when
+ * printed and fails as a whole when evaluated. A deliberate divergence (DESIGN.md).
  */
 public sealed interface Boolexp {
+
+  /** How deep parenthesized keys may nest (see the interface javadoc). */
+  int MAX_DEPTH = 256;
+
+  /**
+   * How deep a key tree may nest for printing and evaluation: above anything {@link #parse} builds
+   * (each parenthesis level adds at most an {@code |}, an {@code &} and a {@code !} level).
+   */
+  int MAX_TREE_DEPTH = 4 * MAX_DEPTH + 8;
 
   /** {@code a & b}. */
   record And(Boolexp left, Boolexp right) implements Boolexp {}
@@ -61,7 +79,7 @@ public sealed interface Boolexp {
     if (text == null || text.isEmpty()) {
       return null;
     }
-    return new Parser(pv, player, text, stored, notify).parseE();
+    return new BoolexpParser(pv, player, text, stored, notify).parse();
   }
 
   /** The stored form, as {@code unparse_boolexp_quiet} writes it into a lock attribute. */
@@ -83,6 +101,15 @@ public sealed interface Boolexp {
 
   private static void unparse(
       Database db, Boolexp b, Class<?> outer, boolean function, StringBuilder out) {
+    unparse(db, b, outer, function, out, 0);
+  }
+
+  private static void unparse(
+      Database db, Boolexp b, Class<?> outer, boolean function, StringBuilder out, int depth) {
+    if (depth > MAX_TREE_DEPTH) {
+      return;
+    }
+    int inner = depth + 1;
     switch (b) {
       case null -> {
         // TRUE_BOOLEXP prints nothing in these formats
@@ -90,41 +117,54 @@ public sealed interface Boolexp {
       case And and -> {
         boolean parens = outer == Not.class;
         open(parens, out);
-        unparse(db, and.left(), And.class, function, out);
-        out.append('&');
-        unparse(db, and.right(), And.class, function, out);
+        // a chain a&b&c is right-nested; walked as a loop, so its length costs no stack
+        Boolexp rest = and;
+        while (rest instanceof And link) {
+          unparse(db, link.left(), And.class, function, out, inner);
+          out.append('&');
+          rest = link.right();
+        }
+        unparse(db, rest, And.class, function, out, inner);
         close(parens, out);
       }
       case Or or -> {
         boolean parens = outer == Not.class || outer == And.class;
         open(parens, out);
-        unparse(db, or.left(), Or.class, function, out);
-        out.append('|');
-        unparse(db, or.right(), Or.class, function, out);
+        Boolexp rest = or;
+        while (rest instanceof Or link) {
+          unparse(db, link.left(), Or.class, function, out, inner);
+          out.append('|');
+          rest = link.right();
+        }
+        unparse(db, rest, Or.class, function, out, inner);
         close(parens, out);
       }
       case Not not -> {
-        out.append('!');
-        unparse(db, not.operand(), Not.class, function, out);
+        Boolexp rest = not;
+        while (rest instanceof Not link) {
+          out.append('!');
+          rest = link.operand();
+        }
+        unparse(db, rest, Not.class, function, out, inner);
       }
       case Indirect indirect -> {
         out.append('@');
-        unparse(db, indirect.object(), Indirect.class, function, out);
+        unparse(db, indirect.object(), Indirect.class, function, out, inner);
       }
       case Is is -> {
         out.append('=');
-        unparse(db, is.operand(), Is.class, function, out);
+        unparse(db, is.operand(), Is.class, function, out, inner);
       }
       case Carry carry -> {
         out.append('+');
-        unparse(db, carry.operand(), Carry.class, function, out);
+        unparse(db, carry.operand(), Carry.class, function, out, inner);
       }
       case Owner owner -> {
         out.append('$');
-        unparse(db, owner.object(), Owner.class, function, out);
+        unparse(db, owner.object(), Owner.class, function, out, inner);
       }
       case Const c -> {
-        int n = c.object().getNumber();
+        int n = c.object().number();
         if (!function) {
           // unparse_object_quiet
           out.append(n == -1 ? "-1" : n == -3 ? "-3" : "(#" + n + ")");
@@ -157,176 +197,6 @@ public sealed interface Boolexp {
   private static void close(boolean parens, StringBuilder out) {
     if (parens) {
       out.append(')');
-    }
-  }
-
-  /** C's recursive-descent parser over one key; {@code null} results are {@code TRUE_BOOLEXP}. */
-  final class Parser {
-    private final Perspective pv;
-    private final Database db;
-    private final MushObject player;
-    private final String text;
-    private final boolean stored;
-    private final Consumer<String> notify;
-    private int pos;
-
-    private Parser(
-        Perspective pv, MushObject player, String text, boolean stored, Consumer<String> notify) {
-      this.pv = pv;
-      this.db = pv.database();
-      this.player = player;
-      this.text = text;
-      this.stored = stored;
-      this.notify = notify;
-    }
-
-    private char peek() {
-      return pos < text.length() ? text.charAt(pos) : 0;
-    }
-
-    private void skipWhitespace() {
-      while (pos < text.length() && CLocale.isSpace(text.charAt(pos))) {
-        pos++;
-      }
-    }
-
-    /** E -> T | T '|' E. */
-    Boolexp parseE() {
-      Boolexp b = parseT();
-      if (b != null) {
-        skipWhitespace();
-        if (peek() == '|') {
-          pos++;
-          Boolexp right = parseE();
-          return right == null ? null : new Or(b, right);
-        }
-      }
-      return b;
-    }
-
-    /** T -> F | F '&' T. */
-    private Boolexp parseT() {
-      Boolexp b = parseF();
-      if (b != null) {
-        skipWhitespace();
-        if (peek() == '&') {
-          pos++;
-          Boolexp right = parseT();
-          return right == null ? null : new And(b, right);
-        }
-      }
-      return b;
-    }
-
-    /** F -> '!'F | '@'L | '='L | '+'L | '$'L | L. */
-    private Boolexp parseF() {
-      skipWhitespace();
-      switch (peek()) {
-        case '!' -> {
-          pos++;
-          Boolexp operand = parseF();
-          return operand == null ? null : new Not(operand);
-        }
-        case '@' -> {
-          pos++;
-          return parseL() instanceof Const c ? new Indirect(c) : null;
-        }
-        case '=' -> {
-          pos++;
-          Boolexp operand = parseL();
-          return operand instanceof Const || operand instanceof Attr ? new Is(operand) : null;
-        }
-        case '+' -> {
-          pos++;
-          Boolexp operand = parseL();
-          return operand instanceof Const || operand instanceof Attr ? new Carry(operand) : null;
-        }
-        case '$' -> {
-          pos++;
-          return parseL() instanceof Const c ? new Owner(c) : null;
-        }
-        default -> {
-          return parseL();
-        }
-      }
-    }
-
-    /** L -> '(' E ')' | attribute key | object. */
-    private Boolexp parseL() {
-      skipWhitespace();
-      if (peek() == '(') {
-        pos++;
-        Boolexp b = parseE();
-        skipWhitespace();
-        char next = peek();
-        pos++; // consumed even when it isn't the ')', as in C
-        return b == null || next != ')' ? null : b;
-      }
-      int start = pos;
-      while (pos < text.length() && "&|)".indexOf(text.charAt(pos)) < 0) {
-        pos++;
-      }
-      int end = pos;
-      while (end > start && CLocale.isSpace(text.charAt(end - 1))) {
-        end--;
-      }
-      String name = text.substring(start, end);
-      Boolexp attr = testAttr(name);
-      if (attr != null) {
-        return attr;
-      }
-      MushObject found;
-      if (stored) {
-        // stored keys name objects by dbref only
-        if (name.isEmpty() || name.charAt(0) != '#') {
-          return null;
-        }
-        found = db.get(CNumbers.atoi(name, 1, name.length()));
-        return found != null && found.getType().isGood() ? new Const(found.getDbRef()) : null;
-      }
-      ObjectMatching md = ObjectMatching.init(pv, player, name, ObjectType.THING);
-      md.matchEverything(ObjectMatching.EXIT_PARENTS);
-      found = md.result();
-      if (md.isAmbiguous()) {
-        notify.accept("I don't know which " + name + " you mean!");
-        return null;
-      }
-      if (found == null) {
-        notify.accept("I don't see " + name + " here.");
-        return null;
-      }
-      return new Const(found.getDbRef());
-    }
-
-    /**
-     * {@code test_atr}: {@code attr:pattern} or {@code attr/value} with a known attribute (or, for
-     * God only, an attribute number), else {@code null} -- then it's an object name.
-     */
-    private Boolexp testAttr(String s) {
-      int sep = 0;
-      while (sep < s.length() && s.charAt(sep) != ':' && s.charAt(sep) != '/') {
-        sep++;
-      }
-      if (sep == s.length()) {
-        return null;
-      }
-      boolean evaluate = s.charAt(sep) == '/';
-      String left = s.substring(0, sep);
-      String key = s.substring(sep + 1);
-      AttributeDefinition attribute = db.attributes().lookup(left);
-      if (attribute != null) {
-        return new Attr(attribute, 0, key, evaluate);
-      }
-      if (!AttributeAccess.isGod(player)) {
-        return null;
-      }
-      for (int i = 0; i < left.length(); i++) {
-        if (!CLocale.isDigit(left.charAt(i))) {
-          return null;
-        }
-      }
-      int number = CNumbers.atoi(left);
-      return new Attr(db.attributes().byId(number).orElse(null), number, key, evaluate);
     }
   }
 }

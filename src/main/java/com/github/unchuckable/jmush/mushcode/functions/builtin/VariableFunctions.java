@@ -1,7 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeChar;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
@@ -297,20 +297,24 @@ public final class VariableFunctions {
       old[i] = i == 0 || asWritten ? state.variable(key) : null;
     }
     String listText = RawArgument.textOf(args.get(1));
+    List<String> elements = null;
     if (!listText.isEmpty()) {
-      List<String> elements = list2arr(evaluate(ctx, listText), sep);
+      elements = list2arr(evaluate(ctx, listText), sep);
       if (elements.size() != names.size()) {
         return UNEQUAL_LISTS;
       }
-      for (int i = 0; i < names.size(); i++) {
+    }
+    try {
+      for (int i = 0; elements != null && i < names.size(); i++) {
         setVariable(ctx, player, names.get(i), elements.get(i));
       }
+      return Value.of(evaluate(ctx, RawArgument.textOf(args.get(2))));
+    } finally {
+      // restored even if the body fails, as ulocal()/localize() restore registers
+      for (int i = 0; i < names.size(); i++) {
+        setVariable(ctx, player, names.get(i), old[i] == null ? "" : old[i]);
+      }
     }
-    Value result = Value.of(evaluate(ctx, RawArgument.textOf(args.get(2))));
-    for (int i = 0; i < names.size(); i++) {
-      setVariable(ctx, player, names.get(i), old[i] == null ? "" : old[i]);
-    }
-    return result;
   }
 
   private static String evaluate(ExecutionContext ctx, String text) {

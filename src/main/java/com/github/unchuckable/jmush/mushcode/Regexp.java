@@ -8,23 +8,40 @@ import java.util.Arrays;
  * attributes). A line-for-line port rather than a translation to {@link java.util.regex}, whose
  * syntax differs in ways softcode sees: here a backslash only ever quotes the next character
  * (backslash-d is a literal {@code d}), an opening brace is literal, there are at most nine groups,
- * matching is case-sensitive and byte-wise, and errors have C's texts ({@code nested *?+}, {@code
- * *+ operand could be empty}, ...).
+ * matching is case-sensitive and character-wise, and errors have C's texts ({@code nested *?+},
+ * {@code *+ operand could be empty}, ...).
  *
- * <p>{@link #compile} emits C's bytecode into a byte array: nodes of an opcode and a two-byte
- * relative "next" offset, {@code EXACTLY}/{@code ANYOF}/{@code ANYBUT} followed by a NUL-terminated
- * operand. Simple operands of {@code *}/{@code +} become {@code STAR}/{@code PLUS} nodes, complex
- * ones loops of {@code BRANCH} and {@code BACK} nodes; {@link #exec} is C's backtracking {@code
- * regmatch}, recursive like C's, with the same start-character, anchoring and must-appear
- * shortcuts. Characters are compared as C's bytes (the low 8 bits). Like C's, some patterns take
- * exponential time.
+ * <p>{@link #compile} emits C's bytecode into a {@code char} array: nodes of an opcode and a
+ * two-byte relative "next" offset, {@code EXACTLY}/{@code ANYOF}/{@code ANYBUT} followed by a
+ * NUL-terminated operand. Simple operands of {@code *}/{@code +} become {@code STAR}/{@code PLUS}
+ * nodes, complex ones loops of {@code BRANCH} and {@code BACK} nodes; {@link #exec} is C's
+ * backtracking {@code regmatch}, with C's recursion kept on an explicit stack, and the same
+ * start-character, anchoring and must-appear shortcuts. The program holds {@code char}s rather than
+ * C's bytes, so a character outside Latin-1 is itself (C's bytes are all below {@code 0x100}, where
+ * the two agree) rather than being cut to its low byte -- which could turn it into the terminating
+ * NUL.
  *
  * <p>The end of a string is C's terminating NUL: reading past it gives {@code 0}.
+ *
+ * <p>Like C's, some patterns take exponential time ({@code (a|aa)*[bc]} against a few dozen {@code
+ * a}s); in C a single {@code regmatch()} can freeze the whole game. Here one {@link #exec} gives up
+ * after a {@link #STEP_BUDGET budget} of steps and reports no match -- a deliberate divergence
+ * (DESIGN.md), far beyond what any of the recorded random patterns need.
  */
 public final class Regexp {
 
   /** C's {@code NSUBEXP}: the whole match plus groups 1 to 9. */
   public static final int NSUBEXP = 10;
+
+  /**
+   * How many matcher steps (nodes visited, characters scanned by a repeat, backtracks) one {@link
+   * #exec} may take before it gives up with no match -- plus {@link #STEPS_PER_CHARACTER} for each
+   * character of the subject, so that a linear match is never cut short however long its subject.
+   */
+  public static final int STEP_BUDGET = 1_000_000;
+
+  /** See {@link #STEP_BUDGET}. */
+  public static final int STEPS_PER_CHARACTER = 16;
 
   private static final int MAGIC = 0234;
 
@@ -61,13 +78,13 @@ public final class Regexp {
     }
   }
 
-  private final byte[] program;
+  private final char[] program;
   private final int regstart; // 0 if none
   private final boolean reganch;
   private final int regmust; // operand index into program, -1 if none
   private final int regmlen;
 
-  private Regexp(byte[] program, int regstart, boolean reganch, int regmust, int regmlen) {
+  private Regexp(char[] program, int regstart, boolean reganch, int regmust, int regmlen) {
     this.program = program;
     this.regstart = regstart;
     this.reganch = reganch;
@@ -86,7 +103,7 @@ public final class Regexp {
     if (c.size >= 32767) {
       throw new RegexpException("regexp too big");
     }
-    byte[] program = Arrays.copyOf(c.code, c.size);
+    char[] program = Arrays.copyOf(c.code, c.size);
 
     int regstart = 0;
     boolean reganch = false;
@@ -96,7 +113,7 @@ public final class Regexp {
     if (op(program, next(program, scan)) == END) { // only one top-level choice
       scan = operand(scan);
       if (op(program, scan) == EXACTLY) {
-        regstart = program[operand(scan)] & 0xFF;
+        regstart = program[operand(scan)];
       } else if (op(program, scan) == BOL) {
         reganch = true;
       }
@@ -118,7 +135,7 @@ public final class Regexp {
     private final String exp;
     private int regparse; // input-scan index
     private int regnpar = 1;
-    private byte[] code = new byte[64];
+    private char[] code = new char[64];
     private int size;
 
     Compiler(String exp) {
@@ -127,7 +144,7 @@ public final class Regexp {
 
     /** The pattern character at {@code i}, {@code 0} at and past the end (C's NUL). */
     private int at(int i) {
-      return i < exp.length() ? exp.charAt(i) & 0xFF : 0;
+      return i < exp.length() ? exp.charAt(i) : 0;
     }
 
     private int reg(boolean paren, int[] flagp) throws RegexpException {
@@ -362,7 +379,7 @@ public final class Regexp {
     private int regnode(int op) {
       ensure(3);
       int ret = size;
-      code[size++] = (byte) op;
+      code[size++] = (char) op;
       code[size++] = 0;
       code[size++] = 0;
       return ret;
@@ -370,7 +387,7 @@ public final class Regexp {
 
     private void regc(int b) {
       ensure(1);
-      code[size++] = (byte) b;
+      code[size++] = (char) b;
     }
 
     /** Inserts an operator node in front of the already-emitted operand at {@code opnd}. */
@@ -378,7 +395,7 @@ public final class Regexp {
       ensure(3);
       System.arraycopy(code, opnd, code, opnd + 3, size - opnd);
       size += 3;
-      code[opnd] = (byte) op;
+      code[opnd] = (char) op;
       code[opnd + 1] = 0;
       code[opnd + 2] = 0;
     }
@@ -390,8 +407,8 @@ public final class Regexp {
         scan = temp;
       }
       int offset = op(code, scan) == BACK ? scan - val : val - scan;
-      code[scan + 1] = (byte) ((offset >> 8) & 0377);
-      code[scan + 2] = (byte) (offset & 0377);
+      code[scan + 1] = (char) ((offset >> 8) & 0xFF);
+      code[scan + 2] = (char) (offset & 0xFF);
     }
 
     /** {@link #regtail} on the operand of a {@code BRANCH}; nothing for other nodes. */
@@ -403,8 +420,8 @@ public final class Regexp {
     }
   }
 
-  private static int op(byte[] program, int p) {
-    return program[p] & 0xFF;
+  private static int op(char[] program, int p) {
+    return program[p];
   }
 
   private static int operand(int p) {
@@ -412,15 +429,15 @@ public final class Regexp {
   }
 
   /** {@code regnext}: the node after {@code p}, or {@code -1}. */
-  private static int next(byte[] program, int p) {
-    int offset = ((program[p + 1] & 0377) << 8) + (program[p + 2] & 0377);
+  private static int next(char[] program, int p) {
+    int offset = (program[p + 1] << 8) + program[p + 2];
     if (offset == 0) {
       return -1;
     }
     return op(program, p) == BACK ? p - offset : p + offset;
   }
 
-  private static int strlen(byte[] program, int p) {
+  private static int strlen(char[] program, int p) {
     int len = 0;
     while (program[p + len] != 0) {
       len++;
@@ -470,21 +487,27 @@ public final class Regexp {
         if (e.regtry(s)) {
           return e.match();
         }
+        if (e.exhausted()) {
+          return null;
+        }
       }
     } else {
       for (int s = 0; s <= string.length(); s++) {
         if (e.regtry(s)) {
           return e.match();
         }
+        if (e.exhausted()) {
+          return null;
+        }
       }
     }
     return null;
   }
 
-  /** {@code strchr} as C's byte compare: the low 8 bits of each character. */
+  /** {@code strchr}. */
   private static int indexOf(String s, int c, int from) {
     for (int i = from; i < s.length(); i++) {
-      if ((s.charAt(i) & 0xFF) == c) {
+      if (s.charAt(i) == c) {
         return i;
       }
     }
@@ -493,12 +516,10 @@ public final class Regexp {
 
   /** Whether the must-appear operand occurs in {@code s} ({@code strchr} + {@code strncmp}). */
   private boolean contains(String s) {
-    int first = program[regmust] & 0xFF;
+    int first = program[regmust];
     for (int i = indexOf(s, first, 0); i >= 0; i = indexOf(s, first, i + 1)) {
       int k = 0;
-      while (k < regmlen
-          && i + k < s.length()
-          && (s.charAt(i + k) & 0xFF) == (program[regmust + k] & 0xFF)) {
+      while (k < regmlen && i + k < s.length() && s.charAt(i + k) == program[regmust + k]) {
         k++;
       }
       if (k == regmlen) {
@@ -514,13 +535,21 @@ public final class Regexp {
     private final int[] startp = new int[NSUBEXP];
     private final int[] endp = new int[NSUBEXP];
 
+    /** What's left of the {@link #STEP_BUDGET}; below zero, every attempt fails. */
+    private long steps;
+
     Executor(String subject) {
       this.subject = subject;
+      this.steps = STEP_BUDGET + (long) STEPS_PER_CHARACTER * subject.length();
     }
 
-    /** The subject character at {@code i} as C's byte, {@code 0} at and past the end. */
+    boolean exhausted() {
+      return steps < 0;
+    }
+
+    /** The subject character at {@code i}, {@code 0} at and past the end (C's NUL). */
     private int at(int i) {
-      return i < subject.length() ? subject.charAt(i) & 0xFF : 0;
+      return i < subject.length() ? subject.charAt(i) : 0;
     }
 
     Match match() {
@@ -571,6 +600,9 @@ public final class Regexp {
       sp = 0;
       int scan = prog;
       while (true) {
+        if (--steps < 0) {
+          return false;
+        }
         boolean ok = true;
         if (scan < 0) {
           ok = false; // "corrupted pointers"
@@ -593,7 +625,7 @@ public final class Regexp {
                 int opnd = operand(scan);
                 int len = strlen(program, opnd);
                 for (int k = 0; k < len && ok; k++) {
-                  ok = (program[opnd + k] & 0xFF) == at(reginput + k);
+                  ok = (program[opnd + k]) == at(reginput + k);
                 }
                 reginput += len;
               }
@@ -660,9 +692,9 @@ public final class Regexp {
      */
     private int tryRepeat(int scan, int save, int no) {
       int next = Regexp.next(program, scan);
-      int nextch = op(program, next) == EXACTLY ? program[operand(next)] & 0xFF : 0;
+      int nextch = op(program, next) == EXACTLY ? program[operand(next)] : 0;
       int min = op(program, scan) == STAR ? 0 : 1;
-      for (; no >= min; no--) {
+      for (; no >= min && --steps >= 0; no--) {
         reginput = save + no;
         if (nextch == 0 || at(reginput) == nextch) {
           push(REPEAT, scan, save, no - 1);
@@ -674,7 +706,7 @@ public final class Regexp {
 
     /** Pops to the last open choice and returns the node to resume at, or {@link #FAILED}. */
     private int backtrack() {
-      while (sp > 0) {
+      while (sp > 0 && --steps >= 0) {
         sp -= 4;
         int kind = stack[sp];
         int a = stack[sp + 1];
@@ -713,7 +745,7 @@ public final class Regexp {
     /** {@code strchr(OPERAND, c)} for a non-NUL {@code c}. */
     private boolean inOperand(int opnd, int c) {
       for (int k = opnd; program[k] != 0; k++) {
-        if ((program[k] & 0xFF) == c) {
+        if (program[k] == c) {
           return true;
         }
       }
@@ -731,7 +763,7 @@ public final class Regexp {
           scan += count;
           break;
         case EXACTLY:
-          while ((program[opnd] & 0xFF) == at(scan)) {
+          while (program[opnd] == at(scan)) {
             count++;
             scan++;
           }
@@ -753,6 +785,7 @@ public final class Regexp {
           break;
       }
       reginput = scan;
+      steps -= count;
       return count;
     }
   }

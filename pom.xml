@@ -6,8 +6,10 @@
   
   <properties>
   	<maven.compiler.release>21</maven.compiler.release>
+	<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+	<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-	<jacoco.version>0.8.12</jacoco.version>
+	<jacoco.version>0.8.14</jacoco.version>
 	<junit.version>6.1.1</junit.version>
 	<spotless.version>2.43.0</spotless.version>
 	<surefire.version>3.5.2</surefire.version>
@@ -31,6 +33,51 @@
   </dependencies>
 
   <build>
+	  <!-- the core lifecycle plugins, pinned so builds don't depend on the Maven version's defaults -->
+	  <pluginManagement>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-clean-plugin</artifactId>
+				<version>3.5.0</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-resources-plugin</artifactId>
+				<version>3.3.1</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>3.13.0</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>${surefire.version}</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<version>3.4.2</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-install-plugin</artifactId>
+				<version>3.1.4</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-deploy-plugin</artifactId>
+				<version>3.1.4</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-site-plugin</artifactId>
+				<version>3.21.0</version>
+			</plugin>
+		</plugins>
+	  </pluginManagement>
 	  <plugins>
 		<plugin>
 			<groupId>org.jacoco</groupId>
@@ -51,11 +98,6 @@
 					</goals>
 				</execution>
 			</executions>
-		</plugin>
-		<plugin>
-			<groupId>org.apache.maven.plugins</groupId>
-			<artifactId>maven-surefire-plugin</artifactId>
-			<version>${surefire.version}</version>
 		</plugin>
 		<plugin>
 			<groupId>com.diffplug.spotless</groupId>
@@ -128,7 +170,6 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-compiler-plugin</artifactId>
-					<version>3.13.0</version>
 					<configuration>
 						<annotationProcessorPaths>
 							<path>
