@@ -481,12 +481,34 @@ Entries:
   Production-verified: a salt under two characters is `#-1 SALT MUST BE TWO CHARACTERS`, one
   `crypt(3)` refuses gives libxcrypt's `*0` (`*1` if the salt starts with `*0`, by libxcrypt's
   rule -- that case untested).
-- **Not yet modeled**: `ELOCKSTR`, `FUNCTION_OBJU` (next step), `ANSI_SUBST_FIX` (`%c` as
+- **`elockstr` (`ELOCKSTR`)** -- `elockstr(object,victim,key)`: `elock()` with the key given as
+  text. Production-verified 2026-12-03: the key is read as a *stored* lock (what a lock attribute
+  holds: `#n`, attribute keys, operators -- no names), so `me`, `!me`, `*player`, garbage and an
+  empty key are all `TRUE_BOOLEXP` and pass everyone (only `#1` and `Sex:zzz*` gave 0); `#-1` if
+  the executor doesn't control `object`; the victim is matched noisily; a wrong count is
+  `#-1 FUNCTION (ELOCKSTR) EXPECTS 3 ARGUMENTS`. Guesses: an unmatched `object` is
+  `#-1 NOT FOUND`, an unmatched victim fails any real key, `PASS_LOCKS` isn't honored.
+- **`function_obju` (`FUNCTION_OBJU`)** -- `obju(evaluator,obj/attr,args...)`: the attribute is
+  found and read-checked as the caller, then evaluated as `evaluator` under `objeval()`'s rules
+  (same owner or a Wizard, never God, else the caller), enactor unchanged, `%q` registers restored
+  as `ulocal()`. Production-verified 2026-12-03: all of that, one nesting level like `u()`,
+  `#-1 TOO FEW ARGUMENTS` below two arguments, `""` for a missing object or attribute. Guess:
+  `evaluator` is matched noisily, as `objeval()` does.
+- **Probed for `SAVE_INVOKER` (`%@`, not modeled yet)**: `%@` is one global, set by `u()` (to
+  its caller) and never restored -- `obju()` doesn't set it, and outside any `u()` it shows
+  whatever the last `u()` anywhere left (`#17` in the probe). Its step has to model that leak.
+- **Not yet modeled**: `ANSI_SUBST_FIX` (`%c` as
   color, old `%c` as `%-`) and `SAVE_INVOKER` (`%@`) (the step after), and the command-side
   ones (`PROGRAM_FUNCTION`, `TELEXIT`, `PEMIT_FIX`, `MOVEHOOK`, `COMSYS_BUG`, `DECOMPILE_DB`,
   `ATTRIB_WILDCARDS`, `MAIL_SEPARATOR`, ...), which need the command layer. Several flags have
   no description at all (`STRING_MODS`, `FIXVATTRFUCKER`, `INV_CONFORMAT`, `RAWSTRING_FIX`,
   ...).
+
+Registers across typed commands (probed 2026-12-03, no patch): production printed `hi` for
+`think [setq(0,hi)]` followed at once by `think %q0`. Vanilla does the same -- only `do_top`
+(the queue runner) clears `%q`, so registers live from one typed command to the next until the
+queue runs. The oracle harness's pace hides it. jmush clears them per command; the command layer
+(Phase 3) must decide whether to reproduce the timing-dependent leak.
 
 ## Implementation checklist
 

@@ -8,7 +8,9 @@ import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
+import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.ObjectType;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,9 +51,90 @@ class PatchFunctionsTest {
   }
 
   private String eval(String code) {
-    ExecutionContext ctx =
-        ExecutionContext.builder().parser(parser).database(db).player(god).build();
-    return parser.parse(code).evaluateExpression(ctx).asString();
+    return evalAs(god, code);
+  }
+
+  private ExecutionContext lastContext;
+
+  private String evalAs(MushObject player, String code) {
+    lastContext = ExecutionContext.builder().parser(parser).database(db).player(player).build();
+    return parser.parse(code).evaluateExpression(lastContext).asString();
+  }
+
+  /** #2 a wizard player, #3 a thing it owns, #4 a mortal player. */
+  private MushObject[] world() {
+    MushObject wizard =
+        new MushObject()
+            .setName("Wiz")
+            .setDbRef(DbRef.of(2))
+            .setType(ObjectType.PLAYER)
+            .setOwner(DbRef.of(2))
+            .addFlag(Flag.WIZARD);
+    MushObject thing = new MushObject().setName("Box").setDbRef(DbRef.of(3)).setOwner(DbRef.of(2));
+    MushObject mortal =
+        new MushObject()
+            .setName("Mort")
+            .setDbRef(DbRef.of(4))
+            .setType(ObjectType.PLAYER)
+            .setOwner(DbRef.of(4));
+    db.add(wizard);
+    db.add(thing);
+    db.add(mortal);
+    return new MushObject[] {wizard, thing, mortal};
+  }
+
+  @Test
+  void elockstrReadsAStoredKey() {
+    MushObject wizard = world()[0];
+    wizard.setAttribute(BuiltinAttributes.VA, "yes");
+    assertEquals("1", evalAs(wizard, "elockstr(#3,#2,#2)"));
+    assertEquals("0", evalAs(wizard, "elockstr(#3,#4,#2)"));
+    assertEquals("1", evalAs(wizard, "elockstr(#3,#4,!#2)"));
+    assertEquals("1", evalAs(wizard, "elockstr(#3,#4,#2|#4)"));
+    assertEquals("0", evalAs(wizard, "elockstr(#3,#2,#2&#4)"));
+    assertEquals("1", evalAs(wizard, "elockstr(#3,#2,VA:y*)"));
+    assertEquals("0", evalAs(wizard, "elockstr(#3,#2,VA:zzz*)"));
+    // production-verified: names aren't stored-key syntax, so the key is TRUE_BOOLEXP
+    assertEquals("1", evalAs(wizard, "elockstr(#3,#4,me)"));
+    assertEquals("1", evalAs(wizard, "elockstr(#3,#4,!me)"));
+    assertEquals("1", evalAs(wizard, "elockstr(#3,#4,*Wiz)"));
+    assertEquals("1", evalAs(wizard, "elockstr(#3,#4,)"));
+    assertEquals("1", evalAs(wizard, "elockstr(me,me,me&)"));
+    assertEquals("#-1", evalAs(wizard, "elockstr(#1,#2,#2)")); // God isn't controlled
+    assertEquals("1", evalAs(wizard, "elockstr(#3,nonsense,me)"));
+    assertEquals("I don't see that here.", lastContext.command().notifications().get(0).message());
+    assertEquals("0", evalAs(wizard, "elockstr(#3,nonsense,#2)")); // guess
+    assertEquals("#-1 FUNCTION (ELOCKSTR) EXPECTS 3 ARGUMENTS", evalAs(wizard, "elockstr(me,me)"));
+  }
+
+  @Test
+  void elockstrNeedsControl() {
+    MushObject mortal = world()[2];
+    assertEquals("#-1", evalAs(mortal, "elockstr(#3,#4,#4)"));
+    assertEquals("1", evalAs(mortal, "elockstr(me,#4,#4)"));
+  }
+
+  @Test
+  void objuFetchesAsTheCallerAndEvaluatesAsAnother() {
+    MushObject[] objects = world();
+    MushObject wizard = objects[0];
+    MushObject mortal = objects[2];
+    wizard
+        .setAttribute(BuiltinAttributes.VB, "E:%# X:%! A:%0/%1 ME:[num(me)]")
+        .setAttribute(BuiltinAttributes.VC, "[setq(0,changed)]done");
+    assertEquals("E:#2 X:#2 A:a/b ME:#2", evalAs(wizard, "obju(me,me/VB,a,b)"));
+    assertEquals("E:#2 X:#3 A:a/b ME:#3", evalAs(wizard, "obju(#3,me/VB,a,b)"));
+    assertEquals("E:#2 X:#2 A:/ ME:#2", evalAs(wizard, "obju(#1,me/VB)")); // never as God
+    // ulocal's registers
+    assertEquals("done orig", evalAs(wizard, "[setq(0,orig)][obju(me,me/VC)] %q0"));
+    assertEquals("done changed", evalAs(wizard, "[setq(0,orig)][u(me/VC)] %q0"));
+    assertEquals("", evalAs(wizard, "obju(me,me/NOPE)"));
+    assertEquals("", evalAs(wizard, "obju(me,me)"));
+    assertEquals("#-1 TOO FEW ARGUMENTS", evalAs(wizard, "obju(me)"));
+    assertEquals("#-1 TOO FEW ARGUMENTS", evalAs(wizard, "obju()"));
+    // a mortal can't evaluate as someone else's object
+    mortal.setAttribute(BuiltinAttributes.VB, "X:%!");
+    assertEquals("X:#4", evalAs(mortal, "obju(#3,me/VB)"));
   }
 
   @Test

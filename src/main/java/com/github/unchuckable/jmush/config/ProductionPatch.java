@@ -29,7 +29,11 @@ public enum ProductionPatch {
   ITERSQ("production patch ITERSQ: itersq(), iter() without an output separator"),
   INVOKCTR("production patch INVOKCTR: invokctr() and recurctr(), the function counters"),
   LATTRLIMIT("production patch LATTRLIMIT: lattrlimit(), a slice of lattr()"),
-  CRYPT_FUNCTION("production patch CRYPT_FUNCTION: crypt(), Unix crypt(3)");
+  CRYPT_FUNCTION("production patch CRYPT_FUNCTION: crypt(), Unix crypt(3)"),
+  ELOCKSTR("production patch ELOCKSTR: elockstr(), elock() with the lock key given as text"),
+  FUNCTION_OBJU(
+      "production patch FUNCTION_OBJU: obju(), u() fetched as the caller and evaluated as another"
+          + " object (objeval()'s rules), registers kept as ulocal()");
 
   private static final Map<String, ProductionPatch> BY_DIRECTIVE = new HashMap<>();
 

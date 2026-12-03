@@ -341,19 +341,27 @@ public final class ControlFunctions {
       return Value.of("");
     }
     String name = args.get(0).evaluateExpression(context).asString();
-    MushObject player = context.getExecutor();
-    MushObject obj = ObjectFunctions.matchThing(context, name);
-    if (obj == null
-        || AttributeAccess.isGod(obj)
-        || (!obj.getOwner().equals(player.getOwner())
-            && !AttributeAccess.isWizard(context.database(), player))) {
-      obj = player;
-    }
+    MushObject obj = evaluator(context, ObjectFunctions.matchThing(context, name));
     List<Value> arguments = new ArrayList<>(context.argumentCount());
     for (int i = 0; i < context.argumentCount(); i++) {
       arguments.add(context.getArgument(i));
     }
     return args.get(1).evaluateExpression(context.withFrame(obj, context.getEnactor(), arguments));
+  }
+
+  /**
+   * Whom {@code objeval()} evaluates as: {@code obj} if the executor owns the same as it or is a
+   * Wizard, and it isn't God; otherwise the executor itself. Also production's {@code obju()}.
+   */
+  static MushObject evaluator(ExecutionContext context, MushObject obj) {
+    MushObject player = context.getExecutor();
+    if (obj == null
+        || AttributeAccess.isGod(obj)
+        || (!obj.getOwner().equals(player.getOwner())
+            && !AttributeAccess.isWizard(context.database(), player))) {
+      return player;
+    }
+    return obj;
   }
 
   /**

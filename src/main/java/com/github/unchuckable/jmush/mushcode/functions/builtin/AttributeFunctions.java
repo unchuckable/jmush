@@ -339,7 +339,17 @@ public final class AttributeFunctions {
   }
 
   private static Value ufun(ExecutionContext ctx, List<Value> args) {
-    Target code = findCode(ctx, args.get(0).asString());
+    return callAttribute(ctx, args.get(0).asString(), null, args.subList(1, args.size()));
+  }
+
+  /**
+   * {@code u()}'s body: the attribute {@code spec} names, found and read-checked as the executor,
+   * evaluated with {@code args} as {@code %0}-{@code %9} and as executor {@code as} -- the
+   * attribute's object when {@code null}, as {@code u()} does; production's {@code obju()} passes
+   * another.
+   */
+  static Value callAttribute(ExecutionContext ctx, String spec, MushObject as, List<Value> args) {
+    Target code = findCode(ctx, spec);
     if (code == null || code.resolved().isEmpty()) {
       return Value.of("");
     }
@@ -351,7 +361,7 @@ public final class AttributeFunctions {
         ctx,
         code.resolved().text(),
         UFUN_FLAGS,
-        ctx.withFrame(code.thing(), args.subList(1, args.size())));
+        ctx.withFrame(as == null ? code.thing() : as, args));
   }
 
   /**

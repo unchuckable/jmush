@@ -8,8 +8,13 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
 
 import com.github.unchuckable.jmush.config.ProductionPatch;
+import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.Boolexp;
+import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
+import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.nio.charset.StandardCharsets;
@@ -20,8 +25,8 @@ import org.apache.commons.codec.digest.Crypt;
  * Functions of production's local patches ({@link ProductionPatch}; each exists only with its
  * switch on). The patched source isn't available, so they are built from their descriptions in
  * {@code denver-functions.txt} and can't be checked against the oracle; where a description leaves
- * a case open, the choice made here is marked &lt;em&gt;guess&lt;/em&gt; (also listed in
- * DESIGN.md's production patches).
+ * a case open, the choice made here is marked <em>guess</em> (also listed in DESIGN.md's production
+ * patches).
  */
 public final class PatchFunctions {
 
@@ -289,6 +294,68 @@ public final class PatchFunctions {
       return Value.of(Crypt.crypt(string.asString().getBytes(StandardCharsets.ISO_8859_1), s));
     } catch (IllegalArgumentException e) {
       return Value.of(s.startsWith("*0") ? "*1" : "*0");
+    }
+  }
+
+  // --- ELOCKSTR ---
+
+  /**
+   * {@code elockstr(object, victim, key)}: {@code 1} if {@code victim} passes {@code key} as a lock
+   * on {@code object}, which the executor must control. Production-verified (2026-12-03): the key
+   * is read as a <em>stored</em> lock -- what a lock attribute holds: {@code #n} dbrefs, attribute
+   * keys and their operators, no names -- so a key that doesn't parse that way ({@code me}, {@code
+   * *player}, garbage, empty) is C's {@code TRUE_BOOLEXP} and passes everyone; {@code #-1} if the
+   * executor doesn't control {@code object}; {@code victim} is matched noisily ("I don't see that
+   * here."). Guesses: an unmatched {@code object} is {@code #-1 NOT FOUND} (as {@code elock()}), an
+   * unmatched {@code victim} fails any real key, and {@code PASS_LOCKS} isn't honored (the key is
+   * evaluated directly, not through {@code could_doit}).
+   */
+  @MushFunction(name = "elockstr", patch = ProductionPatch.ELOCKSTR)
+  public static Value elockstr(ExecutionContext ctx, Value object, Value victimName, Value key) {
+    MushObject player = ctx.getExecutor();
+    MushObject thing = ObjectFunctions.matchThing(ctx, object.asString());
+    if (!MushObject.isGood(thing)) {
+      return Value.of("#-1 NOT FOUND");
+    }
+    if (!AttributeAccess.controls(ctx, player, thing)) {
+      return Value.of("#-1");
+    }
+    MushObject victim = ObjectFunctions.matchThing(ctx, victimName.asString());
+    Boolexp lock = Boolexp.parse(ctx, player, key.asString(), true, message -> {});
+    if (lock == null) {
+      return Value.ofInt(1);
+    }
+    if (!MushObject.isGood(victim)) {
+      return Value.ofInt(0);
+    }
+    return Value.ofInt(Locks.eval(ctx, victim, thing, thing, lock) ? 1 : 0);
+  }
+
+  // --- FUNCTION_OBJU ---
+
+  /**
+   * {@code obju(evaluator, obj/attr, args...)}: {@code u()}'s attribute, found and read-checked as
+   * the executor, evaluated as {@code evaluator} -- under {@code objeval()}'s rules: the same owner
+   * or a Wizard, never God, else the executor itself -- with the enactor unchanged, and the {@code
+   * %q} registers restored afterwards, as {@code ulocal()}. Production-verified (2026-12-03): all
+   * of that, plus {@code #-1 TOO FEW ARGUMENTS} below two arguments and {@code ""} for a missing
+   * object or attribute. Guess: {@code evaluator} is matched noisily, as {@code objeval()} does.
+   */
+  @MushFunction(
+      name = "obju",
+      minArgs = 2,
+      arityMessage = TOO_FEW_ARGUMENTS,
+      patch = ProductionPatch.FUNCTION_OBJU)
+  public static Value obju(ExecutionContext ctx, List<Value> args) {
+    MushObject as =
+        ControlFunctions.evaluator(ctx, ObjectFunctions.matchThing(ctx, args.get(0).asString()));
+    CommandState state = ctx.command();
+    CommandState.RegisterSnapshot saved = state.saveRegisters();
+    try {
+      return AttributeFunctions.callAttribute(
+          ctx, args.get(1).asString(), as, args.subList(2, args.size()));
+    } finally {
+      state.restoreRegisters(saved);
     }
   }
 }
