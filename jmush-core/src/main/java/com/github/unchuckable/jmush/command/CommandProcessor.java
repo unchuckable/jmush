@@ -5,6 +5,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.module.Modules;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
@@ -51,12 +52,24 @@ public final class CommandProcessor {
   private final CommandTable table;
   private final MushcodeParser parser;
   private final Database db;
+  private final Modules modules;
   private CommandState.Sink sink;
 
   public CommandProcessor(CommandTable table, MushcodeParser parser, Database db) {
+    this(table, parser, db, Modules.NONE);
+  }
+
+  /** A processor whose lines {@code modules}' line handlers see first (after the lead-ins). */
+  public CommandProcessor(CommandTable table, MushcodeParser parser, Database db, Modules modules) {
     this.table = table;
     this.parser = parser;
     this.db = db;
+    this.modules = modules;
+  }
+
+  /** The game's installed modules. */
+  public Modules modules() {
+    return modules;
   }
 
   /** Where every later command's messages go (a server's connections); null: kept in its state. */
@@ -167,6 +180,11 @@ public final class CommandProcessor {
         processCmdent(ctx, leadin, null, interactive, line, line);
         return;
       }
+    }
+
+    // where C 3.0 checks comsys channel aliases
+    if (modules.handleLine(ctx, line)) {
+      return;
     }
 
     // home and exit names come before the table; C allows no hooks on them

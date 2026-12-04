@@ -14,6 +14,7 @@ import com.github.unchuckable.jmush.mushcode.Value;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.LambdaMetafactory;
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Constructor;
@@ -58,9 +59,12 @@ public final class FunctionRegistry {
    * #adaptFixedArity}'s wrapper evaluates each argument straight into the {@link
    * MushFunction1}/{@link MushFunction2} call), and {@code lazy} methods are adapted straight to
    * {@link MushFunctionHandler} with no evaluation at all.
+   *
+   * <p>Internal: public only because the adapters are defined in each provider's own class (and
+   * class loader, for a module's), and must be able to implement it.
    */
   @FunctionalInterface
-  private interface EagerFunctionHandler {
+  public interface EagerFunctionHandler {
     Value execute(ExecutionContext context, List<Value> parameters);
   }
 
@@ -128,9 +132,16 @@ public final class FunctionRegistry {
     Map<String, FunctionEntry> registry = new HashMap<>();
     Map<ProductionPatch, Map<String, FunctionEntry>> patched = new EnumMap<>(ProductionPatch.class);
     Map<String, Method> registeredBy = new HashMap<>();
-    MethodHandles.Lookup lookup = MethodHandles.lookup();
     for (Class<?> providerClass : providerClasses) {
       checkProviderConvention(providerClass);
+      // a lookup in the provider's own class, so the adapters are defined in its class loader:
+      // a module's provider isn't visible from jmush's loader
+      MethodHandles.Lookup lookup;
+      try {
+        lookup = MethodHandles.privateLookupIn(providerClass, MethodHandles.lookup());
+      } catch (IllegalAccessException e) {
+        throw new IllegalStateException("no access to function provider " + providerClass, e);
+      }
       for (Method method : providerClass.getDeclaredMethods()) {
         MushFunction annotation = method.getAnnotation(MushFunction.class);
         if (annotation == null) {
@@ -550,6 +561,12 @@ public final class FunctionRegistry {
       MethodType samSignature) {
     try {
       MethodHandle target = lookup.unreflect(method);
+      if (!lookup.hasFullPrivilegeAccess()) {
+        // a module's provider, in another class loader's module: LambdaMetafactory needs a
+        // full-privilege lookup, which jmush can't have there; the JDK's proxies need none (and
+        // cost a little more per call -- module functions aren't softcode's hot paths)
+        return MethodHandleProxies.asInterfaceInstance(samInterface, target);
+      }
       CallSite site =
           LambdaMetafactory.metafactory(
               lookup,

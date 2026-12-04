@@ -349,6 +349,16 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   `have_comsys` stays answerable by `config()`, derived from whether the module is enabled.
   Hooks a module can register (commands, functions, config directives, line interception,
   connect/disconnect, object lifecycle) cost nothing on hot paths when no module uses them.
+  Built 2026-12-04 (step 2 of 3): `module` package -- `MushModule`, `ModuleContext`, `Modules`,
+  `ModuleLoader`; line, connection and player hooks (object destroy/chown hooks wait for
+  `@destroy`/`@chown`); modules claim config directives (`MushConfig.claim`); per-game state on
+  the database. A module's functions can't use `LambdaMetafactory` from another class loader's
+  module (no full-privilege lookup there), so they're adapted with `MethodHandleProxies` instead --
+  slower per call, which module functions can afford; built-ins keep the fast adapters (EvalBenchmark
+  unchanged: `arithmetic` 3168 B, `ufun` 768 B before and after). Not yet: a stable, versioned
+  API surface -- modules use jmush's public classes directly for now; module-defined flags and powers
+  (planned after comsys: C's enums stay as they are, plus a registry of module definitions and a
+  second, lazily created per-object set). Next: comsys (step 3).
 
 ## Known deliberate divergences
 

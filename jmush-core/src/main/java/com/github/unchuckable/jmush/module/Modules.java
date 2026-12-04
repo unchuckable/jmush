@@ -1,0 +1,134 @@
+package com.github.unchuckable.jmush.module;
+
+import com.github.unchuckable.jmush.command.CommandEntry;
+import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * One game's installed modules: what they registered, in the order the config enabled them -- which
+ * is the order their hooks run. The hooks are arrays, so a game without modules pays an empty loop
+ * where they're called.
+ */
+public final class Modules {
+
+  /** No modules. */
+  public static final Modules NONE =
+      new Modules(
+          List.of(),
+          List.of(),
+          List.of(),
+          new LineHandler[0],
+          new ConnectionListener[0],
+          new PlayerListener[0]);
+
+  private final List<MushModule> installed;
+  private final List<CommandEntry> commands;
+  private final List<Class<?>> functionProviders;
+  private final LineHandler[] lineHandlers;
+  private final ConnectionListener[] connectionListeners;
+  private final PlayerListener[] playerListeners;
+
+  private Modules(
+      List<MushModule> installed,
+      List<CommandEntry> commands,
+      List<Class<?>> functionProviders,
+      LineHandler[] lineHandlers,
+      ConnectionListener[] connectionListeners,
+      PlayerListener[] playerListeners) {
+    this.installed = installed;
+    this.commands = commands;
+    this.functionProviders = functionProviders;
+    this.lineHandlers = lineHandlers;
+    this.connectionListeners = connectionListeners;
+    this.playerListeners = playerListeners;
+  }
+
+  /**
+   * Installs {@code modules} into one game, in order. A module whose installation throws is
+   * reported on the config ({@code MODULE_PROBLEM}) and left out, along with anything it had
+   * registered.
+   */
+  public static Modules install(MushConfig config, Database db, List<MushModule> modules) {
+    List<MushModule> installed = new ArrayList<>();
+    List<CommandEntry> commands = new ArrayList<>();
+    List<Class<?>> providers = new ArrayList<>();
+    List<LineHandler> lines = new ArrayList<>();
+    List<ConnectionListener> connections = new ArrayList<>();
+    List<PlayerListener> players = new ArrayList<>();
+    for (MushModule module : modules) {
+      ModuleContext context = new ModuleContext(module, config, db);
+      try {
+        module.install(context);
+      } catch (RuntimeException e) {
+        config.report(
+            MushConfig.Diagnostic.builder()
+                .kind(MushConfig.Diagnostic.Kind.MODULE_PROBLEM)
+                .directive("module")
+                .detail(module.name() + ": installation failed: " + e)
+                .source(config.moduleSource(module.name()).orElse(null))
+                .build());
+        continue;
+      }
+      installed.add(module);
+      commands.addAll(context.commands);
+      providers.addAll(context.functionProviders);
+      lines.addAll(context.lineHandlers);
+      connections.addAll(context.connectionListeners);
+      players.addAll(context.playerListeners);
+    }
+    return new Modules(
+        List.copyOf(installed),
+        List.copyOf(commands),
+        List.copyOf(providers),
+        lines.toArray(new LineHandler[0]),
+        connections.toArray(new ConnectionListener[0]),
+        players.toArray(new PlayerListener[0]));
+  }
+
+  /** The installed modules, in hook order. */
+  public List<MushModule> installed() {
+    return installed;
+  }
+
+  /** The modules' commands, for the command table. */
+  public List<CommandEntry> commands() {
+    return commands;
+  }
+
+  /** The modules' function provider classes, for the function registry. */
+  public List<Class<?>> functionProviders() {
+    return functionProviders;
+  }
+
+  /** Offers {@code line} to each line handler in turn: whether one took it. */
+  public boolean handleLine(ExecutionContext ctx, String line) {
+    for (LineHandler handler : lineHandlers) {
+      if (handler.handle(ctx, line)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public void connected(ExecutionContext ctx, MushObject player) {
+    for (ConnectionListener listener : connectionListeners) {
+      listener.connected(ctx, player);
+    }
+  }
+
+  public void disconnected(ExecutionContext ctx, MushObject player) {
+    for (ConnectionListener listener : connectionListeners) {
+      listener.disconnected(ctx, player);
+    }
+  }
+
+  public void playerCreated(ExecutionContext ctx, MushObject player, boolean guest) {
+    for (PlayerListener listener : playerListeners) {
+      listener.created(ctx, player, guest);
+    }
+  }
+}

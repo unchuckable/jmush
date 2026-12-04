@@ -1,0 +1,86 @@
+package com.github.unchuckable.jmush.module;
+
+import com.github.unchuckable.jmush.command.CommandEntry;
+import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.model.Database;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * What a module's {@link MushModule#install} works with: the game's configuration and database, and
+ * the registration of what the module adds. Commands join the built-in command table (a built-in of
+ * the same name wins, and the clash is reported on the config); function providers are classes like
+ * {@code functions.builtin}'s, with {@code @MushFunction} methods (a duplicate name fails the
+ * game's start).
+ */
+public final class ModuleContext {
+
+  private final MushModule module;
+  private final MushConfig config;
+  private final Database database;
+  final List<CommandEntry> commands = new ArrayList<>();
+  final List<Class<?>> functionProviders = new ArrayList<>();
+  final List<LineHandler> lineHandlers = new ArrayList<>();
+  final List<ConnectionListener> connectionListeners = new ArrayList<>();
+  final List<PlayerListener> playerListeners = new ArrayList<>();
+
+  ModuleContext(MushModule module, MushConfig config, Database database) {
+    this.module = module;
+    this.config = config;
+    this.database = database;
+  }
+
+  /** The module being installed. */
+  public MushModule module() {
+    return module;
+  }
+
+  public MushConfig config() {
+    return config;
+  }
+
+  public Database database() {
+    return database;
+  }
+
+  /**
+   * Takes over config directive {@code name} and returns its value: see {@link MushConfig#claim}.
+   */
+  public String setting(String name, String defaultValue, String description) {
+    return config.claim(name, defaultValue, description);
+  }
+
+  /** {@link #setting} for a directive in C's catalog, with C's default and description. */
+  public String setting(String name) {
+    return config.claim(name, "", "");
+  }
+
+  /**
+   * Keeps {@code value} as this game's {@code type} state, for the module's commands, functions and
+   * hooks to find with {@code database.extension(type)}.
+   */
+  public <T> void state(Class<T> type, T value) {
+    database.setExtension(type, value);
+  }
+
+  public void commands(CommandEntry... entries) {
+    commands.addAll(Arrays.asList(entries));
+  }
+
+  public void functions(Class<?>... providers) {
+    functionProviders.addAll(Arrays.asList(providers));
+  }
+
+  public void lineHandler(LineHandler handler) {
+    lineHandlers.add(handler);
+  }
+
+  public void connectionListener(ConnectionListener listener) {
+    connectionListeners.add(listener);
+  }
+
+  public void playerListener(PlayerListener listener) {
+    playerListeners.add(listener);
+  }
+}

@@ -429,6 +429,7 @@ public final class GameServer implements Connections {
       if (player == null) {
         d.queueRaw(CREATE_FAIL);
       } else {
+        processor.modules().playerCreated(processor.context(player), player, false);
         Locations.move(db, player, Players.startRoom(db));
         logIn(d, player, TextFiles.Kind.NEWUSER);
       }
@@ -563,6 +564,7 @@ public final class GameServer implements Connections {
       broadcast(Flag.WATCHER, "GAME: " + player.getName() + " has reconnected.");
     }
     announce(player, message);
+    processor.modules().connected(processor.context(player), player);
     if (player.hasFlag(Flag.SUSPECT)) {
       broadcast(Flag.WIZARD, "[Suspect] " + player.getName() + " has connected.");
     }
@@ -652,6 +654,7 @@ public final class GameServer implements Connections {
       broadcast(Flag.WATCHER, "GAME: " + player.getName() + " has disconnected.");
       player.removeFlag(Flag.CONNECTED);
       player.removeFlag(Flag.HTML);
+      processor.modules().disconnected(processor.context(player), player);
       connectActions(player, BuiltinAttributes.ADISCONNECT, List.of(reason));
     } else {
       announce(player, player.getName() + " has partially disconnected.");

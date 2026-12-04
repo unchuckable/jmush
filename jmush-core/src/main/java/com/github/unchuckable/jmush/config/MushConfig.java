@@ -72,7 +72,12 @@ public final class MushConfig {
        * A line C never reads: a file's last line without a newline ({@code cf_include}'s {@code
        * fgets}/{@code feof} loop stops before it). jmush skips it too.
        */
-      IGNORED_LINE
+      IGNORED_LINE,
+      /**
+       * A {@code module} line naming a module that wasn't found (or found twice), or one whose
+       * installation failed.
+       */
+      MODULE_PROBLEM
     }
 
     @Override
@@ -226,6 +231,12 @@ public final class MushConfig {
     PLAYER_QUEUE_LIMIT("player_queue_limit", Kind.INT, "100"),
     QUEUE_IDLE_CHUNK("queue_idle_chunk", Kind.INT, "10"),
     QUEUE_ACTIVE_CHUNK("queue_active_chunk", Kind.INT, "10"),
+    MODULE_DIRECTORY(
+        "module_directory",
+        Kind.STRING,
+        "modules",
+        "jmush only: where module jars are looked for, relative to the game directory (see the"
+            + " module directive)"),
     ISOLATED_REGISTERS(
         "isolated_registers",
         Kind.BOOL,
@@ -298,6 +309,15 @@ public final class MushConfig {
   private final Map<String, String> commandAliases = new LinkedHashMap<>();
   private final Map<String, Source> sources = new LinkedHashMap<>();
   private final Map<String, String> unhonoredValues = new LinkedHashMap<>();
+
+  /** Values of directives neither C nor jmush knows -- unless a module claims them. */
+  private final Map<String, String> unknownValues = new HashMap<>();
+
+  /** The {@code module} lines' names, in order, with where each was given. */
+  private final Map<String, Source> modules = new LinkedHashMap<>();
+
+  /** Directives modules have claimed ({@link #claim}), with their descriptions. */
+  private final Map<String, String> claimed = new LinkedHashMap<>();
 
   /** What C would display for unhonored directives the file set, after C's handler rules. */
   private final Map<String, String> unhonoredDisplay = new HashMap<>();
@@ -939,6 +959,63 @@ public final class MushConfig {
   }
 
   /**
+   * The modules to enable, from the {@code module} lines (jmush's, as TinyMUSH 3.1's): names in the
+   * order given, which is the order their hooks run.
+   */
+  public List<String> modules() {
+    return List.copyOf(modules.keySet());
+  }
+
+  /** Where the {@code module} line for {@code module} was. */
+  public Optional<Source> moduleSource(String module) {
+    return Optional.ofNullable(modules.get(module));
+  }
+
+  /** {@code module_directory} (jmush only): where module jars are, relative to the game. */
+  public String moduleDirectory() {
+    return strings[Setting.MODULE_DIRECTORY.ordinal()];
+  }
+
+  /**
+   * For a module: takes over directive {@code name} and returns its value. A directive in C's
+   * catalog (e.g. comsys's {@code public_channel}) stops being reported as not honored, and its
+   * value is read by C's handler rules -- what {@code config()} shows, C's default if the file
+   * didn't set it. A directive of the module's own stops being reported as unknown; its value is
+   * the file's text, else {@code defaultValue}. Directives jmush itself honors can't be claimed.
+   *
+   * @param defaultValue the value of a directive of the module's own if the file didn't set it
+   *     (ignored for catalog directives, whose default is C's)
+   * @param description what the directive does, for {@link #describe}; the catalog's own
+   *     description is used for C's directives if this is empty
+   * @throws IllegalArgumentException if jmush honors {@code name} itself
+   */
+  public String claim(String name, String defaultValue, String description) {
+    String key = CLocale.toLower(name);
+    if (Setting.BY_NAME.containsKey(key) || ProductionPatch.byDirective(key) != null) {
+      throw new IllegalArgumentException(key + " is honored by jmush itself");
+    }
+    Optional<ConfigDirective> directive = ConfigDirectives.byName(key);
+    claimed.put(
+        key,
+        description.isEmpty()
+            ? directive.map(ConfigDirective::description).orElse("")
+            : description);
+    diagnostics.removeIf(
+        d ->
+            d.directive().equals(key)
+                && (d.kind() == Diagnostic.Kind.NOT_HONORED
+                    || d.kind() == Diagnostic.Kind.UNKNOWN_DIRECTIVE));
+    reported.retainAll(diagnostics);
+    if (directive.isPresent()) {
+      ConfigValue shown = display(key);
+      return shown.value() != null
+          ? shown.value()
+          : unhonoredValues.getOrDefault(key, defaultValue);
+    }
+    return unknownValues.getOrDefault(key, defaultValue);
+  }
+
+  /**
    * A human-readable summary of every honored setting -- value, C default, where it was set and C's
    * description -- followed by the diagnostics. For logs and debugging.
    */
@@ -966,6 +1043,21 @@ public final class MushConfig {
           .append(" (default false)");
       sourceOf(patch.directive()).ifPresent(s -> out.append(" [").append(s).append(']'));
       out.append(" -- ").append(patch.description()).append('\n');
+    }
+    for (Map.Entry<String, Source> module : modules.entrySet()) {
+      out.append("module ")
+          .append(module.getKey())
+          .append(" [")
+          .append(module.getValue())
+          .append("]\n");
+    }
+    for (Map.Entry<String, String> claim : claimed.entrySet()) {
+      out.append(claim.getKey()).append(" (a module's)");
+      sourceOf(claim.getKey()).ifPresent(s -> out.append(" [").append(s).append(']'));
+      if (!claim.getValue().isEmpty()) {
+        out.append(" -- ").append(claim.getValue());
+      }
+      out.append('\n');
     }
     out.append(flagAliases.size())
         .append(" flag aliases, ")
@@ -1023,6 +1115,10 @@ public final class MushConfig {
       sources.put(name, source);
       return;
     }
+    if (name.equals("module")) {
+      addModule(value.trim(), source);
+      return;
+    }
     Setting setting = Setting.BY_NAME.get(name);
     if (setting != null) {
       apply(setting, value, source);
@@ -1030,6 +1126,8 @@ public final class MushConfig {
     }
     Optional<ConfigDirective> found = ConfigDirectives.byName(name);
     if (found.isEmpty()) {
+      unknownValues.put(name, value);
+      sources.put(name, source);
       report(Diagnostic.Kind.UNKNOWN_DIRECTIVE, name, value, source);
       return;
     }
@@ -1062,7 +1160,11 @@ public final class MushConfig {
     switch (setting.kind) {
       case BOOL -> ints[i] = cfBool(name, value, source);
       case INT -> ints[i] = cfInt(catalogEntry(name), value, source).orElse(ints[i]);
-      case STRING -> strings[i] = cfString(catalogEntry(name), value, source);
+      case STRING ->
+          strings[i] =
+              setting.jmushDescription != null
+                  ? value
+                  : cfString(catalogEntry(name), value, source);
       case TEXT_MODE -> {
         setTextMode(name, value, source); // records its source only if accepted
         return;
@@ -1104,6 +1206,21 @@ public final class MushConfig {
         directive,
         "no newline at the end of the file: " + line,
         source);
+  }
+
+  /** A {@code module} line (jmush's own directive, as TinyMUSH 3.1's). */
+  private void addModule(String module, Source source) {
+    if (module.isEmpty() || module.indexOf(' ') >= 0) {
+      report(
+          Diagnostic.Kind.INVALID_VALUE,
+          "module",
+          module + " (ignored: one name per line)",
+          source);
+    } else if (modules.containsKey(module)) {
+      report(Diagnostic.Kind.MODULE_PROBLEM, "module", module + " given twice (ignored)", source);
+    } else {
+      modules.put(module, source);
+    }
   }
 
   /** A {@code text_mode} line (jmush's own directive). */

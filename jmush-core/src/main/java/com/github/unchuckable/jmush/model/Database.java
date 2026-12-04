@@ -72,6 +72,22 @@ public final class Database {
     this(MushConfig.defaults());
   }
 
+  /** Per-game state of other parts of the server (modules), by type. */
+  private final Map<Class<?>, Object> extensions = new HashMap<>();
+
+  /**
+   * The state kept for {@code type} ({@link #setExtension}), or {@code null}. For subsystems
+   * outside the model -- modules -- that live as long as the game's database.
+   */
+  public <T> T extension(Class<T> type) {
+    return type.cast(extensions.get(type));
+  }
+
+  /** Keeps {@code value} as the database's {@code type} state. */
+  public <T> void setExtension(Class<T> type, T value) {
+    extensions.put(type, type.cast(value));
+  }
+
   public Database(MushConfig config) {
     this.config = config;
     this.text =

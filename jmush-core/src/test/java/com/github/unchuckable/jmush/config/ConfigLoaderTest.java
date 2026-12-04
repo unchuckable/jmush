@@ -164,7 +164,8 @@ class ConfigLoaderTest {
       ConfigDirective directive = ConfigDirectives.byName(entry.getKey()).orElse(null);
       if (directive == null) {
         // jmush's own; every other row is C's
-        assertTrue(Set.of("text_mode", "isolated_registers").contains(entry.getKey()));
+        assertTrue(
+            Set.of("text_mode", "isolated_registers", "module_directory").contains(entry.getKey()));
         continue;
       }
       String expected =
@@ -287,5 +288,29 @@ class ConfigLoaderTest {
     new Database(config);
     assertEquals(once, config.diagnostics().size());
     assertEquals(3, of(config, Kind.ALIAS_PROBLEM).size());
+  }
+
+  @Test
+  void moduleLinesAreKeptInOrderAndDuplicatesReported() throws IOException {
+    MushConfig config = load("module comsys\nmodule bboard\nmodule comsys\nmodule two words\n");
+    assertEquals(List.of("comsys", "bboard"), config.modules());
+    assertEquals(1, of(config, Kind.MODULE_PROBLEM).size());
+    assertEquals(1, of(config, Kind.INVALID_VALUE).size());
+    assertTrue(config.moduleSource("bboard").isPresent());
+    assertEquals("modules", config.moduleDirectory());
+  }
+
+  @Test
+  void aClaimedDirectiveIsNoLongerReportedAndReadsByCsRules() throws IOException {
+    MushConfig config = load("public_channel Chat\nbb_size 12\n");
+    assertEquals(1, of(config, Kind.NOT_HONORED).size());
+    assertEquals(1, of(config, Kind.UNKNOWN_DIRECTIVE).size());
+    assertEquals("Chat", config.claim("public_channel", "", ""));
+    assertEquals("g", config.claim("guests_calias", "", "")); // C's default
+    assertEquals("12", config.claim("bb_size", "10", "board size"));
+    assertEquals("x", config.claim("bb_other", "x", ""));
+    assertEquals(0, of(config, Kind.NOT_HONORED).size());
+    assertEquals(0, of(config, Kind.UNKNOWN_DIRECTIVE).size());
+    assertTrue(config.describe().contains("bb_size (a module's)"));
   }
 }
