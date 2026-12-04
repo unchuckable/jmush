@@ -13,6 +13,7 @@ import com.github.unchuckable.jmush.model.TransientState;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
+import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.expressions.RawArgument;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
@@ -39,12 +40,12 @@ public final class VariableFunctions {
 
   /** {@code stack_object}: the object named {@code name}, if it's good and controlled. */
   private static MushObject stackObject(ExecutionContext ctx, Value name) {
-    MushObject it = ObjectFunctions.matchThing(ctx, name.asString());
+    MushObject it = Matching.matchThing(ctx, name.asString());
     if (it == null || !it.getType().isGood()) {
       return null;
     }
     if (!AttributeAccess.controls(ctx, ctx.getExecutor(), it)) {
-      ctx.command().notify(ctx.getExecutor().getDbRef(), ObjectFunctions.NOPERM_MESSAGE);
+      ctx.command().notify(ctx.getExecutor().getDbRef(), Matching.NOPERM_MESSAGE);
       return null;
     }
     return it;

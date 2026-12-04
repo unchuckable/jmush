@@ -1,6 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.ObjectFunctions.matchThing;
+import static com.github.unchuckable.jmush.mushcode.Matching.matchThing;
 
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;

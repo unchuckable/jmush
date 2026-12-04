@@ -29,7 +29,7 @@ public final class Locks {
   }
 
   /** A lock-type name, the shortest abbreviation C accepts, and the lock attribute it means. */
-  private record LockName(String name, int minLength, AttributeDefinition attribute) {}
+  public record LockName(String name, int minLength, AttributeDefinition attribute) {}
 
   // command.c's lock_sw table, in its order: the first name an abbreviation matches wins
   private static final List<LockName> LOCK_NAMES =
@@ -50,6 +50,11 @@ public final class Locks {
           new LockName("uselock", 1, BuiltinAttributes.LUSE),
           new LockName("userlock", 4, BuiltinAttributes.LUSER),
           new LockName("speechlock", 1, BuiltinAttributes.LSPEECH));
+
+  /** {@code lock_sw}: the lock-type names, in C's order (also {@code @lock}'s switches). */
+  public static List<LockName> lockNames() {
+    return LOCK_NAMES;
+  }
 
   /**
    * {@code search_nametab(player, lock_sw, name)}: the lock attribute a lock-type name means

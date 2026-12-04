@@ -253,9 +253,12 @@ public class MushObject {
    */
   public MushObject setAttribute(AttributeDefinition attribute, AttributeValue value) {
     if (value.text().isEmpty()) {
-      attributes.remove(attribute);
-    } else {
-      attributes.put(attribute, value);
+      return clearAttribute(attribute);
+    }
+    attributes.put(attribute, value);
+    Flag marker = presenceFlag(attribute);
+    if (marker != null) {
+      addFlag(marker);
     }
     return this;
   }
@@ -265,9 +268,31 @@ public class MushObject {
     return setAttribute(attribute, AttributeValue.of(text));
   }
 
+  /** Removes this object's own value for {@code attribute} ({@code atr_clr}). */
   public MushObject clearAttribute(AttributeDefinition attribute) {
     attributes.remove(attribute);
+    Flag marker = presenceFlag(attribute);
+    if (marker != null) {
+      removeFlag(marker);
+    }
     return this;
+  }
+
+  /**
+   * The flag {@code atr_add_raw}/{@code atr_clr} keep in step with having {@code attribute}: {@code
+   * HAS_STARTUP}, {@code HAS_DAILY}, {@code HAS_FORWARDLIST}, {@code HAS_LISTEN}.
+   */
+  private static Flag presenceFlag(AttributeDefinition attribute) {
+    if (attribute == BuiltinAttributes.STARTUP) {
+      return Flag.HAS_STARTUP;
+    } else if (attribute == BuiltinAttributes.DAILY) {
+      return Flag.HAS_DAILY;
+    } else if (attribute == BuiltinAttributes.FORWARDLIST) {
+      return Flag.HAS_FORWARDLIST;
+    } else if (attribute == BuiltinAttributes.LISTEN) {
+      return Flag.HAS_LISTEN;
+    }
+    return null;
   }
 
   /** This object's own values, in C's per-object order; an unmodifiable view. */

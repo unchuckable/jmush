@@ -1,7 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.Matching.matchThing;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.NOTHING;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.ObjectFunctions.matchThing;
 
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;

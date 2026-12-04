@@ -1,7 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.Matching.matchThing;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.NOTHING;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.ObjectFunctions.matchThing;
 
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.ExitKey;
@@ -12,6 +12,7 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
@@ -254,7 +255,7 @@ public final class LocationFunctions {
     MushObject looker =
         AttributeAccess.seeAll(db, player)
             ? matchThing(ctx, lookerArg.asString())
-            : ObjectFunctions.matchControlled(ctx, lookerArg.asString());
+            : Matching.matchControlled(ctx, lookerArg.asString());
     if (!MushObject.isGood(looker)) {
       return Value.of(MushErrors.PERMISSION_DENIED);
     }
@@ -303,8 +304,7 @@ public final class LocationFunctions {
     if (verbose && (ambiguous || what == null)) {
       ctx.command()
           .notify(
-              player.getDbRef(),
-              ambiguous ? ObjectFunctions.AMBIGUOUS_MESSAGE : ObjectFunctions.NOMATCH_MESSAGE);
+              player.getDbRef(), ambiguous ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
     }
     if (ambiguous) {
       return Value.of(DbRef.AMBIGUOUS.toString());

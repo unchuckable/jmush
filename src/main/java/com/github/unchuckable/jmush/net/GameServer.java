@@ -15,7 +15,6 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.Players;
-import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
@@ -560,17 +559,12 @@ public final class GameServer implements Connections {
   /** The connect/disconnect {@code notify_check}: the player's surroundings, as the enactor. */
   private void announce(MushObject player, String message) {
     int key = Notify.INV;
-    boolean hidden = player.hasFlag(Flag.DARK) && canHide(player);
+    boolean hidden = player.hasFlag(Flag.DARK) && AttributeAccess.canHide(db, player);
     if (!player.getLocation().equals(DbRef.NOTHING) && !hidden) {
       key |= Notify.NBR | Notify.NBR_EXITS | Notify.LOC | Notify.FWDLIST;
     }
     ExecutionContext ctx = processor.context(player);
     Notify.notifyCheck(ctx, player, player, message, key);
-  }
-
-  /** {@code Can_Hide}. */
-  private boolean canHide(MushObject player) {
-    return player.hasPower(Power.HIDE) || AttributeAccess.isWizard(db, player);
   }
 
   /** {@code raw_broadcast}: to every logged-in connection whose player has {@code flag}. */

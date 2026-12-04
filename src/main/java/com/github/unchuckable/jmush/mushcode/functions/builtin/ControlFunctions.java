@@ -14,6 +14,7 @@ import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
+import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.expressions.RawArgument;
@@ -341,7 +342,7 @@ public final class ControlFunctions {
       return Value.of("");
     }
     String name = args.get(0).evaluateExpression(context).asString();
-    MushObject obj = evaluator(context, ObjectFunctions.matchThing(context, name));
+    MushObject obj = evaluator(context, Matching.matchThing(context, name));
     List<Value> arguments = new ArrayList<>(context.argumentCount());
     for (int i = 0; i < context.argumentCount(); i++) {
       arguments.add(context.getArgument(i));

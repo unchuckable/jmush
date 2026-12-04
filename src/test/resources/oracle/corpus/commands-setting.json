@@ -1,0 +1,654 @@
+{
+  "notes": "Setting commands (@set flags/attr flags/attr:value, &attr, @<attribute>, @wipe, @lock/@unlock) typed by world players; God checks the result. box and ear are mortal's, rock is stranger's.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "location": "hall",
+        "attributes": [
+          {
+            "name": "NOTE",
+            "text": "boxed"
+          }
+        ]
+      },
+      "rock": {
+        "owner": "stranger",
+        "location": "hall",
+        "attributes": [
+          {
+            "name": "SECRET",
+            "text": "pebble"
+          }
+        ]
+      },
+      "ear": {
+        "owner": "mortal",
+        "location": "hall"
+      }
+    },
+    "rooms": {
+      "hall": {}
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @set me=VISUAL\nmortal| Set.\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@set me=VISUAL"
+      ],
+      "check": "hasflag(<<mortal>>,VISUAL)"
+    },
+    {
+      "expected": "> @set me=VISUAL\nmortal| Set.\n> @set me=!VISUAL\nmortal| Cleared.\n= 0",
+      "as": "mortal",
+      "commands": [
+        "@set me=VISUAL",
+        "@set me=!VISUAL"
+      ],
+      "check": "hasflag(<<mortal>>,VISUAL)"
+    },
+    {
+      "expected": "> @set me= ! visual\nmortal| Cleared.\n= 0",
+      "as": "mortal",
+      "commands": [
+        "@set me= ! visual"
+      ],
+      "check": "hasflag(<<mortal>>,VISUAL)"
+    },
+    {
+      "expected": "> @set/quiet me=VISUAL\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@set/quiet me=VISUAL"
+      ],
+      "check": "hasflag(<<mortal>>,VISUAL)"
+    },
+    {
+      "expected": "> @set me=NOSUCHFLAG\nmortal| I don't understand that flag.",
+      "as": "mortal",
+      "commands": [
+        "@set me=NOSUCHFLAG"
+      ]
+    },
+    {
+      "expected": "> @set me=\nmortal| You must specify a flag to set.",
+      "as": "mortal",
+      "commands": [
+        "@set me="
+      ]
+    },
+    {
+      "expected": "> @set me=!\nmortal| You must specify a flag to clear.",
+      "as": "mortal",
+      "commands": [
+        "@set me=!"
+      ]
+    },
+    {
+      "expected": "> @set me=WIZARD\nmortal| Permission denied.\n= 0",
+      "as": "mortal",
+      "commands": [
+        "@set me=WIZARD"
+      ],
+      "check": "hasflag(<<mortal>>,WIZARD)"
+    },
+    {
+      "expected": "> @set me=DARK\nmortal| Permission denied.\n= 0",
+      "as": "mortal",
+      "commands": [
+        "@set me=DARK"
+      ],
+      "check": "hasflag(<<mortal>>,DARK)"
+    },
+    {
+      "expected": "> @set box=DARK\nmortal| Set.\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@set box=DARK"
+      ],
+      "check": "hasflag(<<box>>,DARK)"
+    },
+    {
+      "expected": "> @set me=ROBOT\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@set me=ROBOT"
+      ]
+    },
+    {
+      "expected": "> @set me=ROYALTY\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@set me=ROYALTY"
+      ]
+    },
+    {
+      "expected": "> @set rock=VISUAL\nmortal| Permission denied.\n= 0",
+      "as": "mortal",
+      "commands": [
+        "@set rock=VISUAL"
+      ],
+      "check": "hasflag(<<rock>>,VISUAL)"
+    },
+    {
+      "expected": "> @set nothing here=VISUAL\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@set nothing here=VISUAL"
+      ]
+    },
+    {
+      "expected": "> @set <<mortal>>=ROYALTY\nwiz| Set.\n= 1",
+      "as": "wiz",
+      "commands": [
+        "@set <<mortal>>=ROYALTY"
+      ],
+      "check": "hasflag(<<mortal>>,ROYALTY)"
+    },
+    {
+      "expected": "> @set #1=!WIZARD\nwiz| Permission denied.\n= 1",
+      "as": "wiz",
+      "commands": [
+        "@set #1=!WIZARD"
+      ],
+      "check": "hasflag(#1,WIZARD)"
+    },
+    {
+      "expected": "> @set me=QUIET\n> @set me=VISUAL\n> &FOO me=x\n> @set me=!QUIET\nmortal| Cleared.\n= 1 x",
+      "as": "mortal",
+      "commands": [
+        "@set me=QUIET",
+        "@set me=VISUAL",
+        "&FOO me=x",
+        "@set me=!QUIET"
+      ],
+      "check": "cat(hasflag(<<mortal>>,VISUAL),get(<<mortal>>/FOO))"
+    },
+    {
+      "expected": "> @set box=QUIET\nmortal| Set.\n> &FOO box=x\n> @set box/FOO=visual\n> @lock box=me\n= x",
+      "as": "mortal",
+      "commands": [
+        "@set box=QUIET",
+        "&FOO box=x",
+        "@set box/FOO=visual",
+        "@lock box=me"
+      ],
+      "check": "get(<<box>>/FOO)"
+    },
+    {
+      "expected": "> @set ear=PUPPET\nmortal| JmushFixture_ear is now listening.\nmortal| Set.\nstranger| JmushFixture_ear is now listening.\nwiz| JmushFixture_ear is now listening.\n> @set ear=!PUPPET\nmortal| JmushFixture_ear is no longer listening.\nmortal| Cleared.\nstranger| JmushFixture_ear is no longer listening.\nwiz| JmushFixture_ear is no longer listening.",
+      "as": "mortal",
+      "commands": [
+        "@set ear=PUPPET",
+        "@set ear=!PUPPET"
+      ]
+    },
+    {
+      "expected": "> @set ear=MONITOR\nmortal| Set.\n> &HEAR ear=^*:think hi\nmortal| JmushFixture_ear is now listening.\nmortal| Set.\nstranger| JmushFixture_ear is now listening.\nwiz| JmushFixture_ear is now listening.\n> @set ear=!MONITOR\nmortal| JmushFixture_ear is no longer listening.\nmortal| Cleared.\nstranger| JmushFixture_ear is no longer listening.\nwiz| JmushFixture_ear is no longer listening.",
+      "as": "mortal",
+      "commands": [
+        "@set ear=MONITOR",
+        "&HEAR ear=^*:think hi",
+        "@set ear=!MONITOR"
+      ]
+    },
+    {
+      "expected": "> @set me=FOO:bar baz\nmortal| Set.\n= bar baz",
+      "as": "mortal",
+      "commands": [
+        "@set me=FOO:bar baz"
+      ],
+      "check": "get(<<mortal>>/FOO)"
+    },
+    {
+      "expected": "> @set me=FOO:bar\nmortal| Set.\n> @set me=FOO:\nmortal| Set.\n= 0",
+      "as": "mortal",
+      "commands": [
+        "@set me=FOO:bar",
+        "@set me=FOO:"
+      ],
+      "check": "[hasattr(<<mortal>>,FOO)]"
+    },
+    {
+      "expected": "> @set me=COPY:_<<box>>/NOTE\nmortal| Set.\n= boxed",
+      "as": "mortal",
+      "commands": [
+        "@set me=COPY:_<<box>>/NOTE"
+      ],
+      "check": "get(<<mortal>>/COPY)"
+    },
+    {
+      "expected": "> @set me=COPY:_<<box>>/NOSUCH\nmortal| No match.",
+      "as": "mortal",
+      "commands": [
+        "@set me=COPY:_<<box>>/NOSUCH"
+      ]
+    },
+    {
+      "expected": "> @set me=COPY:_nowhere/NOTE\nmortal| No match.",
+      "as": "mortal",
+      "commands": [
+        "@set me=COPY:_nowhere/NOTE"
+      ]
+    },
+    {
+      "expected": "> @set me=bad name:x\nmortal| Couldn't create attribute.",
+      "as": "mortal",
+      "commands": [
+        "@set me=bad name:x"
+      ]
+    },
+    {
+      "expected": "> @set rock=FOO:x\nmortal| Permission denied.\n= 0",
+      "as": "mortal",
+      "commands": [
+        "@set rock=FOO:x"
+      ],
+      "check": "hasattr(<<rock>>,FOO)"
+    },
+    {
+      "expected": "> @set box/NOTE=no_inherit\nmortal| Set.\n= I don't see that here.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@set box/NOTE=no_inherit"
+      ],
+      "check": "flags(<<box>>/NOTE)"
+    },
+    {
+      "expected": "> @set box/NOTE=no_inherit\nmortal| Set.\n> @set box/NOTE=!no_inherit\nmortal| Cleared.\n= I don't see that here.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@set box/NOTE=no_inherit",
+        "@set box/NOTE=!no_inherit"
+      ],
+      "check": "flags(<<box>>/NOTE)"
+    },
+    {
+      "expected": "> @set box/NOTE=visual\nmortal| Set.\n= I don't see that here.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@set box/NOTE=visual"
+      ],
+      "check": "flags(<<box>>/NOTE)"
+    },
+    {
+      "expected": "> @set box/NOTE=hidden\nmortal| You can't set that!",
+      "as": "mortal",
+      "commands": [
+        "@set box/NOTE=hidden"
+      ]
+    },
+    {
+      "expected": "> @set box/NOTE=\nmortal| I don't know what you want to set!",
+      "as": "mortal",
+      "commands": [
+        "@set box/NOTE="
+      ]
+    },
+    {
+      "expected": "> @set box/NOTE=frobnicate\nmortal| You can't set that!",
+      "as": "mortal",
+      "commands": [
+        "@set box/NOTE=frobnicate"
+      ]
+    },
+    {
+      "expected": "> @set box/NOSUCH=visual\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@set box/NOSUCH=visual"
+      ]
+    },
+    {
+      "expected": "> @set box/DESC=visual\nmortal| Attribute not present on object.",
+      "as": "mortal",
+      "commands": [
+        "@set box/DESC=visual"
+      ]
+    },
+    {
+      "expected": "> @set rock/SECRET=visual\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@set rock/SECRET=visual"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>/NOTE=hidden\nwiz| Set.\n= I don't see that here.\n= #-1",
+      "as": "wiz",
+      "commands": [
+        "@set <<box>>/NOTE=hidden"
+      ],
+      "check": "flags(<<box>>/NOTE)"
+    },
+    {
+      "expected": "> &FOO me=some value\nmortal| Set.\n= some value",
+      "as": "mortal",
+      "commands": [
+        "&FOO me=some value"
+      ],
+      "check": "get(<<mortal>>/FOO)"
+    },
+    {
+      "expected": "> &FOO me=x\nmortal| Set.\n> &FOO me\nmortal| Set.\n= 0",
+      "as": "mortal",
+      "commands": [
+        "&FOO me=x",
+        "&FOO me"
+      ],
+      "check": "hasattr(<<mortal>>,FOO)"
+    },
+    {
+      "expected": "> &FOO box=[add(1,2)]\nmortal| Set.\n= [add(1,2)]",
+      "as": "mortal",
+      "commands": [
+        "&FOO box=[add(1,2)]"
+      ],
+      "check": "get(<<box>>/FOO)"
+    },
+    {
+      "expected": "> &*bad me=x\nmortal| That's not a good name for an attribute.",
+      "as": "mortal",
+      "commands": [
+        "&*bad me=x"
+      ]
+    },
+    {
+      "expected": "> &FOO rock=x\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "&FOO rock=x"
+      ]
+    },
+    {
+      "expected": "> &FOO nowhere=x\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "&FOO nowhere=x"
+      ]
+    },
+    {
+      "expected": "> &desc me=described\nmortal| Set.\n= described",
+      "as": "mortal",
+      "commands": [
+        "&desc me=described"
+      ],
+      "check": "get(<<mortal>>/DESC)"
+    },
+    {
+      "expected": "> @desc me=A [b] c\nmortal| Set.\n= A [b] c",
+      "as": "mortal",
+      "commands": [
+        "@desc me=A [b] c"
+      ],
+      "check": "get(<<mortal>>/DESC)"
+    },
+    {
+      "expected": "> @desc rock=mine now\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@desc rock=mine now"
+      ]
+    },
+    {
+      "expected": "> @sex box=plural\nmortal| Set.\n> &HEAR box=^*:x\nmortal| Set.\n> @set box=MONITOR\nmortal| JmushFixture_box are now listening.\nmortal| Set.\nstranger| JmushFixture_box are now listening.\nwiz| JmushFixture_box are now listening.",
+      "as": "mortal",
+      "commands": [
+        "@sex box=plural",
+        "&HEAR box=^*:x",
+        "@set box=MONITOR"
+      ]
+    },
+    {
+      "expected": "> @listen ear=*\nmortal| JmushFixture_ear is now listening.\nmortal| Set.\nstranger| JmushFixture_ear is now listening.\nwiz| JmushFixture_ear is now listening.\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@listen ear=*"
+      ],
+      "check": "hasflag(<<ear>>,HAS_LISTEN)"
+    },
+    {
+      "expected": "> @listen ear=*\nmortal| JmushFixture_ear is now listening.\nmortal| Set.\nstranger| JmushFixture_ear is now listening.\nwiz| JmushFixture_ear is now listening.\n> @listen ear=\nmortal| JmushFixture_ear is no longer listening.\nmortal| Set.\nstranger| JmushFixture_ear is no longer listening.\nwiz| JmushFixture_ear is no longer listening.\n= 0",
+      "as": "mortal",
+      "commands": [
+        "@listen ear=*",
+        "@listen ear="
+      ],
+      "check": "hasflag(<<ear>>,HAS_LISTEN)"
+    },
+    {
+      "expected": "> @va me=1\nmortal| Set.\n> @VZ me=2\nmortal| Set.\n= 1 2",
+      "as": "mortal",
+      "commands": [
+        "@va me=1",
+        "@VZ me=2"
+      ],
+      "check": "cat(get(<<mortal>>/VA),get(<<mortal>>/VZ))"
+    },
+    {
+      "expected": "> &LOCKME box=safe\nmortal| Set.\n> @lock box/LOCKME\nmortal| Attribute locked.\n> &LOCKME box=changed\nmortal| Permission denied.\n= safe",
+      "as": "mortal",
+      "commands": [
+        "&LOCKME box=safe",
+        "@lock box/LOCKME",
+        "&LOCKME box=changed"
+      ],
+      "check": "get(<<box>>/LOCKME)"
+    },
+    {
+      "expected": "> &LOCKME box=safe\nmortal| Set.\n> @lock box/LOCKME\nmortal| Attribute locked.\n> @wipe box\nmortal| Wiped.\n= LOCKME",
+      "as": "mortal",
+      "commands": [
+        "&LOCKME box=safe",
+        "@lock box/LOCKME",
+        "@wipe box"
+      ],
+      "check": "lattr(<<box>>)"
+    },
+    {
+      "expected": "> @forwardlist box=#1 junk <<stranger>> #99999\nmortal| Cannot forward to #1: Permission denied.\nmortal| Cannot forward to <<stranger>>: Permission denied.\nmortal| Cannot forward to #99999: Permission denied.\nmortal| Set.\n= ",
+      "as": "mortal",
+      "commands": [
+        "@forwardlist box=#1 junk <<stranger>> #99999"
+      ],
+      "check": "get(<<box>>/FORWARDLIST)"
+    },
+    {
+      "expected": "> @forwardlist box=<<mortal>> <<ear>>\nmortal| Set.\n= <<mortal>> <<ear>> ",
+      "as": "mortal",
+      "commands": [
+        "@forwardlist box=<<mortal>> <<ear>>"
+      ],
+      "check": "get(<<box>>/FORWARDLIST)"
+    },
+    {
+      "expected": "> @forwardlist box=nothing\nmortal| Set.\n= 0",
+      "as": "mortal",
+      "commands": [
+        "@forwardlist box=nothing"
+      ],
+      "check": "hasattr(<<box>>,FORWARDLIST)"
+    },
+    {
+      "expected": "> &A1 box=1\nmortal| Set.\n> &A2 box=2\nmortal| Set.\n> @wipe box/A*\nmortal| Wiped.\n= NOTE",
+      "as": "mortal",
+      "commands": [
+        "&A1 box=1",
+        "&A2 box=2",
+        "@wipe box/A*"
+      ],
+      "check": "lattr(<<box>>)"
+    },
+    {
+      "expected": "> @wipe box\nmortal| Wiped.\n= ",
+      "as": "mortal",
+      "commands": [
+        "@wipe box"
+      ],
+      "check": "lattr(<<box>>)"
+    },
+    {
+      "expected": "> @wipe box/zzz*\nmortal| No matching attributes.",
+      "as": "mortal",
+      "commands": [
+        "@wipe box/zzz*"
+      ]
+    },
+    {
+      "expected": "> @wipe nowhere\nmortal| No match.",
+      "as": "mortal",
+      "commands": [
+        "@wipe nowhere"
+      ]
+    },
+    {
+      "expected": "> @wipe\nmortal| No match.",
+      "as": "mortal",
+      "commands": [
+        "@wipe"
+      ]
+    },
+    {
+      "expected": "> @wipe rock\nmortal| No matching attributes.\n= SECRET",
+      "as": "mortal",
+      "commands": [
+        "@wipe rock"
+      ],
+      "check": "lattr(<<rock>>)"
+    },
+    {
+      "expected": "> @lock box=me\nmortal| Locked.\n= *JmushMortal",
+      "as": "mortal",
+      "commands": [
+        "@lock box=me"
+      ],
+      "check": "lock(<<box>>)"
+    },
+    {
+      "expected": "> @lock/enter box=me|<<stranger>>\nmortal| Locked.\n= *JmushMortal|*JmushStranger",
+      "as": "mortal",
+      "commands": [
+        "@lock/enter box=me|<<stranger>>"
+      ],
+      "check": "lock(<<box>>/enter)"
+    },
+    {
+      "expected": "> @lock box=me\nmortal| Locked.\n> @unlock box\nmortal| Unlocked.\n= ",
+      "as": "mortal",
+      "commands": [
+        "@lock box=me",
+        "@unlock box"
+      ],
+      "check": "lock(<<box>>)"
+    },
+    {
+      "expected": "> @lock/use box=me\nmortal| Locked.\n> @unlock/use box\nmortal| Unlocked.\n= ",
+      "as": "mortal",
+      "commands": [
+        "@lock/use box=me",
+        "@unlock/use box"
+      ],
+      "check": "lock(<<box>>/use)"
+    },
+    {
+      "expected": "> @lock box=\nmortal| I don't understand that key.",
+      "as": "mortal",
+      "commands": [
+        "@lock box="
+      ]
+    },
+    {
+      "expected": "> @lock box=nobody in particular\nmortal| I don't see nobody in particular here.\nmortal| I don't understand that key.",
+      "as": "mortal",
+      "commands": [
+        "@lock box=nobody in particular"
+      ]
+    },
+    {
+      "expected": "> @lock rock=me\nmortal| You can't lock that!",
+      "as": "mortal",
+      "commands": [
+        "@lock rock=me"
+      ]
+    },
+    {
+      "expected": "> @lock nowhere=me\nmortal| I don't see what you want to lock!",
+      "as": "mortal",
+      "commands": [
+        "@lock nowhere=me"
+      ]
+    },
+    {
+      "expected": "> @unlock rock\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@unlock rock"
+      ]
+    },
+    {
+      "expected": "> @lock box/NOTE\nmortal| Attribute locked.\n> &NOTE box=changed\nmortal| Permission denied.\n= boxed",
+      "as": "mortal",
+      "commands": [
+        "@lock box/NOTE",
+        "&NOTE box=changed"
+      ],
+      "check": "get(<<box>>/NOTE)"
+    },
+    {
+      "expected": "> @lock box/NOTE\nmortal| Attribute locked.\n> @unlock box/NOTE\nmortal| Attribute unlocked.\n> &NOTE box=changed\nmortal| Set.\n= changed",
+      "as": "mortal",
+      "commands": [
+        "@lock box/NOTE",
+        "@unlock box/NOTE",
+        "&NOTE box=changed"
+      ],
+      "check": "get(<<box>>/NOTE)"
+    },
+    {
+      "expected": "> @lock box/NOSUCH\nmortal| I don't see what you want to lock!",
+      "as": "mortal",
+      "commands": [
+        "@lock box/NOSUCH"
+      ]
+    },
+    {
+      "expected": "> @lock box=NOTE:bar\nmortal| Locked.\n= NOTE:bar",
+      "as": "mortal",
+      "commands": [
+        "@lock box=NOTE:bar"
+      ],
+      "check": "lock(<<box>>)"
+    },
+    {
+      "expected": "> @lock <<box>>/NOTE\nstranger| I don't see what you want to lock!",
+      "as": "stranger",
+      "commands": [
+        "@lock <<box>>/NOTE"
+      ]
+    },
+    {
+      "expected": "> @lock box=SEX:m*|NOTE/1\nmortal| Locked.\n= Sex:m*|NOTE/1",
+      "as": "mortal",
+      "commands": [
+        "@lock box=SEX:m*|NOTE/1"
+      ],
+      "check": "lock(<<box>>)"
+    }
+  ]
+}

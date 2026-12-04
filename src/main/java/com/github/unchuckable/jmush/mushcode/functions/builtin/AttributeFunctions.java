@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
 import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
+import static com.github.unchuckable.jmush.mushcode.Matching.parseAttrib;
+import static com.github.unchuckable.jmush.mushcode.Matching.wildAttributes;
 import static com.github.unchuckable.jmush.mushcode.functions.MushFunction.ArityMessage.TOO_FEW_ARGUMENTS;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
@@ -19,9 +21,7 @@ import com.github.unchuckable.jmush.model.AttributeAccess.ReadCheck;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
-import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
-import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.mushcode.CommandState;
@@ -29,9 +29,9 @@ import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
+import com.github.unchuckable.jmush.mushcode.Matching.Target;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
-import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -58,47 +58,6 @@ public final class AttributeFunctions {
 
   private AttributeFunctions() {
     // static provider class, do not instantiate
-  }
-
-  /**
-   * An {@code obj/attr} reference resolved the way {@code parse_attrib} does: the object, and the
-   * attribute with its inherited value -- both {@code null} if the name doesn't resolve or the
-   * viewer can't see it ({@code See_attr}), which C then reads as {@code ""}.
-   */
-  record Target(MushObject thing, AttributeDefinition attribute, Resolved resolved) {}
-
-  /**
-   * {@code parse_attrib}: splits at the first {@code /}, matches the object ({@code
-   * parse_thing_slash}, quietly), and looks the attribute up by name. {@code null} if there's no
-   * {@code /} or the object doesn't match (C's {@code #-1 NO MATCH}).
-   *
-   * <p>On every {@code u()}/{@code get()}, so it creates no throwaway objects beyond the result:
-   * the usual {@code #n}/{@code me} object part is matched in place, without a substring.
-   */
-  static Target parseAttrib(ExecutionContext ctx, String spec) {
-    int slash = spec.indexOf('/');
-    if (slash < 0) {
-      return null;
-    }
-    Database db = ctx.database();
-    MushObject player = ctx.getExecutor();
-    MushObject thing = ObjectMatching.shortcut(db, player, spec, 0, slash);
-    if (thing == null) {
-      thing = ObjectMatching.match(ctx, player, spec.substring(0, slash));
-      if (thing == null) {
-        return null;
-      }
-    }
-    AttributeDefinition attribute = db.attributes().lookup(spec.substring(slash + 1));
-    if (attribute == null) {
-      return new Target(thing, null, null);
-    }
-    Resolved resolved = AttributeAccess.getInherited(db, thing, attribute);
-    if (!AttributeAccess.seeAttr(
-        ctx, player, thing, attribute, resolved.owner(), resolved.flags())) {
-      return new Target(thing, null, null);
-    }
-    return new Target(thing, attribute, resolved);
   }
 
   /**
@@ -191,39 +150,6 @@ public final class AttributeFunctions {
       appendSafeStr(out, found.get(i).name());
     }
     return Value.of(out.toString());
-  }
-
-  /**
-   * {@code find_wild_attrs} (no parents, no locks): {@code thing}'s own attributes, in its order,
-   * that the executor may see ({@code See_attr}) and whose names match {@code pattern} (wildcards,
-   * case-insensitive). A remote {@code Desc} only if the executor can examine {@code thing} or is
-   * near it ({@code read_remote_desc} off). Shared by {@code lattr()} and {@code grep()}.
-   */
-  static List<AttributeDefinition> wildAttributes(
-      ExecutionContext ctx, MushObject thing, String pattern) {
-    Database db = ctx.database();
-    MushObject player = ctx.getExecutor();
-    List<AttributeDefinition> found = new ArrayList<>();
-    for (AttributeDefinition attribute : thing.getAttributes().keySet()) {
-      if (db.attributes().lookup(attribute.name()) != attribute) {
-        continue; // a deleted definition: atr_num finds nothing
-      }
-      Resolved resolved = AttributeAccess.get(thing, attribute);
-      boolean ok =
-          AttributeAccess.seeAttr(
-              ctx, player, thing, attribute, resolved.owner(), resolved.flags());
-      if (ok
-          && attribute == BuiltinAttributes.DESC
-          && !db.config().readRemoteDesc()
-          && !AttributeAccess.examinable(ctx, player, thing)
-          && !Locations.nearby(player, thing)) {
-        ok = false;
-      }
-      if (ok && WildcardMatcher.matches(pattern, attribute.name())) {
-        found.add(attribute);
-      }
-    }
-    return found;
   }
 
   // --- evaluating attribute text: u() and friends ---

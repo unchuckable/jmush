@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
+import static com.github.unchuckable.jmush.mushcode.Matching.matchThing;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.NOTHING;
 
 import com.github.unchuckable.jmush.clib.CLocale;
@@ -19,6 +20,7 @@ import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
+import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.expressions.ContextExpressions;
@@ -39,46 +41,8 @@ import java.util.Optional;
  */
 public final class ObjectFunctions {
 
-  static final String NOMATCH_MESSAGE = "I don't see that here.";
-  static final String AMBIGUOUS_MESSAGE = "I don't know which one you mean!";
-  static final String NOPERM_MESSAGE = "Permission denied.";
-
   private ObjectFunctions() {
     // static provider class, do not instantiate
-  }
-
-  /**
-   * {@code match_thing}: {@code match_everything(MAT_EXIT_PARENTS)} ({@link ObjectMatching}),
-   * notifying the executor {@value #NOMATCH_MESSAGE} when nothing matches and {@value
-   * #AMBIGUOUS_MESSAGE} when several do ({@code match_status}). {@code null} for either.
-   */
-  static MushObject matchThing(ExecutionContext ctx, String name) {
-    MushObject player = ctx.getExecutor();
-    MushObject quick = ObjectMatching.shortcut(ctx.database(), player, name);
-    if (quick != null) {
-      return quick;
-    }
-    ObjectMatching md = ObjectMatching.init(ctx, player, name, null);
-    md.matchEverything(ObjectMatching.EXIT_PARENTS);
-    MushObject found = md.result();
-    if (found == null) {
-      ctx.command()
-          .notify(player.getDbRef(), md.isAmbiguous() ? AMBIGUOUS_MESSAGE : NOMATCH_MESSAGE);
-    }
-    return found;
-  }
-
-  /**
-   * {@code match_controlled}: {@link #matchThing}, and then -- for an object the executor doesn't
-   * control -- {@value #NOPERM_MESSAGE} and {@code null}.
-   */
-  static MushObject matchControlled(ExecutionContext ctx, String name) {
-    MushObject found = matchThing(ctx, name);
-    if (MushObject.isGood(found) && !AttributeAccess.controls(ctx, ctx.getExecutor(), found)) {
-      ctx.command().notify(ctx.getExecutor().getDbRef(), NOPERM_MESSAGE);
-      return null;
-    }
-    return found;
   }
 
   /** {@code num(obj)}: the dbref, or {@code #-1}. */
@@ -203,7 +167,7 @@ public final class ObjectFunctions {
    */
   @MushFunction(name = "owner")
   public static Value owner(ExecutionContext ctx, Value spec) {
-    AttributeFunctions.Target target = AttributeFunctions.parseAttrib(ctx, spec.asString());
+    Matching.Target target = Matching.parseAttrib(ctx, spec.asString());
     if (target != null) {
       return target.attribute() == null ? NOTHING : Value.ofDbRef(target.resolved().owner());
     }
@@ -312,7 +276,7 @@ public final class ObjectFunctions {
   public static Value hasflag(ExecutionContext ctx, Value spec, Value flagName) {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
-    AttributeFunctions.Target target = AttributeFunctions.parseAttrib(ctx, spec.asString());
+    Matching.Target target = Matching.parseAttrib(ctx, spec.asString());
     if (target != null) {
       AttributeDefinition attribute = target.attribute();
       if (attribute == null) {
@@ -660,8 +624,7 @@ public final class ObjectFunctions {
       return Value.of("#-1 INVALID GREP PATTERN");
     }
     StringBuilder out = new StringBuilder();
-    for (AttributeDefinition attribute :
-        AttributeFunctions.wildAttributes(ctx, it, pattern.asString())) {
+    for (AttributeDefinition attribute : Matching.wildAttributes(ctx, it, pattern.asString())) {
       String value = AttributeAccess.get(it, attribute).text();
       boolean found = insensitive ? containsIgnoreCase(value, wanted) : value.contains(wanted);
       if (found) {
@@ -708,7 +671,7 @@ public final class ObjectFunctions {
     if (it == null) {
       return Value.ofInt(0);
     }
-    AttributeFunctions.Target target = AttributeFunctions.parseAttrib(ctx, spec.asString());
+    Matching.Target target = Matching.parseAttrib(ctx, spec.asString());
     if (target != null) {
       MushObject thing = target.thing();
       AttributeDefinition attribute = target.attribute();

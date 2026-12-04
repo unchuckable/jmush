@@ -15,6 +15,7 @@ import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Locks;
+import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
@@ -314,14 +315,14 @@ public final class PatchFunctions {
   @MushFunction(name = "elockstr", patch = ProductionPatch.ELOCKSTR)
   public static Value elockstr(ExecutionContext ctx, Value object, Value victimName, Value key) {
     MushObject player = ctx.getExecutor();
-    MushObject thing = ObjectFunctions.matchThing(ctx, object.asString());
+    MushObject thing = Matching.matchThing(ctx, object.asString());
     if (!MushObject.isGood(thing)) {
       return Value.of(MushErrors.NOT_FOUND);
     }
     if (!AttributeAccess.controls(ctx, player, thing)) {
       return Value.of("#-1");
     }
-    MushObject victim = ObjectFunctions.matchThing(ctx, victimName.asString());
+    MushObject victim = Matching.matchThing(ctx, victimName.asString());
     Boolexp lock = Boolexp.parse(ctx, player, key.asString(), true, message -> {});
     if (lock == null) {
       return Value.ofInt(1);
@@ -349,7 +350,7 @@ public final class PatchFunctions {
       patch = ProductionPatch.FUNCTION_OBJU)
   public static Value obju(ExecutionContext ctx, List<Value> args) {
     MushObject as =
-        ControlFunctions.evaluator(ctx, ObjectFunctions.matchThing(ctx, args.get(0).asString()));
+        ControlFunctions.evaluator(ctx, Matching.matchThing(ctx, args.get(0).asString()));
     CommandState state = ctx.command();
     CommandState.RegisterSnapshot saved = state.saveRegisters();
     try {

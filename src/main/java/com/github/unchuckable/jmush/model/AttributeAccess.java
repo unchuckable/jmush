@@ -128,6 +128,21 @@ public final class AttributeAccess {
     return x.hasFlag(Flag.ROYALTY);
   }
 
+  /** {@code WizRoy(x)}: Royalty or Wizard. */
+  public static boolean isWizRoy(Database db, MushObject x) {
+    return isRoyalty(x) || isWizard(db, x);
+  }
+
+  /** {@code Can_Hide(c)}: the HIDE power, or Wizard. */
+  public static boolean canHide(Database db, MushObject c) {
+    return c.hasPower(Power.HIDE) || isWizard(db, c);
+  }
+
+  /** {@code Can_Watch(c)}: the WATCH_LOGINS power, or Wizard. */
+  public static boolean canWatch(Database db, MushObject c) {
+    return c.hasPower(Power.WATCH_LOGINS) || isWizard(db, c);
+  }
+
   /** {@code See_All(c)}: the SEE_ALL power, or Wizard/Royalty. */
   public static boolean seeAll(Database db, MushObject c) {
     return c.hasPower(Power.SEE_ALL) || isRoyalty(c) || isWizard(db, c);
@@ -403,6 +418,38 @@ public final class AttributeAccess {
       DbRef owner,
       Set<AttributeFlag> flags) {
     return !attribute.hasFlag(AttributeFlag.IS_LOCK) && readAttr(pv, p, x, attribute, owner, flags);
+  }
+
+  /**
+   * {@code Set_attr(p,x,a,f)}: may {@code p} write {@code attribute} on {@code x}, whose value
+   * there has the instance {@code flags}? Never internal, lock or constant definitions; God always;
+   * otherwise not on God, a LOCKed value or a CONSTANT object, and then either control of {@code x}
+   * for a definition and value that aren't WIZARD/GOD, or a wizard for ones that aren't GOD.
+   */
+  public static boolean setAttr(
+      Perspective pv,
+      MushObject p,
+      MushObject x,
+      AttributeDefinition attribute,
+      Set<AttributeFlag> flags) {
+    if (attribute.hasFlag(AttributeFlag.INTERNAL)
+        || attribute.hasFlag(AttributeFlag.IS_LOCK)
+        || attribute.hasFlag(AttributeFlag.CONST)) {
+      return false;
+    }
+    if (isGod(p)) {
+      return true;
+    }
+    if (isGod(x) || flags.contains(AttributeFlag.LOCK) || x.hasFlag(Flag.CONSTANT)) {
+      return false;
+    }
+    boolean wizardOnly =
+        attribute.hasFlag(AttributeFlag.WIZARD)
+            || attribute.hasFlag(AttributeFlag.GOD)
+            || flags.contains(AttributeFlag.WIZARD)
+            || flags.contains(AttributeFlag.GOD);
+    boolean godOnly = attribute.hasFlag(AttributeFlag.GOD) || flags.contains(AttributeFlag.GOD);
+    return (!wizardOnly && controls(pv, p, x)) || (!godOnly && isWizard(pv.database(), p));
   }
 
   /**

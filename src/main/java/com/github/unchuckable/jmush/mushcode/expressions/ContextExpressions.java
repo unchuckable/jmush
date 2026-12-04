@@ -1,8 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.expressions;
 
-import com.github.unchuckable.jmush.model.AttributeAccess;
-import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.Gender;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
@@ -97,33 +96,19 @@ public enum ContextExpressions implements Expression {
     if (pronoun.pronounRow < 0) {
       throw new IllegalArgumentException("not a pronoun: " + pronoun);
     }
-    return PRONOUNS[pronoun.pronounRow][gender(db, of)];
+    return PRONOUNS[pronoun.pronounRow][Gender.of(db, of).ordinal() + 1];
   }
 
-  /** {@code eval.c}'s {@code subj}/{@code obj}/{@code poss}/{@code absp}, by {@link #gender}. */
+  /**
+   * {@code eval.c}'s {@code subj}/{@code obj}/{@code poss}/{@code absp}, by {@link Gender} (C's
+   * 1-4).
+   */
   private static final Value[][] PRONOUNS = {
     {Value.of(""), Value.of("it"), Value.of("she"), Value.of("he"), Value.of("they")},
     {Value.of(""), Value.of("it"), Value.of("her"), Value.of("him"), Value.of("them")},
     {Value.of(""), Value.of("its"), Value.of("her"), Value.of("his"), Value.of("their")},
     {Value.of(""), Value.of("its"), Value.of("hers"), Value.of("his"), Value.of("theirs")}
   };
-
-  /**
-   * {@code get_gender}: from the first letter of the enactor's (inherited) {@code Sex} -- {@code P}
-   * plural (4), {@code M} male (3), {@code F}/{@code W} female (2), anything else neuter (1).
-   */
-  private static int gender(Database db, MushObject of) {
-    String sex = AttributeAccess.getInherited(db, of, BuiltinAttributes.SEX).text();
-    if (sex.isEmpty()) {
-      return 1;
-    }
-    return switch (sex.charAt(0)) {
-      case 'P', 'p' -> 4;
-      case 'M', 'm' -> 3;
-      case 'F', 'f', 'W', 'w' -> 2;
-      default -> 1;
-    };
-  }
 
   @Override
   public boolean isConstant() {
