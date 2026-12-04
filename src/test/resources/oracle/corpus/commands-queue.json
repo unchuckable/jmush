@@ -1,5 +1,5 @@
 {
-  "notes": "The queue (step 1): @trigger, @wait (time and semaphores, without @notify yet), @halt, @ps, did_it actions with Charges/Runout. bell/rock/pbell are owned by mortal/stranger/pauper and, like every world thing not God's, start HALTED: cases un-halt the bell first. Commands' queued output is collected once the queue has settled.",
+  "notes": "The queue (step 1): @trigger, @wait (time and semaphores), @notify, @drain, @halt, @ps, did_it actions with Charges/Runout. bell/rock/pbell are owned by mortal/stranger/pauper and, like every world thing not God's, start HALTED: cases un-halt the bell first. Commands' queued output is collected once the queue has settled.",
   "world": {
     "players": {
       "mortal": {
@@ -407,6 +407,207 @@
         "@wait me=say a",
         "@wait me=say b",
         "@halt me"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait 0=@wait 1=think A;@wait 1=think B;@wait me/1=think S\nmortal| A\nmortal| S\nmortal| B\n= ",
+      "as": "mortal",
+      "commands": [
+        "@wait 0=@wait 1=think A;@wait 1=think B;@wait me/1=think S"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me=say a\n> @wait me=say b\n> @notify me\nmortal| Notified.\nmortal| You say \"a\"\nstranger| JmushMortal says \"a\"\nwiz| JmushMortal says \"a\"\npauper| JmushMortal says \"a\"\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say a",
+        "@wait me=say b",
+        "@notify me"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me=say a\n> @wait me=say b\n> @notify/all me\nmortal| Notified.\nmortal| You say \"a\"\nmortal| You say \"b\"\nstranger| JmushMortal says \"a\"\nstranger| JmushMortal says \"b\"\nwiz| JmushMortal says \"a\"\nwiz| JmushMortal says \"b\"\npauper| JmushMortal says \"a\"\npauper| JmushMortal says \"b\"\n= ",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say a",
+        "@wait me=say b",
+        "@notify/all me"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me=say a\n> @wait me=say b\n> @notify/first me\nmortal| Notified.\nmortal| You say \"a\"\nstranger| JmushMortal says \"a\"\nwiz| JmushMortal says \"a\"\npauper| JmushMortal says \"a\"\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say a",
+        "@wait me=say b",
+        "@notify/first me"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me=say a\n> @wait me=say b\n> @wait me=say c\n> @notify me=2\nmortal| Notified.\nmortal| You say \"a\"\nmortal| You say \"b\"\nstranger| JmushMortal says \"a\"\nstranger| JmushMortal says \"b\"\nwiz| JmushMortal says \"a\"\nwiz| JmushMortal says \"b\"\npauper| JmushMortal says \"a\"\npauper| JmushMortal says \"b\"\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say a",
+        "@wait me=say b",
+        "@wait me=say c",
+        "@notify me=2"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me=say a\n> @notify me=0\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say a",
+        "@notify me=0"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me=say a\n> @notify me=-1\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say a",
+        "@notify me=-1"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me=say a\n> @wait me=say b\n> @drain me\nmortal| Drained.\n= :150",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say a",
+        "@wait me=say b",
+        "@drain me"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]:[money(<<mortal>>)]"
+    },
+    {
+      "expected": "> @notify me\nmortal| Notified.\n> @wait me=say at once\nmortal| You say \"at once\"\nstranger| JmushMortal says \"at once\"\nwiz| JmushMortal says \"at once\"\npauper| JmushMortal says \"at once\"\n= ",
+      "as": "mortal",
+      "commands": [
+        "@notify me",
+        "@wait me=say at once"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @notify me=2\nmortal| Notified.\n> @wait me=say one\nmortal| You say \"one\"\nstranger| JmushMortal says \"one\"\nwiz| JmushMortal says \"one\"\npauper| JmushMortal says \"one\"\n> @wait me=say two\nmortal| You say \"two\"\nstranger| JmushMortal says \"two\"\nwiz| JmushMortal says \"two\"\npauper| JmushMortal says \"two\"\n> @wait me=say three\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@notify me=2",
+        "@wait me=say one",
+        "@wait me=say two",
+        "@wait me=say three"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me/sem2=say two\n> @wait me=say plain\n> @notify me/sem2\nmortal| Notified.\nmortal| You say \"two\"\nstranger| JmushMortal says \"two\"\nwiz| JmushMortal says \"two\"\npauper| JmushMortal says \"two\"\n= :1",
+      "as": "mortal",
+      "commands": [
+        "@wait me/sem2=say two",
+        "@wait me=say plain",
+        "@notify me/sem2"
+      ],
+      "check": "[get(<<mortal>>/sem2)]:[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me/sem2=say two\n> @wait me=say plain\n> @notify me/nosuchattr\nmortal| Notified.\nmortal| You say \"plain\"\nstranger| JmushMortal says \"plain\"\nwiz| JmushMortal says \"plain\"\npauper| JmushMortal says \"plain\"\n= 1:",
+      "as": "mortal",
+      "commands": [
+        "@wait me/sem2=say two",
+        "@wait me=say plain",
+        "@notify me/nosuchattr"
+      ],
+      "check": "[get(<<mortal>>/sem2)]:[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me/sem2=say two\n> @notify/all me/sem2\nmortal| Notified.\nmortal| You say \"two\"\nstranger| JmushMortal says \"two\"\nwiz| JmushMortal says \"two\"\npauper| JmushMortal says \"two\"\n= ",
+      "as": "mortal",
+      "commands": [
+        "@wait me/sem2=say two",
+        "@notify/all me/sem2"
+      ],
+      "check": "[get(<<mortal>>/sem2)]"
+    },
+    {
+      "expected": "> @wait 0=@wait me/30=say timed;@notify me\nmortal| Notified.\nmortal| You say \"timed\"\nstranger| JmushMortal says \"timed\"\nwiz| JmushMortal says \"timed\"\npauper| JmushMortal says \"timed\"\n= ",
+      "as": "mortal",
+      "commands": [
+        "@wait 0=@wait me/30=say timed;@notify me"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me=say a\n> @wait 0=@notify me;@ps\nmortal| Notified.\nmortal| ----- Player Queue -----\nmortal| [<<mortal>>] JmushMortal(<<mortal>>Pc):say a\nmortal| Totals: Player...1/2  Object...0/0  Wait...0/0  Semaphore...0/0\nmortal| You say \"a\"\nstranger| JmushMortal says \"a\"\nwiz| JmushMortal says \"a\"\npauper| JmushMortal says \"a\"\n= ",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say a",
+        "@wait 0=@notify me;@ps"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @notify <<rock>>\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@notify <<rock>>"
+      ]
+    },
+    {
+      "expected": "> @notify nothing\nmortal| I don't see that here.\nmortal| No match.",
+      "as": "mortal",
+      "commands": [
+        "@notify nothing"
+      ]
+    },
+    {
+      "expected": "> @drain <<rock>>\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@drain <<rock>>"
+      ]
+    },
+    {
+      "expected": "> @notify/first/all me\nmortal| Illegal combination of switches.",
+      "as": "mortal",
+      "commands": [
+        "@notify/first/all me"
+      ]
+    },
+    {
+      "expected": "> @set me=quiet\n> @wait me=say a\n> @notify me\nmortal| You say \"a\"\nstranger| JmushMortal says \"a\"\nwiz| JmushMortal says \"a\"\npauper| JmushMortal says \"a\"\n> @drain me\n= ",
+      "as": "mortal",
+      "commands": [
+        "@set me=quiet",
+        "@wait me=say a",
+        "@notify me",
+        "@drain me"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait <<bell>>=say a\n> @notify <<bell>>\nmortal| Notified.\nmortal| You say \"a\"\nstranger| JmushMortal says \"a\"\nwiz| JmushMortal says \"a\"\npauper| JmushMortal says \"a\"\n= ",
+      "as": "mortal",
+      "commands": [
+        "@wait <<bell>>=say a",
+        "@notify <<bell>>"
+      ],
+      "check": "[get(<<bell>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me=say a\n> @notify me\nmortal| Notified.\nmortal| You say \"a\"\nstranger| JmushMortal says \"a\"\nwiz| JmushMortal says \"a\"\npauper| JmushMortal says \"a\"\n> @notify me\nmortal| Notified.\n= -1",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say a",
+        "@notify me",
+        "@notify me"
       ],
       "check": "[get(<<mortal>>/semaphore)]"
     }

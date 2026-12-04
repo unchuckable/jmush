@@ -1050,8 +1050,12 @@ handful of commands needed for a minimal experience, not the full command table.
       loop. Harness: after each command the recorder polls `@ps/all` until nothing runs by
       itself and collects the queued output (`OracleClient` keeps output outside its sentinels
       for the next `drain`), `@halt/all` ends each case; jmush runs its queue with the clock
-      moved to each due time. `commands-queue.json`, `QueueCommandsTest`. Next: `@notify`/`@drain`,
-      then queued listeners (`@ahear`, `^`-listens, `@aconnect`, `@startup`), pipes, `$commands`.
+      moved to each due time. `commands-queue.json`, `QueueCommandsTest`.
+      **Queue step 2 built 2026-12-04:** `@notify` (`/all`, `/first`, counts) and `@drain`
+      (`nfy_que`/`do_notify`); `do_second` releases only one due `@wait` per second, as C's loop
+      does (oracle-verified). C's due times use `time(NULL)` while `secs()` and `do_second` use
+      the per-tick `mudstate.now`, so C's delays can run a second long; jmush has one clock. Next:
+      queued listeners (`@ahear`, `^`-listens, `@aconnect`, `@startup`), pipes, `$commands`.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone
@@ -1079,8 +1083,8 @@ handful of commands needed for a minimal experience, not the full command table.
 - [ ] Determine and implement telnet protocol extensions actually needed (MCCP/MXP/GMCP/NAWS/
       MSSP) based on real client usage.
 - [ ] Queued/scheduled command mechanism (`@wait`/semaphores): a direct `cque.c` port on the
-      game thread, preserving TinyMUSH's queue-draining order. Step 1 done (see the command
-      table item); semaphores' `@notify`/`@drain` and queued listeners remain. (Queue state is not preserved across `@restart` — the C
+      game thread, preserving TinyMUSH's queue-draining order. Steps 1 and 2 done (see the
+      command table item); queued listeners remain. (Queue state is not preserved across `@restart` — the C
       server's `restart.db` doesn't preserve `cque` either, so this matches.)
 - [ ] Comsys/`@channel` system (`comsys.c` equivalent) — has its own persisted state
       (`comsys.db` analogue) riding alongside the object-graph snapshot, not inside it.

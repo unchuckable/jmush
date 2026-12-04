@@ -460,6 +460,11 @@ final class OracleWorldSession implements Closeable {
 
   private void resetPlayer(String key) throws IOException {
     String name = OracleWorld.playerName(key);
+    // QUIET first: it silences the confirmations the steps below check for
+    String unquiet = chomp(god.command("@set *" + name + "=!QUIET"));
+    if (!unquiet.isEmpty() && !unquiet.equals("Cleared.")) {
+      throw new IOException("world reset step failed: @set " + name + "=!QUIET -> " + unquiet);
+    }
     // back to Limbo and homed there; teleporting also puts the player first in Limbo's contents
     expectTeleported(god.command("@tel *" + name + "=#0"), "@tel " + name + " to Limbo");
     expectOk(god.command("@link *" + name + "=#0"), "@link " + name + " to Limbo");

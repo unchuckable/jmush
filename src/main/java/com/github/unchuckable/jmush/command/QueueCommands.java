@@ -23,7 +23,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/** The queue commands: {@code @trigger}, {@code @wait}, {@code @halt} and {@code @ps}. */
+/**
+ * The queue commands: {@code @trigger}, {@code @wait}, {@code @notify}, {@code @drain}, {@code
+ * @halt} and {@code @ps}.
+ */
 final class QueueCommands {
 
   private static final int HALT_ALL = 1;
@@ -46,6 +49,22 @@ final class QueueCommands {
             0,
             CallSequence.ONE_ARG | CallSequence.INTERP,
             QueueCommands::halt),
+        new CommandEntry(
+            "@drain",
+            List.of(),
+            CommandAccess.GBL_INTERP | CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
+            CommandQueue.DRAIN,
+            CallSequence.TWO_ARG,
+            QueueCommands::notifyCommand),
+        new CommandEntry(
+            "@notify",
+            List.of(
+                Switch.of("all", 1, CommandQueue.NOTIFY_ALL),
+                Switch.of("first", 1, CommandQueue.NOTIFY_FIRST)),
+            CommandAccess.GBL_INTERP | CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
+            CommandQueue.NOTIFY_FIRST,
+            CallSequence.TWO_ARG,
+            QueueCommands::notifyCommand),
         new CommandEntry(
             "@ps",
             List.of(
@@ -124,18 +143,8 @@ final class QueueCommands {
     ParseTo cursor = new ParseTo(event, db.config().spaceCompress());
     String what = cursor.next('/', 0);
     String rest = cursor.done() ? null : cursor.rest();
-    ObjectMatching md = ObjectMatching.init(ctx, player, what == null ? "" : what, null);
-    md.matchEverything(Set.of());
-    MushObject thing = md.result();
+    MushObject thing = matchSemaphore(ctx, player, what);
     if (thing == null) {
-      Notify.notify(
-          ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
-      Notify.notify(ctx, player, "No match.");
-      return;
-    }
-    if (!AttributeAccess.controls(ctx, player, thing)
-        && !(thing.hasFlag(Flag.LINK_OK) && thing.getType().hasContents())) {
-      Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
       return;
     }
     AttributeDefinition attribute = BuiltinAttributes.SEMAPHORE;
@@ -169,6 +178,67 @@ final class QueueCommands {
     }
     Queue.waitQue(
         ctx, player, call.cause(), howLong, semaphore, attribute, command, cargs, registers);
+  }
+
+  /**
+   * The semaphore {@code @wait} and {@code @notify} name: matched like everything (both C's
+   * messages on failure, the matcher's and "No match."), and controlled or LINK_OK; else {@code
+   * null}, the player told.
+   */
+  private static MushObject matchSemaphore(ExecutionContext ctx, MushObject player, String what) {
+    ObjectMatching md = ObjectMatching.init(ctx, player, what == null ? "" : what, null);
+    md.matchEverything(Set.of());
+    MushObject thing = md.result();
+    if (thing == null) {
+      Notify.notify(
+          ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
+      Notify.notify(ctx, player, "No match.");
+      return null;
+    }
+    if (!AttributeAccess.controls(ctx, player, thing)
+        && !(thing.hasFlag(Flag.LINK_OK) && thing.getType().hasContents())) {
+      Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
+      return null;
+    }
+    return thing;
+  }
+
+  // --- @notify, @drain ---
+
+  /**
+   * {@code do_notify}: {@code @notify[/all] <obj>[/<attr>][=<count>]} releases waiting commands
+   * (and counts the semaphore down by {@code count} or clears it), {@code @drain} discards them.
+   */
+  private static void notifyCommand(CommandCall call) {
+    ExecutionContext ctx = call.ctx();
+    Database db = ctx.database();
+    MushObject player = call.player();
+    ParseTo cursor = new ParseTo(call.arg1(), db.config().spaceCompress());
+    String what = cursor.next('/', 0);
+    String rest = cursor.done() ? null : cursor.rest();
+    MushObject thing = matchSemaphore(ctx, player, what);
+    if (thing == null) {
+      return;
+    }
+    AttributeDefinition attribute =
+        rest == null || rest.isEmpty() ? null : db.attributes().lookup(rest);
+    if (attribute == null) {
+      attribute = BuiltinAttributes.SEMAPHORE;
+    } else {
+      var info = AttributeAccess.getInherited(db, thing, attribute);
+      if (!AttributeAccess.setAttr(ctx, player, thing, attribute, info.flags())) {
+        Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
+        return;
+      }
+    }
+    int count = call.arg2().isEmpty() ? 1 : CNumbers.atoi(call.arg2());
+    if (count <= 0) {
+      return;
+    }
+    db.queue().notify(db, player, thing, attribute, call.key(), count);
+    if (!player.hasFlag(Flag.QUIET) && !thing.hasFlag(Flag.QUIET)) {
+      Notify.notifyQuiet(ctx, player, call.key() == CommandQueue.DRAIN ? "Drained." : "Notified.");
+    }
   }
 
   // --- @halt ---

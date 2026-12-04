@@ -160,6 +160,60 @@ public final class CommandQueue {
     }
   }
 
+  /** {@code NFY_NFY}: release the first {@code count} waiting entries. */
+  public static final int NOTIFY_FIRST = 0;
+
+  /** {@code NFY_NFYALL}: release every waiting entry. */
+  public static final int NOTIFY_ALL = 1;
+
+  /** {@code NFY_DRAIN}: discard every waiting entry. */
+  public static final int DRAIN = 2;
+
+  /**
+   * {@code nfy_que}: if {@code semaphore}'s own {@code attribute} counts waiters, releases (or with
+   * {@link #DRAIN} discards, refunding) the entries waiting on it there -- the first {@code count}
+   * for {@link #NOTIFY_FIRST}, else all; then counts it down by {@code count} ({@link
+   * #NOTIFY_FIRST}, even below zero, so later waits run at once) or clears it. Returns how many.
+   * Released entries keep their semaphore, which {@code @ps} shows.
+   */
+  public int notify(
+      Database db,
+      MushObject player,
+      MushObject semaphore,
+      AttributeDefinition attribute,
+      int key,
+      int count) {
+    AttributeValue current = semaphore.getAttribute(attribute);
+    int released = 0;
+    if (CNumbers.atoi(current == null ? "" : current.text()) > 0) {
+      for (Iterator<Entry> it = semaphoreQueue.iterator(); it.hasNext(); ) {
+        Entry entry = it.next();
+        if (entry.semaphore.equals(semaphore.getDbRef()) && entry.attribute == attribute) {
+          released++;
+          it.remove();
+          if (key != DRAIN) {
+            give(db, entry);
+          } else {
+            MushObject who = db.get(entry.player);
+            if (who != null) {
+              Money.giveTo(db, who, db.config().waitCost());
+              adjustCount(db, who.getOwner(), -1);
+            }
+          }
+        }
+        if (key == NOTIFY_FIRST && released >= count) {
+          break;
+        }
+      }
+    }
+    if (key == NOTIFY_FIRST) {
+      addTo(db, player, semaphore, -count, attribute);
+    } else {
+      semaphore.setAttribute(attribute, AttributeValue.of("")); // atr_clr
+    }
+    return released;
+  }
+
   /** Whether the object queue has an entry (waiting for the next second). */
   public boolean hasObjectEntries() {
     return !objectQueue.isEmpty();
@@ -198,13 +252,15 @@ public final class CommandQueue {
   }
 
   /**
-   * {@code do_second}: the object queue moves onto the player queue; due waits and timed-out
-   * semaphores (whose semaphore count goes down again) follow.
+   * {@code do_second}: the object queue moves onto the player queue; the first due wait (only one
+   * per second, as in C) and every timed-out semaphore wait (whose count goes down again) follow.
    */
   public void second(Database db, long now) {
     playerQueue.addAll(objectQueue);
     objectQueue.clear();
-    while (!waitQueue.isEmpty() && waitQueue.peek().waitUntil <= now) {
+    // C's loop follows the released entry's link after give_que has cleared it: one wait entry
+    // per second, however many are due (oracle-verified)
+    if (!waitQueue.isEmpty() && waitQueue.peek().waitUntil <= now) {
       give(db, waitQueue.poll());
     }
     for (Iterator<Entry> it = semaphoreQueue.iterator(); it.hasNext(); ) {

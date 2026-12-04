@@ -183,18 +183,14 @@ class CompatibilityOracleTest {
         continue;
       }
       long now = db.clock().instant().getEpochSecond();
-      if (entries.hasObjectEntries()) {
-        entries.second(db, now);
-        continue;
-      }
       long due = entries.nextDue();
-      if (due == Long.MAX_VALUE) {
+      if (!entries.hasObjectEntries() && due == Long.MAX_VALUE) {
         break;
       }
-      if (due > now) {
-        db.setClock(Clock.fixed(Instant.ofEpochSecond(due), db.clock().getZone()));
-      }
-      entries.second(db, Math.max(due, now));
+      // the next second C's timer would handle something in
+      long next = entries.hasObjectEntries() ? now + 1 : Math.max(now + 1, due);
+      db.setClock(Clock.fixed(Instant.ofEpochSecond(next), db.clock().getZone()));
+      entries.second(db, next);
     }
     queue.runTop(0, ran); // do_top always empties the registers
   }

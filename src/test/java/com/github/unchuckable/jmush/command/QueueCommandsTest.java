@@ -143,8 +143,13 @@ class QueueCommandsTest {
     type("@wait 3=think soon");
     type("@wait 5=think b");
     type("@wait 5=think c");
-    db.queue().second(db, 1_000_005);
-    assertEquals(List.of("soon", "a", "b", "c"), told(runAll()));
+    db.queue().second(db, 1_000_005); // one wait per second, as C's do_second releases them
+    assertEquals(List.of("soon"), told(runAll()));
+    db.queue().second(db, 1_000_006);
+    assertEquals(List.of("a"), told(runAll()));
+    db.queue().second(db, 1_000_007);
+    db.queue().second(db, 1_000_008);
+    assertEquals(List.of("b", "c"), told(runAll()));
   }
 
   @Test
