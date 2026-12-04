@@ -339,6 +339,17 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   or grapheme clusters, and LBUF), case folding in `WildcardMatcher`, collation for
   `comp`/`sort`, and how a database moves between modes without breaking the rollback plan.
 
+- **Optional subsystems are modules** (decided 2026-12-04; comsys is the prototype, later e.g. a
+  bboard from a third-party jar). The build is multi-module: `jmush-core` holds the server and the
+  module API, and each subsystem is a Maven module depending only on that API (plus core's
+  test-jar for the oracle harness), so the compiler enforces the boundary a third party would
+  have. A server loads module jars from a plugin directory, each in its own classloader, and
+  enables them with `module <name>` lines in netmush.conf (TinyMUSH 3.1's directive; may be
+  revisited) -- their order is the order their hooks run, so behaviour is deterministic. C 3.0's
+  `have_comsys` stays answerable by `config()`, derived from whether the module is enabled.
+  Hooks a module can register (commands, functions, config directives, line interception,
+  connect/disconnect, object lifecycle) cost nothing on hot paths when no module uses them.
+
 ## Known deliberate divergences
 
 Where jmush intentionally doesn't reproduce the C server, each one documented at its code too.

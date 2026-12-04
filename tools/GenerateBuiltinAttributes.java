@@ -11,12 +11,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Regenerates {@code src/main/java/.../model/BuiltinAttributes.java} from a TinyMUSH source tree:
+ * Regenerates {@code jmush-core/src/main/java/.../model/BuiltinAttributes.java} from a TinyMUSH source tree:
  * the {@code attr[]} table in {@code db.c} plus the {@code A_*}/{@code AF_*} numbers in {@code
  * attrs.h}.
  *
  * <p>Usage, from the repository root: {@code java tools/GenerateBuiltinAttributes.java
- * ../tinymush/src > src/main/java/com/github/unchuckable/jmush/model/BuiltinAttributes.java}, then
+ * ../tinymush/src > jmush-core/src/main/java/com/github/unchuckable/jmush/model/BuiltinAttributes.java}, then
  * {@code mvn spotless:apply}. Fails loudly on any table entry it can't resolve, rather than
  * silently dropping it.
  */

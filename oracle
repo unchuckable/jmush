@@ -6,12 +6,12 @@
 # ORACLE_HOST/ORACLE_PORT/ORACLE_USER/ORACLE_PASS.
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
-cd "$DIR"
+cd "$DIR/jmush-core"
 # Skip recompiling unless a source file changed since the last build (mvn's own up-to-date
 # check still costs ~1s just to start the JVM and evaluate the project model).
 STAMP="target/.oracle-build-stamp"
 if [ ! -f "$STAMP" ] || [ -n "$(find src/main/java src/test/java -newer "$STAMP" -name '*.java' 2>/dev/null)" ]; then
-  mvn -q test-compile
+  mvn -q -f "$DIR/pom.xml" -pl jmush-core test-compile
   mkdir -p target
   touch "$STAMP"
 fi

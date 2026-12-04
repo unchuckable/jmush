@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 
 /**
  * Regenerates the TinyMUSH config-directive catalog ({@code
- * src/main/resources/com/github/unchuckable/jmush/config/tinymush-directives.tsv}) from a source
+ * jmush-core/src/main/resources/com/github/unchuckable/jmush/config/tinymush-directives.tsv}) from a source
  * tree's {@code conf.c}: every {@code conftable} entry's name, handler, the description C carries
  * for it (boolean directives' help text, an alias directive's kind), who may read it ({@code
  * rperms}, for {@code config()}), its {@code extra} argument (the buffer size {@code cf_string}
@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * Read by {@code ConfigDirectives}.
  *
  * <p>Usage, from the repository root: {@code java tools/GenerateConfigDirectives.java
- * ../tinymush/src > src/main/resources/com/github/unchuckable/jmush/config/tinymush-directives.tsv}.
+ * ../tinymush/src > jmush-core/src/main/resources/com/github/unchuckable/jmush/config/tinymush-directives.tsv}.
  * Fails on any table entry it can't parse, and names the marker it couldn't find.
  */
 public class GenerateConfigDirectives {
