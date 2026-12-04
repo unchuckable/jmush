@@ -114,6 +114,7 @@ class ModuleLoaderTest {
 
         public void install(ModuleContext context) {
           context.functions(JarFunctions.class);
+          context.commands(JarCommands.class);
         }
       }
       """;
@@ -136,6 +137,32 @@ class ModuleLoaderTest {
       }
       """;
 
+  private static final String JAR_COMMANDS =
+      """
+      package jartest;
+
+      import com.github.unchuckable.jmush.command.CallSequence;
+      import com.github.unchuckable.jmush.command.CommandCall;
+      import com.github.unchuckable.jmush.command.MushCommand;
+      import com.github.unchuckable.jmush.model.MushObject;
+      import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+      import com.github.unchuckable.jmush.mushcode.Notify;
+
+      public final class JarCommands {
+        private JarCommands() {}
+
+        @MushCommand(name = "jarsay", callSequence = CallSequence.ONE_ARG)
+        static void jarsay(ExecutionContext ctx, MushObject player, String text) {
+          Notify.notify(ctx, player, "jar says " + text);
+        }
+
+        @MushCommand(name = "jarcall", callSequence = CallSequence.ONE_ARG)
+        static void jarcall(CommandCall call) {
+          Notify.notify(call.ctx(), call.player(), "jar called with " + call.arg1());
+        }
+      }
+      """;
+
   @Test
   void aJarInTheModuleDirectoryLoadsInItsOwnClassLoader() throws IOException {
     Path modules = Files.createDirectories(dir.resolve("modules"));
@@ -145,6 +172,9 @@ class ModuleLoaderTest {
         List.of("jartest"), game.modules().installed().stream().map(MushModule::name).toList());
     // the function's class (and its LambdaMetafactory adapter) live in the jar's own loader
     assertEquals(List.of("jartest-1.0.jar"), type(game, "think jarloader()"));
+    // its commands: bound parameters, and a plain CommandCall handler (a proxy from that loader)
+    assertEquals(List.of("jar says hi"), type(game, "jarsay hi"));
+    assertEquals(List.of("jar called with ho"), type(game, "jarcall ho"));
   }
 
   @Test
@@ -160,6 +190,7 @@ class ModuleLoaderTest {
     Path src = Files.createDirectories(dir.resolve("src/jartest"));
     Files.writeString(src.resolve("JarModule.java"), JAR_MODULE);
     Files.writeString(src.resolve("JarFunctions.java"), JAR_FUNCTIONS);
+    Files.writeString(src.resolve("JarCommands.java"), JAR_COMMANDS);
     Path classes = Files.createDirectories(dir.resolve("classes"));
     String jmush =
         Path.of(MushModule.class.getProtectionDomain().getCodeSource().getLocation().getPath())
@@ -175,7 +206,8 @@ class ModuleLoaderTest {
             "-d",
             classes.toString(),
             src.resolve("JarModule.java").toString(),
-            src.resolve("JarFunctions.java").toString());
+            src.resolve("JarFunctions.java").toString(),
+            src.resolve("JarCommands.java").toString());
     assertEquals(0, status, "compiling the test module");
     try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar));
         Stream<Path> files = Files.walk(classes)) {

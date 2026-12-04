@@ -23,7 +23,6 @@ import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import java.util.EnumSet;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -47,50 +46,20 @@ final class BuildCommands {
     // static helpers, do not instantiate
   }
 
-  static List<CommandEntry> commands() {
-    int build = CommandAccess.NO_SLAVE | CommandAccess.GBL_BUILD | CommandAccess.NO_GUEST;
-    int function = CallSequence.FUNCTION;
-    return List.of(
-        new CommandEntry(
-            "@create",
-            List.of(),
-            build | CommandAccess.CONTENTS,
-            0,
-            CallSequence.TWO_ARG | CallSequence.INTERP,
-            BuildCommands::create),
-        new CommandEntry(
-            "@link",
-            List.of(),
-            build,
-            0,
-            CallSequence.TWO_ARG | CallSequence.INTERP | function,
-            BuildCommands::link),
-        new CommandEntry(
-            "@name",
-            List.of(),
-            build,
-            0,
-            CallSequence.TWO_ARG | CallSequence.INTERP | function,
-            BuildCommands::name),
-        new CommandEntry(
-            "@parent", List.of(), build, 0, CallSequence.TWO_ARG | function, BuildCommands::parent),
-        new CommandEntry(
-            "@unlink",
-            List.of(),
-            CommandAccess.NO_SLAVE | CommandAccess.GBL_BUILD,
-            0,
-            CallSequence.ONE_ARG | CallSequence.INTERP | function,
-            call -> unlink(call.ctx(), call.arg1())));
-  }
-
   // --- @create ---
 
   /** {@code do_create}: {@code @create name[=cost]}, the new thing in the creator's hands. */
-  private static void create(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
-    String name = call.arg1();
-    int cost = CNumbers.atoi(call.arg2());
+  @MushCommand(
+      name = "@create",
+      perms =
+          CommandAccess.NO_SLAVE
+              | CommandAccess.GBL_BUILD
+              | CommandAccess.NO_GUEST
+              | CommandAccess.CONTENTS,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP)
+  private static void create(
+      ExecutionContext ctx, MushObject player, String name, String costText) {
+    int cost = CNumbers.atoi(costText);
     if (name.isEmpty() || Ansi.strip(name).isEmpty()) {
       Notify.notifyQuiet(ctx, player, "Create what?");
       return;
@@ -215,19 +184,20 @@ final class BuildCommands {
   // --- @name ---
 
   /** {@code do_name}: renames an object the executor controls (players by player-name rules). */
-  private static void name(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
-    MushObject thing = Matching.matchControlled(ctx, call.arg1());
+  @MushCommand(
+      name = "@name",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.GBL_BUILD | CommandAccess.NO_GUEST,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP | CallSequence.FUNCTION)
+  private static void name(
+      ExecutionContext ctx, MushObject player, Database db, String what, String newName) {
+    MushObject thing = Matching.matchControlled(ctx, what);
     if (thing == null) {
       return;
     }
-    String newName = call.arg2();
     if (newName.isEmpty() || Ansi.strip(newName).isEmpty()) {
       Notify.notifyQuiet(ctx, player, "Give it what new name?");
       return;
     }
-    Database db = ctx.database();
     String name = newName;
     if (thing.getType() == ObjectType.PLAYER) {
       name = CLocale.compressSpaces(newName); // trim_spaces
@@ -253,10 +223,13 @@ final class BuildCommands {
   // --- @parent ---
 
   /** {@code do_parent}: {@code @parent obj=parent}, or {@code obj=} to clear it. */
-  private static void parent(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
-    MushObject thing = noisyMatch(ctx, call.arg1(), null, NONE);
+  @MushCommand(
+      name = "@parent",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.GBL_BUILD | CommandAccess.NO_GUEST,
+      callSequence = CallSequence.TWO_ARG | CallSequence.FUNCTION)
+  private static void parent(
+      ExecutionContext ctx, MushObject player, Database db, String what, String parentName) {
+    MushObject thing = noisyMatch(ctx, what, null, NONE);
     if (thing == null) {
       return;
     }
@@ -265,8 +238,8 @@ final class BuildCommands {
       return;
     }
     MushObject parent = null;
-    if (!call.arg2().isEmpty()) {
-      parent = noisyMatch(ctx, call.arg2(), thing.getType(), NONE);
+    if (!parentName.isEmpty()) {
+      parent = noisyMatch(ctx, parentName, thing.getType(), NONE);
       if (parent == null) {
         return;
       }
@@ -279,7 +252,6 @@ final class BuildCommands {
         return;
       }
       // ITER_PARENTS
-      Database db = ctx.database();
       MushObject current = parent;
       for (int level = 0;
           MushObject.isGood(current) && level < db.config().parentRecursionLimit();
@@ -320,16 +292,17 @@ final class BuildCommands {
    * {@code do_link}: an exit's destination, a player's or thing's home, a room's dropto; without a
    * destination, {@code @unlink}.
    */
-  private static void link(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
-    String where = call.arg2();
-    MushObject thing = noisyMatch(ctx, call.arg1(), ObjectType.EXIT, NONE);
+  @MushCommand(
+      name = "@link",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.GBL_BUILD | CommandAccess.NO_GUEST,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP | CallSequence.FUNCTION)
+  private static void link(ExecutionContext ctx, MushObject player, String what, String where) {
+    MushObject thing = noisyMatch(ctx, what, ObjectType.EXIT, NONE);
     if (thing == null) {
       return;
     }
     if (where.isEmpty()) {
-      unlink(ctx, call.arg1());
+      unlink(ctx, player, what);
       return;
     }
     switch (thing.getType()) {
@@ -466,8 +439,11 @@ final class BuildCommands {
   }
 
   /** {@code do_unlink}: an exit loses its destination, a room its dropto. */
-  private static void unlink(ExecutionContext ctx, String name) {
-    MushObject player = ctx.getExecutor();
+  @MushCommand(
+      name = "@unlink",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.GBL_BUILD,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP | CallSequence.FUNCTION)
+  private static void unlink(ExecutionContext ctx, MushObject player, String name) {
     ObjectMatching md = ObjectMatching.init(ctx, player, name, ObjectType.EXIT);
     md.matchEverything(NONE);
     MushObject exit = md.result();

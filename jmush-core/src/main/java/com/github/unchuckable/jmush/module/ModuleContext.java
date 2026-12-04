@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.module;
 
 import com.github.unchuckable.jmush.command.CommandEntry;
+import com.github.unchuckable.jmush.command.CommandScanner;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.Database;
 import java.util.ArrayList;
@@ -67,6 +68,11 @@ public final class ModuleContext {
 
   public void commands(CommandEntry... entries) {
     commands.addAll(Arrays.asList(entries));
+  }
+
+  /** The {@code @MushCommand} handlers of {@code providers} ({@link CommandScanner}). */
+  public void commands(Class<?>... providers) {
+    commands.addAll(CommandScanner.scan(providers));
   }
 
   public void functions(Class<?>... providers) {

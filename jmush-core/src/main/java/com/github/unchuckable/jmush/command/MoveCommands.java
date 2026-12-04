@@ -16,7 +16,6 @@ import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.Verbs;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -41,31 +40,6 @@ final class MoveCommands {
     // static helpers, do not instantiate
   }
 
-  static List<CommandEntry> commands() {
-    return List.of(
-        new CommandEntry(
-            "@teleport",
-            List.of(Switch.of("loud", 1, TELEPORT_DEFAULT), Switch.of("quiet", 1, TELEPORT_QUIET)),
-            CommandAccess.NO_GUEST,
-            TELEPORT_DEFAULT,
-            CallSequence.TWO_ARG | CallSequence.INTERP | CallSequence.FUNCTION,
-            MoveCommands::teleport),
-        new CommandEntry(
-            "goto",
-            List.of(Switch.of("quiet", 1, MOVE_QUIET)),
-            CommandAccess.LOCATION,
-            0,
-            CallSequence.ONE_ARG | CallSequence.INTERP,
-            call -> move(call.ctx(), call.key(), call.arg1())),
-        new CommandEntry(
-            "look",
-            List.of(Switch.of("outside", 1, LOOK_OUTSIDE)),
-            CommandAccess.LOCATION,
-            LOOK_LOOK,
-            CallSequence.ONE_ARG | CallSequence.INTERP,
-            MoveCommands::look));
-  }
-
   // --- process_command's own steps ---
 
   /**
@@ -81,7 +55,7 @@ final class MoveCommands {
       Notify.notify(ctx, player, ctx.database().config().fixedHomeMessage());
       return true;
     }
-    move(ctx, 0, "home");
+    move(ctx, player, ctx.database(), 0, "home");
     return true;
   }
 
@@ -145,9 +119,13 @@ final class MoveCommands {
   // --- goto ---
 
   /** {@code do_move}: {@code home}, or through the exit named {@code direction}. */
-  static void move(ExecutionContext ctx, int key, String direction) {
-    MushObject player = ctx.getExecutor();
-    Database db = ctx.database();
+  @MushCommand(
+      name = "goto",
+      perms = CommandAccess.LOCATION,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP,
+      switches = @CommandSwitch(name = "quiet", minLength = 1, key = MOVE_QUIET))
+  static void move(
+      ExecutionContext ctx, MushObject player, Database db, int key, String direction) {
     if (NameMatching.stringCompare(db.text(), direction, "home")) {
       if (isFixed(db, player) && !AttributeAccess.isWizRoy(db, player)) {
         Notify.notify(ctx, player, db.config().fixedHomeMessage());
@@ -211,21 +189,24 @@ final class MoveCommands {
   // --- look ---
 
   /** {@code do_look}. */
-  private static void look(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Database db = ctx.database();
-    MushObject player = call.player();
-    String name = call.arg1();
+  @MushCommand(
+      name = "look",
+      perms = CommandAccess.LOCATION,
+      key = LOOK_LOOK,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP,
+      switches = @CommandSwitch(name = "outside", minLength = 1, key = LOOK_OUTSIDE))
+  private static void look(
+      ExecutionContext ctx, MushObject player, Database db, int key, String name) {
     int lookKey = Looking.SHOW_ATTRIBUTES | Looking.SHOW_EXITS;
     if (!db.config().lookObeyTerse()) {
       lookKey |= Looking.OBEY_TERSE;
     }
     DbRef locRef = player.getLocation();
     if (name.isEmpty()) {
-      lookHere(ctx, player, locRef, call.key(), lookKey);
+      lookHere(ctx, player, locRef, key, lookKey);
       return;
     }
-    boolean outside = (call.key() & LOOK_OUTSIDE) != 0;
+    boolean outside = (key & LOOK_OUTSIDE) != 0;
     MushObject looker = outside ? db.get(locRef) : player;
     if (looker == null) {
       looker = player; // C would match from NOTHING: only absolute and player forms
@@ -246,7 +227,7 @@ final class MoveCommands {
       found = matchStatus(ctx, player, matchPossessed(ctx, player, looker, name, found, false));
     }
     if (found.equals(locRef)) {
-      lookHere(ctx, player, found, call.key(), lookKey);
+      lookHere(ctx, player, found, key, lookKey);
       return;
     }
     MushObject thing = db.get(found);
@@ -420,21 +401,28 @@ final class MoveCommands {
   // --- @teleport ---
 
   /** {@code do_teleport}. */
-  private static void teleport(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Database db = ctx.database();
-    MushObject player = call.player();
+  @MushCommand(
+      name = "@teleport",
+      perms = CommandAccess.NO_GUEST,
+      key = TELEPORT_DEFAULT,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP | CallSequence.FUNCTION,
+      switches = {
+        @CommandSwitch(name = "loud", minLength = 1, key = TELEPORT_DEFAULT),
+        @CommandSwitch(name = "quiet", minLength = 1, key = TELEPORT_QUIET)
+      })
+  private static void teleport(
+      ExecutionContext ctx, MushObject player, Database db, int key, String first, String second) {
     if (isFixed(db, player) && !telAnywhere(db, player)) {
       Notify.notify(ctx, player, db.config().fixedTelMessage());
       return;
     }
     MushObject victim;
     String to;
-    if (call.arg2().isEmpty()) {
+    if (second.isEmpty()) {
       victim = player;
-      to = call.arg1();
+      to = first;
     } else {
-      ObjectMatching md = ObjectMatching.init(ctx, player, call.arg1(), null);
+      ObjectMatching md = ObjectMatching.init(ctx, player, first, null);
       md.matchEverything(Set.of(ObjectMatching.Option.NO_EXITS));
       victim = md.result();
       if (victim == null) {
@@ -442,7 +430,7 @@ final class MoveCommands {
             ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
         return;
       }
-      to = call.arg2();
+      to = second;
     }
     if (!victim.getType().hasLocation()) {
       Notify.notifyQuiet(ctx, player, "You can't teleport that.");
@@ -456,7 +444,7 @@ final class MoveCommands {
       return;
     }
     if (NameMatching.stringCompare(db.text(), to, "home")) {
-      Movement.viaTeleport(ctx, victim, DbRef.HOME, call.cause(), 0);
+      Movement.viaTeleport(ctx, victim, DbRef.HOME, ctx.getEnactor(), 0);
       return;
     }
     ObjectMatching md = ObjectMatching.init(ctx, player, to, null);
@@ -501,8 +489,8 @@ final class MoveCommands {
             BuiltinAttributes.ATFAIL);
         return;
       }
-      int hush = (call.key() & TELEPORT_QUIET) != 0 ? Movement.HUSH_ENTER | Movement.HUSH_LEAVE : 0;
-      if (Movement.viaTeleport(ctx, victim, destination.getDbRef(), call.cause(), hush)
+      int hush = (key & TELEPORT_QUIET) != 0 ? Movement.HUSH_ENTER | Movement.HUSH_LEAVE : 0;
+      if (Movement.viaTeleport(ctx, victim, destination.getDbRef(), ctx.getEnactor(), hush)
           && player != victim
           && !player.hasFlag(Flag.QUIET)) {
         Notify.notifyQuiet(ctx, player, "Teleported.");

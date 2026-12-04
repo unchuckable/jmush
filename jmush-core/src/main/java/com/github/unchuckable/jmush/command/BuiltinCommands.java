@@ -16,13 +16,15 @@ public final class BuiltinCommands {
    */
   public static List<CommandEntry> all() {
     List<CommandEntry> all = new ArrayList<>(SetCommands.attributeCommands());
-    all.addAll(SetCommands.commands());
-    all.addAll(BuildCommands.commands());
-    all.addAll(ChownCommands.commands());
-    all.addAll(DestroyCommands.commands());
-    all.addAll(MoveCommands.commands());
-    all.addAll(QueueCommands.commands());
-    all.addAll(SpeechCommands.commands());
+    all.addAll(
+        CommandScanner.scan(
+            SetCommands.class,
+            BuildCommands.class,
+            ChownCommands.class,
+            DestroyCommands.class,
+            MoveCommands.class,
+            QueueCommands.class,
+            SpeechCommands.class));
     all.addAll(ConnectionCommands.commands());
     return List.copyOf(all);
   }

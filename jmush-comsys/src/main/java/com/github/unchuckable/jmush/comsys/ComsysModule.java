@@ -1,7 +1,6 @@
 package com.github.unchuckable.jmush.comsys;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
-import com.github.unchuckable.jmush.command.CommandEntry;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
@@ -43,7 +42,7 @@ public final class ComsysModule implements MushModule {
       }
     }
     context.state(Comsys.class, comsys);
-    context.commands(ComsysCommands.all().toArray(new CommandEntry[0]));
+    context.commands(ComsysCommands.class);
     context.functions(ComsysFunctions.class);
     // do_comsys runs for non-SLAVE players when the comsys is on
     context.lineHandler(

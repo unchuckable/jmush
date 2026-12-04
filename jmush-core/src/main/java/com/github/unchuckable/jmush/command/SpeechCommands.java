@@ -61,12 +61,6 @@ final class SpeechCommands {
     REFUSED
   }
 
-  private static final List<Switch> EMIT_SWITCHES =
-      List.of(
-          Switch.of("here", 1, SAY_HERE | Switch.MULTIPLE),
-          Switch.of("room", 1, SAY_ROOM | Switch.MULTIPLE),
-          Switch.of("html", 1, SAY_HTML | Switch.MULTIPLE));
-
   private static final List<Switch> PEMIT_SWITCHES =
       List.of(
           Switch.of("contents", 1, PEMIT_CONTENTS | Switch.MULTIPLE),
@@ -76,94 +70,22 @@ final class SpeechCommands {
           Switch.of("noeval", 1, Switch.NOEVAL | Switch.MULTIPLE),
           Switch.of("html", 1, PEMIT_HTML | Switch.MULTIPLE));
 
-  private static final List<Switch> POSE_SWITCHES =
-      List.of(Switch.of("default", 1, 0), Switch.of("nospace", 1, SAY_NOSPACE));
+  /** Who may speak: someone somewhere, not a SLAVE. */
+  private static final int SPEAK = CommandAccess.LOCATION | CommandAccess.NO_SLAVE;
+
+  /** The lead-ins' calling sequence. */
+  private static final int LEADIN =
+      CallSequence.ONE_ARG | CallSequence.INTERP | CallSequence.LEADIN;
 
   private SpeechCommands() {
     // static helpers, do not instantiate
   }
 
-  static List<CommandEntry> commands() {
-    int speak = CommandAccess.LOCATION | CommandAccess.NO_SLAVE;
-    int leadin = CallSequence.ONE_ARG | CallSequence.INTERP | CallSequence.LEADIN;
-    return List.of(
-        new CommandEntry(
-            "@emit",
-            EMIT_SWITCHES,
-            CommandAccess.LOCATION | CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE,
-            SAY_EMIT,
-            CallSequence.ONE_ARG | CallSequence.INTERP,
-            SpeechCommands::say),
-        new CommandEntry(
-            "@oemit",
-            List.of(),
-            CommandAccess.LOCATION | CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE,
-            PEMIT_OEMIT,
-            CallSequence.TWO_ARG | CallSequence.INTERP,
-            SpeechCommands::pemit),
-        new CommandEntry(
-            "@pemit",
-            PEMIT_SWITCHES,
-            CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE,
-            PEMIT_PEMIT,
-            CallSequence.TWO_ARG | CallSequence.INTERP,
-            SpeechCommands::pemit),
-        new CommandEntry(
-            "@npemit",
-            PEMIT_SWITCHES,
-            CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE,
-            PEMIT_PEMIT,
-            CallSequence.TWO_ARG | CallSequence.UNPARSE | CallSequence.NOSQUISH,
-            SpeechCommands::pemit),
-        new CommandEntry(
-            "pose",
-            POSE_SWITCHES,
-            speak,
-            SAY_POSE,
-            CallSequence.ONE_ARG | CallSequence.INTERP,
-            SpeechCommands::say),
-        new CommandEntry(
-            "say",
-            List.of(),
-            speak,
-            SAY_SAY,
-            CallSequence.ONE_ARG | CallSequence.INTERP,
-            SpeechCommands::say),
-        new CommandEntry(
-            "think",
-            List.of(),
-            CommandAccess.NO_SLAVE,
-            0,
-            CallSequence.ONE_ARG,
-            SpeechCommands::think),
-        new CommandEntry(
-            "whisper",
-            List.of(),
-            speak,
-            PEMIT_WHISPER,
-            CallSequence.TWO_ARG | CallSequence.INTERP,
-            SpeechCommands::pemit),
-        new CommandEntry(
-            "\\",
-            List.of(),
-            CommandAccess.NO_GUEST | speak | CommandAccess.DARK,
-            SAY_PREFIX,
-            leadin,
-            SpeechCommands::say),
-        new CommandEntry(
-            ":", List.of(), speak | CommandAccess.DARK, SAY_PREFIX, leadin, SpeechCommands::say),
-        new CommandEntry(
-            ";", List.of(), speak | CommandAccess.DARK, SAY_PREFIX, leadin, SpeechCommands::say),
-        new CommandEntry(
-            "\"", List.of(), speak | CommandAccess.DARK, SAY_PREFIX, leadin, SpeechCommands::say));
-  }
-
   /** {@code do_think}: the message evaluated (without the command's arguments), to the player. */
-  static void think(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    ExecutionContext frame = ctx.withFrame(call.player(), call.cause(), List.of());
-    Notify.notify(
-        ctx, call.player(), CommandProcessor.evaluate(frame, call.arg1(), EvalFlags.DEFAULT));
+  @MushCommand(name = "think", perms = CommandAccess.NO_SLAVE, callSequence = CallSequence.ONE_ARG)
+  static void think(ExecutionContext ctx, MushObject player, String message) {
+    ExecutionContext frame = ctx.withFrame(player, ctx.getEnactor(), List.of());
+    Notify.notify(ctx, player, CommandProcessor.evaluate(frame, message, EvalFlags.DEFAULT));
   }
 
   /** {@code sp_ok}: may the player speak where it is? */
@@ -191,12 +113,52 @@ final class SpeechCommands {
   }
 
   /** {@code do_say}, for say, pose, @emit and the lead-ins. */
-  static void say(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
+  @MushCommand(
+      name = "@emit",
+      perms = CommandAccess.LOCATION | CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE,
+      key = SAY_EMIT,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP,
+      switches = {
+        @CommandSwitch(name = "here", minLength = 1, key = SAY_HERE, multiple = true),
+        @CommandSwitch(name = "room", minLength = 1, key = SAY_ROOM, multiple = true),
+        @CommandSwitch(name = "html", minLength = 1, key = SAY_HTML, multiple = true)
+      })
+  @MushCommand(
+      name = "pose",
+      perms = SPEAK,
+      key = SAY_POSE,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP,
+      switches = {
+        @CommandSwitch(name = "default", minLength = 1, key = 0),
+        @CommandSwitch(name = "nospace", minLength = 1, key = SAY_NOSPACE)
+      })
+  @MushCommand(
+      name = "say",
+      perms = SPEAK,
+      key = SAY_SAY,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP)
+  @MushCommand(
+      name = "\\",
+      perms = CommandAccess.NO_GUEST | SPEAK | CommandAccess.DARK,
+      key = SAY_PREFIX,
+      callSequence = LEADIN)
+  @MushCommand(
+      name = ":",
+      perms = SPEAK | CommandAccess.DARK,
+      key = SAY_PREFIX,
+      callSequence = LEADIN)
+  @MushCommand(
+      name = ";",
+      perms = SPEAK | CommandAccess.DARK,
+      key = SAY_PREFIX,
+      callSequence = LEADIN)
+  @MushCommand(
+      name = "\"",
+      perms = SPEAK | CommandAccess.DARK,
+      key = SAY_PREFIX,
+      callSequence = LEADIN)
+  static void say(ExecutionContext ctx, MushObject player, int key, String message) {
     Database db = ctx.database();
-    MushObject player = call.player();
-    int key = call.key();
-    String message = call.arg1();
     int sayFlags = key & SAY_FLAGS;
     key &= ~SAY_FLAGS;
     if (key == SAY_PREFIX) {
@@ -289,13 +251,35 @@ final class SpeechCommands {
   }
 
   /** {@code do_pemit}, for @pemit, @npemit, @oemit and whisper. */
-  static void pemit(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Database db = ctx.database();
-    MushObject player = call.player();
-    int key = call.key();
-    String recipient = call.arg1();
-    String message = call.arg2();
+  @MushCommand(
+      name = "@oemit",
+      perms = CommandAccess.LOCATION | CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE,
+      key = PEMIT_OEMIT,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP)
+  @MushCommand(
+      name = "@pemit",
+      perms = CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE,
+      key = PEMIT_PEMIT,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP,
+      switchTable = "PEMIT_SWITCHES")
+  @MushCommand(
+      name = "@npemit",
+      perms = CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE,
+      key = PEMIT_PEMIT,
+      callSequence = CallSequence.TWO_ARG | CallSequence.UNPARSE | CallSequence.NOSQUISH,
+      switchTable = "PEMIT_SWITCHES")
+  @MushCommand(
+      name = "whisper",
+      perms = SPEAK,
+      key = PEMIT_WHISPER,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP)
+  static void pemit(
+      ExecutionContext ctx,
+      MushObject player,
+      Database db,
+      int key,
+      String recipient,
+      String message) {
     boolean doContents = (key & PEMIT_CONTENTS) != 0;
     key &= ~PEMIT_CONTENTS;
     if ((key & PEMIT_LIST) != 0) {

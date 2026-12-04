@@ -3,11 +3,9 @@ package com.github.unchuckable.jmush.comsys;
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.command.CallSequence;
 import com.github.unchuckable.jmush.command.CommandAccess;
-import com.github.unchuckable.jmush.command.CommandCall;
-import com.github.unchuckable.jmush.command.CommandEntry;
-import com.github.unchuckable.jmush.command.CommandHandler;
+import com.github.unchuckable.jmush.command.CommandSwitch;
 import com.github.unchuckable.jmush.command.Looking;
-import com.github.unchuckable.jmush.command.Switch;
+import com.github.unchuckable.jmush.command.MushCommand;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.Boolexp;
 import com.github.unchuckable.jmush.model.Database;
@@ -40,167 +38,119 @@ final class ComsysCommands {
     // static helpers, do not instantiate
   }
 
-  static List<CommandEntry> all() {
-    int noSlaveGuest = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST;
-    return List.of(
-        entry(
-            "@cboot",
-            noSlaveGuest,
-            CallSequence.TWO_ARG,
-            ComsysCommands::cboot,
-            Switch.of("quiet", 1, CBOOT_QUIET)),
-        entry("@ccreate", noSlaveGuest, CallSequence.ONE_ARG, ComsysCommands::ccreate),
-        entry("@cdestroy", noSlaveGuest, CallSequence.ONE_ARG, ComsysCommands::cdestroy),
-        entry(
-            "@cemit",
-            noSlaveGuest,
-            CallSequence.TWO_ARG,
-            ComsysCommands::cemit,
-            Switch.of("noheader", 1, CEMIT_NOHEADER)),
-        entry(
-            "@channel",
-            noSlaveGuest,
-            CallSequence.TWO_ARG,
-            ComsysCommands::channel,
-            Switch.of("charge", 1, CHANNEL_CHARGE),
-            Switch.of("desc", 1, CHANNEL_DESC),
-            Switch.of("lock", 1, CHANNEL_LOCK),
-            Switch.of("owner", 1, CHANNEL_OWNER),
-            Switch.of("set", 1, CHANNEL_SET),
-            Switch.of("join", 1, CHANNEL_JOIN | Switch.MULTIPLE),
-            Switch.of("transmit", 1, CHANNEL_TRANS | Switch.MULTIPLE),
-            Switch.of("receive", 1, CHANNEL_RECV | Switch.MULTIPLE)),
-        entry(
-            "@clist",
-            CommandAccess.NO_SLAVE,
-            CallSequence.ONE_ARG,
-            ComsysCommands::clist,
-            Switch.of("full", 0, CLIST_FULL)),
-        entry(
-            "@cwho",
-            CommandAccess.NO_SLAVE,
-            CallSequence.ONE_ARG,
-            ComsysCommands::cwho,
-            Switch.of("all", 0, CWHO_ALL)),
-        entry(
-            "addcom",
-            CommandAccess.NO_SLAVE,
-            CallSequence.TWO_ARG | CallSequence.ARGV,
-            ComsysCommands::addcom),
-        entry("allcom", CommandAccess.NO_SLAVE, CallSequence.ONE_ARG, ComsysCommands::allcom),
-        entry("comlist", CommandAccess.NO_SLAVE, CallSequence.NO_ARGS, ComsysCommands::comlist),
-        entry("comtitle", CommandAccess.NO_SLAVE, CallSequence.TWO_ARG, ComsysCommands::comtitle),
-        entry("clearcom", CommandAccess.NO_SLAVE, CallSequence.NO_ARGS, ComsysCommands::clearcom),
-        entry("delcom", CommandAccess.NO_SLAVE, CallSequence.ONE_ARG, ComsysCommands::delcom));
-  }
-
-  private static CommandEntry entry(
-      String name, int perms, int callSequence, CommandHandler handler, Switch... switches) {
-    return CommandEntry.builder()
-        .name(name)
-        .perms(perms)
-        .callSequence(callSequence)
-        .switches(List.of(switches))
-        .handler(handler)
-        .build();
-  }
-
   // ---------------------------------------------------------------- shared checks
 
   /** {@code check_comsys}: false (and "Comsys disabled.") when it is off. */
-  private static boolean checkEnabled(CommandCall call, Comsys comsys) {
+  private static boolean checkEnabled(ExecutionContext ctx, Comsys comsys) {
     if (!comsys.enabled) {
-      Notify.notify(call.ctx(), call.player(), "Comsys disabled.");
+      Notify.notify(ctx, ctx.getExecutor(), "Comsys disabled.");
       return false;
     }
     return true;
   }
 
   /** {@code find_channel}. */
-  private static Channel findChannel(CommandCall call, Comsys comsys, String name) {
+  private static Channel findChannel(ExecutionContext ctx, Comsys comsys, String name) {
     Channel chp = comsys.channel(name);
     if (chp == null) {
-      Notify.notify(call.ctx(), call.player(), Comsys.NO_CHAN_MSG);
+      Notify.notify(ctx, ctx.getExecutor(), Comsys.NO_CHAN_MSG);
     }
     return chp;
   }
 
   /** {@code check_owned_channel}. */
-  private static boolean checkOwned(CommandCall call, Channel chp) {
-    MushObject player = call.player();
-    if (!Comsys.commAll(call.ctx().database(), player) && !player.getDbRef().equals(chp.owner)) {
-      Notify.notify(call.ctx(), player, Comsys.NOPERM_MESSAGE);
+  private static boolean checkOwned(ExecutionContext ctx, Channel chp) {
+    MushObject player = ctx.getExecutor();
+    if (!Comsys.commAll(ctx.database(), player) && !player.getDbRef().equals(chp.owner)) {
+      Notify.notify(ctx, player, Comsys.NOPERM_MESSAGE);
       return false;
     }
     return true;
   }
 
   /** {@code check_comsys}, {@code find_channel} and {@code check_owned_channel}. */
-  private static Channel ownedChannel(CommandCall call, Comsys comsys, String name) {
-    if (!checkEnabled(call, comsys)) {
+  private static Channel ownedChannel(ExecutionContext ctx, Comsys comsys, String name) {
+    if (!checkEnabled(ctx, comsys)) {
       return null;
     }
-    Channel chp = findChannel(call, comsys, name);
-    return chp != null && checkOwned(call, chp) ? chp : null;
+    Channel chp = findChannel(ctx, comsys, name);
+    return chp != null && checkOwned(ctx, chp) ? chp : null;
   }
 
-  private static void notify(CommandCall call, String msg) {
-    Notify.notify(call.ctx(), call.player(), msg);
+  private static void notify(ExecutionContext ctx, String msg) {
+    Notify.notify(ctx, ctx.getExecutor(), msg);
   }
 
   // ---------------------------------------------------------------- administration
 
   /** {@code do_ccreate}. */
-  static void ccreate(CommandCall call) {
-    Comsys comsys = Comsys.of(call.ctx().database());
-    if (!checkEnabled(call, comsys)) {
+  @MushCommand(
+      name = "@ccreate",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
+      callSequence = CallSequence.ONE_ARG)
+  static void ccreate(ExecutionContext ctx, MushObject player, Database db, String name) {
+    Comsys comsys = Comsys.of(db);
+    if (!checkEnabled(ctx, comsys)) {
       return;
     }
-    MushObject player = call.player();
-    if (!Comsys.commAll(call.ctx().database(), player)) {
-      notify(call, Comsys.NOPERM_MESSAGE);
+    if (!Comsys.commAll(db, player)) {
+      notify(ctx, Comsys.NOPERM_MESSAGE);
       return;
     }
-    String name = call.arg1();
     if (!Comsys.okChannelString(name, 20, true)) {
-      notify(call, Comsys.NO_CHAN_MSG);
+      notify(ctx, Comsys.NO_CHAN_MSG);
       return;
     }
     if (comsys.channel(name) != null) {
-      notify(call, "That channel name is in use.");
+      notify(ctx, "That channel name is in use.");
       return;
     }
     comsys.create(name, player.getOwner());
-    notify(call, "Channel " + name + " created.");
+    notify(ctx, "Channel " + name + " created.");
   }
 
   /** {@code do_cdestroy}. */
-  static void cdestroy(CommandCall call) {
-    Comsys comsys = Comsys.of(call.ctx().database());
-    Channel chp = ownedChannel(call, comsys, call.arg1());
+  @MushCommand(
+      name = "@cdestroy",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
+      callSequence = CallSequence.ONE_ARG)
+  static void cdestroy(ExecutionContext ctx, MushObject player, Database db, String name) {
+    Comsys comsys = Comsys.of(db);
+    Channel chp = ownedChannel(ctx, comsys, name);
     if (chp == null) {
       return;
     }
     Comsys.message(
-        call.ctx(),
+        ctx,
         chp,
-        Lbuf.cap("Channel " + chp.name + " has been destroyed by " + call.player().getName() + "."),
-        call.player());
+        Lbuf.cap("Channel " + chp.name + " has been destroyed by " + player.getName() + "."),
+        player);
     comsys.destroy(chp);
-    notify(call, "Channel " + call.arg1() + " destroyed.");
+    notify(ctx, "Channel " + name + " destroyed.");
   }
 
   /** {@code do_channel}. */
-  static void channel(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Database db = ctx.database();
+  @MushCommand(
+      name = "@channel",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
+      callSequence = CallSequence.TWO_ARG,
+      switches = {
+        @CommandSwitch(name = "charge", minLength = 1, key = CHANNEL_CHARGE),
+        @CommandSwitch(name = "desc", minLength = 1, key = CHANNEL_DESC),
+        @CommandSwitch(name = "lock", minLength = 1, key = CHANNEL_LOCK),
+        @CommandSwitch(name = "owner", minLength = 1, key = CHANNEL_OWNER),
+        @CommandSwitch(name = "set", minLength = 1, key = CHANNEL_SET),
+        @CommandSwitch(name = "join", minLength = 1, key = CHANNEL_JOIN, multiple = true),
+        @CommandSwitch(name = "transmit", minLength = 1, key = CHANNEL_TRANS, multiple = true),
+        @CommandSwitch(name = "receive", minLength = 1, key = CHANNEL_RECV, multiple = true)
+      })
+  static void channel(
+      ExecutionContext ctx, MushObject player, Database db, int key, String name, String arg) {
     Comsys comsys = Comsys.of(db);
-    Channel chp = ownedChannel(call, comsys, call.arg1());
+    Channel chp = ownedChannel(ctx, comsys, name);
     if (chp == null) {
       return;
     }
-    int key = call.key();
-    String arg = call.arg2();
     if (key == 0 || (key & CHANNEL_SET) != 0) {
       boolean negate = arg.startsWith("!");
       if (negate) {
@@ -219,7 +169,7 @@ final class ComsysCommands {
             default -> 0;
           };
       if (flag == 0) {
-        notify(call, "That is not a valid channel flag name.");
+        notify(ctx, "That is not a valid channel flag name.");
         return;
       }
       if (negate) {
@@ -227,12 +177,12 @@ final class ComsysCommands {
       } else {
         chp.flags |= flag;
       }
-      notify(call, "Set.");
+      notify(ctx, "Set.");
     } else if ((key & CHANNEL_LOCK) != 0) {
       if (!arg.isEmpty()) {
-        Boolexp lock = Boolexp.parse(ctx, call.player(), arg, false, m -> notify(call, m));
+        Boolexp lock = Boolexp.parse(ctx, player, arg, false, m -> notify(ctx, m));
         if (lock == null) {
-          notify(call, "I don't understand that key.");
+          notify(ctx, "I don't understand that key.");
           return;
         }
         if ((key & CHANNEL_JOIN) != 0) {
@@ -242,10 +192,10 @@ final class ComsysCommands {
         } else if ((key & CHANNEL_TRANS) != 0) {
           chp.transmitLock = lock;
         } else {
-          notify(call, "You must specify a valid lock type.");
+          notify(ctx, "You must specify a valid lock type.");
           return;
         }
-        notify(call, "Channel locked.");
+        notify(ctx, "Channel locked.");
       } else {
         if ((key & CHANNEL_JOIN) != 0) {
           chp.joinLock = null;
@@ -254,46 +204,51 @@ final class ComsysCommands {
         } else if ((key & CHANNEL_TRANS) != 0) {
           chp.transmitLock = null;
         }
-        notify(call, "Channel unlocked.");
+        notify(ctx, "Channel unlocked.");
       }
     } else if ((key & CHANNEL_OWNER) != 0) {
-      MushObject owner = ObjectMatching.lookupPlayer(db, call.player(), arg);
+      MushObject owner = ObjectMatching.lookupPlayer(db, player, arg);
       if (MushObject.isGood(owner)) {
         chp.owner = owner.getOwner();
-        notify(call, "Owner set.");
+        notify(ctx, "Owner set.");
       } else {
-        notify(call, "No such player.");
+        notify(ctx, "No such player.");
       }
     } else if ((key & CHANNEL_CHARGE) != 0) {
       int charge = CNumbers.atoi(arg, 0, arg.length());
       if (charge < 0 || charge > 32767) {
-        notify(call, "That is not a reasonable cost.");
+        notify(ctx, "That is not a reasonable cost.");
         return;
       }
       chp.charge = charge;
-      notify(call, "Set.");
+      notify(ctx, "Set.");
     } else if ((key & CHANNEL_DESC) != 0) {
       chp.description = arg.isEmpty() ? null : arg;
-      notify(call, "Set.");
+      notify(ctx, "Set.");
     } else {
-      notify(call, "Invalid channel command.");
+      notify(ctx, "Invalid channel command.");
     }
   }
 
   /** {@code do_cboot}. C's {@code /quiet} is the one that tells the channel "has left". */
-  static void cboot(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Comsys comsys = Comsys.of(ctx.database());
-    Channel chp = ownedChannel(call, comsys, call.arg1());
+  @MushCommand(
+      name = "@cboot",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
+      callSequence = CallSequence.TWO_ARG,
+      switches = @CommandSwitch(name = "quiet", minLength = 1, key = CBOOT_QUIET))
+  static void cboot(
+      ExecutionContext ctx, MushObject player, Database db, int key, String name, String victim) {
+    Comsys comsys = Comsys.of(db);
+    Channel chp = ownedChannel(ctx, comsys, name);
     if (chp == null) {
       return;
     }
-    MushObject thing = Matching.matchThing(ctx, call.arg2());
+    MushObject thing = Matching.matchThing(ctx, victim);
     if (thing == null) {
       return;
     }
     if (chp.member(thing.getDbRef()) == null) {
-      notify(call, "Your target is not on that channel.");
+      notify(ctx, "Your target is not on that channel.");
       return;
     }
     for (ChannelAlias cap : List.copyOf(comsys.aliasList(thing.getDbRef()))) {
@@ -301,10 +256,9 @@ final class ComsysCommands {
         comsys.dropAlias(cap);
       }
     }
-    MushObject player = call.player();
-    notify(call, "You boot " + thing.getName() + " off channel " + chp.name + ".");
+    notify(ctx, "You boot " + thing.getName() + " off channel " + chp.name + ".");
     Notify.notify(ctx, thing, player.getName() + " boots you off channel " + chp.name + ".");
-    if ((call.key() & CBOOT_QUIET) != 0) {
+    if ((key & CBOOT_QUIET) != 0) {
       comsys.removeFromChannel(ctx, thing, chp, false);
     } else {
       comsys.removeFromChannel(ctx, thing, chp, true);
@@ -324,33 +278,38 @@ final class ComsysCommands {
   }
 
   /** {@code do_cemit}. */
-  static void cemit(CommandCall call) {
-    Comsys comsys = Comsys.of(call.ctx().database());
-    Channel chp = ownedChannel(call, comsys, call.arg1());
+  @MushCommand(
+      name = "@cemit",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
+      callSequence = CallSequence.TWO_ARG,
+      switches = @CommandSwitch(name = "noheader", minLength = 1, key = CEMIT_NOHEADER))
+  static void cemit(
+      ExecutionContext ctx, MushObject player, Database db, int key, String name, String text) {
+    Comsys comsys = Comsys.of(db);
+    Channel chp = ownedChannel(ctx, comsys, name);
     if (chp == null) {
       return;
     }
-    String msg =
-        (call.key() & CEMIT_NOHEADER) != 0
-            ? call.arg2()
-            : Lbuf.cap("[" + chp.name + "] " + call.arg2());
-    Comsys.message(call.ctx(), chp, msg, call.player());
+    String msg = (key & CEMIT_NOHEADER) != 0 ? text : Lbuf.cap("[" + chp.name + "] " + text);
+    Comsys.message(ctx, chp, msg, player);
   }
 
   /** {@code do_cwho}. */
-  static void cwho(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Database db = ctx.database();
+  @MushCommand(
+      name = "@cwho",
+      perms = CommandAccess.NO_SLAVE,
+      callSequence = CallSequence.ONE_ARG,
+      switches = @CommandSwitch(name = "all", minLength = 0, key = CWHO_ALL))
+  static void cwho(ExecutionContext ctx, MushObject player, Database db, int key, String name) {
     Comsys comsys = Comsys.of(db);
-    Channel chp = ownedChannel(call, comsys, call.arg1());
+    Channel chp = ownedChannel(ctx, comsys, name);
     if (chp == null) {
       return;
     }
-    MushObject player = call.player();
     int players = 0;
     int objects = 0;
-    notify(call, "      Name                      Player?");
-    boolean all = (call.key() & CWHO_ALL) != 0;
+    notify(ctx, "      Name                      Player?");
+    boolean all = (key & CWHO_ALL) != 0;
     List<Channel.Member> members = all ? chp.who : List.of(chp.connected);
     for (Channel.Member wp : members) {
       MushObject x = db.get(wp.player);
@@ -359,7 +318,7 @@ final class ComsysCommands {
       }
       boolean isPlayer = Comsys.isPlayer(x);
       notify(
-          call,
+          ctx,
           String.format(
               Locale.ROOT,
               "%s  %-25s %7s",
@@ -373,7 +332,7 @@ final class ComsysCommands {
       }
     }
     notify(
-        call,
+        ctx,
         "Counted "
             + players
             + (players == 1 ? " player" : " players")
@@ -386,18 +345,19 @@ final class ComsysCommands {
   }
 
   /** {@code do_clist}. */
-  static void clist(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Database db = ctx.database();
+  @MushCommand(
+      name = "@clist",
+      perms = CommandAccess.NO_SLAVE,
+      callSequence = CallSequence.ONE_ARG,
+      switches = @CommandSwitch(name = "full", minLength = 0, key = CLIST_FULL))
+  static void clist(ExecutionContext ctx, MushObject player, Database db, int key, String name) {
     Comsys comsys = Comsys.of(db);
-    MushObject player = call.player();
-    String name = call.arg1();
     if (name != null && !name.isEmpty()) {
-      Channel chp = findChannel(call, comsys, name);
-      if (chp == null || !checkOwned(call, chp)) {
+      Channel chp = findChannel(ctx, comsys, name);
+      if (chp == null || !checkOwned(ctx, chp)) {
         return;
       }
-      notify(call, chp.name);
+      notify(ctx, chp.name);
       StringBuilder flags = new StringBuilder("Flags:");
       appendIf(flags, chp, Channel.PUBLIC, " Public");
       appendIf(flags, chp, Channel.LOUD, " Loud");
@@ -407,20 +367,20 @@ final class ComsysCommands {
       appendIf(flags, chp, Channel.O_JOIN, " O_Join");
       appendIf(flags, chp, Channel.O_RECV, " O_Receive");
       appendIf(flags, chp, Channel.O_TRANS, " O_Transmit");
-      notify(call, flags.toString());
-      notify(call, Lbuf.cap("Join Lock: " + unparse(ctx, player, chp.joinLock)));
-      notify(call, Lbuf.cap("Transmit Lock: " + unparse(ctx, player, chp.transmitLock)));
-      notify(call, Lbuf.cap("Receive Lock: " + unparse(ctx, player, chp.receiveLock)));
+      notify(ctx, flags.toString());
+      notify(ctx, Lbuf.cap("Join Lock: " + unparse(ctx, player, chp.joinLock)));
+      notify(ctx, Lbuf.cap("Transmit Lock: " + unparse(ctx, player, chp.transmitLock)));
+      notify(ctx, Lbuf.cap("Receive Lock: " + unparse(ctx, player, chp.receiveLock)));
       if (chp.description != null) {
-        notify(call, Lbuf.cap("Description: " + chp.description));
+        notify(ctx, Lbuf.cap("Description: " + chp.description));
       }
       return;
     }
-    boolean full = (call.key() & CLIST_FULL) != 0;
+    boolean full = (key & CLIST_FULL) != 0;
     if (full) {
-      notify(call, "Channel              Flags     Locks  Charge  Balance  Users  Messages  Owner");
+      notify(ctx, "Channel              Flags     Locks  Charge  Balance  Users  Messages  Owner");
     } else {
-      notify(call, "Channel              Owner              Description");
+      notify(ctx, "Channel              Owner              Description");
     }
     boolean commAll = Comsys.commAll(db, player);
     int count = 0;
@@ -430,7 +390,7 @@ final class ComsysCommands {
       }
       if (full) {
         notify(
-            call,
+            ctx,
             String.format(
                 Locale.ROOT,
                 "%-20s %c%c%c%c%c%c%c%c  %c%c%c    %6d  %7d  %5d  %8d  #%d",
@@ -454,7 +414,7 @@ final class ComsysCommands {
       } else {
         MushObject owner = db.get(chp.owner);
         notify(
-            call,
+            ctx,
             Lbuf.cap(
                 String.format(
                     Locale.ROOT,
@@ -468,7 +428,7 @@ final class ComsysCommands {
     String are = count == 1 ? "is" : "are";
     String channels = count == 1 ? "channel" : "channels";
     notify(
-        call, "There " + are + " " + count + " " + channels + (commAll ? "." : " visible to you."));
+        ctx, "There " + are + " " + count + " " + channels + (commAll ? "." : " visible to you."));
   }
 
   private static void appendIf(StringBuilder out, Channel chp, int flag, String text) {
@@ -490,31 +450,33 @@ final class ComsysCommands {
   // ---------------------------------------------------------------- player commands
 
   /** {@code do_addcom}. */
-  static void addcom(CommandCall call) {
-    Comsys comsys = Comsys.of(call.ctx().database());
-    if (!checkEnabled(call, comsys)) {
+  @MushCommand(
+      name = "addcom",
+      perms = CommandAccess.NO_SLAVE,
+      callSequence = CallSequence.TWO_ARG | CallSequence.ARGV)
+  static void addcom(
+      ExecutionContext ctx, MushObject player, Database db, String alias, List<String> args) {
+    Comsys comsys = Comsys.of(db);
+    if (!checkEnabled(ctx, comsys)) {
       return;
     }
-    List<String> args = call.args();
     if (args.isEmpty()) {
-      notify(call, "You need to specify a channel.");
+      notify(ctx, "You need to specify a channel.");
       return;
     }
-    comsys.join(
-        call.ctx(), call.player(), args.get(0), call.arg1(), args.size() < 2 ? null : args.get(1));
+    comsys.join(ctx, player, args.get(0), alias, args.size() < 2 ? null : args.get(1));
   }
 
   /** {@code do_delcom}. */
-  static void delcom(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Comsys comsys = Comsys.of(ctx.database());
-    if (!checkEnabled(call, comsys)) {
+  @MushCommand(name = "delcom", perms = CommandAccess.NO_SLAVE, callSequence = CallSequence.ONE_ARG)
+  static void delcom(ExecutionContext ctx, MushObject player, Database db, String alias) {
+    Comsys comsys = Comsys.of(db);
+    if (!checkEnabled(ctx, comsys)) {
       return;
     }
-    MushObject player = call.player();
-    ChannelAlias cap = comsys.alias(player.getDbRef(), call.arg1());
+    ChannelAlias cap = comsys.alias(player.getDbRef(), alias);
     if (cap == null) {
-      notify(call, "No such channel alias.");
+      notify(ctx, "No such channel alias.");
       return;
     }
     Channel chp = cap.channel;
@@ -527,60 +489,65 @@ final class ComsysCommands {
       }
     }
     if (another) {
-      notify(call, "You remove the alias '" + call.arg1() + "' for channel " + chp.name + ".");
+      notify(ctx, "You remove the alias '" + alias + "' for channel " + chp.name + ".");
     } else {
-      notify(call, "You leave channel " + chp.name + ".");
+      notify(ctx, "You leave channel " + chp.name + ".");
       comsys.removeFromChannel(ctx, player, chp, false);
     }
   }
 
   /** {@code do_clearcom}. */
-  static void clearcom(CommandCall call) {
-    Comsys comsys = Comsys.of(call.ctx().database());
-    if (!checkEnabled(call, comsys)) {
+  @MushCommand(name = "clearcom", perms = CommandAccess.NO_SLAVE)
+  static void clearcom(ExecutionContext ctx, MushObject player, Database db) {
+    Comsys comsys = Comsys.of(db);
+    if (!checkEnabled(ctx, comsys)) {
       return;
     }
-    notify(call, "You remove yourself from all channels.");
-    comsys.clear(call.ctx(), call.player());
+    notify(ctx, "You remove yourself from all channels.");
+    comsys.clear(ctx, player);
   }
 
   /** {@code do_comtitle}. */
-  static void comtitle(CommandCall call) {
-    Comsys comsys = Comsys.of(call.ctx().database());
-    if (!checkEnabled(call, comsys)) {
+  @MushCommand(
+      name = "comtitle",
+      perms = CommandAccess.NO_SLAVE,
+      callSequence = CallSequence.TWO_ARG)
+  static void comtitle(
+      ExecutionContext ctx, MushObject player, Database db, String alias, String title) {
+    Comsys comsys = Comsys.of(db);
+    if (!checkEnabled(ctx, comsys)) {
       return;
     }
-    ChannelAlias cap = comsys.alias(call.player().getDbRef(), call.arg1());
+    ChannelAlias cap = comsys.alias(player.getDbRef(), alias);
     if (cap == null) {
-      notify(call, "No such channel alias.");
+      notify(ctx, "No such channel alias.");
       return;
     }
-    String title = call.arg2();
     if (title == null || title.isEmpty()) {
       cap.title = null;
-      notify(call, "Title cleared on channel " + cap.channel.name + ".");
+      notify(ctx, "Title cleared on channel " + cap.channel.name + ".");
       return;
     }
     cap.title = Comsys.mungeTitle(title);
-    notify(call, Lbuf.cap("Title set to '" + cap.title + "' on channel " + cap.channel.name + "."));
+    notify(ctx, Lbuf.cap("Title set to '" + cap.title + "' on channel " + cap.channel.name + "."));
   }
 
   /** {@code do_comlist}. */
-  static void comlist(CommandCall call) {
-    Comsys comsys = Comsys.of(call.ctx().database());
-    if (!checkEnabled(call, comsys)) {
+  @MushCommand(name = "comlist", perms = CommandAccess.NO_SLAVE)
+  static void comlist(ExecutionContext ctx, MushObject player, Database db) {
+    Comsys comsys = Comsys.of(db);
+    if (!checkEnabled(ctx, comsys)) {
       return;
     }
-    MushObject player = call.player();
     List<ChannelAlias> list = comsys.aliasList(player.getDbRef());
     if (list.isEmpty()) {
-      notify(call, "You are not on any channels.");
+      notify(ctx, "You are not on any channels.");
       return;
     }
-    notify(call, "Alias      Channel              Title");
+    notify(ctx, "Alias      Channel              Title");
     for (ChannelAlias cap : list) {
       notify(
-          call,
+          ctx,
           String.format(
               Locale.ROOT,
               "%-10s %-20s %-40.40s  %s",
@@ -590,20 +557,20 @@ final class ComsysCommands {
               Comsys.isListening(player.getDbRef(), cap.channel) ? "[on]" : " "));
     }
     int count = list.size();
-    notify(call, "You have " + count + " channel " + (count == 1 ? "alias" : "aliases") + ".");
+    notify(ctx, "You have " + count + " channel " + (count == 1 ? "alias" : "aliases") + ".");
   }
 
   /** {@code do_allcom}: like typing {@code <alias> <arg>} for each alias (no enabled check). */
-  static void allcom(CommandCall call) {
-    Comsys comsys = Comsys.of(call.ctx().database());
-    MushObject player = call.player();
+  @MushCommand(name = "allcom", perms = CommandAccess.NO_SLAVE, callSequence = CallSequence.ONE_ARG)
+  static void allcom(ExecutionContext ctx, MushObject player, Database db, String action) {
+    Comsys comsys = Comsys.of(db);
     List<ChannelAlias> list = comsys.aliasList(player.getDbRef());
     if (list.isEmpty()) {
-      notify(call, "You are not on any channels.");
+      notify(ctx, "You are not on any channels.");
       return;
     }
     for (ChannelAlias cap : List.copyOf(list)) {
-      comsys.process(call.ctx(), player, call.arg1() == null ? "" : call.arg1(), cap);
+      comsys.process(ctx, player, action == null ? "" : action, cap);
     }
   }
 }

@@ -11,13 +11,8 @@ import com.github.unchuckable.jmush.mushcode.MandatoryMatchException;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
-import java.lang.invoke.CallSite;
-import java.lang.invoke.LambdaMetafactory;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -133,15 +128,8 @@ public final class FunctionRegistry {
     Map<ProductionPatch, Map<String, FunctionEntry>> patched = new EnumMap<>(ProductionPatch.class);
     Map<String, Method> registeredBy = new HashMap<>();
     for (Class<?> providerClass : providerClasses) {
-      checkProviderConvention(providerClass);
-      // a lookup in the provider's own class, so the adapters are defined in its class loader:
-      // a module's provider isn't visible from jmush's loader
-      MethodHandles.Lookup lookup;
-      try {
-        lookup = MethodHandles.privateLookupIn(providerClass, MethodHandles.lookup());
-      } catch (IllegalAccessException e) {
-        throw new IllegalStateException("no access to function provider " + providerClass, e);
-      }
+      ProviderSupport.checkConvention(providerClass, "@MushFunction");
+      MethodHandles.Lookup lookup = ProviderSupport.lookup(providerClass);
       for (Method method : providerClass.getDeclaredMethods()) {
         MushFunction annotation = method.getAnnotation(MushFunction.class);
         if (annotation == null) {
@@ -173,20 +161,6 @@ public final class FunctionRegistry {
       }
     }
     return new FunctionRegistry(registry, patched);
-  }
-
-  private static void checkProviderConvention(Class<?> providerClass) {
-    if (!Modifier.isFinal(providerClass.getModifiers())) {
-      throw new IllegalArgumentException(
-          "@MushFunction provider class must be final: " + providerClass.getName());
-    }
-    for (Constructor<?> constructor : providerClass.getDeclaredConstructors()) {
-      if (!Modifier.isPrivate(constructor.getModifiers())) {
-        throw new IllegalArgumentException(
-            "@MushFunction provider class must have only private constructors: "
-                + providerClass.getName());
-      }
-    }
   }
 
   /**
@@ -251,7 +225,7 @@ public final class FunctionRegistry {
             "lazy @MushFunction method must take (ExecutionContext, List<Expression>): " + method);
       }
       MushFunctionHandler body =
-          adapt(lookup, method, MushFunctionHandler.class, "execute", LIST_SHAPE);
+          ProviderSupport.adapt(lookup, method, MushFunctionHandler.class, "execute", LIST_SHAPE);
       ArityCheck arity = arityCheck(method, annotation, annotation.minArgs(), annotation.maxArgs());
       boolean collapses = annotation.minArgs() != annotation.maxArgs();
       core =
@@ -276,7 +250,7 @@ public final class FunctionRegistry {
     } else if (paramTypes.length == 2 && paramTypes[1] == List.class) {
       // variadic: arity isn't derivable from the signature, so the annotation must say
       EagerFunctionHandler body =
-          adapt(lookup, method, EagerFunctionHandler.class, "execute", LIST_SHAPE);
+          ProviderSupport.adapt(lookup, method, EagerFunctionHandler.class, "execute", LIST_SHAPE);
       ArityCheck arity = arityCheck(method, annotation, annotation.minArgs(), annotation.maxArgs());
       core =
           (ctx, args) -> {
@@ -435,7 +409,7 @@ public final class FunctionRegistry {
       case 0:
         {
           MushFunction0 fn =
-              adapt(
+              ProviderSupport.adapt(
                   lookup,
                   method,
                   MushFunction0.class,
@@ -460,7 +434,7 @@ public final class FunctionRegistry {
       case 1:
         {
           MushFunction1 fn =
-              adapt(
+              ProviderSupport.adapt(
                   lookup,
                   method,
                   MushFunction1.class,
@@ -483,7 +457,7 @@ public final class FunctionRegistry {
       case 2:
         {
           MushFunction2 fn =
-              adapt(
+              ProviderSupport.adapt(
                   lookup,
                   method,
                   MushFunction2.class,
@@ -508,7 +482,7 @@ public final class FunctionRegistry {
       case 3:
         {
           MushFunction3 fn =
-              adapt(
+              ProviderSupport.adapt(
                   lookup,
                   method,
                   MushFunction3.class,
@@ -546,38 +520,5 @@ public final class FunctionRegistry {
       ArityCheck arityCheck, ExecutionContext ctx, List<Expression> args) {
     evaluateAll(args, ctx);
     return arityCheck.check(args.size());
-  }
-
-  /**
-   * Builds a {@code LambdaMetafactory} adapter from the annotated static method onto the given
-   * single-abstract-method interface -- the same class-spinning mechanism {@code javac} uses for
-   * method references, so post-JIT the call costs the same as an ordinary lambda invocation.
-   */
-  private static <T> T adapt(
-      MethodHandles.Lookup lookup,
-      Method method,
-      Class<T> samInterface,
-      String samMethodName,
-      MethodType samSignature) {
-    try {
-      MethodHandle target = lookup.unreflect(method);
-      if (!lookup.hasFullPrivilegeAccess()) {
-        // a module's provider, in another class loader's module: LambdaMetafactory needs a
-        // full-privilege lookup, which jmush can't have there; the JDK's proxies need none (and
-        // cost a little more per call -- module functions aren't softcode's hot paths)
-        return MethodHandleProxies.asInterfaceInstance(samInterface, target);
-      }
-      CallSite site =
-          LambdaMetafactory.metafactory(
-              lookup,
-              samMethodName,
-              MethodType.methodType(samInterface),
-              samSignature,
-              target,
-              target.type());
-      return samInterface.cast(site.getTarget().invoke());
-    } catch (Throwable t) {
-      throw new IllegalStateException("Failed to adapt " + method, t);
-    }
   }
 }

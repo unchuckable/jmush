@@ -59,38 +59,25 @@ final class ChownCommands {
     // static helpers, do not instantiate
   }
 
-  static List<CommandEntry> commands() {
-    List<Switch> switches = List.of(new Switch("nostrip", 1, CommandAccess.WIZARD, CHOWN_NOSTRIP));
-    int build = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST | CommandAccess.GBL_BUILD;
-    return List.of(
-        new CommandEntry(
-            "@chown",
-            switches,
-            build,
-            CHOWN_ONE,
-            CallSequence.TWO_ARG | CallSequence.INTERP | CallSequence.FUNCTION,
-            ChownCommands::chown),
-        new CommandEntry(
-            "@chownall",
-            switches,
-            CommandAccess.WIZARD | CommandAccess.GBL_BUILD,
-            CHOWN_ALL,
-            CallSequence.TWO_ARG | CallSequence.INTERP,
-            ChownCommands::chownAll));
-  }
-
   /** {@code Chown_Any}: the CHOWN_ANYTHING power, or Wizard. */
   private static boolean chownAny(Database db, MushObject x) {
     return x.hasPower(Power.CHOWN_ANYTHING) || AttributeAccess.isWizard(db, x);
   }
 
   /** {@code do_chown}: an {@code obj/attr}'s owner, else an object's. */
-  static void chown(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Database db = ctx.database();
-    MushObject player = call.player();
-    String name = call.arg1();
-    String newOwner = call.arg2();
+  @MushCommand(
+      name = "@chown",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST | CommandAccess.GBL_BUILD,
+      key = CHOWN_ONE,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP | CallSequence.FUNCTION,
+      switches =
+          @CommandSwitch(
+              name = "nostrip",
+              minLength = 1,
+              perms = CommandAccess.WIZARD,
+              key = CHOWN_NOSTRIP))
+  static void chown(
+      ExecutionContext ctx, MushObject player, Database db, int key, String name, String newOwner) {
     Matching.Target target = Matching.parseAttrib(ctx, name);
     if (target != null && target.attribute() != null) {
       chownAttribute(ctx, player, target.thing(), target.attribute(), newOwner);
@@ -147,7 +134,7 @@ final class ChownCommands {
       }
       thing.setOwner(AttributeAccess.isGod(player) ? owner.getDbRef() : owner.getOwner());
       chownAttributes(thing);
-      boolean noStrip = (call.key() & CHOWN_NOSTRIP) != 0;
+      boolean noStrip = (key & CHOWN_NOSTRIP) != 0;
       if (noStrip) {
         thing.removeFlag(Flag.CHOWN_OK);
         if (!AttributeAccess.isGod(player)) {
@@ -285,21 +272,31 @@ final class ChownCommands {
   }
 
   /** {@code do_chownall}: everything {@code from} owns goes to {@code to} (default: the wizard). */
-  static void chownAll(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
-    MushObject victim = matchPlayer(ctx, player, call.arg1());
+  @MushCommand(
+      name = "@chownall",
+      perms = CommandAccess.WIZARD | CommandAccess.GBL_BUILD,
+      key = CHOWN_ALL,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP,
+      switches =
+          @CommandSwitch(
+              name = "nostrip",
+              minLength = 1,
+              perms = CommandAccess.WIZARD,
+              key = CHOWN_NOSTRIP))
+  static void chownAll(
+      ExecutionContext ctx, MushObject player, Database db, int key, String from, String to) {
+    MushObject victim = matchPlayer(ctx, player, from);
     if (victim == null) {
       return;
     }
     MushObject recipient = player;
-    if (call.arg2() != null && !call.arg2().isEmpty()) {
-      recipient = matchPlayer(ctx, player, call.arg2());
+    if (to != null && !to.isEmpty()) {
+      recipient = matchPlayer(ctx, player, to);
       if (recipient == null) {
         return;
       }
     }
-    int count = chownAll(ctx.database(), victim, recipient, player, call.key());
+    int count = chownAll(db, victim, recipient, player, key);
     if (!player.hasFlag(Flag.QUIET)) {
       Notify.notify(ctx, player, count + " objects @chowned.");
     }

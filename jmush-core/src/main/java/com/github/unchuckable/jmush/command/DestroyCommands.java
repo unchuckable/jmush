@@ -12,7 +12,6 @@ import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
-import java.util.List;
 
 /**
  * {@code create.c}'s {@code @destroy} and {@code object.c}'s {@code @dbck}. {@code @destroy} marks
@@ -30,24 +29,10 @@ final class DestroyCommands {
     // static helpers, do not instantiate
   }
 
-  static List<CommandEntry> commands() {
-    return List.of(
-        new CommandEntry(
-            "@destroy",
-            List.of(
-                Switch.of("instant", 4, DEST_INSTANT | Switch.MULTIPLE),
-                Switch.of("override", 8, DEST_OVERRIDE | Switch.MULTIPLE)),
-            CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST | CommandAccess.GBL_BUILD,
-            DEST_ONE,
-            CallSequence.ONE_ARG | CallSequence.INTERP | CallSequence.FUNCTION,
-            DestroyCommands::destroy),
-        new CommandEntry(
-            "@dbck",
-            List.of(),
-            CommandAccess.WIZARD,
-            0,
-            CallSequence.NO_ARGS,
-            call -> Destruction.dbck(call.ctx(), call.player())));
+  /** {@code do_dbck}. */
+  @MushCommand(name = "@dbck", perms = CommandAccess.WIZARD)
+  static void dbck(ExecutionContext ctx, MushObject player) {
+    Destruction.dbck(ctx, player);
   }
 
   /** {@code destroyable}: not a special object -- the homes and rooms the config names, #0, God. */
@@ -62,12 +47,21 @@ final class DestroyCommands {
   }
 
   /** {@code do_destroy}. */
-  static void destroy(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Database db = ctx.database();
-    MushObject player = call.player();
-    String what = call.arg1();
-    // match_controlled_quiet: anything you control
+  @MushCommand(
+      name = "@destroy",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST | CommandAccess.GBL_BUILD,
+      key = DEST_ONE,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP | CallSequence.FUNCTION,
+      switches = {
+        @CommandSwitch(name = "instant", minLength = 4, key = DEST_INSTANT, multiple = true),
+        @CommandSwitch(name = "override", minLength = 8, key = DEST_OVERRIDE, multiple = true)
+      })
+  static void destroy(
+      ExecutionContext ctx,
+      MushObject player,
+      Database db,
+      int key,
+      String what) { // match_controlled_quiet: anything you control
     ObjectMatching md = ObjectMatching.init(ctx, player, what, null);
     md.matchEverything(ObjectMatching.EXIT_PARENTS);
     MushObject thing = md.result();
@@ -107,7 +101,7 @@ final class DestroyCommands {
       return;
     }
     boolean destroyOk = thing.getType() == ObjectType.THING && thing.hasFlag(Flag.DESTROY_OK);
-    if (safe(db, thing, player) && (call.key() & DEST_OVERRIDE) == 0 && !destroyOk) {
+    if (safe(db, thing, player) && (key & DEST_OVERRIDE) == 0 && !destroyOk) {
       Notify.notifyQuiet(
           ctx, player, "Sorry, that object is protected.  Use @destroy/override to destroy it.");
       return;
@@ -145,7 +139,7 @@ final class DestroyCommands {
       case GARBAGE -> typeName = "garbage";
       default -> typeName = "weird object";
     }
-    boolean instant = (call.key() & DEST_INSTANT) != 0;
+    boolean instant = (key & DEST_INSTANT) != 0;
     if (thing.hasFlag(Flag.GOING) && !(instant && thing.getType() != ObjectType.GARBAGE)) {
       Notify.notifyQuiet(ctx, player, "That " + typeName + " has already been destroyed.");
       return;

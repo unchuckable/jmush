@@ -40,68 +40,17 @@ final class QueueCommands {
     // static helpers, do not instantiate
   }
 
-  static List<CommandEntry> commands() {
-    return List.of(
-        new CommandEntry(
-            "@halt",
-            List.of(Switch.of("all", 1, HALT_ALL)),
-            CommandAccess.NO_SLAVE,
-            0,
-            CallSequence.ONE_ARG | CallSequence.INTERP,
-            QueueCommands::halt),
-        new CommandEntry(
-            "@drain",
-            List.of(),
-            CommandAccess.GBL_INTERP | CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
-            CommandQueue.DRAIN,
-            CallSequence.TWO_ARG,
-            QueueCommands::notifyCommand),
-        new CommandEntry(
-            "@notify",
-            List.of(
-                Switch.of("all", 1, CommandQueue.NOTIFY_ALL),
-                Switch.of("first", 1, CommandQueue.NOTIFY_FIRST)),
-            CommandAccess.GBL_INTERP | CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
-            CommandQueue.NOTIFY_FIRST,
-            CallSequence.TWO_ARG,
-            QueueCommands::notifyCommand),
-        new CommandEntry(
-            "@ps",
-            List.of(
-                Switch.of("all", 1, PS_ALL | Switch.MULTIPLE),
-                Switch.of("brief", 1, PS_BRIEF),
-                Switch.of("long", 1, PS_LONG),
-                Switch.of("summary", 1, PS_SUMM)),
-            CommandAccess.PUBLIC,
-            0,
-            CallSequence.ONE_ARG | CallSequence.INTERP,
-            QueueCommands::ps),
-        new CommandEntry(
-            "@trigger",
-            List.of(Switch.of("quiet", 1, TRIG_QUIET)),
-            CommandAccess.GBL_INTERP,
-            0,
-            CallSequence.TWO_ARG | CallSequence.ARGV,
-            QueueCommands::trigger),
-        new CommandEntry(
-            "@wait",
-            List.of(),
-            CommandAccess.GBL_INTERP,
-            0,
-            CallSequence.TWO_ARG
-                | CallSequence.CMDARG
-                | CallSequence.NOINTERP
-                | CallSequence.STRIP_AROUND,
-            QueueCommands::waitCommand));
-  }
-
   // --- @trigger ---
 
   /** {@code do_trigger}: queues {@code obj/attr} for {@code obj}, with the given arguments. */
-  private static void trigger(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
-    Matching.Target target = Matching.parseAttrib(ctx, call.arg1());
+  @MushCommand(
+      name = "@trigger",
+      perms = CommandAccess.GBL_INTERP,
+      callSequence = CallSequence.TWO_ARG | CallSequence.ARGV,
+      switches = @CommandSwitch(name = "quiet", minLength = 1, key = TRIG_QUIET))
+  private static void trigger(
+      ExecutionContext ctx, MushObject player, int key, String what, List<String> args) {
+    Matching.Target target = Matching.parseAttrib(ctx, what);
     if (target == null || target.attribute() == null) {
       Notify.notifyQuiet(ctx, player, "No match.");
       return;
@@ -110,9 +59,8 @@ final class QueueCommands {
       Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
       return;
     }
-    Verbs.perform(
-        ctx, player, target.thing(), null, null, null, null, target.attribute(), call.args());
-    if ((call.key() & TRIG_QUIET) == 0 && !player.hasFlag(Flag.QUIET)) {
+    Verbs.perform(ctx, player, target.thing(), null, null, null, null, target.attribute(), args);
+    if ((key & TRIG_QUIET) == 0 && !player.hasFlag(Flag.QUIET)) {
       Notify.notifyQuiet(ctx, player, "Triggered.");
     }
   }
@@ -124,12 +72,16 @@ final class QueueCommands {
    * <obj>[/<seconds>|/<attr>]=<commands>} on a semaphore (its count goes up; if it was negative --
    * over-notified -- they run right away).
    */
-  private static void waitCommand(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Database db = ctx.database();
-    MushObject player = call.player();
-    String event = call.arg1();
-    String command = call.arg2();
+  @MushCommand(
+      name = "@wait",
+      perms = CommandAccess.GBL_INTERP,
+      callSequence =
+          CallSequence.TWO_ARG
+              | CallSequence.CMDARG
+              | CallSequence.NOINTERP
+              | CallSequence.STRIP_AROUND)
+  private static void waitCommand(
+      ExecutionContext ctx, MushObject player, Database db, String event, String command) {
     List<String> cargs = new ArrayList<>();
     for (int i = 0; i < ctx.argumentCount(); i++) {
       cargs.add(ctx.getArgument(i).asString());
@@ -137,7 +89,15 @@ final class QueueCommands {
     String[] registers = ctx.command().registerTexts();
     if (CNumbers.isNumber(event)) {
       Queue.waitQue(
-          ctx, player, call.cause(), CNumbers.atoi(event), null, null, command, cargs, registers);
+          ctx,
+          player,
+          ctx.getEnactor(),
+          CNumbers.atoi(event),
+          null,
+          null,
+          command,
+          cargs,
+          registers);
       return;
     }
     ParseTo cursor = new ParseTo(event, db.config().spaceCompress());
@@ -177,7 +137,7 @@ final class QueueCommands {
       howLong = 0;
     }
     Queue.waitQue(
-        ctx, player, call.cause(), howLong, semaphore, attribute, command, cargs, registers);
+        ctx, player, ctx.getEnactor(), howLong, semaphore, attribute, command, cargs, registers);
   }
 
   /**
@@ -209,11 +169,28 @@ final class QueueCommands {
    * {@code do_notify}: {@code @notify[/all] <obj>[/<attr>][=<count>]} releases waiting commands
    * (and counts the semaphore down by {@code count} or clears it), {@code @drain} discards them.
    */
-  private static void notifyCommand(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Database db = ctx.database();
-    MushObject player = call.player();
-    ParseTo cursor = new ParseTo(call.arg1(), db.config().spaceCompress());
+  @MushCommand(
+      name = "@drain",
+      perms = CommandAccess.GBL_INTERP | CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
+      key = CommandQueue.DRAIN,
+      callSequence = CallSequence.TWO_ARG)
+  @MushCommand(
+      name = "@notify",
+      perms = CommandAccess.GBL_INTERP | CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
+      key = CommandQueue.NOTIFY_FIRST,
+      callSequence = CallSequence.TWO_ARG,
+      switches = {
+        @CommandSwitch(name = "all", minLength = 1, key = CommandQueue.NOTIFY_ALL),
+        @CommandSwitch(name = "first", minLength = 1, key = CommandQueue.NOTIFY_FIRST)
+      })
+  private static void notifyCommand(
+      ExecutionContext ctx,
+      MushObject player,
+      Database db,
+      int key,
+      String spec,
+      String countText) {
+    ParseTo cursor = new ParseTo(spec, db.config().spaceCompress());
     String what = cursor.next('/', 0);
     String rest = cursor.done() ? null : cursor.rest();
     MushObject thing = matchSemaphore(ctx, player, what);
@@ -231,24 +208,27 @@ final class QueueCommands {
         return;
       }
     }
-    int count = call.arg2().isEmpty() ? 1 : CNumbers.atoi(call.arg2());
+    int count = countText.isEmpty() ? 1 : CNumbers.atoi(countText);
     if (count <= 0) {
       return;
     }
-    db.queue().notify(db, player, thing, attribute, call.key(), count);
+    db.queue().notify(db, player, thing, attribute, key, count);
     if (!player.hasFlag(Flag.QUIET) && !thing.hasFlag(Flag.QUIET)) {
-      Notify.notifyQuiet(ctx, player, call.key() == CommandQueue.DRAIN ? "Drained." : "Notified.");
+      Notify.notifyQuiet(ctx, player, key == CommandQueue.DRAIN ? "Drained." : "Notified.");
     }
   }
 
   // --- @halt ---
 
   /** {@code do_halt}: drops queued entries -- one's own, an object's, a player's, or all. */
-  private static void halt(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Database db = ctx.database();
-    MushObject player = call.player();
-    boolean all = (call.key() & HALT_ALL) != 0;
+  @MushCommand(
+      name = "@halt",
+      perms = CommandAccess.NO_SLAVE,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP,
+      switches = @CommandSwitch(name = "all", minLength = 1, key = HALT_ALL))
+  private static void halt(
+      ExecutionContext ctx, MushObject player, Database db, int key, String target) {
+    boolean all = (key & HALT_ALL) != 0;
     boolean canHalt = player.hasPower(Power.HALT) || AttributeAccess.isWizard(db, player);
     if (all && !canHalt) {
       Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
@@ -256,7 +236,6 @@ final class QueueCommands {
     }
     DbRef ownerTarget;
     DbRef objectTarget = DbRef.NOTHING;
-    String target = call.arg1();
     if (target.isEmpty()) {
       if (all) {
         ownerTarget = DbRef.NOTHING;
@@ -299,11 +278,17 @@ final class QueueCommands {
   // --- @ps ---
 
   /** {@code do_ps}: lists queued entries -- one's own, an object's, a player's, or all. */
-  private static void ps(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    Database db = ctx.database();
-    MushObject player = call.player();
-    int key = call.key();
+  @MushCommand(
+      name = "@ps",
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP,
+      switches = {
+        @CommandSwitch(name = "all", minLength = 1, key = PS_ALL, multiple = true),
+        @CommandSwitch(name = "brief", minLength = 1, key = PS_BRIEF),
+        @CommandSwitch(name = "long", minLength = 1, key = PS_LONG),
+        @CommandSwitch(name = "summary", minLength = 1, key = PS_SUMM)
+      })
+  private static void ps(
+      ExecutionContext ctx, MushObject player, Database db, int key, String target) {
     boolean seeQueue = player.hasPower(Power.SEE_QUEUE) || AttributeAccess.isWizRoy(db, player);
     if ((key & PS_ALL) != 0 && !seeQueue) {
       Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
@@ -311,7 +296,6 @@ final class QueueCommands {
     }
     DbRef ownerTarget;
     DbRef objectTarget = DbRef.NOTHING;
-    String target = call.arg1();
     if (target.isEmpty()) {
       if ((key & PS_ALL) != 0) {
         ownerTarget = DbRef.NOTHING;

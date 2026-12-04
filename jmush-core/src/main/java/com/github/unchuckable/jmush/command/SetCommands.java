@@ -37,8 +37,6 @@ final class SetCommands {
   /** {@code SET_QUIET}: {@code /quiet}, no "Set." message. */
   static final int SET_QUIET = 1;
 
-  private static final List<Switch> SET_SWITCHES = List.of(Switch.of("quiet", 1, SET_QUIET));
-
   /**
    * {@code indiv_attraccess_nametab}: what {@code @set obj/attr=flag} may set; the key is the
    * {@link AttributeFlag}'s ordinal.
@@ -59,36 +57,6 @@ final class SetCommands {
 
   private SetCommands() {
     // static helpers, do not instantiate
-  }
-
-  static List<CommandEntry> commands() {
-    int build = CommandAccess.NO_SLAVE | CommandAccess.GBL_BUILD | CommandAccess.NO_GUEST;
-    int function = CallSequence.INTERP | CallSequence.FUNCTION;
-    return List.of(
-        new CommandEntry("@set", SET_SWITCHES, build, 0, CallSequence.TWO_ARG, SetCommands::set),
-        new CommandEntry(
-            "@wipe", List.of(), build, 0, CallSequence.ONE_ARG | function, SetCommands::wipe),
-        new CommandEntry(
-            "@lock",
-            LOCK_SWITCHES,
-            CommandAccess.NO_SLAVE,
-            0,
-            CallSequence.TWO_ARG | function,
-            SetCommands::lock),
-        new CommandEntry(
-            "@unlock",
-            LOCK_SWITCHES,
-            CommandAccess.NO_SLAVE,
-            0,
-            CallSequence.ONE_ARG | function,
-            SetCommands::unlock),
-        new CommandEntry(
-            "&",
-            List.of(),
-            CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE | CommandAccess.DARK,
-            0,
-            CallSequence.TWO_ARG | CallSequence.LEADIN,
-            SetCommands::setVariableAttribute));
   }
 
   /**
@@ -137,14 +105,16 @@ final class SetCommands {
   /**
    * {@code do_set}: {@code obj/attr=[!]attrflag}, {@code obj=attr:value} or {@code obj=[!]flag}.
    */
-  private static void set(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
-    String name = call.arg1();
-    String flag = call.arg2();
+  @MushCommand(
+      name = "@set",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.GBL_BUILD | CommandAccess.NO_GUEST,
+      callSequence = CallSequence.TWO_ARG,
+      switches = @CommandSwitch(name = "quiet", minLength = 1, key = SET_QUIET))
+  private static void set(
+      ExecutionContext ctx, MushObject player, int key, String name, String flag) {
     Target target = Matching.parseAttrib(ctx, name);
     if (target != null && target.attribute() != null) {
-      setAttributeFlag(call, target.thing(), target.attribute(), flag);
+      setAttributeFlag(ctx, key, target.thing(), target.attribute(), flag);
       return;
     }
     MushObject thing = Matching.matchControlled(ctx, name);
@@ -153,17 +123,16 @@ final class SetCommands {
     }
     int colon = flag.indexOf(':');
     if (colon >= 0) {
-      setAttributeValue(call, thing, flag.substring(0, colon), flag.substring(colon + 1));
+      setAttributeValue(ctx, key, thing, flag.substring(0, colon), flag.substring(colon + 1));
     } else {
-      setFlag(call, thing, flag);
+      setFlag(ctx, key, thing, flag);
     }
   }
 
   /** {@code do_set}'s {@code obj/attr=[!]flag}: an instance flag on a value the object has. */
   private static void setAttributeFlag(
-      CommandCall call, MushObject thing, AttributeDefinition attribute, String flag) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
+      ExecutionContext ctx, int key, MushObject thing, AttributeDefinition attribute, String flag) {
+    MushObject player = ctx.getExecutor();
     if (flag.isEmpty()) {
       Notify.notifyQuiet(ctx, player, "I don't know what you want to set!");
       return;
@@ -194,7 +163,7 @@ final class SetCommands {
     boolean couldHear = Hearing.isHearer(ctx, thing);
     setFlags(thing, attribute, flags);
     Hearing.handleEars(ctx, thing, couldHear);
-    if (!quiet(call, thing)) {
+    if (!quiet(ctx, key, thing)) {
       Notify.notifyQuiet(ctx, player, clear ? "Cleared." : "Set.");
     }
   }
@@ -217,9 +186,8 @@ final class SetCommands {
 
   /** {@code do_set}'s {@code obj=attr:value} (or {@code attr:_obj/attr}, copying a value). */
   private static void setAttributeValue(
-      CommandCall call, MushObject thing, String attrName, String text) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
+      ExecutionContext ctx, int key, MushObject thing, String attrName, String text) {
+    MushObject player = ctx.getExecutor();
     Optional<AttributeDefinition> created = ctx.database().attributes().getOrCreate(attrName);
     if (created.isEmpty()) {
       Notify.notifyQuiet(ctx, player, "Couldn't create attribute.");
@@ -242,7 +210,7 @@ final class SetCommands {
       // parseAttrib has checked See_attr on the inherited value
       value = source.resolved().text();
     }
-    setAttributeInternal(call.ctx(), thing, attribute, value, call.key());
+    setAttributeInternal(ctx, thing, attribute, value, key);
   }
 
   /**
@@ -331,9 +299,8 @@ final class SetCommands {
   // --- flags ---
 
   /** {@code flag_set}: {@code [!]flag}, by its handler's rules ({@link Flag.Setter}). */
-  private static void setFlag(CommandCall call, MushObject target, String text) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
+  private static void setFlag(ExecutionContext ctx, int key, MushObject target, String text) {
+    MushObject player = ctx.getExecutor();
     int i = CLocale.skipSpace(text, 0);
     boolean negate = i < text.length() && text.charAt(i) == '!';
     if (negate) {
@@ -354,7 +321,7 @@ final class SetCommands {
     }
     if (!applyFlag(ctx, target, player, flag.get(), negate)) {
       Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
-    } else if ((call.key() & SET_QUIET) == 0 && !player.hasFlag(Flag.QUIET)) {
+    } else if ((key & SET_QUIET) == 0 && !player.hasFlag(Flag.QUIET)) {
       Notify.notify(ctx, player, negate ? "Cleared." : "Set.");
     }
   }
@@ -439,18 +406,22 @@ final class SetCommands {
   // --- &attr and @attr ---
 
   /** {@code do_setvattr}: {@code &attr obj=value} -- the attribute is made if it's new. */
-  private static void setVariableAttribute(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    String line = call.arg1().substring(1);
+  @MushCommand(
+      name = "&",
+      perms = CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE | CommandAccess.DARK,
+      callSequence = CallSequence.TWO_ARG | CallSequence.LEADIN)
+  private static void setVariableAttribute(
+      ExecutionContext ctx, MushObject player, Database db, String command, String value) {
+    String line = command.substring(1);
     int end = CLocale.skipNonSpace(line, 0);
     String name = line.substring(0, end);
     String object = end < line.length() ? line.substring(end + 1) : "";
-    Optional<AttributeDefinition> attribute = ctx.database().attributes().getOrCreate(name);
+    Optional<AttributeDefinition> attribute = db.attributes().getOrCreate(name);
     if (attribute.isEmpty()) {
-      Notify.notifyQuiet(ctx, call.player(), "That's not a good name for an attribute.");
+      Notify.notifyQuiet(ctx, player, "That's not a good name for an attribute.");
       return;
     }
-    setAttribute(ctx, attribute.get(), object, call.arg2());
+    setAttribute(ctx, attribute.get(), object, value);
   }
 
   /** {@code do_setattr}: {@code @attr obj=value}, the object matched noisily. */
@@ -465,10 +436,11 @@ final class SetCommands {
   // --- @wipe ---
 
   /** {@code do_wipe}: clears the {@code obj[/pattern]} attributes the executor may write. */
-  private static void wipe(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
-    String it = call.arg1();
+  @MushCommand(
+      name = "@wipe",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.GBL_BUILD | CommandAccess.NO_GUEST,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP | CallSequence.FUNCTION)
+  private static void wipe(ExecutionContext ctx, MushObject player, String it) {
     MushObject thing = null;
     String pattern = "*";
     if (!it.isEmpty()) {
@@ -512,15 +484,19 @@ final class SetCommands {
   // --- @lock / @unlock ---
 
   /** {@code do_lock}: {@code obj=key} (a lock), or {@code obj/attr} (locks the value). */
-  private static void lock(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
-    Target target = Matching.parseAttrib(ctx, call.arg1());
+  @MushCommand(
+      name = "@lock",
+      perms = CommandAccess.NO_SLAVE,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP | CallSequence.FUNCTION,
+      switchTable = "LOCK_SWITCHES")
+  private static void lock(
+      ExecutionContext ctx, MushObject player, Database db, int key, String what, String keyText) {
+    Target target = Matching.parseAttrib(ctx, what);
     if (target != null && target.attribute() != null) {
-      lockAttribute(call, target, true);
+      lockAttribute(ctx, target, true);
       return;
     }
-    ObjectMatching md = ObjectMatching.init(ctx, player, call.arg1(), null);
+    ObjectMatching md = ObjectMatching.init(ctx, player, what, null);
     md.matchEverything(ObjectMatching.EXIT_PARENTS);
     MushObject thing = md.result();
     if (thing == null) {
@@ -536,7 +512,6 @@ final class SetCommands {
       Notify.notifyQuiet(ctx, player, "You can't lock that!");
       return;
     }
-    String keyText = call.arg2();
     for (int i = 0; i < keyText.length(); i++) {
       char c = keyText.charAt(i);
       if (c == '\t' || c == '\r' || c == '\n' || c == 27) {
@@ -544,30 +519,32 @@ final class SetCommands {
         return;
       }
     }
-    Boolexp key = Boolexp.parse(ctx, player, keyText, false, m -> Notify.notify(ctx, player, m));
-    if (key == null) {
+    Boolexp parsed = Boolexp.parse(ctx, player, keyText, false, m -> Notify.notify(ctx, player, m));
+    if (parsed == null) {
       Notify.notifyQuiet(ctx, player, "I don't understand that key.");
       return;
     }
-    thing.setAttribute(
-        lockAttribute(call.key()), AttributeValue.of(Boolexp.unparseStored(ctx.database(), key)));
+    thing.setAttribute(lockAttribute(key), AttributeValue.of(Boolexp.unparseStored(db, parsed)));
     if (!player.hasFlag(Flag.QUIET) && !thing.hasFlag(Flag.QUIET)) {
       Notify.notifyQuiet(ctx, player, "Locked.");
     }
   }
 
   /** {@code do_unlock}: clears {@code obj}'s lock, or unlocks the value {@code obj/attr}. */
-  private static void unlock(CommandCall call) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
-    Target target = Matching.parseAttrib(ctx, call.arg1());
+  @MushCommand(
+      name = "@unlock",
+      perms = CommandAccess.NO_SLAVE,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP | CallSequence.FUNCTION,
+      switchTable = "LOCK_SWITCHES")
+  private static void unlock(ExecutionContext ctx, MushObject player, int key, String what) {
+    Target target = Matching.parseAttrib(ctx, what);
     if (target != null && target.attribute() != null) {
-      lockAttribute(call, target, false);
+      lockAttribute(ctx, target, false);
       return;
     }
-    MushObject thing = Matching.matchControlled(ctx, call.arg1());
+    MushObject thing = Matching.matchControlled(ctx, what);
     if (thing != null) {
-      thing.clearAttribute(lockAttribute(call.key()));
+      thing.clearAttribute(lockAttribute(key));
       if (!player.hasFlag(Flag.QUIET) && !thing.hasFlag(Flag.QUIET)) {
         Notify.notifyQuiet(ctx, player, "Unlocked.");
       }
@@ -579,9 +556,8 @@ final class SetCommands {
    * God may; otherwise not on God, and only one who could write that attribute on themselves and
    * owns the value or is a wizard.
    */
-  private static void lockAttribute(CommandCall call, Target target, boolean lock) {
-    ExecutionContext ctx = call.ctx();
-    MushObject player = call.player();
+  private static void lockAttribute(ExecutionContext ctx, Target target, boolean lock) {
+    MushObject player = ctx.getExecutor();
     MushObject thing = target.thing();
     AttributeDefinition attribute = target.attribute();
     AttributeValue own = thing.getAttribute(attribute);
@@ -615,9 +591,9 @@ final class SetCommands {
     }
   }
 
-  private static boolean quiet(CommandCall call, MushObject thing) {
-    return (call.key() & SET_QUIET) != 0
-        || call.player().hasFlag(Flag.QUIET)
+  private static boolean quiet(ExecutionContext ctx, int key, MushObject thing) {
+    return (key & SET_QUIET) != 0
+        || ctx.getExecutor().hasFlag(Flag.QUIET)
         || thing.hasFlag(Flag.QUIET);
   }
 }
