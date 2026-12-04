@@ -49,8 +49,8 @@ differential-testing against it continuously, rather than by reading `eval.c` an
 
 ## Decisions
 
-- **Java 21 LTS.** No reason to stay on Java 8 for a 2026 rewrite. Gives virtual threads (a
-  natural fit for per-connection I/O), records, and pattern matching.
+- **Java 21 LTS.** No reason to stay on Java 8 for a 2026 rewrite. Gives records, pattern
+  matching and a modern NIO.
 
 - **Restart = a thin, always-up relay process in front of a restartable backend process.**
   The relay is the only thing holding client TCP sockets: it accepts connections and forwards
@@ -89,12 +89,18 @@ differential-testing against it continuously, rather than by reading `eval.c` an
 
 - **Single game-logic thread for all game-state mutation.** Mushcode's semantics implicitly
   assume the original single-threaded execution model (a command/queued action runs to
-  completion before another interleaves). Rather than fight this, keep one dedicated thread
-  that drains a queue of parsed commands/actions and executes them one at a time; virtual
-  threads handle per-connection I/O and hand work off to that queue via a thread-safe
-  `BlockingQueue`. Consequence: game-state structures (attribute cache, object graph,
-  `$command` index) are only ever touched by the one thread, so plain `HashMap`s are correct
-  and sufficient — no `ConcurrentHashMap` needed outside the narrow I/O hand-off boundary.
+  completion before another interleaves). Rather than fight this, one thread runs the whole
+  game, network I/O included: a `java.nio` `Selector` loop porting `bsd.c`'s `shovechars`
+  (decided 2026-12-04 over virtual-thread-per-connection I/O). Per-connection threads would
+  only buy blocking-style code; they'd cost cross-thread reads of every piece of connection
+  state game code consults (`WHO`, `idle()`, `conn()`, `lwho()`, `@boot`, quotas) and
+  racy arrival order -- C's scheduling (per-connection input queues, one command per
+  connection per round within its quota, the command queue, then output) would have to be
+  rebuilt on the game thread anyway. A selector gives that order, deterministic tests, and a
+  `select` timeout that is the next timer/queue event. Consequence: game-state structures
+  (attribute cache, object graph, `$command` index, descriptors) are only ever touched by the
+  one thread, so plain `HashMap`s are correct and sufficient. (The relay's backend port is one
+  more channel on the selector; TLS, if needed, goes in front.)
   SQL calls run (initially) on this same thread, matching the original's blocking behavior
   rather than changing timing semantics softcode may depend on — but the SQL interface is
   defined async-capable from the start, since one slow query freezing every player is the
@@ -861,15 +867,23 @@ Goal: connect, create a character, log into a single Limbo room, `look`, `say`, 
 the *real* evaluator (Phase 1a) and *real* object model/persistence (Phase 2), not a throwaway
 stand-in, so nothing here gets rewritten later. Deliberately narrow on breadth: only the
 handful of commands needed for a minimal experience, not the full command table.
-- [ ] Minimal backend connection handling on top of the Phase 0 relay/backend split
-      (virtual-thread-per-connection feeding the single game-logic thread) — a small subset of
-      what full Phase 3 networking will grow into, not a separate throwaway listener.
+- [x] Minimal backend connection handling (built 2026-12-04, before the relay and persistence,
+      at the maintainer's request so commands can be tried by hand): `net.GameServer`, the
+      selector loop (`shovechars`, `process_commands` with quotas, `do_command`,
+      `check_connect`/`parse_connect`, `announce_connect`/`_disconnect`, `shutdownsock`,
+      `dump_users`), `net.Descriptor` (`process_input`/`queue_write`/`process_output`),
+      `net.TextFiles` (`fcache`), `model.Players` (`create_player`, `check_pass` with
+      `crypt(pw, "XX")`, `db_make_minimal`), the logged-out commands (`QUIT`, `LOGOUT`, `WHO`,
+      `DOING`, `SESSION`, `OUTPUTPREFIX`/`OUTPUTSUFFIX`, `PUEBLOCLIENT`) and their connected forms, and `Main`
+      (`mvn -Prun compile exec:exec`, `game/`). The plain-telnet dev port: no relay yet, and no
+      persistence -- every start is the minimal database (Wizard/`potrzebie`). Not yet:
+      `look` after connecting, `@aconnect`, the queue and timers (idle timeouts), guests, site
+      lists, `Last connect was from...` (`record_login`), mail, `INFO`, `@doing`, Pueblo's markup in `look`. Pueblo (3.0's `PUEBLO_SUPPORT`, which the oracle build has): the greeting, `PUEBLOCLIENT` (`pueblo_message`, `html_connect_file`, the HTML flag while connected), `<pre>` around WHO, `raw_notify_html` without a line ending -- oracle-checked by hand.
 - [ ] A handful of hardcoded command handlers: `create <name> <password>`, `connect <name>
       <password>`, `look`, `say <message>`, `quit` — using the real `MushObject`/room/player
       model from Phase 2 and the real evaluator from Phase 1a for attribute text (e.g. `@desc`).
-- [ ] Outbound fan-out: `notify`-style room broadcast (game thread → per-connection output
-      queues), so `say` is visible from other connections — the outbound half of the I/O
-      boundary, not just the inbound command path.
+- [x] Outbound fan-out: `raw_notify` -- the server is the command processor's
+      `CommandState.Sink`, queueing each message on the target's connections as it's made.
 - [ ] End-to-end manual test: telnet in, create a character, log in, `look`, `say`, see it from
       a second connection, `quit`.
 

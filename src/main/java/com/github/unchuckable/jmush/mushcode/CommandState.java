@@ -112,6 +112,9 @@ public final class CommandState {
   /** C's {@code mudstate.ntfy_nest_lev}: {@code notify_check} calls in progress. */
   private int notifyNesting;
 
+  /** Where notifications go instead of being queued here (a server's connections); or null. */
+  private Sink sink;
+
   /** Queued notifications per target, see {@link #notify}; created on the first one. */
   private Map<DbRef, OutputQueue> output;
 
@@ -169,6 +172,10 @@ public final class CommandState {
    * message is always kept, as C always queues the text it's given.
    */
   public void notify(DbRef target, String message) {
+    if (sink != null) {
+      sink.notify(target, message);
+      return;
+    }
     if (output == null) {
       output = new HashMap<>();
     }
@@ -178,6 +185,35 @@ public final class CommandState {
       output.put(target, queue);
     }
     queue.add(new Queued(notificationCount++, new Notification(target, message)), outputLimit);
+  }
+
+  /**
+   * Where a command's messages go as they're made, instead of {@link #notifications}: a server's
+   * {@code raw_notify}, which queues them on the target's connections.
+   */
+  public interface Sink {
+    /** {@code raw_notify}: the message and a line ending. */
+    void notify(DbRef target, String message);
+
+    /** {@code raw_notify_html}: the message as it is, no line ending. */
+    void notifyHtml(DbRef target, String message);
+  }
+
+  /** Sends every later {@link #notify} to {@code sink} (null: queue them here again). */
+  public void setSink(Sink sink) {
+    this.sink = sink;
+  }
+
+  /**
+   * {@code raw_notify_html}: an HTML message, which a connection gets without a line ending; kept
+   * here like any other notification when there's no {@link Sink}.
+   */
+  public void notifyHtml(DbRef target, String message) {
+    if (sink != null) {
+      sink.notifyHtml(target, message);
+    } else {
+      notify(target, message);
+    }
   }
 
   /** Sets {@link #currentPlayer} and {@link #currentEnactor}. */

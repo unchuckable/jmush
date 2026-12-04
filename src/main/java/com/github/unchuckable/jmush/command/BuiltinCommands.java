@@ -14,6 +14,7 @@ public final class BuiltinCommands {
   public static List<CommandEntry> all() {
     List<CommandEntry> all = new ArrayList<>();
     all.addAll(SpeechCommands.commands());
+    all.addAll(ConnectionCommands.commands());
     return List.copyOf(all);
   }
 }

@@ -1,0 +1,10 @@
+<XCH_PAGE clear=text>
+<h2>Welcome to jmush</h2>
+<ul>
+<li> "connect &lt;name&gt; &lt;password&gt;" connects you to an existing character.
+<li> "create &lt;name&gt; &lt;password&gt;" creates a new character.
+<li> "WHO" tells you who is logged in.
+<li> "QUIT" leaves.
+</ul>
+<p>The starting character is Wizard, password potrzebie.</p>
+<hr>

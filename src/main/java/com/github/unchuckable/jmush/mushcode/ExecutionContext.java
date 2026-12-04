@@ -76,6 +76,7 @@ public final class ExecutionContext implements Perspective {
     private MushObject enactor;
     private CommandState.Limits limits;
     private List<Value> arguments = List.of();
+    private CommandState.Sink sink;
 
     private Builder() {}
 
@@ -120,6 +121,12 @@ public final class ExecutionContext implements Perspective {
       return this;
     }
 
+    /** Where the command's messages go (see {@link CommandState#setSink}); default: queued. */
+    public Builder sink(CommandState.Sink sink) {
+      this.sink = sink;
+      return this;
+    }
+
     /**
      * @throws NullPointerException if the executor or the enactor wasn't set
      */
@@ -134,6 +141,7 @@ public final class ExecutionContext implements Perspective {
                   db.config().functionInvocationLimit(), db.config().functionRecursionLimit());
       CommandState state = new CommandState(effective, db.config().outputLimit());
       state.setOrigin(executor.getDbRef(), enactor.getDbRef());
+      state.setSink(sink);
       return new ExecutionContext(parser, db, state, executor, enactor, arguments);
     }
   }

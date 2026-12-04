@@ -57,6 +57,7 @@ public final class Database {
   private Instant startTime = clock.instant();
   private Instant restartTime = startTime;
   private int restarts;
+  private Connections connections = Connections.NONE;
 
   /**
    * Production's {@code SAVE_INVOKER} {@code %@}: the executor that last called {@code u()} and
@@ -172,6 +173,17 @@ public final class Database {
   /** Replaces {@link #random()}, e.g. with a seeded generator for a reproducible test. */
   public Database setRandom(RandomGenerator random) {
     this.random = random;
+    return this;
+  }
+
+  /** The running server's connections ({@link Connections#NONE} without one). */
+  public Connections connections() {
+    return connections;
+  }
+
+  /** Attaches a server's connections. */
+  public Database setConnections(Connections connections) {
+    this.connections = connections;
     return this;
   }
 

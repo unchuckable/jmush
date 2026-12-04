@@ -13,11 +13,10 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
-import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.model.ObjectMatching;
+import com.github.unchuckable.jmush.model.ObjectNames;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
-import com.github.unchuckable.jmush.model.TextRules;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -623,55 +622,9 @@ public final class ObjectFunctions {
     return Value.ofInt(okName(ctx, args.get(1).asString()) ? 1 : 0);
   }
 
-  /**
-   * {@code ok_name}: something left once ANSI codes are stripped, printable (ESC allowed), no
-   * leading or trailing space, not starting with {@code *}, {@code #} or {@code !}, no {@code =},
-   * {@code &} or {@code |}, and not {@code me}, {@code home} or {@code here}.
-   */
+  /** {@code ok_name} (see {@link ObjectNames#okName}). */
   static boolean okName(ExecutionContext ctx, String name) {
-    if (ansiOnly(name) || CLocale.isSpace(name.charAt(0))) {
-      return false;
-    }
-    for (int i = 0; i < name.length(); i++) {
-      char c = name.charAt(i);
-      if ((c < ' ' || c > '~') && c != ESC) {
-        return false;
-      }
-    }
-    if (CLocale.isSpace(name.charAt(name.length() - 1))) {
-      return false;
-    }
-    char first = name.charAt(0);
-    if (first == '*' || first == '#' || first == '!') {
-      return false;
-    }
-    if (name.indexOf('=') >= 0 || name.indexOf('&') >= 0 || name.indexOf('|') >= 0) {
-      return false;
-    }
-    TextRules text = ctx.database().text();
-    return !NameMatching.stringCompare(text, name, "me")
-        && !NameMatching.stringCompare(text, name, "home")
-        && !NameMatching.stringCompare(text, name, "here");
-  }
-
-  /**
-   * Whether {@code strip_ansi(name)} is empty: {@code log.c}'s {@code strip_ansi} drops each ESC
-   * and everything up to and including the next ASCII letter (C-locale {@code isalpha}).
-   */
-  private static boolean ansiOnly(String name) {
-    int i = 0;
-    while (i < name.length()) {
-      if (name.charAt(i) != ESC) {
-        return false;
-      }
-      while (i < name.length() && !CLocale.isAlpha(name.charAt(i))) {
-        i++;
-      }
-      if (i < name.length()) {
-        i++;
-      }
-    }
-    return true;
+    return ObjectNames.okName(ctx.database().text(), name);
   }
 
   /**

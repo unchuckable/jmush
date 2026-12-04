@@ -106,6 +106,14 @@ public class MushObject {
     return this;
   }
 
+  public MushObject removeFlag(Flag flag) {
+    this.flags.remove(flag);
+    if (flag == Flag.CONNECTED) {
+      indexChanged();
+    }
+    return this;
+  }
+
   /** An unmodifiable view; it reflects later changes made through this object. */
   public Set<Flag> getFlags() {
     return Collections.unmodifiableSet(flags);

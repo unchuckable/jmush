@@ -1,0 +1,374 @@
+package com.github.unchuckable.jmush.net;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.github.unchuckable.jmush.command.BuiltinCommands;
+import com.github.unchuckable.jmush.command.CommandProcessor;
+import com.github.unchuckable.jmush.command.CommandTable;
+import com.github.unchuckable.jmush.config.ConfigLoader;
+import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.DbRef;
+import com.github.unchuckable.jmush.model.Flag;
+import com.github.unchuckable.jmush.model.Players;
+import com.github.unchuckable.jmush.mushcode.MushcodeParser;
+import com.github.unchuckable.jmush.mushcode.TestParsers;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** {@link GameServer} over real sockets: logging in, talking, WHO, QUIT/LOGOUT, quotas. */
+class GameServerTest {
+
+  @TempDir Path dir;
+
+  private GameServer server;
+  private Thread thread;
+  private Database db;
+  private int port;
+  private final List<Client> clients = new ArrayList<>();
+
+  private void start(String conf) throws IOException {
+    Path file = dir.resolve("netmush.conf");
+    Files.writeString(file, conf);
+    MushConfig config = ConfigLoader.load(file);
+    db = new Database(config);
+    Players.makeMinimal(db);
+    CommandProcessor processor =
+        new CommandProcessor(
+            CommandTable.of(BuiltinCommands.all(), config),
+            new MushcodeParser(TestParsers.BUILTINS, config),
+            db);
+    TextFiles files =
+        TextFiles.none()
+            .with(TextFiles.Kind.CONNECT, "CONNECT SCREEN\n")
+            .with(TextFiles.Kind.MOTD, "MOTD FILE\n")
+            .with(TextFiles.Kind.NEWUSER, "NEW USER\n")
+            .with(TextFiles.Kind.QUIT, "BYE\n")
+            .with(TextFiles.Kind.HTMLCONN, "<HTML SCREEN>\n");
+    server = new GameServer(processor, files);
+    port = server.bind(new InetSocketAddress("127.0.0.1", 0));
+    thread =
+        new Thread(
+            () -> {
+              try {
+                server.run();
+              } catch (IOException e) {
+                throw new RuntimeException(e);
+              }
+            });
+    thread.start();
+  }
+
+  private void start() throws IOException {
+    start("");
+  }
+
+  @AfterEach
+  void stop() throws Exception {
+    for (Client c : clients) {
+      c.socket.close();
+    }
+    if (server != null) {
+      server.shutdown();
+      thread.join(5000);
+    }
+  }
+
+  private Client client() throws IOException {
+    Client c = new Client(new Socket("127.0.0.1", port));
+    clients.add(c);
+    return c;
+  }
+
+  private static final AtomicInteger SENTINELS = new AtomicInteger();
+
+  /** A telnet-less test connection. */
+  private static final class Client {
+    final Socket socket;
+    final InputStream in;
+    final OutputStream out;
+    private final StringBuilder pending = new StringBuilder();
+
+    Client(Socket socket) throws IOException {
+      this.socket = socket;
+      socket.setSoTimeout(5000);
+      this.in = socket.getInputStream();
+      this.out = socket.getOutputStream();
+    }
+
+    void send(String line) throws IOException {
+      out.write((line + "\n").getBytes(StandardCharsets.ISO_8859_1));
+      out.flush();
+    }
+
+    /** Everything received up to and including {@code marker}. */
+    String readUntil(String marker) throws IOException {
+      byte[] buf = new byte[4096];
+      while (pending.indexOf(marker) < 0) {
+        int n = in.read(buf);
+        if (n < 0) {
+          throw new IOException("closed before " + marker + "; got: " + pending);
+        }
+        pending.append(new String(buf, 0, n, StandardCharsets.ISO_8859_1));
+      }
+      int end = pending.indexOf(marker) + marker.length();
+      String result = pending.substring(0, end);
+      pending.delete(0, end);
+      return result;
+    }
+
+    /** A logged-in connection's output for {@code line}, closed off with a think sentinel. */
+    String command(String line) throws IOException {
+      send(line);
+      return sync();
+    }
+
+    /**
+     * Everything received until a think sentinel comes back, without the sentinel -- or other
+     * connections' sentinels: think reaches every connection of the player.
+     */
+    String sync() throws IOException {
+      String marker = "SYNC-" + SENTINELS.incrementAndGet() + "\r\n";
+      send("think " + marker.trim());
+      String got = readUntil(marker);
+      return got.substring(0, got.length() - marker.length()).replaceAll("SYNC-\\d+\r\n", "");
+    }
+
+    /** Whether the server closed the connection (reading everything left first). */
+    boolean closed() throws IOException {
+      byte[] buf = new byte[4096];
+      try {
+        while (true) {
+          int n = in.read(buf);
+          if (n < 0) {
+            return true;
+          }
+          pending.append(new String(buf, 0, n, StandardCharsets.ISO_8859_1));
+        }
+      } catch (SocketTimeoutException e) {
+        return false;
+      }
+    }
+
+    String rest() {
+      String s = pending.toString();
+      pending.setLength(0);
+      return s;
+    }
+  }
+
+  private Client connectedAs(String name, String password) throws IOException {
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("connect " + name + " " + password);
+    c.sync();
+    return c;
+  }
+
+  @Test
+  void aNewConnectionSeesPuebloGreetingAndTheConnectScreen() throws IOException {
+    start();
+    Client c = client();
+    assertEquals(
+        "This world is Pueblo 1.0 enhanced\r\n\r\nCONNECT SCREEN\r\n",
+        c.readUntil("CONNECT SCREEN\r\n"));
+  }
+
+  @Test
+  void wizardConnectsWithTheMinimalDatabasePassword() throws IOException {
+    start();
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("connect Wizard potrzebie");
+    assertEquals("MOTD FILE\r\n#1 #0", c.command("think %# [loc(me)]").trim());
+    assertTrue(db.get(1).hasFlag(Flag.CONNECTED));
+  }
+
+  @Test
+  void badPasswordsFailAndTheThirdDropsTheConnection() throws IOException {
+    start();
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    for (int i = 0; i < 3; i++) {
+      c.send("connect Wizard wrong");
+      c.readUntil(GameServer.CONNECT_FAIL);
+    }
+    assertTrue(c.closed());
+  }
+
+  @Test
+  void anythingElseShowsTheConnectScreenAgainAndWhoIsCaseSensitive() throws IOException {
+    start();
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("who");
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("WHO");
+    assertEquals(
+        "Player Name        On For Idle  Doing\r\n0 Players logged in, 0 record, no maximum.\r\n",
+        c.readUntil("maximum.\r\n"));
+  }
+
+  @Test
+  void createMakesAPlayerInTheStartingRoomAndOthersHearIt() throws IOException {
+    start();
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("create Newbie secret");
+    assertEquals("NEW USER\r\n#2 #0 #0", c.command("think %# [loc(me)] [home(me)]").trim());
+    assertEquals("Newbie has connected.\r\n", wizard.sync());
+    c.send("QUIT");
+    assertTrue(c.closed());
+    assertEquals("BYE\r\n", c.rest());
+    assertEquals("Newbie has disconnected.\r\n", wizard.sync());
+    // the password works, and the name is taken
+    Client again = client();
+    again.readUntil("CONNECT SCREEN\r\n");
+    again.send("create newbie other");
+    again.readUntil(GameServer.CREATE_FAIL);
+    again.send("connect newbie secret");
+    assertEquals("MOTD FILE\r\n#2", again.command("think %#").trim());
+  }
+
+  @Test
+  void speechReachesEveryConnectionOfEveryoneInTheRoom() throws IOException {
+    start();
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    Client second = connectedAs("Wizard", "potrzebie");
+    // the reconnect is announced to the room, not to the player's own connections
+    assertEquals("", wizard.sync());
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("create Talker pw");
+    c.sync();
+    wizard.sync();
+    second.sync();
+    assertEquals("You say \"hello\"\r\n", c.command("say hello"));
+    assertEquals("Talker says \"hello\"\r\n", wizard.sync());
+    assertEquals("Talker says \"hello\"\r\n", second.sync());
+    assertEquals("", c.command("@pemit #1=psst"));
+    assertEquals("psst\r\n", wizard.sync());
+    assertEquals("psst\r\n", second.sync());
+  }
+
+  @Test
+  void whoListsConnectedPlayersNewestFirst() throws IOException {
+    start();
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("create Second pw");
+    c.sync();
+    String who = c.command("WHO");
+    assertTrue(
+        who.matches(
+            "Player Name        On For Idle  Doing\r\n"
+                + "Second              00:00   0s  \r\n"
+                + "Wizard              00:00 +\\d+s  \r\n"
+                + "2 Players logged in, 2 record, no maximum.\r\n"),
+        who);
+    // a wizard sees the expanded form
+    assertEquals("Second has connected.\r\n", wizard.sync());
+    String wizardWho = wizard.command("who");
+    assertTrue(
+        wizardWho.startsWith("Player Name        On For Idle   Room    Cmds   Host\r\n"),
+        wizardWho);
+    assertTrue(wizardWho.contains("Second              00:00   "), wizardWho);
+  }
+
+  @Test
+  void logoutReturnsToTheConnectScreen() throws IOException {
+    start();
+    Client c = connectedAs("Wizard", "potrzebie");
+    c.send("LOGOUT");
+    c.readUntil("CONNECT SCREEN\r\n");
+    assertFalse(db.get(1).hasFlag(Flag.CONNECTED));
+    c.send("connect Wizard potrzebie");
+    assertEquals("MOTD FILE\r\n#1", c.command("think %#").trim());
+  }
+
+  @Test
+  void outputPrefixAndSuffixWrapEachCommandsOutput() throws IOException {
+    start();
+    Client c = connectedAs("Wizard", "potrzebie");
+    c.send("OUTPUTPREFIX <<");
+    c.send("outputsuffix >>");
+    // outputsuffix itself is a command when logged in: it gets the prefix, then its own suffix
+    assertEquals("<<\r\n>>\r\n<<\r\nhi\r\n>>\r\n<<\r\n", c.command("think hi"));
+  }
+
+  @Test
+  void commandQuotaThrottlesAFlood() throws IOException {
+    start("command_quota_max 2\ntimeslice 3600000\n");
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("WHO\nWHO\nWHO");
+    c.readUntil("maximum.\r\n");
+    c.readUntil("maximum.\r\n");
+    c.socket.setSoTimeout(500);
+    assertFalse(c.closed());
+    assertFalse(c.rest().contains("maximum."));
+  }
+
+  @Test
+  void quittingTakesThePlayerOutOfTheConnectedIndex() throws IOException {
+    start();
+    Client c = connectedAs("Wizard", "potrzebie");
+    assertTrue(db.connectedPlayers().contains(db.get(DbRef.of(1))));
+    c.send("QUIT");
+    assertTrue(c.closed());
+    assertEquals("BYE\r\n", c.rest());
+    assertTrue(db.connectedPlayers().isEmpty());
+  }
+
+  @Test
+  void aPuebloClientGetsHtmlAsTheOracleSendsIt() throws IOException {
+    start();
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("PUEBLOCLIENT 2.50");
+    assertEquals(
+        "</xch_mudtext><img xch_mode=html><tt>\r\n<HTML SCREEN>\r\n",
+        c.readUntil("<HTML SCREEN>\r\n"));
+    c.send("connect Wizard potrzebie");
+    c.sync();
+    assertTrue(db.get(1).hasFlag(Flag.HTML));
+    // WHO in <pre>, ordinary messages escaped, HTML messages as they are, without a line ending
+    String who = c.command("WHO");
+    assertTrue(who.startsWith("<pre>Player Name"), who);
+    assertTrue(who.endsWith("maximum.\r\n</pre>"), who);
+    assertEquals("You say &quot;&lt;b&gt;&quot;\r\n", c.command("say <b>"));
+    assertEquals("<i>x</i>", c.command("@emit/html <i>x</i>"));
+    c.send("QUIT");
+    assertTrue(c.closed());
+    assertFalse(db.get(1).hasFlag(Flag.HTML));
+  }
+
+  @Test
+  void receiveAssemblesLinesLikeProcessInput() {
+    Descriptor d = new Descriptor(null, "test", 1, 16384);
+    // backspace takes back a character, CR and 8-bit bytes vanish, empty lines are dropped
+    byte[] in = {'a', 'b', 8, 'c', '\r', '\n', '\n', (byte) 0xe9, 'x', 127, 'y', '\n'};
+    d.receive(in, in.length);
+    assertEquals("ac", d.nextLine());
+    assertEquals("y", d.nextLine());
+    assertNull(d.nextLine());
+  }
+}

@@ -481,6 +481,16 @@ public final class ObjectMatching {
    * a DARK one. {@code doer} may be {@code null} (C's {@code NOTHING}).
    */
   public static MushObject lookupPlayer(Database db, MushObject doer, String name) {
+    return lookupPlayer(db, doer, name, true);
+  }
+
+  /**
+   * {@code lookup_player(doer, name, check_who)}: as {@link #lookupPlayer(Database, MushObject,
+   * String)}, the connected-player prefix step only with {@code checkWho} (logging in and creating
+   * players leave it out).
+   */
+  public static MushObject lookupPlayer(
+      Database db, MushObject doer, String name, boolean checkWho) {
     if (NameMatching.stringCompare(db.text(), name, "me")) {
       return doer;
     }
@@ -499,6 +509,9 @@ public final class ObjectMatching {
     MushObject named = db.playerByName(name);
     if (named != null) {
       return good(named) ? named : null;
+    }
+    if (!checkWho) {
+      return null;
     }
     boolean skipHidden = doer != null && !AttributeAccess.seeHidden(db, doer);
     MushObject connected = null;

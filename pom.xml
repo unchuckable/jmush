@@ -199,6 +199,27 @@
 			</plugins>
 		</build>
 	</profile>
+	<profile>
+		<!-- mvn -Prun compile exec:exec [-Djmush.conf=game/netmush.conf]: a jmush server -->
+		<id>run</id>
+		<properties>
+			<jmush.conf>game/netmush.conf</jmush.conf>
+		</properties>
+		<build>
+			<plugins>
+				<plugin>
+					<groupId>org.codehaus.mojo</groupId>
+					<artifactId>exec-maven-plugin</artifactId>
+					<version>3.5.0</version>
+					<configuration>
+						<executable>java</executable>
+						<classpathScope>runtime</classpathScope>
+						<commandlineArgs>-cp %classpath com.github.unchuckable.jmush.Main ${jmush.conf}</commandlineArgs>
+					</configuration>
+				</plugin>
+			</plugins>
+		</build>
+	</profile>
   </profiles>
 
 </project>

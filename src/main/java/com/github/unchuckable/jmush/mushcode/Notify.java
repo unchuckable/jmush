@@ -168,8 +168,8 @@ public final class Notify {
         if ((key & HTML) == 0) {
           rawNotify(state, target, target.hasFlag(Flag.HTML) ? htmlEscape(msgNs) : msgNs);
         } else if (target.hasFlag(Flag.HTML) && !msgNs.isEmpty()) {
-          // raw_notify_html: no HTML at a non-HTML player
-          rawNotify(state, target, msgNs);
+          // raw_notify_html: no HTML at a non-HTML player, and no line ending
+          state.notifyHtml(target.getDbRef(), msgNs);
         }
       }
       if (!db.config().playerListen()) {

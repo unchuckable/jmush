@@ -5,6 +5,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
@@ -49,11 +50,36 @@ public final class CommandProcessor {
   private final CommandTable table;
   private final MushcodeParser parser;
   private final Database db;
+  private CommandState.Sink sink;
 
   public CommandProcessor(CommandTable table, MushcodeParser parser, Database db) {
     this.table = table;
     this.parser = parser;
     this.db = db;
+  }
+
+  /** Where every later command's messages go (a server's connections); null: kept in its state. */
+  public CommandProcessor setSink(CommandState.Sink sink) {
+    this.sink = sink;
+    return this;
+  }
+
+  /** The database commands run against. */
+  public Database database() {
+    return db;
+  }
+
+  /** The parser commands evaluate with. */
+  public MushcodeParser parser() {
+    return parser;
+  }
+
+  /**
+   * A context for something the game does outside a command (a connection announcing itself):
+   * {@code player} as executor and enactor, messages going where commands' go.
+   */
+  public ExecutionContext context(MushObject player) {
+    return ExecutionContext.builder().parser(parser).database(db).player(player).sink(sink).build();
   }
 
   /** A typed command: {@code player} is executor and enactor, no arguments. */
@@ -75,6 +101,7 @@ public final class CommandProcessor {
             .executor(player)
             .enactor(cause)
             .arguments(args)
+            .sink(sink)
             .build();
     run(ctx, player, cause, interactive, command);
     return ctx;

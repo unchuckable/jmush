@@ -1,0 +1,10 @@
+
+Welcome to jmush, a Java TinyMUSH.
+
+  connect <name> <password>        to connect to an existing character
+  create <name> <password>         to create a new character
+  WHO                              to see who's on
+  QUIT                             to leave
+
+The starting character is Wizard, password potrzebie.
+

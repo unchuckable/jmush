@@ -1,0 +1,3 @@
+
+Welcome to jmush! Type "say <something>" to talk, ":<something>" to pose.
+

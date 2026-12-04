@@ -166,7 +166,9 @@ class ConfigLoaderTest {
       String expected =
           directive.handler().equals("cf_string")
               ? directive.cDefault().replace("\"", "")
-              : Integer.toString(CText.atoi(directive.cDefault()));
+              : directive.cDefault().equals("NOTHING")
+                  ? "-1"
+                  : Integer.toString(CText.atoi(directive.cDefault()));
       assertEquals(expected, entry.getValue(), entry.getKey());
     }
   }

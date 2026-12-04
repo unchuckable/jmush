@@ -165,6 +165,25 @@ public final class MushConfig {
     ROBOT_SPEECH("robot_speech", Kind.BOOL, "1"),
     QUIET_WHISPER("quiet_whisper", Kind.BOOL, "1"),
     PEMIT_FAR_PLAYERS("pemit_far_players", Kind.BOOL, "0"),
+    PORT("port", Kind.INT, "6250"),
+    TIMESLICE("timeslice", Kind.INT, "1000"),
+    COMMAND_QUOTA_MAX("command_quota_max", Kind.INT, "100"),
+    COMMAND_QUOTA_INCREMENT("command_quota_increment", Kind.INT, "1"),
+    RETRY_LIMIT("retry_limit", Kind.INT, "3"),
+    MAX_PLAYERS("max_players", Kind.INT, "-1"),
+    SITE_CHARS("site_chars", Kind.INT, "25"),
+    PLAYER_STARTING_ROOM("player_starting_room", Kind.INT, "0"),
+    PLAYER_STARTING_HOME("player_starting_home", Kind.INT, "-1"),
+    PLAYER_NAME_SPACES("player_name_spaces", Kind.BOOL, "1"),
+    CONNECT_FILE("connect_file", Kind.STRING, "text/connect.txt"),
+    MOTD_FILE("motd_file", Kind.STRING, "text/motd.txt"),
+    WIZARD_MOTD_FILE("wizard_motd_file", Kind.STRING, "text/wizmotd.txt"),
+    NEWUSER_FILE("newuser_file", Kind.STRING, "text/newuser.txt"),
+    QUIT_FILE("quit_file", Kind.STRING, "text/quit.txt"),
+    MOTD_MESSAGE("motd_message", Kind.STRING, ""),
+    HTML_CONNECT_FILE("html_connect_file", Kind.STRING, "text/htmlconn.txt"),
+    PUEBLO_MESSAGE("pueblo_message", Kind.STRING, "</xch_mudtext><img xch_mode=html><tt>"),
+    WIZARD_MOTD_MESSAGE("wizard_motd_message", Kind.STRING, ""),
     TEXT_MODE(
         "text_mode",
         Kind.TEXT_MODE,
@@ -383,6 +402,101 @@ public final class MushConfig {
   /** {@code robot_speech}: robots may speak where their owners don't control. Default on. */
   public boolean robotSpeech() {
     return bool(Setting.ROBOT_SPEECH);
+  }
+
+  /** {@code port}: the port players connect to. Default 6250. */
+  public int port() {
+    return integer(Setting.PORT);
+  }
+
+  /** {@code timeslice}: milliseconds per command-quota refill. Default 1000. */
+  public int timeslice() {
+    return integer(Setting.TIMESLICE);
+  }
+
+  /** {@code command_quota_max}: the most commands a connection banks up. Default 100. */
+  public int commandQuotaMax() {
+    return integer(Setting.COMMAND_QUOTA_MAX);
+  }
+
+  /** {@code command_quota_increment}: commands a connection gains per timeslice. Default 1. */
+  public int commandQuotaIncrement() {
+    return integer(Setting.COMMAND_QUOTA_INCREMENT);
+  }
+
+  /** {@code retry_limit}: failed connects before the connection is dropped. Default 3. */
+  public int retryLimit() {
+    return integer(Setting.RETRY_LIMIT);
+  }
+
+  /** {@code max_players}: the most connected players; {@code -1}, no limit. Default -1. */
+  public int maxPlayers() {
+    return integer(Setting.MAX_PLAYERS);
+  }
+
+  /** {@code site_chars}: how much of a site WHO shows wizards; 0, all of it. Default 25. */
+  public int siteChars() {
+    return integer(Setting.SITE_CHARS);
+  }
+
+  /** {@code player_starting_room}: where new players start. Default #0. */
+  public int playerStartingRoom() {
+    return integer(Setting.PLAYER_STARTING_ROOM);
+  }
+
+  /** {@code player_starting_home}: new players' home; NOTHING (-1), the starting room. */
+  public int playerStartingHome() {
+    return integer(Setting.PLAYER_STARTING_HOME);
+  }
+
+  /** {@code player_name_spaces}: player names may contain spaces. Default on. */
+  public boolean playerNameSpaces() {
+    return bool(Setting.PLAYER_NAME_SPACES);
+  }
+
+  /** {@code connect_file}: the connect screen, relative to the game directory. */
+  public String connectFile() {
+    return strings[Setting.CONNECT_FILE.ordinal()];
+  }
+
+  /** {@code motd_file}: shown to a player on connecting. */
+  public String motdFile() {
+    return strings[Setting.MOTD_FILE.ordinal()];
+  }
+
+  /** {@code wizard_motd_file}: shown to a wizard on connecting, after the MOTD. */
+  public String wizardMotdFile() {
+    return strings[Setting.WIZARD_MOTD_FILE.ordinal()];
+  }
+
+  /** {@code newuser_file}: shown to a newly created player. */
+  public String newuserFile() {
+    return strings[Setting.NEWUSER_FILE.ordinal()];
+  }
+
+  /** {@code quit_file}: shown on QUIT. */
+  public String quitFile() {
+    return strings[Setting.QUIT_FILE.ordinal()];
+  }
+
+  /** {@code html_connect_file}: the connect screen a Pueblo client gets. */
+  public String htmlConnectFile() {
+    return strings[Setting.HTML_CONNECT_FILE.ordinal()];
+  }
+
+  /** {@code pueblo_message}: what answers {@code PUEBLOCLIENT}, switching the client to HTML. */
+  public String puebloMessage() {
+    return strings[Setting.PUEBLO_MESSAGE.ordinal()];
+  }
+
+  /** {@code motd_message}: the one-line MOTD shown on connecting. Default empty. */
+  public String motdMessage() {
+    return strings[Setting.MOTD_MESSAGE.ordinal()];
+  }
+
+  /** {@code wizard_motd_message}: the one-line wizard MOTD. Default empty. */
+  public String wizardMotdMessage() {
+    return strings[Setting.WIZARD_MOTD_MESSAGE.ordinal()];
   }
 
   /** {@code pemit_far_players}: @pemit reaches players anywhere, after a page check. */

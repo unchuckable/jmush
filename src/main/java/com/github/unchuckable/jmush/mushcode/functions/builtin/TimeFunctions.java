@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
 import com.github.unchuckable.jmush.model.CNumbers;
+import com.github.unchuckable.jmush.model.CTime;
 import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -10,8 +11,6 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.time.format.TextStyle;
-import java.util.Locale;
 
 /**
  * Time functions: {@code secs}, {@code time}, {@code convsecs}, {@code convtime}, {@code
@@ -33,19 +32,9 @@ public final class TimeFunctions {
     return ctx.database().clock().getZone();
   }
 
-  /** {@code ctime()} without its newline: {@code Www Mmm dd hh:mm:ss yyyy}, day space-padded. */
+  /** {@code ctime()} without its newline (see {@link CTime#ctime}). */
   static String ctime(Instant instant, ZoneId zone) {
-    ZonedDateTime t = instant.atZone(zone);
-    return String.format(
-        Locale.ROOT,
-        "%s %s%3d %02d:%02d:%02d %d",
-        t.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ROOT),
-        t.getMonth().getDisplayName(TextStyle.SHORT, Locale.ROOT),
-        t.getDayOfMonth(),
-        t.getHour(),
-        t.getMinute(),
-        t.getSecond(),
-        t.getYear());
+    return CTime.ctime(instant, zone);
   }
 
   /** {@code secs()}: the command's time in seconds since the epoch. */
