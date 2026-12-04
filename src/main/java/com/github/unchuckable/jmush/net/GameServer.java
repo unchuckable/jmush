@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.net;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.command.CommandProcessor;
+import com.github.unchuckable.jmush.command.QueueRunner;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeValue;
@@ -107,6 +108,8 @@ public final class GameServer implements Connections {
   private SelectionKey listenerKey;
   private volatile boolean shutdown;
   private int nextNumber = 1;
+  private long lastSecond;
+  private final QueueRunner queue;
 
   /** {@code mudstate.record_players}. */
   int recordPlayers;
@@ -117,6 +120,7 @@ public final class GameServer implements Connections {
     this.config = db.config();
     this.files = files;
     this.who = new WhoList(this);
+    this.queue = new QueueRunner(processor);
     db.setConnections(this);
     processor.setSink(
         new CommandState.Sink() {
@@ -170,15 +174,32 @@ public final class GameServer implements Connections {
           d.key.interestOps(ops);
           pendingInput |= !d.input.isEmpty();
         }
-        // C waits for que_next() (the command queue, not ported yet); jmush wakes for the next
-        // timeslice when throttled input is waiting
-        long timeout =
-            pendingInput
-                ? Math.max(
-                    1,
-                    (lastSlice + config.timeslice() * 1_000_000L - System.nanoTime()) / 1_000_000L)
-                : 1000;
-        selector.select(timeout);
+        // dispatch(): do_second once a second
+        long now = db.clock().instant().getEpochSecond();
+        if (now != lastSecond) {
+          lastSecond = now;
+          db.queue().second(db, now);
+        }
+        // que_next(), and the next timeslice when throttled input is waiting
+        long timeout = db.queue().nextTimeout(now) * 1000L;
+        if (pendingInput) {
+          timeout =
+              Math.min(
+                  timeout,
+                  Math.max(
+                      1,
+                      (lastSlice + config.timeslice() * 1_000_000L - System.nanoTime())
+                          / 1_000_000L));
+        }
+        int found = timeout <= 0 ? selector.selectNow() : selector.select(timeout);
+        // do_top: a chunk of the queue, a bigger one when nothing arrived
+        if (found == 0) {
+          if (config.queueIdleChunk() != 0) {
+            queue.runTop(config.queueIdleChunk());
+          }
+        } else {
+          queue.runTop(config.queueActiveChunk());
+        }
         Set<SelectionKey> ready = selector.selectedKeys();
         if (ready.contains(listenerKey) && listenerKey.isAcceptable()) {
           accept();

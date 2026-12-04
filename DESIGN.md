@@ -545,8 +545,10 @@ Entries:
 Registers across typed commands (probed 2026-12-03, no patch): production printed `hi` for
 `think [setq(0,hi)]` followed at once by `think %q0`. Vanilla does the same -- only `do_top`
 (the queue runner) clears `%q`, so registers live from one typed command to the next until the
-queue runs. The oracle harness's pace hides it. jmush clears them per command; the command layer
-(Phase 3) must decide whether to reproduce the timing-dependent leak.
+queue runs. The oracle harness's pace hides it. **Decided 2026-12-04:** jmush reproduces it by
+default (typed commands load and store the queue's global registers; `QueueRunner`, like `do_top`,
+clears them every loop); the jmush-only directive `isolated_registers` gives each typed command
+fresh registers instead.
 
 ## Implementation checklist
 
@@ -1038,7 +1040,18 @@ handful of commands needed for a minimal experience, not the full command table.
       with possessives, `@teleport`), `command.Looking` (`look.c`), `process_command`'s
       `home`, exit and zone-exit steps, `commands-movement.json`. `@create` now moves through
       `move_via_generic`. Not yet: `enter`/`leave`/`get`/`drop`/`give`/`inventory`,
-      `indent_desc`, `find_money_chance`. Next: the queue (design sketch first).
+      `indent_desc`, `find_money_chance`.
+      **Queue step 1 built 2026-12-04:** `model.CommandQueue` (`cque.c`'s four queues, `halt_que`,
+      `add_to`, `que_next`, the per-owner count), `mushcode.Queue.waitQue` (`setup_que`: HALTED,
+      `wait_cost` deposit plus `machine_command_cost`, `QueueMax`/runaway halt; `wait_que`),
+      `command.QueueRunner` (`do_top`), `did_it` actions queued, `QueueCommands` (`@trigger`,
+      `@wait` with times and semaphores, `@halt`, `@ps`), `GameServer` running `do_second` once a
+      second, `que_next` as its select timeout and `queue_idle_chunk`/`queue_active_chunk` per
+      loop. Harness: after each command the recorder polls `@ps/all` until nothing runs by
+      itself and collects the queued output (`OracleClient` keeps output outside its sentinels
+      for the next `drain`), `@halt/all` ends each case; jmush runs its queue with the clock
+      moved to each due time. `commands-queue.json`, `QueueCommandsTest`. Next: `@notify`/`@drain`,
+      then queued listeners (`@ahear`, `^`-listens, `@aconnect`, `@startup`), pipes, `$commands`.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone
@@ -1065,9 +1078,9 @@ handful of commands needed for a minimal experience, not the full command table.
       handling); wire `@restart` through it.
 - [ ] Determine and implement telnet protocol extensions actually needed (MCCP/MXP/GMCP/NAWS/
       MSSP) based on real client usage.
-- [ ] Design and implement queued/scheduled command mechanism (`@wait`/semaphores, `cque.c`
-      equivalent) feeding back into the single game-logic thread, preserving TinyMUSH's
-      queue-draining order guarantees. (Queue state is not preserved across `@restart` — the C
+- [ ] Queued/scheduled command mechanism (`@wait`/semaphores): a direct `cque.c` port on the
+      game thread, preserving TinyMUSH's queue-draining order. Step 1 done (see the command
+      table item); semaphores' `@notify`/`@drain` and queued listeners remain. (Queue state is not preserved across `@restart` — the C
       server's `restart.db` doesn't preserve `cque` either, so this matches.)
 - [ ] Comsys/`@channel` system (`comsys.c` equivalent) — has its own persisted state
       (`comsys.db` analogue) riding alongside the object-graph snapshot, not inside it.
@@ -1134,9 +1147,9 @@ handful of commands needed for a minimal experience, not the full command table.
 - **Telnet protocol extensions actually in use** by real player clients (MCCP, MXP, GMCP, NAWS,
   MSSP) — determines how much protocol surface Phase 3 needs. Backend owns all of these except
   MCCP, which — if actually used — would have to live relay-side (see Decisions).
-- **Queued/scheduled command semantics** (`@wait`, semaphores, `cque.c`) — needs an explicit
-  design for how delayed actions re-enter the single game-logic thread while preserving
-  TinyMUSH's queue-draining order guarantees, which softcode may depend on.
+- **Queued/scheduled command semantics** (`@wait`, semaphores, `cque.c`) — *resolved
+  2026-12-04*: `cque.c` ported as is on the game thread (`do_second`/`que_next`/`do_top` in the
+  selector loop), so its draining order holds.
 - **Attribute/database text encoding** of the live flatfile (likely Latin-1 or 8-bit
   ASCII-with-high-bit, not UTF-8) — getting this wrong silently corrupts imported attribute text.
 - **Cutover operational expectations**: acceptable downtime for the final switch, and the

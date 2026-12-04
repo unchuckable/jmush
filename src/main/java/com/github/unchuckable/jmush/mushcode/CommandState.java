@@ -380,6 +380,23 @@ public final class CommandState {
     return new RegisterSnapshot(registers.clone());
   }
 
+  /** The {@code %q} registers' texts ({@code ""} for unset), as a queue entry keeps them. */
+  public String[] registerTexts() {
+    String[] texts = new String[REGISTER_COUNT];
+    for (int i = 0; i < REGISTER_COUNT; i++) {
+      texts[i] = registers[i] == null ? "" : registers[i].asString();
+    }
+    return texts;
+  }
+
+  /** Sets the {@code %q} registers from {@link #registerTexts} (missing ones unset). */
+  public void loadRegisters(String[] texts) {
+    for (int i = 0; i < REGISTER_COUNT; i++) {
+      String text = texts != null && i < texts.length ? texts[i] : null;
+      registers[i] = text == null || text.isEmpty() ? null : Value.of(text);
+    }
+  }
+
   /** Puts back registers from {@link #saveRegisters}. */
   public void restoreRegisters(RegisterSnapshot saved) {
     System.arraycopy(saved.values, 0, registers, 0, REGISTER_COUNT);

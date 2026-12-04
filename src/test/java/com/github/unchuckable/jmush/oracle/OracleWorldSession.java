@@ -51,7 +51,8 @@ final class OracleWorldSession implements Closeable {
           "DARK",
           "MYOPIC",
           "OPAQUE",
-          "TRANSPARENT");
+          "TRANSPARENT",
+          "HALTED");
 
   /**
    * {@code command.c}'s {@code indiv_attraccess_nametab}: the {@code @set obj/attr=<keyword>} name
@@ -338,7 +339,10 @@ final class OracleWorldSession implements Closeable {
     for (String command : commands) {
       Map<String, String> block = new LinkedHashMap<>();
       String typed = placeholders.substitute(command);
-      block.put(actor, placeholders.normalize(chomp(client(actor).command(typed))));
+      String reply = client(actor).command(typed);
+      // what the command queued runs before anyone's output is collected
+      settleQueue();
+      block.put(actor, placeholders.normalize(chomp(reply + client(actor).drain())));
       for (String viewer : viewers) {
         if (!viewer.equals(actor)) {
           block.put(viewer, placeholders.normalize(chomp(client(viewer).drain())));
@@ -348,6 +352,9 @@ final class OracleWorldSession implements Closeable {
     }
     String checked =
         check == null ? null : placeholders.normalize(god.eval(placeholders.substitute(check)));
+    // nothing stays queued (a semaphore wait) into the next case; before the next reset, which
+    // wipes the semaphore counts this leaves
+    god.command("@halt/all");
     Set<Integer> made = new LinkedHashSet<>();
     for (DbRef ref : allObjects()) {
       if (!before.contains(ref)) {
@@ -358,6 +365,51 @@ final class OracleWorldSession implements Closeable {
     return OracleWorld.normalizeCreated(
         OracleWorld.transcript(commands, received, checked), made::contains);
   }
+
+  /**
+   * Waits until the oracle's queue has nothing left to run: no player, object or wait entries and
+   * no semaphore waits with a timeout ({@code @ps/all} as God; what God receives meanwhile stays
+   * for God's drain).
+   */
+  private void settleQueue() throws IOException {
+    long deadline = System.nanoTime() + QUEUE_SETTLE_MILLIS * 1_000_000L;
+    while (true) {
+      String ps = god.command("@ps/all");
+      if (queueSettled(ps)) {
+        return;
+      }
+      if (System.nanoTime() - deadline > 0) {
+        throw new IOException("the oracle's queue didn't empty: " + ps);
+      }
+      try {
+        Thread.sleep(QUEUE_POLL_MILLIS);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IOException("interrupted waiting for the oracle's queue", e);
+      }
+    }
+  }
+
+  /** Whether an {@code @ps/all} listing shows nothing that will still run by itself. */
+  static boolean queueSettled(String ps) {
+    for (String line : ps.lines().toList()) {
+      if (TIMED_SEMAPHORE.matcher(line).find()) {
+        return false;
+      }
+      if (line.startsWith("Totals:")) {
+        return QUEUE_IDLE.matcher(line).find();
+      }
+    }
+    return false;
+  }
+
+  private static final long QUEUE_SETTLE_MILLIS = 15_000;
+  private static final long QUEUE_POLL_MILLIS = 100;
+  private static final java.util.regex.Pattern TIMED_SEMAPHORE =
+      java.util.regex.Pattern.compile("^\\[#\\d+/-?\\d+\\] ");
+  private static final java.util.regex.Pattern QUEUE_IDLE =
+      java.util.regex.Pattern.compile(
+          "Player\\.\\.\\.0/0\\S*  Object\\.\\.\\.0/0\\S*  Wait\\.\\.\\.0/0");
 
   /** Drops the CRLF ending the last line of raw output. */
   private static String chomp(String raw) {

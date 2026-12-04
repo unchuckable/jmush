@@ -1,0 +1,414 @@
+{
+  "notes": "The queue (step 1): @trigger, @wait (time and semaphores, without @notify yet), @halt, @ps, did_it actions with Charges/Runout. bell/rock/pbell are owned by mortal/stranger/pauper and, like every world thing not God's, start HALTED: cases un-halt the bell first. Commands' queued output is collected once the queue has settled.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      },
+      "pauper": {
+        "money": 5,
+        "location": "hall"
+      }
+    },
+    "things": {
+      "bell": {
+        "owner": "mortal",
+        "location": "hall",
+        "name": "Bell",
+        "attributes": [
+          {
+            "name": "RING",
+            "text": "@emit The bell rings for %n!"
+          },
+          {
+            "name": "ECHO",
+            "text": "@pemit %#=Args: %0 %1 [words(%2)]"
+          },
+          {
+            "name": "COUNT",
+            "text": "@emit one;@emit two;@emit three"
+          },
+          {
+            "name": "REGS",
+            "text": "@pemit %#=[setq(0,x)]%q0;@pemit %#=%q0-"
+          },
+          {
+            "name": "SHOWQ",
+            "text": "@pemit %#=%q3 %0"
+          },
+          {
+            "name": "CHAIN",
+            "text": "@emit chained;@trigger me/ring"
+          },
+          {
+            "name": "DELAY",
+            "text": "@wait 1=@emit delayed;@emit first"
+          },
+          {
+            "name": "SELF",
+            "text": "say I am %! for %#"
+          }
+        ]
+      },
+      "rock": {
+        "owner": "stranger",
+        "location": "hall",
+        "name": "Rock",
+        "attributes": [
+          {
+            "name": "RING",
+            "text": "@emit rock"
+          }
+        ]
+      },
+      "pbell": {
+        "owner": "pauper",
+        "location": "hall",
+        "name": "Pbell",
+        "attributes": [
+          {
+            "name": "RING",
+            "text": "@emit poor"
+          }
+        ]
+      }
+    },
+    "rooms": {
+      "hall": {
+        "name": "Hall"
+      },
+      "den": {
+        "name": "Den"
+      }
+    },
+    "exits": {
+      "north": {
+        "name": "North;n",
+        "source": "hall",
+        "destination": "den",
+        "attributes": [
+          {
+            "name": "Asucc",
+            "text": "@pemit %#=Creak."
+          },
+          {
+            "name": "Charges",
+            "text": "1"
+          },
+          {
+            "name": "Runout",
+            "text": "@pemit %#=Out of charges."
+          }
+        ]
+      },
+      "south": {
+        "name": "South;s",
+        "source": "den",
+        "destination": "hall"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @set <<bell>>=!halted\nmortal| Cleared.\n> @trigger <<bell>>/ring\nmortal| Triggered.\nmortal| The bell rings for JmushMortal!\nstranger| The bell rings for JmushMortal!\nwiz| The bell rings for JmushMortal!\npauper| The bell rings for JmushMortal!",
+      "as": "mortal",
+      "commands": [
+        "@set <<bell>>=!halted",
+        "@trigger <<bell>>/ring"
+      ]
+    },
+    {
+      "expected": "> @set <<bell>>=!halted\nmortal| Cleared.\n> @trigger <<bell>>/echo=a,b,c d e\nmortal| Triggered.\nmortal| Args: a b 3",
+      "as": "mortal",
+      "commands": [
+        "@set <<bell>>=!halted",
+        "@trigger <<bell>>/echo=a,b,c d e"
+      ]
+    },
+    {
+      "expected": "> @set <<bell>>=!halted\nmortal| Cleared.\n> @trigger/quiet <<bell>>/count\nmortal| one\nmortal| two\nmortal| three\nstranger| one\nstranger| two\nstranger| three\nwiz| one\nwiz| two\nwiz| three\npauper| one\npauper| two\npauper| three",
+      "as": "mortal",
+      "commands": [
+        "@set <<bell>>=!halted",
+        "@trigger/quiet <<bell>>/count"
+      ]
+    },
+    {
+      "expected": "> @trigger <<bell>>/ring\nmortal| Triggered.",
+      "as": "mortal",
+      "commands": [
+        "@trigger <<bell>>/ring"
+      ]
+    },
+    {
+      "expected": "> @set <<bell>>=!halted\nmortal| Cleared.\n> @trigger <<bell>>/nosuch\nmortal| No match.",
+      "as": "mortal",
+      "commands": [
+        "@set <<bell>>=!halted",
+        "@trigger <<bell>>/nosuch"
+      ]
+    },
+    {
+      "expected": "> @set <<bell>>=!halted\nmortal| Cleared.\n> @trigger <<bell>>\nmortal| No match.",
+      "as": "mortal",
+      "commands": [
+        "@set <<bell>>=!halted",
+        "@trigger <<bell>>"
+      ]
+    },
+    {
+      "expected": "> @trigger <<rock>>/ring\nmortal| No match.",
+      "as": "mortal",
+      "commands": [
+        "@trigger <<rock>>/ring"
+      ]
+    },
+    {
+      "expected": "> @trigger <<rock>>/ring\nwiz| Triggered.",
+      "as": "wiz",
+      "commands": [
+        "@trigger <<rock>>/ring"
+      ]
+    },
+    {
+      "expected": "> @set <<bell>>=!halted\nmortal| Cleared.\n> @trigger <<bell>>/regs\nmortal| Triggered.\nmortal| x\nmortal| x-",
+      "as": "mortal",
+      "commands": [
+        "@set <<bell>>=!halted",
+        "@trigger <<bell>>/regs"
+      ]
+    },
+    {
+      "expected": "> @set <<bell>>=!halted\nmortal| Cleared.\n> @trigger <<bell>>/showq=[setq(3,carried)]x\nmortal| Triggered.\nmortal|  [setq(3,carried)]x",
+      "as": "mortal",
+      "commands": [
+        "@set <<bell>>=!halted",
+        "@trigger <<bell>>/showq=[setq(3,carried)]x"
+      ]
+    },
+    {
+      "expected": "> @set <<bell>>=!halted\nmortal| Cleared.\n> @trigger <<bell>>/chain\nmortal| Triggered.\nmortal| chained\nmortal| The bell rings for Bell!\nstranger| chained\nstranger| The bell rings for Bell!\nwiz| chained\nwiz| The bell rings for Bell!\npauper| chained\npauper| The bell rings for Bell!",
+      "as": "mortal",
+      "commands": [
+        "@set <<bell>>=!halted",
+        "@trigger <<bell>>/chain"
+      ]
+    },
+    {
+      "expected": "> @set <<bell>>=!halted\nmortal| Cleared.\n> @trigger <<bell>>/delay\nmortal| Triggered.\nmortal| first\nmortal| delayed\nstranger| first\nstranger| delayed\nwiz| first\nwiz| delayed\npauper| first\npauper| delayed",
+      "as": "mortal",
+      "commands": [
+        "@set <<bell>>=!halted",
+        "@trigger <<bell>>/delay"
+      ]
+    },
+    {
+      "expected": "> @set <<bell>>=!halted\nmortal| Cleared.\n> @trigger <<bell>>/self\nmortal| Triggered.\nmortal| Bell says \"I am <<bell>> for <<mortal>>\"\nstranger| Bell says \"I am <<bell>> for <<mortal>>\"\nwiz| Bell says \"I am <<bell>> for <<mortal>>\"\npauper| Bell says \"I am <<bell>> for <<mortal>>\"",
+      "as": "mortal",
+      "commands": [
+        "@set <<bell>>=!halted",
+        "@trigger <<bell>>/self"
+      ]
+    },
+    {
+      "expected": "> @set <<pbell>>=!halted\npauper| Cleared.\n> @trigger <<pbell>>/ring\npauper| Not enough money to queue command.\npauper| Triggered.\n= 5",
+      "as": "pauper",
+      "commands": [
+        "@set <<pbell>>=!halted",
+        "@trigger <<pbell>>/ring"
+      ],
+      "check": "money(<<pauper>>)"
+    },
+    {
+      "expected": "> @wait 0=say hello\nmortal| You say \"hello\"\nstranger| JmushMortal says \"hello\"\nwiz| JmushMortal says \"hello\"\npauper| JmushMortal says \"hello\"",
+      "as": "mortal",
+      "commands": [
+        "@wait 0=say hello"
+      ]
+    },
+    {
+      "expected": "> @wait 1=say later\nmortal| You say \"later\"\nstranger| JmushMortal says \"later\"\nwiz| JmushMortal says \"later\"\npauper| JmushMortal says \"later\"\n> say now\nmortal| You say \"now\"\nstranger| JmushMortal says \"now\"\nwiz| JmushMortal says \"now\"\npauper| JmushMortal says \"now\"",
+      "as": "mortal",
+      "commands": [
+        "@wait 1=say later",
+        "say now"
+      ]
+    },
+    {
+      "expected": "> @wait 1=say one;say two\nmortal| You say \"one\"\nmortal| You say \"two\"\nstranger| JmushMortal says \"one\"\nstranger| JmushMortal says \"two\"\nwiz| JmushMortal says \"one\"\nwiz| JmushMortal says \"two\"\npauper| JmushMortal says \"one\"\npauper| JmushMortal says \"two\"",
+      "as": "mortal",
+      "commands": [
+        "@wait 1=say one;say two"
+      ]
+    },
+    {
+      "expected": "> think [setq(1,keep)]\n> think -%q1-\nmortal| --",
+      "as": "mortal",
+      "commands": [
+        "think [setq(1,keep)]",
+        "think -%q1-"
+      ]
+    },
+    {
+      "expected": "> @wait me=say freed\n> @ps\nmortal| ----- Semaphore Queue -----\nmortal| [<<mortal>>] JmushMortal(<<mortal>>Pc):say freed\nmortal| Totals: Player...0/0  Object...0/0  Wait...0/0  Semaphore...1/1\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say freed",
+        "@ps"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me=say freed\n> @ps/summary\nmortal| Totals: Player...0/0  Object...0/0  Wait...0/0  Semaphore...1/1",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say freed",
+        "@ps/summary"
+      ]
+    },
+    {
+      "expected": "> @wait me=say freed\n> @ps/long\nmortal| ----- Semaphore Queue -----\nmortal| [<<mortal>>] JmushMortal(<<mortal>>Pc):say freed\nmortal|    Enactor: JmushMortal(<<mortal>>Pc)\nmortal| Totals: Player...0/0  Object...0/0  Wait...0/0  Semaphore...1/1",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say freed",
+        "@ps/long"
+      ]
+    },
+    {
+      "expected": "> @wait me/1=say timed out\nmortal| You say \"timed out\"\nstranger| JmushMortal says \"timed out\"\nwiz| JmushMortal says \"timed out\"\npauper| JmushMortal says \"timed out\"\n= ",
+      "as": "mortal",
+      "commands": [
+        "@wait me/1=say timed out"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me/sem2=say a\n> @ps\nmortal| ----- Semaphore Queue -----\nmortal| [<<mortal>>/SEM2] JmushMortal(<<mortal>>Pc):say a\nmortal| Totals: Player...0/0  Object...0/0  Wait...0/0  Semaphore...1/1\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@wait me/sem2=say a",
+        "@ps"
+      ],
+      "check": "[get(<<mortal>>/sem2)]"
+    },
+    {
+      "expected": "> @wait <<rock>>=say no\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@wait <<rock>>=say no"
+      ]
+    },
+    {
+      "expected": "> @wait nothing=say no\nmortal| I don't see that here.\nmortal| No match.",
+      "as": "mortal",
+      "commands": [
+        "@wait nothing=say no"
+      ]
+    },
+    {
+      "expected": "> @wait me=say a\n> @halt\nmortal| 1 queue entries removed.\n= ",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say a",
+        "@halt"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait me=say a\n> @halt <<bell>>\nmortal| 0 queue entries removed.",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say a",
+        "@halt <<bell>>"
+      ]
+    },
+    {
+      "expected": "> @wait me=say a\n> @halt me\nmortal| 1 queue entries removed.",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say a",
+        "@halt me"
+      ]
+    },
+    {
+      "expected": "> @halt/all\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@halt/all"
+      ]
+    },
+    {
+      "expected": "> @halt <<rock>>\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@halt <<rock>>"
+      ]
+    },
+    {
+      "expected": "> @ps/all\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@ps/all"
+      ]
+    },
+    {
+      "expected": "> @ps/brief/long\nmortal| Illegal combination of switches.",
+      "as": "mortal",
+      "commands": [
+        "@ps/brief/long"
+      ]
+    },
+    {
+      "expected": "> @ps <<rock>>\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@ps <<rock>>"
+      ]
+    },
+    {
+      "expected": "> north\nmortal| Den\nmortal| Obvious exits:\nmortal| South\nmortal| Creak.\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\npauper| JmushMortal has left.\n= 0",
+      "as": "mortal",
+      "commands": [
+        "north"
+      ],
+      "check": "[get(<<north>>/charges)]"
+    },
+    {
+      "expected": "> north\nmortal| Den\nmortal| Obvious exits:\nmortal| South\nmortal| Creak.\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\npauper| JmushMortal has left.\n> south\nmortal| Hall\nmortal| Contents:\nmortal| Pbell\nmortal| Rock\nmortal| Bell(<<bell>>h)\nmortal| JmushPauper\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| North\nstranger| JmushMortal has arrived.\nwiz| JmushMortal has arrived.\npauper| JmushMortal has arrived.\n> north\nmortal| Den\nmortal| Obvious exits:\nmortal| South\nmortal| Out of charges.\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\npauper| JmushMortal has left.\n= 0",
+      "as": "mortal",
+      "commands": [
+        "north",
+        "south",
+        "north"
+      ],
+      "check": "[get(<<north>>/charges)]"
+    },
+    {
+      "expected": "> @set <<bell>>=!halted\nmortal| Cleared.\n> @wait 0=@trigger <<bell>>/ring\nmortal| Triggered.\nmortal| The bell rings for JmushMortal!\nstranger| The bell rings for JmushMortal!\nwiz| The bell rings for JmushMortal!\npauper| The bell rings for JmushMortal!",
+      "as": "mortal",
+      "commands": [
+        "@set <<bell>>=!halted",
+        "@wait 0=@trigger <<bell>>/ring"
+      ]
+    },
+    {
+      "expected": "> @wait me=say a\n> @wait me=say b\n> @halt me\nmortal| 2 queue entries removed.\n= ",
+      "as": "mortal",
+      "commands": [
+        "@wait me=say a",
+        "@wait me=say b",
+        "@halt me"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    }
+  ]
+}

@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -162,7 +163,8 @@ class ConfigLoaderTest {
     for (Map.Entry<String, String> entry : MushConfig.honoredDefaults().entrySet()) {
       ConfigDirective directive = ConfigDirectives.byName(entry.getKey()).orElse(null);
       if (directive == null) {
-        assertEquals("text_mode", entry.getKey()); // jmush's own; every other row is C's
+        // jmush's own; every other row is C's
+        assertTrue(Set.of("text_mode", "isolated_registers").contains(entry.getKey()));
         continue;
       }
       String expected =

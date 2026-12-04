@@ -215,6 +215,17 @@ public final class MushConfig {
     FASCIST_TELEPORT("fascist_teleport", Kind.BOOL, "0"),
     MOVE_MATCH_MORE("move_match_more", Kind.BOOL, "0"),
     MASTER_ROOM("master_room", Kind.INT, "-1"),
+    WAIT_COST("wait_cost", Kind.INT, "10"),
+    MACHINE_COMMAND_COST("machine_command_cost", Kind.INT, "64"),
+    PLAYER_QUEUE_LIMIT("player_queue_limit", Kind.INT, "100"),
+    QUEUE_IDLE_CHUNK("queue_idle_chunk", Kind.INT, "10"),
+    QUEUE_ACTIVE_CHUNK("queue_active_chunk", Kind.INT, "10"),
+    ISOLATED_REGISTERS(
+        "isolated_registers",
+        Kind.BOOL,
+        "0",
+        "jmush only: typed commands start with empty %q registers and leave none behind (off: as"
+            + " TinyMUSH, they share the registers left over since the queue last ran)"),
     TEXT_MODE(
         "text_mode",
         Kind.TEXT_MODE,
@@ -443,6 +454,39 @@ public final class MushConfig {
   /** {@code master_room}: the room whose exits are global; NOTHING (-1) for none. */
   public int masterRoom() {
     return integer(Setting.MASTER_ROOM);
+  }
+
+  /** {@code wait_cost}: what queueing a command deposits (refunded when it runs). Default 10. */
+  public int waitCost() {
+    return integer(Setting.WAIT_COST);
+  }
+
+  /** {@code machine_command_cost}: one queued command in this many costs a penny more. 64. */
+  public int machineCommandCost() {
+    return integer(Setting.MACHINE_COMMAND_COST);
+  }
+
+  /** {@code player_queue_limit} ({@code queuemax}): queued entries per player. Default 100. */
+  public int playerQueueLimit() {
+    return integer(Setting.PLAYER_QUEUE_LIMIT);
+  }
+
+  /** {@code queue_idle_chunk}: queue entries run when no input arrived. Default 10. */
+  public int queueIdleChunk() {
+    return integer(Setting.QUEUE_IDLE_CHUNK);
+  }
+
+  /** {@code queue_active_chunk}: queue entries run after input. Default 10. */
+  public int queueActiveChunk() {
+    return integer(Setting.QUEUE_ACTIVE_CHUNK);
+  }
+
+  /**
+   * jmush's {@code isolated_registers}: typed commands don't share {@code %q} registers. Off by
+   * default, as in C.
+   */
+  public boolean isolatedRegisters() {
+    return bool(Setting.ISOLATED_REGISTERS);
   }
 
   /** {@code read_remote_name}: names are public, even to players not nearby. Default off. */

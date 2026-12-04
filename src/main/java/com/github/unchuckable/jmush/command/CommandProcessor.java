@@ -103,7 +103,16 @@ public final class CommandProcessor {
             .arguments(args)
             .sink(sink)
             .build();
+    // C's registers are global: a command starts with what the last one left, until the queue
+    // runs (isolated_registers: typed commands start empty and leave nothing)
+    boolean shared = !(interactive && db.config().isolatedRegisters());
+    if (shared) {
+      ctx.command().loadRegisters(db.queue().registers());
+    }
     run(ctx, player, cause, interactive, command);
+    if (shared) {
+      db.queue().setRegisters(ctx.command().registerTexts());
+    }
     return ctx;
   }
 

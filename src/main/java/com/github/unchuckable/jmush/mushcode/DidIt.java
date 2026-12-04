@@ -17,8 +17,9 @@ import java.util.List;
  * thing}'s message attribute to {@code player}, its other-message to everyone else in {@code
  * player}'s location (after {@code player}'s name), and its action attribute.
  *
- * <p>Not yet: the action itself, which C queues ({@code wait_que}); there is no queue yet. The
- * {@code Charges} bookkeeping in front of it is done.
+ * <p>The action is queued ({@link Queue#waitQue}) for {@code thing}, caused by {@code player}, with
+ * the registers as they are once the messages' are restored; {@code Charges}, once used up, make
+ * {@code Runout} the action.
  */
 public final class DidIt {
 
@@ -80,7 +81,7 @@ public final class DidIt {
       ctx.command().restoreRegisters(saved);
     }
     if (awhat != null) {
-      action(ctx, thing, awhat);
+      action(ctx, player, thing, awhat, args);
     }
   }
 
@@ -99,12 +100,17 @@ public final class DidIt {
 
   /**
    * The action attribute: with {@code Charges} set, one is used up per action, and once none are
-   * left {@code Runout} is the action instead (none at all without one). The action would be queued
-   * here.
+   * left {@code Runout} is the action instead (none at all without one).
    */
-  private static void action(ExecutionContext ctx, MushObject thing, AttributeDefinition awhat) {
+  private static void action(
+      ExecutionContext ctx,
+      MushObject player,
+      MushObject thing,
+      AttributeDefinition awhat,
+      List<String> args) {
     Database db = ctx.database();
-    if (AttributeAccess.getInherited(db, thing, awhat).text().isEmpty()) {
+    String act = AttributeAccess.getInherited(db, thing, awhat).text();
+    if (act.isEmpty()) {
       return;
     }
     String charges = AttributeAccess.getInherited(db, thing, BuiltinAttributes.CHARGES).text();
@@ -114,13 +120,14 @@ public final class DidIt {
         // atr_add_raw: no owner, no flags
         thing.setAttribute(
             BuiltinAttributes.CHARGES, AttributeValue.of(Integer.toString(count - 1)));
-      } else if (AttributeAccess.getInherited(db, thing, BuiltinAttributes.RUNOUT)
-          .text()
-          .isEmpty()) {
-        return;
+      } else {
+        act = AttributeAccess.getInherited(db, thing, BuiltinAttributes.RUNOUT).text();
+        if (act.isEmpty()) {
+          return;
+        }
       }
     }
-    // the action (or Runout) would be queued for thing, enacted by player: no queue yet
+    Queue.waitQue(ctx, thing, player, 0, null, null, act, args, ctx.command().registerTexts());
   }
 
   /** {@code exec(thing, player, EV_EVAL | EV_FIGNORE | EV_TOP, text, args)}. */

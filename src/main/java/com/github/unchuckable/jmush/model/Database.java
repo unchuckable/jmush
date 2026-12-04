@@ -59,6 +59,7 @@ public final class Database {
   private Instant restartTime = startTime;
   private int restarts;
   private Connections connections = Connections.NONE;
+  private final CommandQueue queue = new CommandQueue();
 
   /**
    * Production's {@code SAVE_INVOKER} {@code %@}: the executor that last called {@code u()} and
@@ -135,6 +136,11 @@ public final class Database {
    */
   public Clock clock() {
     return clock;
+  }
+
+  /** The command queue ({@code mudstate}'s queues): runtime state, never saved. */
+  public CommandQueue queue() {
+    return queue;
   }
 
   /** Replaces {@link #clock()}, e.g. with a fixed clock or another zone for a test. */

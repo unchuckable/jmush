@@ -19,6 +19,7 @@ public final class BuiltinCommands {
     all.addAll(SetCommands.commands());
     all.addAll(BuildCommands.commands());
     all.addAll(MoveCommands.commands());
+    all.addAll(QueueCommands.commands());
     all.addAll(SpeechCommands.commands());
     all.addAll(ConnectionCommands.commands());
     return List.copyOf(all);

@@ -131,6 +131,9 @@ final class OracleClient implements Closeable {
    * @throws IllegalArgumentException if {@code line} holds a CR or LF, which would send the rest as
    *     further commands
    */
+  /** Output received outside {@link #command}'s sentinels, for the next {@link #drain}. */
+  private final StringBuilder unclaimed = new StringBuilder();
+
   String command(String line) throws IOException {
     requireOneLine(line);
     String token = "ORACLE-" + System.nanoTime();
@@ -153,6 +156,9 @@ final class OracleClient implements Closeable {
         if (start < 0 || start > end) {
           throw new IOException("oracle response lost its start sentinel for: " + line);
         }
+        // what came before the start or after the end (queued commands' output) isn't the
+        // command's: it's kept for the next drain()
+        unclaimed.append(raw, 0, start).append(raw, end + endLine.length(), raw.length());
         return raw.substring(start + startLine.length(), end);
       }
     }
@@ -177,7 +183,10 @@ final class OracleClient implements Closeable {
       raw.append(buf, 0, n);
       int end = raw.indexOf(endLine);
       if (end >= 0) {
-        return raw.substring(0, end);
+        String drained = unclaimed + raw.substring(0, end);
+        unclaimed.setLength(0);
+        unclaimed.append(raw, end + endLine.length(), raw.length());
+        return drained;
       }
     }
     throw new IOException("oracle drain timed out");

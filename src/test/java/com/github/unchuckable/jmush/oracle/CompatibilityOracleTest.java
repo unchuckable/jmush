@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 import com.github.unchuckable.jmush.command.BuiltinCommands;
 import com.github.unchuckable.jmush.command.CommandProcessor;
 import com.github.unchuckable.jmush.command.CommandTable;
+import com.github.unchuckable.jmush.command.QueueRunner;
+import com.github.unchuckable.jmush.model.CommandQueue;
+import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.TextRules;
@@ -19,6 +22,8 @@ import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -136,18 +141,22 @@ class CompatibilityOracleTest {
     int worldTop = built.database().top();
     List<String> viewers = OracleWorld.viewerKeys(world, actorKey);
     List<Map<String, String>> received = new ArrayList<>();
+    QueueRunner queue = new QueueRunner(processor);
     for (String command : c.commands) {
-      ExecutionContext ctx = processor.typed(actor, typed(built, command));
+      List<ExecutionContext> ran = new ArrayList<>();
+      ran.add(processor.typed(actor, typed(built, command)));
+      settleQueue(built.database(), queue, ran);
       Map<String, String> block = new LinkedHashMap<>();
       for (String viewer : viewers) {
-        block.put(viewer, receivedBy(built, ctx, built.viewer(viewer)));
+        block.put(viewer, receivedBy(built, ran, built.viewer(viewer)));
       }
       received.add(block);
     }
     String checked = null;
     if (c.check != null) {
       MushObject god = built.viewer(null);
-      checked = receivedBy(built, processor.typed(god, typed(built, "think " + c.check)), god);
+      checked =
+          receivedBy(built, List.of(processor.typed(god, typed(built, "think " + c.check))), god);
     }
     int top = built.database().top();
     return OracleWorld.normalizeCreated(
@@ -160,13 +169,47 @@ class CompatibilityOracleTest {
     return TextRules.COMPATIBLE.filterInput(built.placeholders().substitute(line));
   }
 
-  /** What {@code viewer}'s connection received during the command, ANSI-stripped and normalized. */
+  /**
+   * Runs the queue until nothing is left to run by itself, as the recorder waits for the oracle's:
+   * the player queue, then the object queue a second later, then waits and timed semaphores, the
+   * clock moved on to each; the commands that ran go to {@code ran}. Semaphore waits without a
+   * timeout stay.
+   */
+  private static void settleQueue(Database db, QueueRunner queue, List<ExecutionContext> ran) {
+    CommandQueue entries = db.queue();
+    for (int step = 0; step < 10_000; step++) {
+      if (entries.hasTop()) {
+        queue.runTop(Integer.MAX_VALUE, ran);
+        continue;
+      }
+      long now = db.clock().instant().getEpochSecond();
+      if (entries.hasObjectEntries()) {
+        entries.second(db, now);
+        continue;
+      }
+      long due = entries.nextDue();
+      if (due == Long.MAX_VALUE) {
+        break;
+      }
+      if (due > now) {
+        db.setClock(Clock.fixed(Instant.ofEpochSecond(due), db.clock().getZone()));
+      }
+      entries.second(db, Math.max(due, now));
+    }
+    queue.runTop(0, ran); // do_top always empties the registers
+  }
+
+  /**
+   * What {@code viewer}'s connection received during the commands, ANSI-stripped and normalized.
+   */
   private static String receivedBy(
-      OracleWorld.Built built, ExecutionContext ctx, MushObject viewer) {
+      OracleWorld.Built built, List<ExecutionContext> contexts, MushObject viewer) {
     List<String> lines = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(viewer.getDbRef())) {
-        lines.add(n.message());
+    for (ExecutionContext ctx : contexts) {
+      for (CommandState.Notification n : ctx.command().notifications()) {
+        if (n.target().equals(viewer.getDbRef())) {
+          lines.add(n.message());
+        }
       }
     }
     String shown = String.join("\r\n", lines);
