@@ -1,0 +1,765 @@
+{
+  "notes": "Movement and looking (goto/exits, home, @teleport, look) typed by world players; God checks. mortal is homed in its study and carries stranger's KEY relic; north/gate are mortal's exits (gate locked to mortal); cellar is DARK (lamp LIGHT); vault is JUMP_OK with a teloutlock to wiz; pit (mortal's) has its dropto in the den; cases set it STICKY, since God opening its exit from inside would already fire a STICKY dropto. Action attributes (@asucc etc.) need the queue: not covered.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall",
+        "home": "study"
+      },
+      "stranger": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "flags": [
+          "ENTER_OK"
+        ],
+        "location": "hall",
+        "name": "Box",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "A wooden box."
+          },
+          {
+            "name": "Idesc",
+            "text": "Inside the box it is cramped."
+          }
+        ]
+      },
+      "coin": {
+        "owner": "mortal",
+        "location": "box",
+        "name": "Coin",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "A gold coin."
+          }
+        ]
+      },
+      "statue": {
+        "owner": "stranger",
+        "location": "hall",
+        "name": "Statue",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "A statue of %N."
+          },
+          {
+            "name": "Odesc",
+            "text": "studies the statue."
+          }
+        ]
+      },
+      "lamp": {
+        "owner": "stranger",
+        "flags": [
+          "LIGHT"
+        ],
+        "location": "cellar",
+        "name": "Lamp"
+      },
+      "relic": {
+        "owner": "stranger",
+        "flags": [
+          "KEY"
+        ],
+        "location": "mortal",
+        "name": "Relic"
+      },
+      "pebble": {
+        "owner": "stranger",
+        "location": "pit",
+        "name": "Pebble"
+      }
+    },
+    "rooms": {
+      "hall": {
+        "name": "Hall",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "A long hall."
+          },
+          {
+            "name": "Succ",
+            "text": "You feel welcome."
+          },
+          {
+            "name": "Osucc",
+            "text": "looks around the hall."
+          }
+        ]
+      },
+      "den": {
+        "name": "Den",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "A cosy den."
+          },
+          {
+            "name": "Enter",
+            "text": "You enter the den."
+          },
+          {
+            "name": "Oenter",
+            "text": "enters the den."
+          },
+          {
+            "name": "Oxenter",
+            "text": "heads for the den."
+          },
+          {
+            "name": "Leave",
+            "text": "You leave the den."
+          },
+          {
+            "name": "Oleave",
+            "text": "leaves the den."
+          },
+          {
+            "name": "Oxleave",
+            "text": "comes from the den."
+          }
+        ]
+      },
+      "study": {
+        "owner": "mortal",
+        "name": "Study",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "Books everywhere."
+          }
+        ]
+      },
+      "cellar": {
+        "flags": [
+          "DARK"
+        ],
+        "name": "Cellar"
+      },
+      "vault": {
+        "flags": [
+          "JUMP_OK"
+        ],
+        "name": "Vault",
+        "locks": {
+          "teloutlock": "<<wiz>>"
+        }
+      },
+      "pit": {
+        "owner": "mortal",
+        "home": "den",
+        "name": "Pit"
+      }
+    },
+    "exits": {
+      "north": {
+        "owner": "mortal",
+        "name": "North;n",
+        "source": "hall",
+        "destination": "den",
+        "attributes": [
+          {
+            "name": "Succ",
+            "text": "You walk north."
+          },
+          {
+            "name": "Osucc",
+            "text": "walks north."
+          },
+          {
+            "name": "Drop",
+            "text": "You arrive in the den."
+          },
+          {
+            "name": "Odrop",
+            "text": "arrives from the hall."
+          }
+        ]
+      },
+      "gate": {
+        "owner": "mortal",
+        "name": "Gate;g",
+        "source": "hall",
+        "destination": "study",
+        "locks": {
+          "default": "<<mortal>>"
+        },
+        "attributes": [
+          {
+            "name": "Fail",
+            "text": "The gate is locked."
+          },
+          {
+            "name": "Ofail",
+            "text": "rattles the gate."
+          }
+        ]
+      },
+      "secret": {
+        "flags": [
+          "DARK"
+        ],
+        "name": "Secret",
+        "source": "hall",
+        "destination": "cellar"
+      },
+      "trapdoor": {
+        "name": "Trapdoor",
+        "source": "hall",
+        "destination": "pit"
+      },
+      "south": {
+        "name": "South;s",
+        "source": "den",
+        "destination": "hall"
+      },
+      "ladder": {
+        "name": "Ladder",
+        "source": "pit",
+        "destination": "hall"
+      },
+      "hatch": {
+        "owner": "wiz",
+        "name": "Hatch",
+        "source": "hall"
+      },
+      "out": {
+        "name": "Out",
+        "source": "vault",
+        "destination": "hall"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> look\nmortal| Hall\nmortal| A long hall.\nmortal| You feel welcome.\nmortal| Contents:\nmortal| Statue\nmortal| Box(<<box>>eh)\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| Hatch  Trapdoor  Gate  North\nstranger| JmushMortal looks around the hall.\nwiz| JmushMortal looks around the hall.",
+      "as": "mortal",
+      "commands": [
+        "look"
+      ]
+    },
+    {
+      "expected": "> l\nmortal| Hall\nmortal| A long hall.\nmortal| You feel welcome.\nmortal| Contents:\nmortal| Statue\nmortal| Box(<<box>>eh)\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| Hatch  Trapdoor  Gate  North\nstranger| JmushMortal looks around the hall.\nwiz| JmushMortal looks around the hall.",
+      "as": "mortal",
+      "commands": [
+        "l"
+      ]
+    },
+    {
+      "expected": "> look\nstranger| Hall\nstranger| A long hall.\nstranger| You feel welcome.\nstranger| Contents:\nstranger| Statue(<<statue>>h)\nstranger| Box\nstranger| JmushWiz\nstranger| JmushMortal\nstranger| Obvious exits:\nstranger| Hatch  Trapdoor  Gate  North\nmortal| JmushStranger looks around the hall.\nwiz| JmushStranger looks around the hall.",
+      "as": "stranger",
+      "commands": [
+        "look"
+      ]
+    },
+    {
+      "expected": "> look\nwiz| Hall(<<hall>>R)\nwiz| A long hall.\nwiz| You feel welcome.\nwiz| Contents:\nwiz| Statue(<<statue>>h)\nwiz| Box(<<box>>eh)\nwiz| JmushStranger(<<stranger>>Pc)\nwiz| JmushMortal(<<mortal>>Pc)\nwiz| Obvious exits:\nwiz| Hatch  Trapdoor  Gate  North\nmortal| JmushWiz looks around the hall.\nstranger| JmushWiz looks around the hall.",
+      "as": "wiz",
+      "commands": [
+        "look"
+      ]
+    },
+    {
+      "expected": "> look Box\nmortal| Box(<<box>>eh)\nmortal| A wooden box.\nmortal| Carrying:\nmortal| Coin(<<coin>>h)",
+      "as": "mortal",
+      "commands": [
+        "look Box"
+      ]
+    },
+    {
+      "expected": "> look Statue\nmortal| A statue of JmushMortal.\nstranger| JmushMortal studies the statue.\nwiz| JmushMortal studies the statue.",
+      "as": "mortal",
+      "commands": [
+        "look Statue"
+      ]
+    },
+    {
+      "expected": "> look Statue\nstranger| Statue(<<statue>>h)\nstranger| A statue of JmushStranger.\nmortal| JmushStranger studies the statue.\nwiz| JmushStranger studies the statue.",
+      "as": "stranger",
+      "commands": [
+        "look Statue"
+      ]
+    },
+    {
+      "expected": "> look Box's Coin\nmortal| Coin(<<coin>>h)\nmortal| A gold coin.",
+      "as": "mortal",
+      "commands": [
+        "look Box's Coin"
+      ]
+    },
+    {
+      "expected": "> look Box's Nothing\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "look Box's Nothing"
+      ]
+    },
+    {
+      "expected": "> look Box Coin\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "look Box Coin"
+      ]
+    },
+    {
+      "expected": "> look Box's Coin\nstranger| A gold coin.",
+      "as": "stranger",
+      "commands": [
+        "look Box's Coin"
+      ]
+    },
+    {
+      "expected": "> look Nothing\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "look Nothing"
+      ]
+    },
+    {
+      "expected": "> look North\nmortal| North;n(<<north>>Eh)\nmortal| You see nothing special.",
+      "as": "mortal",
+      "commands": [
+        "look North"
+      ]
+    },
+    {
+      "expected": "> look me\nmortal| JmushMortal(<<mortal>>Pc)\nmortal| You see nothing special.\nmortal| Carrying:\nmortal| Relic",
+      "as": "mortal",
+      "commands": [
+        "look me"
+      ]
+    },
+    {
+      "expected": "> look here\nmortal| Hall\nmortal| A long hall.\nmortal| You feel welcome.\nmortal| Contents:\nmortal| Statue\nmortal| Box(<<box>>eh)\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| Hatch  Trapdoor  Gate  North\nstranger| JmushMortal looks around the hall.\nwiz| JmushMortal looks around the hall.",
+      "as": "mortal",
+      "commands": [
+        "look here"
+      ]
+    },
+    {
+      "expected": "> look/outside\nmortal| You can't look outside.",
+      "as": "mortal",
+      "commands": [
+        "look/outside"
+      ]
+    },
+    {
+      "expected": "> look <<den>>\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "look <<den>>"
+      ]
+    },
+    {
+      "expected": "> look <<den>>\nwiz| Den(<<den>>R)\nwiz| A cosy den.\nwiz| Obvious exits:\nwiz| South",
+      "as": "wiz",
+      "commands": [
+        "look <<den>>"
+      ]
+    },
+    {
+      "expected": "> @tel <<box>>\nmortal| Box(<<box>>eh)\nmortal| Inside the box it is cramped.\nmortal| Contents:\nmortal| Coin(<<coin>>h)\nmortal| Relic has left.\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\n> look\nmortal| Box(<<box>>eh)\nmortal| Inside the box it is cramped.\nmortal| Contents:\nmortal| Coin(<<coin>>h)\n> look/outside\nmortal| Hall\nmortal| A long hall.\nmortal| You feel welcome.\nmortal| Contents:\nmortal| Statue\nmortal| Box(<<box>>eh)\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| Hatch  Trapdoor  Gate  North\n> look/outside Statue\nmortal| A statue of JmushMortal.\n= <<box>>",
+      "as": "mortal",
+      "commands": [
+        "@tel <<box>>",
+        "look",
+        "look/outside",
+        "look/outside Statue"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> north\nmortal| You walk north.\nmortal| Den\nmortal| A cosy den.\nmortal| Obvious exits:\nmortal| South\nmortal| You arrive in the den.\nmortal| You enter the den.\nstranger| JmushMortal walks north.\nstranger| JmushMortal heads for the den.\nstranger| JmushMortal has left.\nwiz| JmushMortal walks north.\nwiz| JmushMortal heads for the den.\nwiz| JmushMortal has left.\n= <<den>>",
+      "as": "mortal",
+      "commands": [
+        "north"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> n\nmortal| You walk north.\nmortal| Den\nmortal| A cosy den.\nmortal| Obvious exits:\nmortal| South\nmortal| You arrive in the den.\nmortal| You enter the den.\nstranger| JmushMortal walks north.\nstranger| JmushMortal heads for the den.\nstranger| JmushMortal has left.\nwiz| JmushMortal walks north.\nwiz| JmushMortal heads for the den.\nwiz| JmushMortal has left.\n= <<den>>",
+      "as": "mortal",
+      "commands": [
+        "n"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> NORTH\nmortal| You walk north.\nmortal| Den\nmortal| A cosy den.\nmortal| Obvious exits:\nmortal| South\nmortal| You arrive in the den.\nmortal| You enter the den.\nstranger| JmushMortal walks north.\nstranger| JmushMortal heads for the den.\nstranger| JmushMortal has left.\nwiz| JmushMortal walks north.\nwiz| JmushMortal heads for the den.\nwiz| JmushMortal has left.\n= <<den>>",
+      "as": "mortal",
+      "commands": [
+        "NORTH"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> goto north\nmortal| You walk north.\nmortal| Den\nmortal| A cosy den.\nmortal| Obvious exits:\nmortal| South\nmortal| You arrive in the den.\nmortal| You enter the den.\nstranger| JmushMortal walks north.\nstranger| JmushMortal heads for the den.\nstranger| JmushMortal has left.\nwiz| JmushMortal walks north.\nwiz| JmushMortal heads for the den.\nwiz| JmushMortal has left.\n= <<den>>",
+      "as": "mortal",
+      "commands": [
+        "goto north"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> goto/quiet north\nmortal| You walk north.\nmortal| Den\nmortal| A cosy den.\nmortal| Obvious exits:\nmortal| South\nmortal| You arrive in the den.\nmortal| You enter the den.\nstranger| JmushMortal heads for the den.\nstranger| JmushMortal has left.\nwiz| JmushMortal heads for the den.\nwiz| JmushMortal has left.\n= <<den>>",
+      "as": "mortal",
+      "commands": [
+        "goto/quiet north"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> goto/quiet north\nstranger| You walk north.\nstranger| Den\nstranger| A cosy den.\nstranger| Obvious exits:\nstranger| South\nstranger| You arrive in the den.\nstranger| You enter the den.\nmortal| JmushStranger walks north.\nmortal| JmushStranger heads for the den.\nmortal| JmushStranger has left.\nwiz| JmushStranger walks north.\nwiz| JmushStranger heads for the den.\nwiz| JmushStranger has left.\n= <<den>>",
+      "as": "stranger",
+      "commands": [
+        "goto/quiet north"
+      ],
+      "check": "[loc(<<stranger>>)]"
+    },
+    {
+      "expected": "> goto nowhere\nmortal| You can't go that way.\n= <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "goto nowhere"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> nowhere\nmortal| Huh?  (Type \"help\" for help.)\n= <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "nowhere"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> gate\nmortal| Study(<<study>>Rh)\nmortal| Books everywhere.\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\n= <<study>>",
+      "as": "mortal",
+      "commands": [
+        "gate"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> gate\nstranger| The gate is locked.\nmortal| JmushStranger rattles the gate.\nwiz| JmushStranger rattles the gate.\n= <<hall>>",
+      "as": "stranger",
+      "commands": [
+        "gate"
+      ],
+      "check": "[loc(<<stranger>>)]"
+    },
+    {
+      "expected": "> north\nmortal| You walk north.\nmortal| Den\nmortal| A cosy den.\nmortal| Obvious exits:\nmortal| South\nmortal| You arrive in the den.\nmortal| You enter the den.\nstranger| JmushMortal walks north.\nstranger| JmushMortal heads for the den.\nstranger| JmushMortal has left.\nwiz| JmushMortal walks north.\nwiz| JmushMortal heads for the den.\nwiz| JmushMortal has left.\n> south\nmortal| You leave the den.\nmortal| Hall\nmortal| A long hall.\nmortal| You feel welcome.\nmortal| Contents:\nmortal| Statue\nmortal| Box(<<box>>eh)\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| Hatch  Trapdoor  Gate  North\nstranger| JmushMortal looks around the hall.\nstranger| JmushMortal comes from the den.\nstranger| JmushMortal has arrived.\nwiz| JmushMortal looks around the hall.\nwiz| JmushMortal comes from the den.\nwiz| JmushMortal has arrived.\n= <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "north",
+        "south"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> home\nmortal| There's no place like home...\nmortal| There's no place like home...\nmortal| There's no place like home...\nmortal| Study(<<study>>Rh)\nmortal| Books everywhere.\nmortal| Relic has left.\nstranger| JmushMortal goes home.\nstranger| JmushMortal has left.\nwiz| JmushMortal goes home.\nwiz| JmushMortal has left.\n= <<study>> #0",
+      "as": "mortal",
+      "commands": [
+        "home"
+      ],
+      "check": "[loc(<<mortal>>)] [loc(<<relic>>)]"
+    },
+    {
+      "expected": "> HOME\nmortal| There's no place like home...\nmortal| There's no place like home...\nmortal| There's no place like home...\nmortal| Study(<<study>>Rh)\nmortal| Books everywhere.\nmortal| Relic has left.\nstranger| JmushMortal goes home.\nstranger| JmushMortal has left.\nwiz| JmushMortal goes home.\nwiz| JmushMortal has left.\n= <<study>>",
+      "as": "mortal",
+      "commands": [
+        "HOME"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> goto home\nmortal| There's no place like home...\nmortal| There's no place like home...\nmortal| There's no place like home...\nmortal| Study(<<study>>Rh)\nmortal| Books everywhere.\nmortal| Relic has left.\nstranger| JmushMortal goes home.\nstranger| JmushMortal has left.\nwiz| JmushMortal goes home.\nwiz| JmushMortal has left.\n= <<study>>",
+      "as": "mortal",
+      "commands": [
+        "goto home"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> secret\nmortal| Cellar\nmortal| Contents:\nmortal| Lamp\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\n> look\nmortal| Cellar\nmortal| Contents:\nmortal| Lamp\n= <<cellar>>",
+      "as": "mortal",
+      "commands": [
+        "secret",
+        "look"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> secret\nstranger| Cellar\nstranger| Contents:\nstranger| Lamp(<<lamp>>hl)\nmortal| JmushStranger has left.\nwiz| JmushStranger has left.\n= <<cellar>>",
+      "as": "stranger",
+      "commands": [
+        "secret"
+      ],
+      "check": "[loc(<<stranger>>)]"
+    },
+    {
+      "expected": "> @set <<pit>>=sticky\nmortal| Set.\n> trapdoor\nmortal| Pit(<<pit>>RSh)\nmortal| Contents:\nmortal| Pebble\nmortal| Obvious exits:\nmortal| Ladder\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\n> ladder\nmortal| Hall\nmortal| A long hall.\nmortal| You feel welcome.\nmortal| Contents:\nmortal| Statue\nmortal| Box(<<box>>eh)\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| Hatch  Trapdoor  Gate  North\nstranger| JmushMortal looks around the hall.\nstranger| JmushMortal has arrived.\nwiz| JmushMortal looks around the hall.\nwiz| JmushMortal has arrived.\n= <<hall>> <<den>>",
+      "as": "mortal",
+      "commands": [
+        "@set <<pit>>=sticky",
+        "trapdoor",
+        "ladder"
+      ],
+      "check": "[loc(<<mortal>>)] [loc(<<pebble>>)]"
+    },
+    {
+      "expected": "> @set <<pit>>=sticky\nmortal| Set.\n> trapdoor\nmortal| Pit(<<pit>>RSh)\nmortal| Contents:\nmortal| Pebble\nmortal| Obvious exits:\nmortal| Ladder\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\n= <<pit>> <<pit>>",
+      "as": "mortal",
+      "commands": [
+        "@set <<pit>>=sticky",
+        "trapdoor"
+      ],
+      "check": "[loc(<<mortal>>)] [loc(<<pebble>>)]"
+    },
+    {
+      "expected": "> @tel <<den>>\nmortal| You can't teleport there!\n= <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "@tel <<den>>"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @tel <<study>>\nmortal| Study(<<study>>Rh)\nmortal| Books everywhere.\nmortal| Relic has left.\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\n= <<study>>",
+      "as": "mortal",
+      "commands": [
+        "@tel <<study>>"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @tel <<box>>=<<study>>\nmortal| Box has left.\nmortal| Teleported.\nstranger| Box has left.\nwiz| Box has left.\n= <<study>>",
+      "as": "mortal",
+      "commands": [
+        "@tel <<box>>=<<study>>"
+      ],
+      "check": "[loc(<<box>>)]"
+    },
+    {
+      "expected": "> @tel <<statue>>=<<study>>\nmortal| Permission denied.\n= <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "@tel <<statue>>=<<study>>"
+      ],
+      "check": "[loc(<<statue>>)]"
+    },
+    {
+      "expected": "> @tel <<vault>>\nmortal| Vault(<<vault>>RJ)\nmortal| Obvious exits:\nmortal| Out\nmortal| Relic has left.\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\n> @tel <<study>>\nmortal| You can't teleport out!\n> out\nmortal| Hall\nmortal| A long hall.\nmortal| You feel welcome.\nmortal| Contents:\nmortal| Statue\nmortal| Box(<<box>>eh)\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| Hatch  Trapdoor  Gate  North\nstranger| JmushMortal looks around the hall.\nstranger| JmushMortal has arrived.\nwiz| JmushMortal looks around the hall.\nwiz| JmushMortal has arrived.\n= <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "@tel <<vault>>",
+        "@tel <<study>>",
+        "out"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @tel <<north>>\nmortal| You walk north.\nmortal| Den\nmortal| A cosy den.\nmortal| Obvious exits:\nmortal| South\nmortal| You arrive in the den.\nmortal| You enter the den.\nstranger| JmushMortal walks north.\nstranger| JmushMortal heads for the den.\nstranger| JmushMortal has left.\nwiz| JmushMortal walks north.\nwiz| JmushMortal heads for the den.\nwiz| JmushMortal has left.\n= <<den>>",
+      "as": "mortal",
+      "commands": [
+        "@tel <<north>>"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @tel <<south>>\nmortal| I can't find that exit.\n= <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "@tel <<south>>"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @tel nothing\nmortal| No match.\n= <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "@tel nothing"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @tel me=me\nmortal| Bad destination.\n= <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "@tel me=me"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @tel me=home\nmortal| Study(<<study>>Rh)\nmortal| Books everywhere.\nmortal| Relic has left.\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\n= <<study>>",
+      "as": "mortal",
+      "commands": [
+        "@tel me=home"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @tel <<north>>=<<den>>\nmortal| You can't teleport that.\n= <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "@tel <<north>>=<<den>>"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @tel <<mortal>>=<<den>>\nwiz| JmushMortal heads for the den.\nwiz| JmushMortal has left.\nwiz| Teleported.\nmortal| Den\nmortal| A cosy den.\nmortal| Obvious exits:\nmortal| South\nmortal| You enter the den.\nmortal| Relic has left.\nstranger| JmushMortal heads for the den.\nstranger| JmushMortal has left.\n= <<den>>",
+      "as": "wiz",
+      "commands": [
+        "@tel <<mortal>>=<<den>>"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @tel/quiet <<mortal>>=<<den>>\nwiz| Teleported.\nmortal| Den\nmortal| A cosy den.\nmortal| Obvious exits:\nmortal| South\nmortal| You enter the den.\nmortal| Relic has left.\n= <<den>>",
+      "as": "wiz",
+      "commands": [
+        "@tel/quiet <<mortal>>=<<den>>"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @tel <<mortal>>=home\nwiz| JmushMortal has left.\nmortal| Study(<<study>>Rh)\nmortal| Books everywhere.\nmortal| Relic has left.\nstranger| JmushMortal has left.\n= <<study>>",
+      "as": "wiz",
+      "commands": [
+        "@tel <<mortal>>=home"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @tel <<mortal>>=<<vault>>\nwiz| JmushMortal has left.\nwiz| Teleported.\nmortal| Vault(<<vault>>RJ)\nmortal| Obvious exits:\nmortal| Out\nmortal| Relic has left.\nstranger| JmushMortal has left.\n> @tel <<mortal>>=<<den>>\nwiz| You can't teleport that out!\nmortal| You can't be teleported out!\n> @tel <<mortal>>=home\nmortal| Study(<<study>>Rh)\nmortal| Books everywhere.\n= <<study>>",
+      "as": "wiz",
+      "commands": [
+        "@tel <<mortal>>=<<vault>>",
+        "@tel <<mortal>>=<<den>>",
+        "@tel <<mortal>>=home"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @tel <<lamp>>=<<hall>>\nwiz| Teleported.\n= <<hall>>",
+      "as": "wiz",
+      "commands": [
+        "@tel <<lamp>>=<<hall>>"
+      ],
+      "check": "[loc(<<lamp>>)]"
+    },
+    {
+      "expected": "> @tel <<mortal>>=<<den>>\nstranger| Permission denied.\n= <<hall>>",
+      "as": "stranger",
+      "commands": [
+        "@tel <<mortal>>=<<den>>"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @set me=terse\nmortal| Set.\n> north\nmortal| You walk north.\nmortal| Den\nmortal| Obvious exits:\nmortal| South\nmortal| You arrive in the den.\nmortal| You enter the den.\nstranger| JmushMortal walks north.\nstranger| JmushMortal heads for the den.\nstranger| JmushMortal has left.\nwiz| JmushMortal walks north.\nwiz| JmushMortal heads for the den.\nwiz| JmushMortal has left.\n> look\nmortal| Den\nmortal| A cosy den.\nmortal| Obvious exits:\nmortal| South\n= <<den>>",
+      "as": "mortal",
+      "commands": [
+        "@set me=terse",
+        "north",
+        "look"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @set me=dark\nwiz| Set.\n> north\nwiz| You walk north.\nwiz| Den(<<den>>R)\nwiz| A cosy den.\nwiz| Obvious exits:\nwiz| South\nwiz| You arrive in the den.\nwiz| You enter the den.\n= <<den>>",
+      "as": "wiz",
+      "commands": [
+        "@set me=dark",
+        "north"
+      ],
+      "check": "[loc(<<wiz>>)]"
+    },
+    {
+      "expected": "> @set <<north>>=transparent\nmortal| Set.\n> look north\nmortal| North;n(<<north>>Eht)\nmortal| You see nothing special.\nmortal| Den\nmortal| A cosy den.\nmortal| Obvious exits:\nmortal| South",
+      "as": "mortal",
+      "commands": [
+        "@set <<north>>=transparent",
+        "look north"
+      ]
+    },
+    {
+      "expected": "> @tel <<study>>\nmortal| Study(<<study>>Rh)\nmortal| Books everywhere.\nmortal| Relic has left.\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\n> @conformat here=Here: %0\nmortal| Set.\n> look\nmortal| Study(<<study>>Rh)\nmortal| Books everywhere.\nmortal| Here: ",
+      "as": "mortal",
+      "commands": [
+        "@tel <<study>>",
+        "@conformat here=Here: %0",
+        "look"
+      ]
+    },
+    {
+      "expected": "> @tel <<study>>\nmortal| Study(<<study>>Rh)\nmortal| Books everywhere.\nmortal| Relic has left.\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\n> @exitformat here=Ways out.\nmortal| Set.\n> look\nmortal| Study(<<study>>Rh)\nmortal| Books everywhere.\nmortal| Ways out.",
+      "as": "mortal",
+      "commands": [
+        "@tel <<study>>",
+        "@exitformat here=Ways out.",
+        "look"
+      ]
+    },
+    {
+      "expected": "> @link <<hatch>>=variable\nwiz| Linked.\n> &exitto <<hatch>>=<<den>>\nwiz| Set.\n> hatch\nwiz| Den(<<den>>R)\nwiz| A cosy den.\nwiz| Obvious exits:\nwiz| South\nwiz| You enter the den.\nmortal| JmushWiz heads for the den.\nmortal| JmushWiz has left.\nstranger| JmushWiz heads for the den.\nstranger| JmushWiz has left.\n= <<den>>",
+      "as": "wiz",
+      "commands": [
+        "@link <<hatch>>=variable",
+        "&exitto <<hatch>>=<<den>>",
+        "hatch"
+      ],
+      "check": "[loc(<<wiz>>)]"
+    },
+    {
+      "expected": "> @link <<hatch>>=variable\nwiz| Linked.\n> &exitto <<hatch>>=nowhere\nwiz| Set.\n> hatch\nwiz| You can't go that way.\n= <<hall>>",
+      "as": "wiz",
+      "commands": [
+        "@link <<hatch>>=variable",
+        "&exitto <<hatch>>=nowhere",
+        "hatch"
+      ],
+      "check": "[loc(<<wiz>>)]"
+    },
+    {
+      "expected": "> @link <<hatch>>=home\nwiz| Linked.\n> hatch\nwiz| Limbo(#0R)\nwiz| Contents:\nwiz| Wizard(#1PWc)\nmortal| JmushWiz has left.\nstranger| JmushWiz has left.\ngod| JmushWiz has arrived.\n= #0",
+      "as": "wiz",
+      "commands": [
+        "@link <<hatch>>=home",
+        "hatch"
+      ],
+      "check": "[loc(<<wiz>>)]"
+    },
+    {
+      "expected": "> hatch\nmortal| You can't go that way.\n= <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "hatch"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @create Widget\nmortal| Widget created as object <<new1>>\n= <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "@create Widget"
+      ],
+      "check": "[loc(lastcreate(<<mortal>>,t))]"
+    }
+  ]
+}

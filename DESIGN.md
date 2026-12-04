@@ -1031,9 +1031,16 @@ handful of commands needed for a minimal experience, not the full command table.
       `<<newN>>`, destroying them afterwards. Not yet: `@create`'s `did_it` on the creator
       (`@enter`/`@oenter`/`@aenter`, with movement), `@name`'s `[Suspect]` broadcast,
       quotas, `thing_flags`/`thing_parent`, the free list (new objects always go at the top).
-      Next: movement (exits, `home`, `@tel`, `look`), then the queue.
+      **Movement built 2026-12-04:** `mushcode.DidIt` (`did_it` messages; the action
+      attribute is a listed gap until the queue, `Charges`/`Runout` bookkeeping done),
+      `command.Movement` (`move_object`, `move_via_generic`/`_exit`/`_teleport`, leave/enter
+      messages, `move_exit`, divesting, sticky droptos), `MoveCommands` (`goto`/`home`, `look`
+      with possessives, `@teleport`), `command.Looking` (`look.c`), `process_command`'s
+      `home`, exit and zone-exit steps, `commands-movement.json`. `@create` now moves through
+      `move_via_generic`. Not yet: `enter`/`leave`/`get`/`drop`/`give`/`inventory`,
+      `indent_desc`, `find_money_chance`. Next: the queue (design sketch first).
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
-      tokens → HOME → built-in table → exits (`goto`) → master-room exits → enter/leave
+      tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone
       checks → master room → `huh`. Softcode that shadows a built-in name or an exit depends
       on this exact order.

@@ -139,6 +139,12 @@ public final class CommandProcessor {
       }
     }
 
+    // home and exit names come before the table; C allows no hooks on them
+    if (MoveCommands.typedHome(ctx, line)
+        || MoveCommands.typedExit(ctx, line, table.lookup("goto"))) {
+      return;
+    }
+
     int wordEnd = CLocale.skipNonSpace(line, 0);
     String word = CLocale.toLower(line.substring(0, wordEnd));
     String arg = line.substring(CLocale.skipSpace(line, wordEnd));
@@ -162,6 +168,9 @@ public final class CommandProcessor {
 
     // C evaluates the line here, for the $-command matching to come; its side effects stand
     evaluateStripped(ctx, line);
+    if (MoveCommands.typedZoneExit(ctx, line)) {
+      return;
+    }
     Notify.notify(ctx, player, HUH_MESSAGE);
   }
 

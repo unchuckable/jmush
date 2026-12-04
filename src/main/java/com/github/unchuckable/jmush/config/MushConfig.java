@@ -202,6 +202,19 @@ public final class MushConfig {
     AUTOZONE("autozone", Kind.BOOL, "1"),
     DEFAULT_HOME("default_home", Kind.INT, "-1"),
     WIZARD_OBEYS_LINKLOCK("wizard_obeys_linklock", Kind.BOOL, "0"),
+    QUIET_LOOK("quiet_look", Kind.BOOL, "1"),
+    LOOK_OBEY_TERSE("look_obey_terse", Kind.BOOL, "1"),
+    TERSE_SHOWS_CONTENTS("terse_shows_contents", Kind.BOOL, "1"),
+    TERSE_SHOWS_EXITS("terse_shows_exits", Kind.BOOL, "1"),
+    TERSE_SHOWS_MOVE_MESSAGES("terse_shows_move_messages", Kind.BOOL, "1"),
+    FORMAT_CONTENTS("format_contents", Kind.BOOL, "1"),
+    FORMAT_EXITS("format_exits", Kind.BOOL, "1"),
+    DARK_ACTIONS("dark_actions", Kind.BOOL, "0"),
+    FIXED_HOME_MESSAGE("fixed_home_message", Kind.STRING, ""),
+    FIXED_TEL_MESSAGE("fixed_tel_message", Kind.STRING, ""),
+    FASCIST_TELEPORT("fascist_teleport", Kind.BOOL, "0"),
+    MOVE_MATCH_MORE("move_match_more", Kind.BOOL, "0"),
+    MASTER_ROOM("master_room", Kind.INT, "-1"),
     TEXT_MODE(
         "text_mode",
         Kind.TEXT_MODE,
@@ -365,6 +378,71 @@ public final class MushConfig {
   /** {@code wizard_obeys_linklock}: LinkLocks bind who may link anywhere too. Default off. */
   public boolean wizardObeysLinklock() {
     return bool(Setting.WIZARD_OBEYS_LINKLOCK);
+  }
+
+  /** {@code quiet_look}: {@code look} doesn't list the attributes one may read. Default on. */
+  public boolean quietLook() {
+    return bool(Setting.QUIET_LOOK);
+  }
+
+  /** {@code look_obey_terse} ({@code terse_look}): TERSE trims {@code look} too. Default on. */
+  public boolean lookObeyTerse() {
+    return bool(Setting.LOOK_OBEY_TERSE);
+  }
+
+  /** {@code terse_shows_contents}: a TERSE looker still sees contents lists. Default on. */
+  public boolean terseShowsContents() {
+    return bool(Setting.TERSE_SHOWS_CONTENTS);
+  }
+
+  /** {@code terse_shows_exits}: a TERSE looker still sees exit lists. Default on. */
+  public boolean terseShowsExits() {
+    return bool(Setting.TERSE_SHOWS_EXITS);
+  }
+
+  /** {@code terse_shows_move_messages}: a TERSE mover still gets its messages. Default on. */
+  public boolean terseShowsMoveMessages() {
+    return bool(Setting.TERSE_SHOWS_MOVE_MESSAGES);
+  }
+
+  /** {@code format_contents}: a location's {@code ConFormat} replaces its contents list. On. */
+  public boolean formatContents() {
+    return bool(Setting.FORMAT_CONTENTS);
+  }
+
+  /** {@code format_exits}: a location's {@code ExitFormat} replaces its exit list. On. */
+  public boolean formatExits() {
+    return bool(Setting.FORMAT_EXITS);
+  }
+
+  /** {@code dark_actions}: unseen movement still runs the action attributes. Default off. */
+  public boolean darkActions() {
+    return bool(Setting.DARK_ACTIONS);
+  }
+
+  /** {@code fixed_home_message}: what a FIXED player going home is told. Default empty. */
+  public String fixedHomeMessage() {
+    return strings[Setting.FIXED_HOME_MESSAGE.ordinal()];
+  }
+
+  /** {@code fixed_tel_message}: what a FIXED player teleporting is told. Default empty. */
+  public String fixedTelMessage() {
+    return strings[Setting.FIXED_TEL_MESSAGE.ordinal()];
+  }
+
+  /** {@code fascist_teleport}: teleporting out needs control of (or JUMP_OK) the room. Off. */
+  public boolean fascistTeleport() {
+    return bool(Setting.FASCIST_TELEPORT);
+  }
+
+  /** {@code move_match_more}: {@code goto} also finds parent, master and zone exits. Off. */
+  public boolean moveMatchMore() {
+    return bool(Setting.MOVE_MATCH_MORE);
+  }
+
+  /** {@code master_room}: the room whose exits are global; NOTHING (-1) for none. */
+  public int masterRoom() {
+    return integer(Setting.MASTER_ROOM);
   }
 
   /** {@code read_remote_name}: names are public, even to players not nearby. Default off. */

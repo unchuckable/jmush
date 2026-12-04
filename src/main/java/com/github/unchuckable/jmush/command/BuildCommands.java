@@ -103,9 +103,7 @@ final class BuildCommands {
     if (thing == null) {
       return;
     }
-    // move_via_generic: a new thing hears nothing, so only the creator's own ENTER attributes
-    // could show (did_it) -- not yet ported
-    Locations.move(ctx.database(), thing, player.getDbRef());
+    Movement.viaGeneric(ctx, thing, player.getDbRef(), null, 0);
     thing.setLink(newHome(ctx, player));
     if (!player.hasFlag(Flag.QUIET)) {
       Notify.notify(ctx, player, thing.getName() + " created as object " + thing.getDbRef());

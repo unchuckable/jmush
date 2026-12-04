@@ -348,6 +348,33 @@ public final class ObjectMatching {
     }
   }
 
+  /**
+   * {@code match_master_exit}: an exit of the {@code master_room} (for players that have exits).
+   */
+  public void matchMasterExit() {
+    if (confidence >= CON_DBREF) {
+      return;
+    }
+    if (MushObject.isGood(player) && player.getType().hasExits()) {
+      MushObject master = db.get(db.config().masterRoom());
+      matchExitInternal(master, master, 0);
+    }
+  }
+
+  /**
+   * {@code match_zone_exit}: an exit of the player's own zone (C reads {@code Zone(player)}, though
+   * its caller checks the location's zone).
+   */
+  public void matchZoneExit() {
+    if (confidence >= CON_DBREF) {
+      return;
+    }
+    if (MushObject.isGood(player) && player.getType().hasExits()) {
+      MushObject zone = db.get(player.getZone());
+      matchExitInternal(zone, zone, 0);
+    }
+  }
+
   /** {@code match_carried_exit}: an exit on the player itself. */
   public void matchCarriedExit() {
     if (confidence >= CON_DBREF) {

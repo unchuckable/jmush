@@ -41,7 +41,17 @@ import java.util.regex.Pattern;
 final class OracleWorldSession implements Closeable {
 
   /** Flags removed from world players on reset, besides any the world itself sets. */
-  private static final List<String> RESET_FLAGS = List.of("VISUAL", "INHERIT", "ROYALTY", "WIZARD");
+  private static final List<String> RESET_FLAGS =
+      List.of(
+          "VISUAL",
+          "INHERIT",
+          "ROYALTY",
+          "WIZARD",
+          "TERSE",
+          "DARK",
+          "MYOPIC",
+          "OPAQUE",
+          "TRANSPARENT");
 
   /**
    * {@code command.c}'s {@code indiv_attraccess_nametab}: the {@code @set obj/attr=<keyword>} name
@@ -516,7 +526,11 @@ final class OracleWorldSession implements Closeable {
     List<String> lines = response.trim().lines().toList();
     boolean ok = !lines.isEmpty() && lines.get(lines.size() - 1).equals("Teleported.");
     for (int i = 0; ok && i < lines.size() - 1; i++) {
-      ok = lines.get(i).endsWith(" has left.") || lines.get(i).endsWith(" has arrived.");
+      // what God overhears of the move: "X has left.", "X has arrived.", a world room's
+      // @oxleave/@oxenter -- all about a world player
+      String line = lines.get(i);
+      ok =
+          line.endsWith(" has left.") || line.endsWith(" has arrived.") || line.startsWith("Jmush");
     }
     if (!ok) {
       throw new IOException("world setup step failed: " + what + " -> " + response);
