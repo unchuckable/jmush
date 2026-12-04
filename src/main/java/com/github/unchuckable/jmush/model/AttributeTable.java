@@ -44,6 +44,17 @@ public final class AttributeTable {
   private final Map<Integer, AttributeDefinition> byId = new HashMap<>();
   private int nextId = FIRST_USER_ID;
 
+  /** Counts the changes to which names resolve to which definitions (defines, deletes, renames). */
+  private int version;
+
+  /**
+   * Changes whenever a name comes to resolve differently (a definition made, deleted or renamed),
+   * for caches of what attributes' names resolve to.
+   */
+  public int version() {
+    return version;
+  }
+
   public AttributeTable() {
     for (AttributeDefinition definition : BuiltinAttributes.ALL) {
       byId.put(definition.id(), definition);
@@ -133,6 +144,7 @@ public final class AttributeTable {
     }
     AttributeDefinition definition = new AttributeDefinition(id, key, flags);
     userByName.put(key, definition);
+    version++;
     byId.put(id, definition);
     nextId = Math.max(nextId, id + 1);
     return Optional.of(definition);
@@ -150,6 +162,7 @@ public final class AttributeTable {
       return false;
     }
     byId.remove(removed.id());
+    version++;
     return true;
   }
 
@@ -170,6 +183,7 @@ public final class AttributeTable {
     userByName.remove(oldKey);
     definition.rename(newKey);
     userByName.put(newKey, definition);
+    version++;
     return true;
   }
 

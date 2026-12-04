@@ -255,6 +255,36 @@ public class MushObject {
     return this;
   }
 
+  /**
+   * Derived from this object's own pattern attributes ({@code $}/{@code ^} text) by whoever matches
+   * them ({@code mushcode.CommandPatterns}); dropped whenever a value with such text is set,
+   * replaced or cleared -- writes to other attributes can't change it. Changes to what attribute
+   * names resolve to are the cache's own business ({@code AttributeTable.version}); so must be
+   * changes to a definition's flags, once anything can make them. Never saved.
+   */
+  private Object patternCache;
+
+  /**
+   * Whether {@code value} is text a pattern index would hold: starting with {@code $} or {@code ^}.
+   */
+  private static boolean isPattern(AttributeValue value) {
+    if (value == null || value.text().isEmpty()) {
+      return false;
+    }
+    char first = value.text().charAt(0);
+    return first == '$' || first == '^';
+  }
+
+  /** See {@link #setPatternCache}; {@code null} after a pattern attribute changed. */
+  public Object patternCache() {
+    return patternCache;
+  }
+
+  /** Keeps {@code cache}, derived from this object's attributes, until one of them changes. */
+  public void setPatternCache(Object cache) {
+    patternCache = cache;
+  }
+
   /** This object's own value for {@code attribute}, or {@code null} if it has none. */
   public AttributeValue getAttribute(AttributeDefinition attribute) {
     return attributes.get(attribute);
@@ -269,7 +299,10 @@ public class MushObject {
     if (value.text().isEmpty()) {
       return clearAttribute(attribute);
     }
-    attributes.put(attribute, value);
+    AttributeValue old = attributes.put(attribute, value);
+    if (isPattern(old) || isPattern(value)) {
+      patternCache = null;
+    }
     Flag marker = presenceFlag(attribute);
     if (marker != null) {
       addFlag(marker);
@@ -284,7 +317,9 @@ public class MushObject {
 
   /** Removes this object's own value for {@code attribute} ({@code atr_clr}). */
   public MushObject clearAttribute(AttributeDefinition attribute) {
-    attributes.remove(attribute);
+    if (isPattern(attributes.remove(attribute))) {
+      patternCache = null;
+    }
     Flag marker = presenceFlag(attribute);
     if (marker != null) {
       removeFlag(marker);

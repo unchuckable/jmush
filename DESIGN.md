@@ -1064,12 +1064,13 @@ handful of commands needed for a minimal experience, not the full command table.
       `commands-listen.json`, `WildcardCaptureTest`.
       **Pipes built 2026-12-04:** `cmd;|cmd` in queued command lists with `%|`, captured per
       `raw_notify` (CRLF per line), the piping object a hearer, chains up to
-      `notify_recursion_limit`; cases in `commands-queue.json`. Next: `$commands`, planned as a
-      per-object index of its own `$`-attributes in attribute order (pattern, command text, flags,
-      REGEXP compiled once), built on first search and dropped on that object's attribute writes and
-      on attribute-table changes; parents walked live with C's shadowing; USE locks evaluated as C
-      does; a literal-prefix check and the allocation-free `matches` before `capture`; an
-      `EvalBenchmark` case before considering any global index.
+      `notify_recursion_limit`; cases in `commands-queue.json`.
+      **`$`-commands built 2026-12-04:** `process_command`'s full search order (`UserCommands`) over a
+      per-object pattern index (`CommandPatterns`): built on first search, dropped when one of that object's
+      `$`/`^` values is written (other attribute writes keep it) and on attribute-table changes; locks, flags and parents live. Baseline
+      (`CommandBenchmark`, 50 objects x 100 patterns, half wildcard-led, no match): ~190 us and
+      ~1.3 KB per typed line, nothing allocated per pattern. A global index stays unbuilt unless a real
+      database shows that search to matter. Next: enter/leave aliases.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone

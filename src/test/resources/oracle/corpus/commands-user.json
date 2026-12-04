@@ -1,0 +1,499 @@
+{
+  "notes": "$-commands: process_command's search (atr_match with AMATCH_CMD) -- wildcards and regexps, NOPARSE, the COMMANDS flag, parents, USE locks, STOP, inventory, the room, local master rooms.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "hall"
+      }
+    },
+    "things": {
+      "pbase": {
+        "flags": [
+          "COMMANDS"
+        ],
+        "name": "PBase",
+        "attributes": [
+          {
+            "name": "PC",
+            "text": "$pcmd:@pemit %#=parent command"
+          },
+          {
+            "name": "GREET",
+            "text": "$greet *:@pemit %#=parent greets %0"
+          },
+          {
+            "name": "SECRETP",
+            "text": "$psecret:@pemit %#=private parent",
+            "flags": [
+              "PRIVATE"
+            ]
+          }
+        ]
+      },
+      "box": {
+        "flags": [
+          "COMMANDS"
+        ],
+        "location": "hall",
+        "name": "Box",
+        "attributes": [
+          {
+            "name": "GREET",
+            "text": "$greet *:@pemit %#=box greets <%0>"
+          },
+          {
+            "name": "ROLL",
+            "text": "$roll *d*:@pemit %#=roll <%0|%1|%2>"
+          },
+          {
+            "name": "RX",
+            "text": "$^xy(z+)(q)?$:@pemit %#=rx <%0|%1|%2|%3>",
+            "flags": [
+              "REGEXP"
+            ]
+          },
+          {
+            "name": "NP",
+            "text": "$np *:@pemit %#=np <%0>",
+            "flags": [
+              "NOPARSE"
+            ]
+          },
+          {
+            "name": "ESC",
+            "text": "$a\\:b *:@pemit %#=esc <%0>"
+          },
+          {
+            "name": "OFF",
+            "text": "$off:@pemit %#=noprog fired",
+            "flags": [
+              "NOPROG"
+            ]
+          },
+          {
+            "name": "BOTH",
+            "text": "$both:@pemit %#=box both"
+          },
+          {
+            "name": "TWO",
+            "text": "$two:@pemit %#=first;@pemit %#=second"
+          },
+          {
+            "name": "STOPC",
+            "text": "$stopc:@pemit %#=box stopc"
+          }
+        ]
+      },
+      "kid": {
+        "flags": [
+          "COMMANDS"
+        ],
+        "parent": "pbase",
+        "location": "hall",
+        "name": "Kid",
+        "attributes": [
+          {
+            "name": "GREET",
+            "text": "$greet *:@pemit %#=kid greets %0"
+          },
+          {
+            "name": "BOTH",
+            "text": "$both:@pemit %#=kid both"
+          }
+        ]
+      },
+      "noflag": {
+        "location": "hall",
+        "name": "NoFlag",
+        "attributes": [
+          {
+            "name": "NF",
+            "text": "$noflag:@pemit %#=noflag fired"
+          }
+        ]
+      },
+      "guard": {
+        "flags": [
+          "COMMANDS"
+        ],
+        "location": "hall",
+        "name": "Guard",
+        "locks": {
+          "use": "<<stranger>>"
+        },
+        "attributes": [
+          {
+            "name": "SEC",
+            "text": "$secret:@pemit %#=secret for %n"
+          }
+        ]
+      },
+      "sleeper": {
+        "owner": "mortal",
+        "flags": [
+          "COMMANDS"
+        ],
+        "location": "hall",
+        "name": "Sleeper",
+        "attributes": [
+          {
+            "name": "Z",
+            "text": "$zzz:@pemit %#=sleeper woke"
+          }
+        ]
+      },
+      "pocket": {
+        "flags": [
+          "COMMANDS"
+        ],
+        "location": "mortal",
+        "name": "Pocket",
+        "attributes": [
+          {
+            "name": "P",
+            "text": "$pocket *:@pemit %#=pocket <%0>"
+          }
+        ]
+      },
+      "lmthing": {
+        "flags": [
+          "COMMANDS"
+        ],
+        "location": "lmroom",
+        "name": "LmThing",
+        "attributes": [
+          {
+            "name": "LM",
+            "text": "$lm:@pemit %#=local master"
+          },
+          {
+            "name": "BOTH",
+            "text": "$both:@pemit %#=lm both"
+          }
+        ]
+      },
+      "zthing": {
+        "flags": [
+          "COMMANDS"
+        ],
+        "name": "ZThing",
+        "attributes": [
+          {
+            "name": "ZC",
+            "text": "$zcmd:@pemit %#=zone thing %0"
+          }
+        ]
+      },
+      "mine": {
+        "owner": "mortal",
+        "flags": [
+          "COMMANDS"
+        ],
+        "location": "hall",
+        "name": "Mine",
+        "attributes": [
+          {
+            "name": "M",
+            "text": "$mine:@pemit %#=mine original"
+          }
+        ]
+      },
+      "stopper": {
+        "flags": [
+          "COMMANDS",
+          "STOP"
+        ],
+        "location": "hall",
+        "name": "Stopper",
+        "attributes": [
+          {
+            "name": "S",
+            "text": "$stopc:@pemit %#=stopper stopc"
+          }
+        ]
+      }
+    },
+    "rooms": {
+      "lmroom": {
+        "flags": [
+          "ZONE"
+        ],
+        "name": "LocalMaster"
+      },
+      "hall": {
+        "flags": [
+          "COMMANDS"
+        ],
+        "parent": "lmroom",
+        "name": "Hall",
+        "zone": "zthing",
+        "attributes": [
+          {
+            "name": "RC",
+            "text": "$roomcmd:@pemit %#=room command"
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> greet Bob\nmortal| kid greets Bob\nmortal| box greets <Bob>",
+      "as": "mortal",
+      "commands": [
+        "greet Bob"
+      ]
+    },
+    {
+      "expected": "> GREET bob smith\nmortal| kid greets bob smith\nmortal| box greets <bob smith>",
+      "as": "mortal",
+      "commands": [
+        "GREET bob smith"
+      ]
+    },
+    {
+      "expected": "> greet [add(1,2)]\nmortal| kid greets 3\nmortal| box greets <3>",
+      "as": "mortal",
+      "commands": [
+        "greet [add(1,2)]"
+      ]
+    },
+    {
+      "expected": "> roll 3d6\nmortal| roll <3|6|>",
+      "as": "mortal",
+      "commands": [
+        "roll 3d6"
+      ]
+    },
+    {
+      "expected": "> roll d\nmortal| roll <||>",
+      "as": "mortal",
+      "commands": [
+        "roll d"
+      ]
+    },
+    {
+      "expected": "> xyzz\nmortal| rx <xyzz|zz||>",
+      "as": "mortal",
+      "commands": [
+        "xyzz"
+      ]
+    },
+    {
+      "expected": "> xyzq\nmortal| rx <xyzq|z|q|>",
+      "as": "mortal",
+      "commands": [
+        "xyzq"
+      ]
+    },
+    {
+      "expected": "> xy\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "xy"
+      ]
+    },
+    {
+      "expected": "> np [add(1,2)]  x\nmortal| np <[add(1,2)]  x>",
+      "as": "mortal",
+      "commands": [
+        "np [add(1,2)]  x"
+      ]
+    },
+    {
+      "expected": "> a:b c\nmortal| esc <c>",
+      "as": "mortal",
+      "commands": [
+        "a:b c"
+      ]
+    },
+    {
+      "expected": "> off\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "off"
+      ]
+    },
+    {
+      "expected": "> both\nmortal| kid both\nmortal| box both",
+      "as": "mortal",
+      "commands": [
+        "both"
+      ]
+    },
+    {
+      "expected": "> two\nmortal| first\nmortal| second",
+      "as": "mortal",
+      "commands": [
+        "two"
+      ]
+    },
+    {
+      "expected": "> pcmd\nmortal| parent command",
+      "as": "mortal",
+      "commands": [
+        "pcmd"
+      ]
+    },
+    {
+      "expected": "> psecret\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "psecret"
+      ]
+    },
+    {
+      "expected": "> noflag\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "noflag"
+      ]
+    },
+    {
+      "expected": "> secret\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "secret"
+      ]
+    },
+    {
+      "expected": "> secret\nstranger| secret for JmushStranger",
+      "as": "stranger",
+      "commands": [
+        "secret"
+      ]
+    },
+    {
+      "expected": "> zzz\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "zzz"
+      ]
+    },
+    {
+      "expected": "> pocket lint\nmortal| pocket <lint>",
+      "as": "mortal",
+      "commands": [
+        "pocket lint"
+      ]
+    },
+    {
+      "expected": "> pocket lint\nstranger| Huh?  (Type \"help\" for help.)",
+      "as": "stranger",
+      "commands": [
+        "pocket lint"
+      ]
+    },
+    {
+      "expected": "> roomcmd\nmortal| room command",
+      "as": "mortal",
+      "commands": [
+        "roomcmd"
+      ]
+    },
+    {
+      "expected": "> lm\nmortal| local master",
+      "as": "mortal",
+      "commands": [
+        "lm"
+      ]
+    },
+    {
+      "expected": "> xyzzy\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "xyzzy"
+      ]
+    },
+    {
+      "expected": "> [setq(0,greet)]%q0 x\nmortal| kid greets x\nmortal| box greets <x>",
+      "as": "mortal",
+      "commands": [
+        "[setq(0,greet)]%q0 x"
+      ]
+    },
+    {
+      "expected": "> think [setq(0,1)];greet %q0\nmortal| ;greet 1",
+      "as": "mortal",
+      "commands": [
+        "think [setq(0,1)];greet %q0"
+      ]
+    },
+    {
+      "expected": "> stopc\nmortal| stopper stopc",
+      "as": "mortal",
+      "commands": [
+        "stopc"
+      ]
+    },
+    {
+      "expected": "> zcmd\nmortal| zone thing ",
+      "as": "mortal",
+      "commands": [
+        "zcmd"
+      ]
+    },
+    {
+      "expected": "> lm\nmortal| local master",
+      "as": "mortal",
+      "commands": [
+        "lm"
+      ]
+    },
+    {
+      "expected": "> @set <<mine>>=!halted\nmortal| Cleared.\n> mine\nmortal| mine original\n> &M <<mine>>=$mine:@pemit %#=mine changed\nmortal| Set.\n> mine\nmortal| mine changed\n> &M <<mine>>\nmortal| Set.\n> mine\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "@set <<mine>>=!halted",
+        "mine",
+        "&M <<mine>>=$mine:@pemit %#=mine changed",
+        "mine",
+        "&M <<mine>>",
+        "mine"
+      ]
+    },
+    {
+      "expected": "> @set <<mine>>=!halted\nmortal| Cleared.\n> &N <<mine>>=$mine *:@pemit %#=mine star %0\nmortal| Set.\n> mine x\nmortal| mine star x\n> @set <<mine>>/N=noprog\nmortal| You can't set that!\n> mine x\nmortal| mine star x",
+      "as": "mortal",
+      "commands": [
+        "@set <<mine>>=!halted",
+        "&N <<mine>>=$mine *:@pemit %#=mine star %0",
+        "mine x",
+        "@set <<mine>>/N=noprog",
+        "mine x"
+      ]
+    },
+    {
+      "expected": "> @set <<mine>>=!halted\nmortal| Cleared.\n> &N <<mine>>=$ma*:@pemit %#=mine ma %0\nmortal| Set.\n> @set <<mine>>=!commands\nmortal| Cleared.\n> mash\nmortal| Huh?  (Type \"help\" for help.)\n> @set <<mine>>=commands\nmortal| Set.\n> mash\nmortal| mine ma sh",
+      "as": "mortal",
+      "commands": [
+        "@set <<mine>>=!halted",
+        "&N <<mine>>=$ma*:@pemit %#=mine ma %0",
+        "@set <<mine>>=!commands",
+        "mash",
+        "@set <<mine>>=commands",
+        "mash"
+      ]
+    },
+    {
+      "expected": "> @set <<mine>>=!halted\nmortal| Cleared.\n> @wait 0=greet q\nmortal| kid greets q\nmortal| box greets <q>",
+      "as": "mortal",
+      "commands": [
+        "@set <<mine>>=!halted",
+        "@wait 0=greet q"
+      ]
+    },
+    {
+      "expected": "> @set <<mine>>=!halted\nmortal| Cleared.\n> &N <<mine>>=$hop:@pemit %#=hop;greet hopper\nmortal| Set.\n> hop\nmortal| hop",
+      "as": "mortal",
+      "commands": [
+        "@set <<mine>>=!halted",
+        "&N <<mine>>=$hop:@pemit %#=hop;greet hopper",
+        "hop"
+      ]
+    }
+  ]
+}

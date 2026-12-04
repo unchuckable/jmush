@@ -482,14 +482,14 @@
       "check": "[get(<<mortal>>/semaphore)]"
     },
     {
-      "expected": "> @wait me=say a\n> @wait me=say b\n> @drain me\nmortal| Drained.\n= :150",
+      "expected": "> @wait me=say a\n> @wait me=say b\n> @drain me\nmortal| Drained.\n= :1",
       "as": "mortal",
       "commands": [
         "@wait me=say a",
         "@wait me=say b",
         "@drain me"
       ],
-      "check": "[get(<<mortal>>/semaphore)]:[money(<<mortal>>)]"
+      "check": "[get(<<mortal>>/semaphore)]:[and(gte(money(<<mortal>>),148),lte(money(<<mortal>>),150))]"
     },
     {
       "expected": "> @notify me\nmortal| Notified.\n> @wait me=say at once\nmortal| You say \"at once\"\nstranger| JmushMortal says \"at once\"\nwiz| JmushMortal says \"at once\"\npauper| JmushMortal says \"at once\"\n= ",

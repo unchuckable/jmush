@@ -157,6 +157,10 @@ public final class MushConfig {
     SEE_OWNED_DARK("see_owned_dark", Kind.BOOL, "1"),
     HAVE_ZONES("have_zones", Kind.BOOL, "1"),
     USE_GLOBAL_ACONN("use_global_aconn", Kind.BOOL, "1"),
+    REQUIRE_CMDS_FLAG("require_cmds_flag", Kind.BOOL, "1"),
+    MATCH_OWN_COMMANDS("match_own_commands", Kind.BOOL, "0"),
+    PLAYER_MATCH_OWN_COMMANDS("player_match_own_commands", Kind.BOOL, "0"),
+    LOCAL_MASTER_ROOMS("local_master_rooms", Kind.BOOL, "1"),
     GLOBAL_ACONN_USELOCKS("global_aconn_uselocks", Kind.BOOL, "0"),
     ZONE_RECURSION_LIMIT("zone_recursion_limit", Kind.INT, "20"),
     STACK_LIMIT("stack_limit", Kind.INT, "50"),
@@ -595,6 +599,31 @@ public final class MushConfig {
    */
   public boolean globalAconnUselocks() {
     return bool(Setting.GLOBAL_ACONN_USELOCKS);
+  }
+
+  /**
+   * {@code require_cmds_flag}: only COMMANDS-flagged objects are searched for $-commands. Default
+   * on.
+   */
+  public boolean requireCmdsFlag() {
+    return bool(Setting.REQUIRE_CMDS_FLAG);
+  }
+
+  /** {@code match_own_commands}: non-players match $-commands on themselves. Default off. */
+  public boolean matchOwnCommands() {
+    return bool(Setting.MATCH_OWN_COMMANDS);
+  }
+
+  /** {@code player_match_own_commands}: so do players (with match_own_commands). Default off. */
+  public boolean playerMatchOwnCommands() {
+    return bool(Setting.PLAYER_MATCH_OWN_COMMANDS);
+  }
+
+  /**
+   * {@code local_master_rooms}: ZONE parent rooms' contents act as local master rooms. Default on.
+   */
+  public boolean localMasterRooms() {
+    return bool(Setting.LOCAL_MASTER_ROOMS);
   }
 
   /** {@code zone_recursion_limit}: how far up a zone chain control is looked for. Default 20. */

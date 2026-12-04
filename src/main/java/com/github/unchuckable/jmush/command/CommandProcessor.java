@@ -23,9 +23,10 @@ import java.util.List;
  * <p>The line loses its leading spaces ({@code %c} keeps that form), is space-compressed ({@code
  * space_compress}), then tried in C's order: a single-character lead-in ({@code "}, {@code :},
  * {@code ;}, {@code \\}, {@code &}, ...); the built-in table (the first word, lowercased, with
- * {@code /switches}); else the line is evaluated (its side effects happen, as in C) and {@code
- * Huh?} answers. Not yet in that order: comsys channel aliases, {@code home}, exits, enter/leave
- * aliases and {@code $}-commands -- they come with movement and the queue.
+ * {@code /switches}); else the line is evaluated (its side effects happen, as in C), {@code
+ * $}-commands are searched for with it ({@link UserCommands}), and {@code Huh?} answers if none
+ * matched. {@code home} and exits come before the table. Not yet: comsys channel aliases and
+ * enter/leave aliases.
  *
  * <p>For a matched command, {@code process_cmdent} checks the invoker's type and permissions,
  * collects the switches (a unique switch at most once, unknown ones refused), and prepares the
@@ -195,9 +196,10 @@ public final class CommandProcessor {
       return;
     }
 
-    // C evaluates the line here, for the $-command matching to come; its side effects stand
-    evaluateStripped(ctx, line);
-    if (MoveCommands.typedZoneExit(ctx, line)) {
+    // the evaluated line is what $-commands match (its side effects stand); NOPARSE ones get it
+    // as typed. Not yet: enter/leave aliases, which come first in C
+    String evaluated = evaluateStripped(ctx, line);
+    if (UserCommands.search(ctx, player, evaluated, preserved, line)) {
       return;
     }
     Notify.notify(ctx, player, HUH_MESSAGE);
