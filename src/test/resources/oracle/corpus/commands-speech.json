@@ -1,0 +1,676 @@
+{
+  "notes": "Speech commands (think, say, pose, the lead-ins, @emit, @pemit/@npemit/@oemit, whisper) and the dispatcher around them, typed by world players: each case gets a fresh world, and every world player and God watch. hall has an AUDIBLE exit grate (with an evaluated @prefix) to cellar and an AUDIBLE arch to den; box (God's, in hall) listens for '*says*' and holds the player listener; pup is mortal's PUPPET in den.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      },
+      "spoofy": {
+        "flags": [
+          "NOSPOOF"
+        ],
+        "location": "hall"
+      },
+      "lounger": {
+        "location": "den"
+      },
+      "deep": {
+        "location": "cellar"
+      },
+      "listener": {
+        "location": "box"
+      },
+      "gagged": {
+        "flags": [
+          "GAGGED"
+        ],
+        "location": "hall"
+      }
+    },
+    "things": {
+      "box": {
+        "location": "hall",
+        "attributes": [
+          {
+            "name": "LISTEN",
+            "text": "*says*"
+          }
+        ]
+      },
+      "pup": {
+        "owner": "mortal",
+        "flags": [
+          "PUPPET"
+        ],
+        "location": "den"
+      }
+    },
+    "rooms": {
+      "hall": {},
+      "den": {},
+      "cellar": {}
+    },
+    "exits": {
+      "grate": {
+        "flags": [
+          "AUDIBLE"
+        ],
+        "source": "hall",
+        "destination": "cellar",
+        "attributes": [
+          {
+            "name": "PREFIX",
+            "text": "Via [name(me)]:"
+          }
+        ]
+      },
+      "arch": {
+        "flags": [
+          "AUDIBLE"
+        ],
+        "source": "hall",
+        "destination": "den"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> think hello\nmortal| hello",
+      "as": "mortal",
+      "commands": [
+        "think hello"
+      ]
+    },
+    {
+      "expected": "> think %c\nmortal| think %c",
+      "as": "mortal",
+      "commands": [
+        "think %c"
+      ]
+    },
+    {
+      "expected": "> think   lots   of    space\nmortal| lots of space",
+      "as": "mortal",
+      "commands": [
+        "think   lots   of    space"
+      ]
+    },
+    {
+      "expected": "> think [strlen(%c)] %c\nmortal| 21 think [strlen(%c)] %c",
+      "as": "mortal",
+      "commands": [
+        "think [strlen(%c)] %c"
+      ]
+    },
+    {
+      "expected": "> think %C\nmortal| Think %C",
+      "as": "mortal",
+      "commands": [
+        "think %C"
+      ]
+    },
+    {
+      "expected": "> think %l\nmortal| <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "think %l"
+      ]
+    },
+    {
+      "expected": ">    think leading\nmortal| leading",
+      "as": "mortal",
+      "commands": [
+        "   think leading"
+      ]
+    },
+    {
+      "expected": "> think",
+      "as": "mortal",
+      "commands": [
+        "think"
+      ]
+    },
+    {
+      "expected": "> th aliased\nmortal| aliased",
+      "as": "mortal",
+      "commands": [
+        "th aliased"
+      ]
+    },
+    {
+      "expected": "> think [add(1,2)] {a, b}\nmortal| 3 {a, b}",
+      "as": "mortal",
+      "commands": [
+        "think [add(1,2)] {a, b}"
+      ]
+    },
+    {
+      "expected": "> think %l\nlistener| <<box>>",
+      "as": "listener",
+      "commands": [
+        "think %l"
+      ]
+    },
+    {
+      "expected": "> say hi there\nmortal| You say \"hi there\"\nmortal| JmushFixture_pup> From a distance, JmushMortal says \"hi there\"\nstranger| JmushMortal says \"hi there\"\nwiz| JmushMortal says \"hi there\"\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal says \"hi there\"\nlounger| From a distance, JmushMortal says \"hi there\"\ndeep| Via JmushFixture_grate: JmushMortal says \"hi there\"\nlistener| JmushMortal says \"hi there\"\ngagged| JmushMortal says \"hi there\"",
+      "as": "mortal",
+      "commands": [
+        "say hi there"
+      ]
+    },
+    {
+      "expected": "> say [add(1,2)] {a, b}\nmortal| You say \"3 a, b\"\nmortal| JmushFixture_pup> From a distance, JmushMortal says \"3 a, b\"\nstranger| JmushMortal says \"3 a, b\"\nwiz| JmushMortal says \"3 a, b\"\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal says \"3 a, b\"\nlounger| From a distance, JmushMortal says \"3 a, b\"\ndeep| Via JmushFixture_grate: JmushMortal says \"3 a, b\"\nlistener| JmushMortal says \"3 a, b\"\ngagged| JmushMortal says \"3 a, b\"",
+      "as": "mortal",
+      "commands": [
+        "say [add(1,2)] {a, b}"
+      ]
+    },
+    {
+      "expected": "> \"quoted\nmortal| You say \"quoted\"\nmortal| JmushFixture_pup> From a distance, JmushMortal says \"quoted\"\nstranger| JmushMortal says \"quoted\"\nwiz| JmushMortal says \"quoted\"\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal says \"quoted\"\nlounger| From a distance, JmushMortal says \"quoted\"\ndeep| Via JmushFixture_grate: JmushMortal says \"quoted\"\nlistener| JmushMortal says \"quoted\"\ngagged| JmushMortal says \"quoted\"",
+      "as": "mortal",
+      "commands": [
+        "\"quoted"
+      ]
+    },
+    {
+      "expected": "> \"\nmortal| You say \"\"\nmortal| JmushFixture_pup> From a distance, JmushMortal says \"\"\nstranger| JmushMortal says \"\"\nwiz| JmushMortal says \"\"\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal says \"\"\nlounger| From a distance, JmushMortal says \"\"\ndeep| Via JmushFixture_grate: JmushMortal says \"\"\nlistener| JmushMortal says \"\"\ngagged| JmushMortal says \"\"",
+      "as": "mortal",
+      "commands": [
+        "\""
+      ]
+    },
+    {
+      "expected": "> say\nmortal| You say \"\"\nmortal| JmushFixture_pup> From a distance, JmushMortal says \"\"\nstranger| JmushMortal says \"\"\nwiz| JmushMortal says \"\"\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal says \"\"\nlounger| From a distance, JmushMortal says \"\"\ndeep| Via JmushFixture_grate: JmushMortal says \"\"\nlistener| JmushMortal says \"\"\ngagged| JmushMortal says \"\"",
+      "as": "mortal",
+      "commands": [
+        "say"
+      ]
+    },
+    {
+      "expected": "> :waves\nmortal| JmushFixture_pup> From a distance, JmushMortal waves\nmortal| JmushMortal waves\nstranger| JmushMortal waves\nwiz| JmushMortal waves\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal waves\nlounger| From a distance, JmushMortal waves\ndeep| Via JmushFixture_grate: JmushMortal waves\ngagged| JmushMortal waves",
+      "as": "mortal",
+      "commands": [
+        ":waves"
+      ]
+    },
+    {
+      "expected": "> : waves\nmortal| JmushFixture_pup> From a distance, JmushMortalwaves\nmortal| JmushMortalwaves\nstranger| JmushMortalwaves\nwiz| JmushMortalwaves\nspoofy| [JmushMortal(<<mortal>>)] JmushMortalwaves\nlounger| From a distance, JmushMortalwaves\ndeep| Via JmushFixture_grate: JmushMortalwaves\ngagged| JmushMortalwaves",
+      "as": "mortal",
+      "commands": [
+        ": waves"
+      ]
+    },
+    {
+      "expected": "> ;'s here\nmortal| JmushFixture_pup> From a distance, JmushMortal's here\nmortal| JmushMortal's here\nstranger| JmushMortal's here\nwiz| JmushMortal's here\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal's here\nlounger| From a distance, JmushMortal's here\ndeep| Via JmushFixture_grate: JmushMortal's here\ngagged| JmushMortal's here",
+      "as": "mortal",
+      "commands": [
+        ";'s here"
+      ]
+    },
+    {
+      "expected": "> pose grins\nmortal| JmushFixture_pup> From a distance, JmushMortal grins\nmortal| JmushMortal grins\nstranger| JmushMortal grins\nwiz| JmushMortal grins\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal grins\nlounger| From a distance, JmushMortal grins\ndeep| Via JmushFixture_grate: JmushMortal grins\ngagged| JmushMortal grins",
+      "as": "mortal",
+      "commands": [
+        "pose grins"
+      ]
+    },
+    {
+      "expected": "> pose/nospace 's back\nmortal| JmushFixture_pup> From a distance, JmushMortal's back\nmortal| JmushMortal's back\nstranger| JmushMortal's back\nwiz| JmushMortal's back\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal's back\nlounger| From a distance, JmushMortal's back\ndeep| Via JmushFixture_grate: JmushMortal's back\ngagged| JmushMortal's back",
+      "as": "mortal",
+      "commands": [
+        "pose/nospace 's back"
+      ]
+    },
+    {
+      "expected": "> pose/nos x\nmortal| JmushFixture_pup> From a distance, JmushMortalx\nmortal| JmushMortalx\nstranger| JmushMortalx\nwiz| JmushMortalx\nspoofy| [JmushMortal(<<mortal>>)] JmushMortalx\nlounger| From a distance, JmushMortalx\ndeep| Via JmushFixture_grate: JmushMortalx\ngagged| JmushMortalx",
+      "as": "mortal",
+      "commands": [
+        "pose/nos x"
+      ]
+    },
+    {
+      "expected": "> pose/default/nospace x\nmortal| Illegal combination of switches.",
+      "as": "mortal",
+      "commands": [
+        "pose/default/nospace x"
+      ]
+    },
+    {
+      "expected": "> pose/bogus x\nmortal| Unrecognized switch 'bogus' for command 'pose'.",
+      "as": "mortal",
+      "commands": [
+        "pose/bogus x"
+      ]
+    },
+    {
+      "expected": "> po aliased\nmortal| JmushFixture_pup> From a distance, JmushMortal aliased\nmortal| JmushMortal aliased\nstranger| JmushMortal aliased\nwiz| JmushMortal aliased\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal aliased\nlounger| From a distance, JmushMortal aliased\ndeep| Via JmushFixture_grate: JmushMortal aliased\ngagged| JmushMortal aliased",
+      "as": "mortal",
+      "commands": [
+        "po aliased"
+      ]
+    },
+    {
+      "expected": "> SAY upper\nmortal| You say \"upper\"\nmortal| JmushFixture_pup> From a distance, JmushMortal says \"upper\"\nstranger| JmushMortal says \"upper\"\nwiz| JmushMortal says \"upper\"\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal says \"upper\"\nlounger| From a distance, JmushMortal says \"upper\"\ndeep| Via JmushFixture_grate: JmushMortal says \"upper\"\nlistener| JmushMortal says \"upper\"\ngagged| JmushMortal says \"upper\"",
+      "as": "mortal",
+      "commands": [
+        "SAY upper"
+      ]
+    },
+    {
+      "expected": "> __say underscored\nmortal| You say \"underscored\"\nmortal| JmushFixture_pup> From a distance, JmushMortal says \"underscored\"\nstranger| JmushMortal says \"underscored\"\nwiz| JmushMortal says \"underscored\"\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal says \"underscored\"\nlounger| From a distance, JmushMortal says \"underscored\"\ndeep| Via JmushFixture_grate: JmushMortal says \"underscored\"\nlistener| JmushMortal says \"underscored\"\ngagged| JmushMortal says \"underscored\"",
+      "as": "mortal",
+      "commands": [
+        "__say underscored"
+      ]
+    },
+    {
+      "expected": "> say/foo hi\nmortal| Command say does not take switches.",
+      "as": "mortal",
+      "commands": [
+        "say/foo hi"
+      ]
+    },
+    {
+      "expected": "> sa short\nmortal| You say \"short\"\nmortal| JmushFixture_pup> From a distance, JmushMortal says \"short\"\nstranger| JmushMortal says \"short\"\nwiz| JmushMortal says \"short\"\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal says \"short\"\nlounger| From a distance, JmushMortal says \"short\"\ndeep| Via JmushFixture_grate: JmushMortal says \"short\"\nlistener| JmushMortal says \"short\"\ngagged| JmushMortal says \"short\"",
+      "as": "mortal",
+      "commands": [
+        "sa short"
+      ]
+    },
+    {
+      "expected": "> \\emitted",
+      "as": "mortal",
+      "commands": [
+        "\\emitted"
+      ]
+    },
+    {
+      "expected": "> \\",
+      "as": "mortal",
+      "commands": [
+        "\\"
+      ]
+    },
+    {
+      "expected": "> @emit Hello world\nmortal| JmushFixture_pup> From a distance, Hello world\nmortal| Hello world\nstranger| Hello world\nwiz| Hello world\nspoofy| [JmushMortal(<<mortal>>)] Hello world\nlounger| From a distance, Hello world\ndeep| Via JmushFixture_grate: Hello world\ngagged| Hello world",
+      "as": "mortal",
+      "commands": [
+        "@emit Hello world"
+      ]
+    },
+    {
+      "expected": "> @emit/here x\nmortal| JmushFixture_pup> From a distance, x\nmortal| x\nstranger| x\nwiz| x\nspoofy| [JmushMortal(<<mortal>>)] x\nlounger| From a distance, x\ndeep| Via JmushFixture_grate: x\ngagged| x",
+      "as": "mortal",
+      "commands": [
+        "@emit/here x"
+      ]
+    },
+    {
+      "expected": "> @emit/room x\nmortal| JmushFixture_pup> From a distance, x\nmortal| x\nstranger| x\nwiz| x\nspoofy| [JmushMortal(<<mortal>>)] x\nlounger| From a distance, x\ndeep| Via JmushFixture_grate: x\ngagged| x",
+      "as": "mortal",
+      "commands": [
+        "@emit/room x"
+      ]
+    },
+    {
+      "expected": "> @emit/here/room x\nmortal| JmushFixture_pup> From a distance, x\nmortal| x\nstranger| x\nwiz| x\nspoofy| [JmushMortal(<<mortal>>)] x\nlounger| From a distance, x\ndeep| Via JmushFixture_grate: x\ngagged| x",
+      "as": "mortal",
+      "commands": [
+        "@emit/here/room x"
+      ]
+    },
+    {
+      "expected": "> @em short\nmortal| JmushFixture_pup> From a distance, short\nmortal| short\nstranger| short\nwiz| short\nspoofy| [JmushMortal(<<mortal>>)] short\nlounger| From a distance, short\ndeep| Via JmushFixture_grate: short\ngagged| short",
+      "as": "mortal",
+      "commands": [
+        "@em short"
+      ]
+    },
+    {
+      "expected": "> @emit",
+      "as": "mortal",
+      "commands": [
+        "@emit"
+      ]
+    },
+    {
+      "expected": "> @emit/html <b>\nmortal| JmushFixture_pup> From a distance, <b>\nlounger| From a distance, <b>\ndeep| Via JmushFixture_grate: <b>",
+      "as": "mortal",
+      "commands": [
+        "@emit/html <b>"
+      ]
+    },
+    {
+      "expected": "> @pemit <<stranger>>=hi\nstranger| hi",
+      "as": "mortal",
+      "commands": [
+        "@pemit <<stranger>>=hi"
+      ]
+    },
+    {
+      "expected": "> @pemit *JmushStranger=hi\nstranger| hi",
+      "as": "mortal",
+      "commands": [
+        "@pemit *JmushStranger=hi"
+      ]
+    },
+    {
+      "expected": "> @pemit JmushStranger=hi\nstranger| hi",
+      "as": "mortal",
+      "commands": [
+        "@pemit JmushStranger=hi"
+      ]
+    },
+    {
+      "expected": "> @pemit me=self\nmortal| self",
+      "as": "mortal",
+      "commands": [
+        "@pemit me=self"
+      ]
+    },
+    {
+      "expected": "> @pemit nobody=x\nmortal| Emit to whom?",
+      "as": "mortal",
+      "commands": [
+        "@pemit nobody=x"
+      ]
+    },
+    {
+      "expected": "> @pemit <<lounger>>=far\nlounger| far",
+      "as": "mortal",
+      "commands": [
+        "@pemit <<lounger>>=far"
+      ]
+    },
+    {
+      "expected": "> @pemit/list <<stranger>> <<wiz>> nobody <<lounger>>=hey\nmortal| Emit to whom?\nstranger| hey\nwiz| hey\nlounger| hey",
+      "as": "mortal",
+      "commands": [
+        "@pemit/list <<stranger>> <<wiz>> nobody <<lounger>>=hey"
+      ]
+    },
+    {
+      "expected": "> @pemit/contents here=x\nmortal| JmushFixture_pup> From a distance, x\nmortal| x\nstranger| x\nwiz| x\nspoofy| [JmushMortal(<<mortal>>)] x\nlounger| From a distance, x\ndeep| Via JmushFixture_grate: x\ngagged| x",
+      "as": "mortal",
+      "commands": [
+        "@pemit/contents here=x"
+      ]
+    },
+    {
+      "expected": "> @pemit/noeval me=[add(1,2)]\nmortal| [add(1,2)]",
+      "as": "mortal",
+      "commands": [
+        "@pemit/noeval me=[add(1,2)]"
+      ]
+    },
+    {
+      "expected": "> @pemit me=[add(1,2)]\nmortal| 3",
+      "as": "mortal",
+      "commands": [
+        "@pemit me=[add(1,2)]"
+      ]
+    },
+    {
+      "expected": "> @pemit/object/silent me=x\nmortal| Illegal combination of switches.",
+      "as": "mortal",
+      "commands": [
+        "@pemit/object/silent me=x"
+      ]
+    },
+    {
+      "expected": "> @pemit/bogus me=x\nmortal| Unrecognized switch 'bogus' for command '@pemit'.",
+      "as": "mortal",
+      "commands": [
+        "@pemit/bogus me=x"
+      ]
+    },
+    {
+      "expected": "> @pemit me",
+      "as": "mortal",
+      "commands": [
+        "@pemit me"
+      ]
+    },
+    {
+      "expected": "> @npemit me=a    b\nmortal| a    b",
+      "as": "mortal",
+      "commands": [
+        "@npemit me=a    b"
+      ]
+    },
+    {
+      "expected": "> @pemit me=a    b\nmortal| a b",
+      "as": "mortal",
+      "commands": [
+        "@pemit me=a    b"
+      ]
+    },
+    {
+      "expected": "> @pemit <<pup>>=hello\nmortal| JmushFixture_pup> hello",
+      "as": "mortal",
+      "commands": [
+        "@pemit <<pup>>=hello"
+      ]
+    },
+    {
+      "expected": "> @pemit <<box>>=x",
+      "as": "mortal",
+      "commands": [
+        "@pemit <<box>>=x"
+      ]
+    },
+    {
+      "expected": "> @pemit <<box>>=she says hi\nlistener| she says hi",
+      "as": "mortal",
+      "commands": [
+        "@pemit <<box>>=she says hi"
+      ]
+    },
+    {
+      "expected": "> @pemit/silent me=quiet\nmortal| quiet",
+      "as": "mortal",
+      "commands": [
+        "@pemit/silent me=quiet"
+      ]
+    },
+    {
+      "expected": "> @pe me=abbrev\nmortal| abbrev",
+      "as": "mortal",
+      "commands": [
+        "@pe me=abbrev"
+      ]
+    },
+    {
+      "expected": "> @pemit <<grate>>=to an exit",
+      "as": "mortal",
+      "commands": [
+        "@pemit <<grate>>=to an exit"
+      ]
+    },
+    {
+      "expected": "> @pemit <<lounger>>=far\nlounger| far",
+      "as": "wiz",
+      "commands": [
+        "@pemit <<lounger>>=far"
+      ]
+    },
+    {
+      "expected": "> @pemit/contents here=all\nwiz| all\nmortal| JmushFixture_pup> From a distance, all\nmortal| all\nstranger| all\nspoofy| [JmushWiz(<<wiz>>)] all\nlounger| From a distance, all\ndeep| Via JmushFixture_grate: all\ngagged| all",
+      "as": "wiz",
+      "commands": [
+        "@pemit/contents here=all"
+      ]
+    },
+    {
+      "expected": "> @pemit/contents <<box>>=inside\nlistener| inside",
+      "as": "wiz",
+      "commands": [
+        "@pemit/contents <<box>>=inside"
+      ]
+    },
+    {
+      "expected": "> @oemit <<stranger>>=not you\nmortal| JmushFixture_pup> From a distance, not you\nmortal| not you\nwiz| not you\nspoofy| [JmushMortal(<<mortal>>)] not you\nlounger| From a distance, not you\ndeep| Via JmushFixture_grate: not you\ngagged| not you",
+      "as": "mortal",
+      "commands": [
+        "@oemit <<stranger>>=not you"
+      ]
+    },
+    {
+      "expected": "> @oemit nobody=x\nmortal| Emit except to whom?",
+      "as": "mortal",
+      "commands": [
+        "@oemit nobody=x"
+      ]
+    },
+    {
+      "expected": "> @oemit me=others\nmortal| JmushFixture_pup> From a distance, others\nstranger| others\nwiz| others\nspoofy| [JmushMortal(<<mortal>>)] others\nlounger| From a distance, others\ndeep| Via JmushFixture_grate: others\ngagged| others",
+      "as": "mortal",
+      "commands": [
+        "@oemit me=others"
+      ]
+    },
+    {
+      "expected": "> whisper JmushStranger=psst\nmortal| You whisper \"psst\" to JmushStranger.\nstranger| JmushMortal whispers \"psst\"",
+      "as": "mortal",
+      "commands": [
+        "whisper JmushStranger=psst"
+      ]
+    },
+    {
+      "expected": "> whisper JmushStranger=:smiles\nmortal| JmushStranger senses \"JmushMortal smiles\"\nstranger| You sense JmushMortal smiles",
+      "as": "mortal",
+      "commands": [
+        "whisper JmushStranger=:smiles"
+      ]
+    },
+    {
+      "expected": "> whisper JmushStranger=;'s whisper\nmortal| JmushStranger senses \"JmushMortal's whisper\"\nstranger| You sense JmushMortal's whisper",
+      "as": "mortal",
+      "commands": [
+        "whisper JmushStranger=;'s whisper"
+      ]
+    },
+    {
+      "expected": "> whisper JmushStranger=\"quoted\nmortal| You whisper \"quoted\" to JmushStranger.\nstranger| JmushMortal whispers \"quoted\"",
+      "as": "mortal",
+      "commands": [
+        "whisper JmushStranger=\"quoted"
+      ]
+    },
+    {
+      "expected": "> w JmushStranger=alias\nmortal| You whisper \"alias\" to JmushStranger.\nstranger| JmushMortal whispers \"alias\"",
+      "as": "mortal",
+      "commands": [
+        "w JmushStranger=alias"
+      ]
+    },
+    {
+      "expected": "> whisper nobody=x\nmortal| Whisper to whom?",
+      "as": "mortal",
+      "commands": [
+        "whisper nobody=x"
+      ]
+    },
+    {
+      "expected": "> whisper <<lounger>>=x\nmortal| You are too far away to do that.",
+      "as": "mortal",
+      "commands": [
+        "whisper <<lounger>>=x"
+      ]
+    },
+    {
+      "expected": "> xyzzy\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "xyzzy"
+      ]
+    },
+    {
+      "expected": "> @nonexistent foo\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "@nonexistent foo"
+      ]
+    },
+    {
+      "expected": "> think [setq(0,a)]%q0\nmortal| a",
+      "as": "mortal",
+      "commands": [
+        "think [setq(0,a)]%q0"
+      ]
+    },
+    {
+      "expected": "> say one\nmortal| You say \"one\"\nmortal| JmushFixture_pup> From a distance, JmushMortal says \"one\"\nstranger| JmushMortal says \"one\"\nwiz| JmushMortal says \"one\"\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal says \"one\"\nlounger| From a distance, JmushMortal says \"one\"\ndeep| Via JmushFixture_grate: JmushMortal says \"one\"\nlistener| JmushMortal says \"one\"\ngagged| JmushMortal says \"one\"\n> say two\nmortal| You say \"two\"\nmortal| JmushFixture_pup> From a distance, JmushMortal says \"two\"\nstranger| JmushMortal says \"two\"\nwiz| JmushMortal says \"two\"\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal says \"two\"\nlounger| From a distance, JmushMortal says \"two\"\ndeep| Via JmushFixture_grate: JmushMortal says \"two\"\nlistener| JmushMortal says \"two\"\ngagged| JmushMortal says \"two\"\n> think three\nmortal| three",
+      "as": "mortal",
+      "commands": [
+        "say one",
+        "say two",
+        "think three"
+      ]
+    },
+    {
+      "expected": "> say secret plan\nmortal| You say \"secret plan\"\nmortal| JmushFixture_pup> From a distance, JmushMortal says \"secret plan\"\nstranger| JmushMortal says \"secret plan\"\nwiz| JmushMortal says \"secret plan\"\nspoofy| [JmushMortal(<<mortal>>)] JmushMortal says \"secret plan\"\nlounger| From a distance, JmushMortal says \"secret plan\"\ndeep| Via JmushFixture_grate: JmushMortal says \"secret plan\"\nlistener| JmushMortal says \"secret plan\"\ngagged| JmushMortal says \"secret plan\"",
+      "as": "mortal",
+      "commands": [
+        "say secret plan"
+      ]
+    },
+    {
+      "expected": "> say hi\nstranger| You say \"hi\"\nmortal| JmushFixture_pup> From a distance, JmushStranger says \"hi\"\nmortal| JmushStranger says \"hi\"\nwiz| JmushStranger says \"hi\"\nspoofy| [JmushStranger(<<stranger>>)] JmushStranger says \"hi\"\nlounger| From a distance, JmushStranger says \"hi\"\ndeep| Via JmushFixture_grate: JmushStranger says \"hi\"\nlistener| JmushStranger says \"hi\"\ngagged| JmushStranger says \"hi\"",
+      "as": "stranger",
+      "commands": [
+        "say hi"
+      ]
+    },
+    {
+      "expected": "> say hi\nlounger| You say \"hi\"\nmortal| JmushFixture_pup> JmushLounger says \"hi\"",
+      "as": "lounger",
+      "commands": [
+        "say hi"
+      ]
+    },
+    {
+      "expected": "> pose looks around\ndeep| JmushDeep looks around",
+      "as": "deep",
+      "commands": [
+        "pose looks around"
+      ]
+    },
+    {
+      "expected": "> say hi\ngagged| Sorry. Gagged players cannot speak.",
+      "as": "gagged",
+      "commands": [
+        "say hi"
+      ]
+    },
+    {
+      "expected": "> :hums\ngagged| Sorry. Gagged players cannot speak.",
+      "as": "gagged",
+      "commands": [
+        ":hums"
+      ]
+    },
+    {
+      "expected": "> think still fine\ngagged| still fine",
+      "as": "gagged",
+      "commands": [
+        "think still fine"
+      ]
+    },
+    {
+      "expected": "> say from God\ngod| You say \"from God\"",
+      "commands": [
+        "say from God"
+      ]
+    }
+  ]
+}

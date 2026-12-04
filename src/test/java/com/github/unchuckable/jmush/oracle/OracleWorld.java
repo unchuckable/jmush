@@ -19,9 +19,11 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -142,6 +144,47 @@ final class OracleWorld {
   }
 
   /** A jmush database realizing {@code world} ({@code null} means just God), with its objects. */
+  /**
+   * Who watches a command case: the actor first, then every world player in declaration order, then
+   * God (each once).
+   */
+  static List<String> viewerKeys(OracleCorpus.World world, String actor) {
+    LinkedHashSet<String> keys = new LinkedHashSet<>();
+    keys.add(actor);
+    if (world != null) {
+      keys.addAll(orEmpty(world.players).keySet());
+    }
+    keys.add(GOD);
+    return List.copyOf(keys);
+  }
+
+  /**
+   * A command case's recorded form: per command, a {@code > command} line, then each viewer's
+   * received lines as {@code key| line} (viewers who got nothing are left out); then the check's
+   * output lines as {@code = line}. {@code received} has one map per command, viewer key to the
+   * text received (lines separated by CRLF, no final one).
+   */
+  static String transcript(
+      List<String> commands, List<Map<String, String>> received, String check) {
+    List<String> lines = new ArrayList<>();
+    for (int i = 0; i < commands.size(); i++) {
+      lines.add("> " + commands.get(i));
+      for (Map.Entry<String, String> viewer : received.get(i).entrySet()) {
+        if (!viewer.getValue().isEmpty()) {
+          for (String line : viewer.getValue().split("\r\n", -1)) {
+            lines.add(viewer.getKey() + "| " + line);
+          }
+        }
+      }
+    }
+    if (check != null) {
+      for (String line : check.split("\r\n", -1)) {
+        lines.add("= " + line);
+      }
+    }
+    return String.join("\n", lines);
+  }
+
   record Built(Database database, Map<String, MushObject> objects, OracleWorld placeholders) {
     MushObject viewer(String as) {
       MushObject viewer = objects.get(as == null ? GOD : as);

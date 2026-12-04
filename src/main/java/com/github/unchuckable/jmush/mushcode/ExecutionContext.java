@@ -75,8 +75,15 @@ public final class ExecutionContext implements Perspective {
     private MushObject executor;
     private MushObject enactor;
     private CommandState.Limits limits;
+    private List<Value> arguments = List.of();
 
     private Builder() {}
+
+    /** The command's arguments ({@code %0}-{@code %9}): empty for a typed command. */
+    public Builder arguments(List<Value> arguments) {
+      this.arguments = arguments;
+      return this;
+    }
 
     public Builder parser(MushcodeParser parser) {
       this.parser = parser;
@@ -125,13 +132,9 @@ public final class ExecutionContext implements Perspective {
               ? limits
               : new CommandState.Limits(
                   db.config().functionInvocationLimit(), db.config().functionRecursionLimit());
-      return new ExecutionContext(
-          parser,
-          db,
-          new CommandState(effective, db.config().outputLimit()),
-          executor,
-          enactor,
-          List.of());
+      CommandState state = new CommandState(effective, db.config().outputLimit());
+      state.setOrigin(executor.getDbRef(), enactor.getDbRef());
+      return new ExecutionContext(parser, db, state, executor, enactor, arguments);
     }
   }
 

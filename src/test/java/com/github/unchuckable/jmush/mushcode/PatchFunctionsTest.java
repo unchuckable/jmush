@@ -96,7 +96,8 @@ class PatchFunctionsTest {
     assertEquals("%c", eval("%%c"));
     use("");
     // vanilla's %c is the current command, which jmush doesn't model yet
-    assertEquals("AcB", eval("A%cB"));
+    // vanilla: the current command line, empty outside a command
+    assertEquals("AB", eval("A%cB"));
   }
 
   @Test

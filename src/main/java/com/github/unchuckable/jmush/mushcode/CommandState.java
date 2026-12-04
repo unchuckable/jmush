@@ -98,6 +98,20 @@ public final class CommandState {
    */
   private final Deque<Value> switchStack = new ArrayDeque<>();
 
+  /**
+   * C's {@code mudstate.curr_player}/{@code curr_enactor}: who runs this command and who caused it
+   * -- what {@code notify_check}'s NOSPOOF tag compares against.
+   */
+  private DbRef currentPlayer = DbRef.NOTHING;
+
+  private DbRef currentEnactor = DbRef.NOTHING;
+
+  /** C's {@code mudstate.curr_cmd} ({@code %c}): the command line as typed, leading spaces cut. */
+  private String currentCommand = "";
+
+  /** C's {@code mudstate.ntfy_nest_lev}: {@code notify_check} calls in progress. */
+  private int notifyNesting;
+
   /** Queued notifications per target, see {@link #notify}; created on the first one. */
   private Map<DbRef, OutputQueue> output;
 
@@ -164,6 +178,47 @@ public final class CommandState {
       output.put(target, queue);
     }
     queue.add(new Queued(notificationCount++, new Notification(target, message)), outputLimit);
+  }
+
+  /** Sets {@link #currentPlayer} and {@link #currentEnactor}. */
+  public void setOrigin(DbRef player, DbRef enactor) {
+    this.currentPlayer = player;
+    this.currentEnactor = enactor;
+  }
+
+  /** C's {@code mudstate.curr_player}. */
+  public DbRef currentPlayer() {
+    return currentPlayer;
+  }
+
+  /** C's {@code mudstate.curr_enactor}. */
+  public DbRef currentEnactor() {
+    return currentEnactor;
+  }
+
+  /** C's {@code mudstate.curr_cmd}, read by {@code %c}; {@code ""} outside a command. */
+  public String currentCommand() {
+    return currentCommand;
+  }
+
+  public void setCurrentCommand(String command) {
+    this.currentCommand = command;
+  }
+
+  /**
+   * Enters a {@code notify_check}: false (and nothing entered) if that would reach {@code limit}
+   * ({@code notify_recursion_limit}), else true -- pair it with {@link #exitNotify}.
+   */
+  public boolean enterNotify(int limit) {
+    if (notifyNesting + 1 >= limit) {
+      return false;
+    }
+    notifyNesting++;
+    return true;
+  }
+
+  public void exitNotify() {
+    notifyNesting--;
   }
 
   /** Every notification still queued, in the order they were made. */

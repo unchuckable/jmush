@@ -5,7 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.DynamicContainer.dynamicContainer;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
+import com.github.unchuckable.jmush.command.BuiltinCommands;
+import com.github.unchuckable.jmush.command.CommandProcessor;
+import com.github.unchuckable.jmush.command.CommandTable;
 import com.github.unchuckable.jmush.model.Flag;
+import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.TextRules;
 import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.CommandState;
@@ -16,7 +20,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicContainer;
 import org.junit.jupiter.api.DynamicTest;
@@ -37,6 +43,9 @@ class CompatibilityOracleTest {
   // serves every snippet; the registry is the shared one plus the oracle config's aliases
   private static final MushcodeParser PARSER =
       new MushcodeParser(TestParsers.BUILTINS.forConfig(OracleWorld.ORACLE_CONFIG));
+
+  private static final CommandTable COMMANDS =
+      CommandTable.of(BuiltinCommands.all(), OracleWorld.ORACLE_CONFIG);
 
   /**
    * One test container per corpus file, discovered from the corpus directory on the test classpath
@@ -68,7 +77,7 @@ class CompatibilityOracleTest {
         .map(
             c ->
                 dynamicTest(
-                    "\"" + c.input + "\"",
+                    "\"" + c.describe() + "\"",
                     () -> {
                       assertNotNull(
                           c.expected,
@@ -76,10 +85,14 @@ class CompatibilityOracleTest {
                               "unrecorded case (no \"expected\" key) in "
                                   + resourceName
                                   + ": "
-                                  + c.input
+                                  + c.describe()
                                   + " -- run mvn test -Dtest=OracleFixtureRecorder");
                       assertEquals(
-                          c.expected, evaluate(corpus.world, c), () -> "mismatch for: " + c.input);
+                          c.expected,
+                          c.commands != null
+                              ? runCommands(corpus.world, c)
+                              : evaluate(corpus.world, c),
+                          () -> "mismatch for: " + c.describe());
                     }));
   }
 
@@ -89,29 +102,71 @@ class CompatibilityOracleTest {
    */
   private String evaluate(OracleCorpus.World world, OracleCorpus.Case c) {
     OracleWorld.Built built = OracleWorld.build(world);
-    ExecutionContext ctx =
-        ExecutionContext.builder()
-            .parser(PARSER)
-            .database(built.database())
-            .player(built.viewer(c.as))
-            .build();
-    // the oracle receives the input over a connection, so it passes process_input's filter
+    MushObject viewer = built.viewer(c.as);
+    CommandProcessor processor = new CommandProcessor(COMMANDS, PARSER, built.database());
+    // the oracle receives the input over a connection, so it passes process_input's filter, and
+    // runs it as the typed command "think <input>"
     String input = TextRules.COMPATIBLE.filterInput(built.placeholders().substitute(c.input));
-    String result = PARSER.parse(input).evaluateExpression(ctx).toString();
-    // think shows the messages the evaluation notified the viewer (e.g. "I don't see that here.")
-    // before its result, each on its own line -- and an empty result prints no line at all
+    ExecutionContext ctx = processor.typed(viewer, "think " + input);
+    // what the viewer's connection received: messages the evaluation notified (e.g. "I don't see
+    // that here."), then think's result -- each on its own line; an empty result prints nothing
     List<String> lines = new ArrayList<>();
     for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(ctx.getExecutor().getDbRef())) {
+      if (n.target().equals(viewer.getDbRef())) {
         lines.add(n.message());
       }
     }
-    if (!result.isEmpty() || lines.isEmpty()) {
-      lines.add(result);
-    }
     String shown = String.join("\r\n", lines);
     // queue_string: with ansi_colors on, a player without the ANSI flag gets the codes stripped
-    if (built.database().config().ansiColors() && !ctx.getExecutor().hasFlag(Flag.ANSI)) {
+    if (built.database().config().ansiColors() && !viewer.hasFlag(Flag.ANSI)) {
+      shown = Ansi.strip(shown);
+    }
+    return built.placeholders().normalize(shown);
+  }
+
+  /**
+   * Runs a command case in a freshly built world: {@code as} types each command, and every viewer's
+   * received messages are collected, as {@link OracleWorldSession#commands} does on the oracle.
+   */
+  private String runCommands(OracleCorpus.World world, OracleCorpus.Case c) {
+    OracleWorld.Built built = OracleWorld.build(world);
+    CommandProcessor processor = new CommandProcessor(COMMANDS, PARSER, built.database());
+    String actorKey = c.as == null ? OracleWorld.GOD : c.as;
+    MushObject actor = built.viewer(c.as);
+    List<String> viewers = OracleWorld.viewerKeys(world, actorKey);
+    List<Map<String, String>> received = new ArrayList<>();
+    for (String command : c.commands) {
+      ExecutionContext ctx = processor.typed(actor, typed(built, command));
+      Map<String, String> block = new LinkedHashMap<>();
+      for (String viewer : viewers) {
+        block.put(viewer, receivedBy(built, ctx, built.viewer(viewer)));
+      }
+      received.add(block);
+    }
+    String checked = null;
+    if (c.check != null) {
+      MushObject god = built.viewer(null);
+      checked = receivedBy(built, processor.typed(god, typed(built, "think " + c.check)), god);
+    }
+    return OracleWorld.transcript(c.commands, received, checked);
+  }
+
+  /** A command line as the oracle receives it: placeholders filled, through process_input. */
+  private static String typed(OracleWorld.Built built, String line) {
+    return TextRules.COMPATIBLE.filterInput(built.placeholders().substitute(line));
+  }
+
+  /** What {@code viewer}'s connection received during the command, ANSI-stripped and normalized. */
+  private static String receivedBy(
+      OracleWorld.Built built, ExecutionContext ctx, MushObject viewer) {
+    List<String> lines = new ArrayList<>();
+    for (CommandState.Notification n : ctx.command().notifications()) {
+      if (n.target().equals(viewer.getDbRef())) {
+        lines.add(n.message());
+      }
+    }
+    String shown = String.join("\r\n", lines);
+    if (built.database().config().ansiColors() && !viewer.hasFlag(Flag.ANSI)) {
       shown = Ansi.strip(shown);
     }
     return built.placeholders().normalize(shown);

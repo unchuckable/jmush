@@ -159,6 +159,12 @@ public final class MushConfig {
     INSTANCE_LIMIT("instance_limit", Kind.INT, "100"),
     NO_AMBIGUOUS_MATCH("no_ambiguous_match", Kind.BOOL, "0"),
     ANSI_COLORS("ansi_colors", Kind.BOOL, "1"),
+    SPACE_COMPRESS("space_compress", Kind.BOOL, "1"),
+    PLAYER_LISTEN("player_listen", Kind.BOOL, "0"),
+    PEMIT_ANY_OBJECT("pemit_any_object", Kind.BOOL, "0"),
+    ROBOT_SPEECH("robot_speech", Kind.BOOL, "1"),
+    QUIET_WHISPER("quiet_whisper", Kind.BOOL, "1"),
+    PEMIT_FAR_PLAYERS("pemit_far_players", Kind.BOOL, "0"),
     TEXT_MODE(
         "text_mode",
         Kind.TEXT_MODE,
@@ -222,6 +228,7 @@ public final class MushConfig {
   private final Map<String, String> flagAliases = new LinkedHashMap<>();
   private final Map<String, String> attributeAliases = new LinkedHashMap<>();
   private final Map<String, String> functionAliases = new LinkedHashMap<>();
+  private final Map<String, String> commandAliases = new LinkedHashMap<>();
   private final Map<String, Source> sources = new LinkedHashMap<>();
   private final Map<String, String> unhonoredValues = new LinkedHashMap<>();
 
@@ -354,6 +361,38 @@ public final class MushConfig {
   /** {@code mud_name}: the game's name ({@code mudname()}). Default {@code TinyMUSH}. */
   public String mudName() {
     return strings[Setting.MUD_NAME.ordinal()];
+  }
+
+  /**
+   * {@code space_compress}: command lines and evaluated text squeeze runs of spaces. Default on.
+   */
+  public boolean spaceCompress() {
+    return bool(Setting.SPACE_COMPRESS);
+  }
+
+  /** {@code player_listen}: players' {@code @listen} and {@code ^}-patterns count. Default off. */
+  public boolean playerListen() {
+    return bool(Setting.PLAYER_LISTEN);
+  }
+
+  /** {@code pemit_any_object}: {@code @pemit} reaches objects anywhere. Default off. */
+  public boolean pemitAnyObject() {
+    return bool(Setting.PEMIT_ANY_OBJECT);
+  }
+
+  /** {@code robot_speech}: robots may speak where their owners don't control. Default on. */
+  public boolean robotSpeech() {
+    return bool(Setting.ROBOT_SPEECH);
+  }
+
+  /** {@code pemit_far_players}: @pemit reaches players anywhere, after a page check. */
+  public boolean pemitFarPlayers() {
+    return bool(Setting.PEMIT_FAR_PLAYERS);
+  }
+
+  /** {@code quiet_whisper}: the room isn't told who whispered to whom. Default on. */
+  public boolean quietWhisper() {
+    return bool(Setting.QUIET_WHISPER);
   }
 
   /** {@code dark_sleepers}: disconnected players can't be seen. Default on. */
@@ -498,6 +537,15 @@ public final class MushConfig {
     return Collections.unmodifiableMap(functionAliases);
   }
 
+  /**
+   * {@code alias}: command alias to the command (maybe with {@code /switch}) it was given for, both
+   * as written -- C doesn't lowercase them, and since typed commands are lowercased before lookup,
+   * an alias with an uppercase letter is never reached. First definition wins.
+   */
+  public Map<String, String> commandAliases() {
+    return Collections.unmodifiableMap(commandAliases);
+  }
+
   /** Where a directive (or, for aliases, {@code "flag_alias <alias>"}) was last set. */
   public Optional<Source> sourceOf(String key) {
     return Optional.ofNullable(sources.get(key));
@@ -558,7 +606,9 @@ public final class MushConfig {
         .append(attributeAliases.size())
         .append(" attribute aliases, ")
         .append(functionAliases.size())
-        .append(" function aliases\n");
+        .append(" function aliases, ")
+        .append(commandAliases.size())
+        .append(" command aliases\n");
     // directives C knows but jmush doesn't honor yet: one line per directive, with a count --
     // a real config repeats some (e.g. ~250 command "alias" lines); diagnostics() has them all
     Map<String, List<Diagnostic>> unhonored = new LinkedHashMap<>();
@@ -635,6 +685,7 @@ public final class MushConfig {
       case "flag_alias" -> alias(flagAliases, name, value, source, false);
       case "attr_alias" -> alias(attributeAliases, name, value, source, true);
       case "function_alias" -> alias(functionAliases, name, value, source, false);
+      case "alias" -> commandAlias(name, value, source);
       default -> {
         unhonoredValues.put(name, value);
         report(
@@ -786,6 +837,27 @@ public final class MushConfig {
       sources.put(name + " " + alias, source);
     } else {
       report(Diagnostic.Kind.ALIAS_PROBLEM, name, alias + " already defined", source);
+    }
+  }
+
+  /** {@code cf_cmd_alias}'s parsing; resolving against the command table is the table's job. */
+  private void commandAlias(String name, String value, Source source) {
+    String[] parts =
+        ALIAS_SEPARATORS.splitAsStream(value).filter(p -> !p.isEmpty()).toArray(String[]::new);
+    if (parts.length < 2) {
+      report(Diagnostic.Kind.INVALID_VALUE, name, "invalid original for alias " + value, source);
+      return;
+    }
+    if (parts[0].startsWith("__")) {
+      report(
+          Diagnostic.Kind.INVALID_VALUE,
+          name,
+          "alias " + parts[0] + " would cause @addcommand conflict",
+          source);
+      return;
+    }
+    if (commandAliases.putIfAbsent(parts[0], parts[1]) == null) {
+      sources.put(name + " " + parts[0], source);
     }
   }
 

@@ -159,6 +159,30 @@ final class OracleClient implements Closeable {
     throw new IOException("oracle response timed out for: " + line);
   }
 
+  /**
+   * Everything this connection received since the last {@link #command}/{@link #drain} (raw, CRLFs
+   * included): what other players' commands sent it. A sentinel {@code think} closes it off, so all
+   * output the server queued before it is included.
+   */
+  String drain() throws IOException {
+    String token = "ORACLE-" + System.nanoTime();
+    String endLine = token + "-END\r\n";
+    sendLine("think " + token + "-END");
+    StringBuilder raw = new StringBuilder();
+    socket.setSoTimeout(RESPONSE_TIMEOUT_MILLIS);
+    long deadline = System.nanoTime() + REPLY_DEADLINE_MILLIS * 1_000_000;
+    char[] buf = new char[1024];
+    int n;
+    while (System.nanoTime() - deadline < 0 && (n = readRawOrEnd(buf)) != -1) {
+      raw.append(buf, 0, n);
+      int end = raw.indexOf(endLine);
+      if (end >= 0) {
+        return raw.substring(0, end);
+      }
+    }
+    throw new IOException("oracle drain timed out");
+  }
+
   private int readRawOrEnd(char[] buf) throws IOException {
     try {
       return in.read(buf);

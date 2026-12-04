@@ -34,6 +34,23 @@ public enum ContextExpressions implements Expression {
     }
   },
 
+  /** {@code %l}: where the enactor is ({@code where_is}). */
+  ENACTOR_LOCATION {
+    @Override
+    public Value evaluateExpression(ExecutionContext context) {
+      return Value.ofDbRef(
+          com.github.unchuckable.jmush.model.Locations.whereIs(context.getEnactor()));
+    }
+  },
+
+  /** {@code %c} (vanilla): the current command line, {@code mudstate.curr_cmd}. */
+  CURRENT_COMMAND {
+    @Override
+    public Value evaluateExpression(ExecutionContext context) {
+      return Value.of(context.command().currentCommand());
+    }
+  },
+
   /** {@code %n}. */
   ENACTOR_NAME {
     @Override

@@ -105,11 +105,27 @@ class OracleFixtureRecorder {
     // the same validation CompatibilityOracleTest does, before the oracle is touched
     OracleWorld.build(corpus.world);
     int recorded = 0;
-    try (OracleWorldSession world = OracleWorldSession.realize(oracle, corpus.world)) {
+    boolean perCase = corpus.cases.stream().anyMatch(c -> c.commands != null);
+    if (perCase) {
+      // commands change the world: each case gets a fresh one
       for (OracleCorpus.Case c : corpus.cases) {
         if (rerecord || c.expected == null) {
-          c.expected = world.eval(c.as, c.input);
+          try (OracleWorldSession world = OracleWorldSession.realize(oracle, corpus.world)) {
+            c.expected =
+                c.commands != null
+                    ? world.commands(c.as, c.commands, c.check)
+                    : world.eval(c.as, c.input);
+          }
           recorded++;
+        }
+      }
+    } else {
+      try (OracleWorldSession world = OracleWorldSession.realize(oracle, corpus.world)) {
+        for (OracleCorpus.Case c : corpus.cases) {
+          if (rerecord || c.expected == null) {
+            c.expected = world.eval(c.as, c.input);
+            recorded++;
+          }
         }
       }
     }

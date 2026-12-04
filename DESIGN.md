@@ -348,6 +348,12 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   C's, it tolerates inconsistent comparisons (never fails).
 - **Ties in object matching** (`no_ambiguous_match` on, and `locate()`'s `X`): C picks one of
   the equally good candidates at random; jmush takes the last one offered.
+- **Commands jmush hasn't ported** aren't in its command table, so they fall through to
+  `Huh?` (later, to `$`-commands) where C would run them. Temporary, shrinking as commands land.
+- **`@pemit` to a far player** (`pemit_far_players`, on in the oracle's config) runs
+  `page_check` without money (`page_cost` is never charged, so "You don't have enough ..."
+  can't happen) and without the `@away`/`@reject` messages -- until money and attribute
+  messages exist.
 - **NaN in `sort()`** sorts last; C's comparator calls NaN equal to everything.
 - **The zone-control depth** (`check_zone`) is counted per check, not in C's
   `mudstate.zone_nest_num`, which some failing paths don't reset. And the walk stops once the
@@ -993,6 +999,18 @@ handful of commands needed for a minimal experience, not the full command table.
 ### Phase 3 — Command dispatch & networking (full scope)
 - [ ] Command table modeled on `command.c`'s `CMDENT`, dispatched via hash map/trie, growing
       Milestone 0's five hardcoded handlers into the full ~230-command table.
+      **Step 1a built 2026-12-04:** `command` package -- `CommandTable` (only ported commands,
+      plus `__name` forms and the config's `alias` lines, `cmd/switch` aliases included),
+      `CommandProcessor` (`process_command` up to the table, then evaluate-and-`Huh?`;
+      `process_cmdent`'s type/permission/switch checks and argument shapes), `CommandAccess`
+      (`check_access`), `mushcode.ParseTo` (`parse_to` with its cleanup), `mushcode.Notify`
+      (`notify_check`: NOSPOOF, puppets, `@listen`, forward lists, audible exits with
+      `@prefix`/`@filter`; not yet `@ahear`/`^`-listens, which need the queue), and
+      `SpeechCommands` (`think`, `say`, `pose`, the lead-ins, `@emit`, `@pemit`/`@npemit`,
+      `@oemit`, `whisper`); `%c`/`%l`; command cases in the oracle harness
+      (`commands-speech.json`). Next: 1b setting (`&`, `@<attr>`, `@set`, `@wipe`,
+      `@lock`/`@unlock`), 1c objects (`@create`, `@name`, `@parent`, `@link`), then
+      movement (exits, `home`, `@tel`, `look`), then the queue.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → built-in table → exits (`goto`) → master-room exits → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone

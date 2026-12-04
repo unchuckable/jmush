@@ -35,6 +35,21 @@ final class OracleCorpus {
 
     /** The world player evaluating this case ({@code think}ing it); {@code null} means God (#1). */
     public String as;
+
+    /**
+     * A command case instead of an {@link #input}: command lines {@link #as} types, one after
+     * another, in a world built for this case alone. Recorded as a transcript of what each world
+     * player and God received ({@link OracleWorld#transcript}).
+     */
+    public List<String> commands;
+
+    /** For a command case: an expression God {@code think}s afterwards, to show the state. */
+    public String check;
+
+    /** How the case shows in test names and messages. */
+    public String describe() {
+      return commands == null ? input : String.join(" ; ", commands);
+    }
   }
 
   /** One corpus file: notes, an optional world, and the cases. */

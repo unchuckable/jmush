@@ -718,12 +718,15 @@ public class MushcodeParser {
         case 'x':
           handleAnsi(upper);
           break;
+        case 'l':
+          substitution = ContextExpressions.ENACTOR_LOCATION;
+          break;
         case 'c':
-          // vanilla: the current command (not modeled until there are commands)
+          // vanilla: the current command; production's ANSI_SUBST_FIX makes it a color
           if (ansiSubstFix) {
             handleAnsi(upper);
           } else {
-            builder.append(nextChar);
+            substitution = ContextExpressions.CURRENT_COMMAND;
           }
           break;
         case '@':

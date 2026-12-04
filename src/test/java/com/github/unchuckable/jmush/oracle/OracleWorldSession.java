@@ -306,6 +306,40 @@ final class OracleWorldSession implements Closeable {
     return placeholders.normalize(client.eval(placeholders.substitute(input)));
   }
 
+  /**
+   * Runs a command case: every viewer's pending output is discarded, then {@code as} (God if {@code
+   * null}) types each command, and every viewer's output is collected; finally God thinks {@code
+   * check}, if given. Returns {@link OracleWorld#transcript}, normalized.
+   */
+  String commands(String as, List<String> commands, String check) throws IOException {
+    clearTransientState();
+    String actor = as == null ? OracleWorld.GOD : as;
+    List<String> viewers = OracleWorld.viewerKeys(world, actor);
+    for (String viewer : viewers) {
+      client(viewer).drain();
+    }
+    List<Map<String, String>> received = new ArrayList<>();
+    for (String command : commands) {
+      Map<String, String> block = new LinkedHashMap<>();
+      String typed = placeholders.substitute(command);
+      block.put(actor, placeholders.normalize(chomp(client(actor).command(typed))));
+      for (String viewer : viewers) {
+        if (!viewer.equals(actor)) {
+          block.put(viewer, placeholders.normalize(chomp(client(viewer).drain())));
+        }
+      }
+      received.add(block);
+    }
+    String checked =
+        check == null ? null : placeholders.normalize(god.eval(placeholders.substitute(check)));
+    return OracleWorld.transcript(commands, received, checked);
+  }
+
+  /** Drops the CRLF ending the last line of raw output. */
+  private static String chomp(String raw) {
+    return raw.endsWith("\r\n") ? raw.substring(0, raw.length() - 2) : raw;
+  }
+
   /** {@code empty()} and {@code clearvars()} for God and each world object, checked to be quiet. */
   private void clearTransientState() throws IOException {
     String structures =
@@ -396,7 +430,8 @@ final class OracleWorldSession implements Closeable {
 
   /** Fails unless {@code response} is only the success reply of a setup command. */
   private static void expectOk(String response, String what) throws IOException {
-    String trimmed = response.trim();
+    // setting PUPPET (or a @listen) makes an object a hearer, which C announces first
+    String trimmed = response.trim().replaceFirst("^[^\r\n]* is now listening\\.\r?\n", "");
     if (!(trimmed.equals("Set.")
         || trimmed.equals("Parent set.")
         || trimmed.startsWith("Owner changed")
