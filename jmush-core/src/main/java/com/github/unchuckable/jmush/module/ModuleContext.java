@@ -24,6 +24,7 @@ public final class ModuleContext {
   final List<LineHandler> lineHandlers = new ArrayList<>();
   final List<ConnectionListener> connectionListeners = new ArrayList<>();
   final List<PlayerListener> playerListeners = new ArrayList<>();
+  final List<ObjectListener> objectListeners = new ArrayList<>();
 
   ModuleContext(MushModule module, MushConfig config, Database database) {
     this.module = module;
@@ -82,5 +83,9 @@ public final class ModuleContext {
 
   public void playerListener(PlayerListener listener) {
     playerListeners.add(listener);
+  }
+
+  public void objectListener(ObjectListener listener) {
+    objectListeners.add(listener);
   }
 }

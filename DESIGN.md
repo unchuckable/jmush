@@ -351,14 +351,14 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   Hooks a module can register (commands, functions, config directives, line interception,
   connect/disconnect, object lifecycle) cost nothing on hot paths when no module uses them.
   Built 2026-12-04 (step 2 of 3): `module` package -- `MushModule`, `ModuleContext`, `Modules`,
-  `ModuleLoader`; line, connection and player hooks (object destroy/chown hooks wait for
-  `@destroy`/`@chown`); modules claim config directives (`MushConfig.claim`); per-game state on
+  `ModuleLoader`; line, connection and player hooks, and object hooks (`ObjectListener`: destroy,
+  a destroyed player's heir -- added with `@destroy`); modules claim config directives (`MushConfig.claim`); per-game state on
   the database. A module's functions can't use `LambdaMetafactory` from another class loader's
   module (no full-privilege lookup there), so they're adapted with `MethodHandleProxies` instead --
   slower per call, which module functions can afford; built-ins keep the fast adapters (EvalBenchmark
   unchanged: `arithmetic` 3168 B, `ufun` 768 B before and after). Not yet: a stable, versioned
   API surface -- modules use jmush's public classes directly for now; module-defined flags and powers
-  (planned after comsys: C's enums stay as they are, plus a registry of module definitions and a
+  (deferred until a module needs them -- comsys didn't; the plan: C's enums stay as they are, plus a registry of module definitions and a
   second, lazily created per-object set).
   Step 3 built 2026-12-04: comsys as `jmush-comsys` (`comsys.c`: every command, `cwho()`, the
   alias line handler, LOUD connect/disconnect announcements, new players joining `public_channel`
@@ -366,9 +366,9 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   netmush.conf enables it). Its oracle corpus runs with core's harness from the test-jar (a
   subclass naming its corpus directory and assembling games with the module); worlds gained
   `setup` commands (typed on both sides) and oracle-only `playerReset`/`godReset` for state
-  outside the object database. Nothing is saved yet (`comsys_database` stays unhonored), and
-  `@destroy`/`@chown` don't clear or reassign channel membership until those commands and
-  their hooks exist.
+  outside the object database. Nothing is saved yet (`comsys_database` stays unhonored). With
+  `@destroy`/`@dbck` (built 2026-12-04, with `@chown`/`@chownall`), a destroyed object leaves its
+  channels and a destroyed player's channels go to its destroyer, through `ObjectListener`.
 
 ## Known deliberate divergences
 
@@ -474,6 +474,11 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   list without rebuilding `connect_who`, which keeps pointing at the freed entry, so the next
   message to the channel reads freed memory (it crashed the oracle in testing). jmush empties
   both, so the channel is simply silent; like C, no "has left" message is sent.
+- **`@dbck`'s forward-list cleanup** drops every `#n` word of a `@forwardlist` naming a GOING or
+  bad object: jmush reads the list from its text, where C rewrites only the entries it accepted
+  when the list was set (refused ones are already gone from C's copy). `@destroy home`, which C
+  passes on as the HOME pseudo-dbref (reading memory before its object array), says "I don't see
+  that here.".
 - Not modeled at all (rather than divergent): player aliases in `*player` lookups, and
   `objeval_requires_control` (C's default rule applies).
 

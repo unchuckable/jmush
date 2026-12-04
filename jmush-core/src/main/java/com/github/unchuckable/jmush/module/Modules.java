@@ -23,7 +23,8 @@ public final class Modules {
           List.of(),
           new LineHandler[0],
           new ConnectionListener[0],
-          new PlayerListener[0]);
+          new PlayerListener[0],
+          new ObjectListener[0]);
 
   private final List<MushModule> installed;
   private final List<CommandEntry> commands;
@@ -31,6 +32,7 @@ public final class Modules {
   private final LineHandler[] lineHandlers;
   private final ConnectionListener[] connectionListeners;
   private final PlayerListener[] playerListeners;
+  private final ObjectListener[] objectListeners;
 
   private Modules(
       List<MushModule> installed,
@@ -38,13 +40,15 @@ public final class Modules {
       List<Class<?>> functionProviders,
       LineHandler[] lineHandlers,
       ConnectionListener[] connectionListeners,
-      PlayerListener[] playerListeners) {
+      PlayerListener[] playerListeners,
+      ObjectListener[] objectListeners) {
     this.installed = installed;
     this.commands = commands;
     this.functionProviders = functionProviders;
     this.lineHandlers = lineHandlers;
     this.connectionListeners = connectionListeners;
     this.playerListeners = playerListeners;
+    this.objectListeners = objectListeners;
   }
 
   /**
@@ -59,6 +63,7 @@ public final class Modules {
     List<LineHandler> lines = new ArrayList<>();
     List<ConnectionListener> connections = new ArrayList<>();
     List<PlayerListener> players = new ArrayList<>();
+    List<ObjectListener> objects = new ArrayList<>();
     for (MushModule module : modules) {
       ModuleContext context = new ModuleContext(module, config, db);
       try {
@@ -79,6 +84,7 @@ public final class Modules {
       lines.addAll(context.lineHandlers);
       connections.addAll(context.connectionListeners);
       players.addAll(context.playerListeners);
+      objects.addAll(context.objectListeners);
     }
     return new Modules(
         List.copyOf(installed),
@@ -86,7 +92,14 @@ public final class Modules {
         List.copyOf(providers),
         lines.toArray(new LineHandler[0]),
         connections.toArray(new ConnectionListener[0]),
-        players.toArray(new PlayerListener[0]));
+        players.toArray(new PlayerListener[0]),
+        objects.toArray(new ObjectListener[0]));
+  }
+
+  /** The game's modules, kept on its database by its command processor; {@link #NONE} if none. */
+  public static Modules of(Database db) {
+    Modules modules = db.extension(Modules.class);
+    return modules != null ? modules : NONE;
   }
 
   /** The installed modules, in hook order. */
@@ -129,6 +142,18 @@ public final class Modules {
   public void playerCreated(ExecutionContext ctx, MushObject player, boolean guest) {
     for (PlayerListener listener : playerListeners) {
       listener.created(ctx, player, guest);
+    }
+  }
+
+  public void objectDestroyed(ExecutionContext ctx, MushObject object) {
+    for (ObjectListener listener : objectListeners) {
+      listener.destroyed(ctx, object);
+    }
+  }
+
+  public void playerDestroyed(ExecutionContext ctx, MushObject victim, MushObject heir) {
+    for (ObjectListener listener : objectListeners) {
+      listener.playerDestroyed(ctx, victim, heir);
     }
   }
 }

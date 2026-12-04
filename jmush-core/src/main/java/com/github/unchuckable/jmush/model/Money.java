@@ -23,13 +23,28 @@ public final class Money {
             || x.hasFlag(Flag.IMMORTAL));
   }
 
-  /** {@code canpayfees}' money part: free, or {@code who}'s owner has {@code cost}. */
+  /**
+   * {@code canpayfees}' money part: {@code who} or its owner is a wizard or has FREE_MONEY, or the
+   * owner has {@code cost}. Unlike {@link #payFor}, C doesn't let IMMORTAL off here.
+   */
   public static boolean canPay(Database db, MushObject who, int cost) {
-    if (isFree(db, who)) {
+    MushObject owner = db.get(who.getOwner());
+    if (freeToPay(db, who) || freeToPay(db, owner)) {
       return true;
     }
-    MushObject owner = db.get(who.getOwner());
     return owner != null && owner.getPennies() >= cost;
+  }
+
+  private static boolean freeToPay(Database db, MushObject x) {
+    return x != null && (AttributeAccess.isWizard(db, x) || x.hasPower(Power.FREE_MONEY));
+  }
+
+  /**
+   * {@code OBJECT_DEPOSIT(pennies)}: what a thing worth {@code pennies} cost to make, refunded when
+   * it is destroyed or given away by {@code @chown}.
+   */
+  public static int deposit(Database db, int pennies) {
+    return (pennies - db.config().sacrificeAdjust()) * db.config().sacrificeFactor();
   }
 
   /**

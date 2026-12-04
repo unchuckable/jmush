@@ -207,6 +207,12 @@ public final class MushConfig {
     SACRIFICE_ADJUST("sacrifice_adjust", Kind.INT, "-1"),
     LINK_COST("link_cost", Kind.INT, "1"),
     OPEN_COST("open_cost", Kind.INT, "1"),
+    DIG_COST("dig_cost", Kind.INT, "10"),
+    INSTANT_RECYCLE("instant_recycle", Kind.BOOL, "1"),
+    UNOWNED_SAFE("unowned_safe", Kind.BOOL, "0"),
+    CHECK_INTERVAL("check_interval", Kind.INT, "600"),
+    CHECK_OFFSET("check_offset", Kind.INT, "300"),
+    ROBOT_COST("robot_cost", Kind.INT, "1000"),
     MONEY_NAME_PLURAL("money_name_plural", Kind.STRING, "pennies"),
     MONEY_NAME_SINGULAR("money_name_singular", Kind.STRING, "penny"),
     BUILDING_LIMIT("building_limit", Kind.INT, "50000"),
@@ -392,6 +398,44 @@ public final class MushConfig {
   /** {@code open_cost}: what opening an exit costs (and taking over someone's). Default 1. */
   public int openCost() {
     return integer(Setting.OPEN_COST);
+  }
+
+  /**
+   * {@code instant_recycle}: {@code @destroy} of a DESTROY_OK thing (or one whose owner is) is
+   * instant. Default on.
+   */
+  public boolean instantRecycle() {
+    return bool(Setting.INSTANT_RECYCLE);
+  }
+
+  /**
+   * {@code unowned_safe} ({@code safe_unowned}): what you don't own counts as SAFE. Default off.
+   */
+  public boolean unownedSafe() {
+    return bool(Setting.UNOWNED_SAFE);
+  }
+
+  /** {@code check_interval}: seconds between automatic {@code @dbck}s. Default 600. */
+  public int checkInterval() {
+    return integer(Setting.CHECK_INTERVAL);
+  }
+
+  /**
+   * {@code check_offset}: seconds from startup to the first automatic {@code @dbck} (0: the
+   * interval). Default 300.
+   */
+  public int checkOffset() {
+    return integer(Setting.CHECK_OFFSET);
+  }
+
+  /** {@code dig_cost}: what digging a room costs (and is refunded on destroying it). Default 10. */
+  public int digCost() {
+    return integer(Setting.DIG_COST);
+  }
+
+  /** {@code robot_cost}: what a robot costs (and is refunded on destroying it). Default 1000. */
+  public int robotCost() {
+    return integer(Setting.ROBOT_COST);
   }
 
   /** {@code money_name_plural} ({@code many_coins}). Default {@code pennies}. */

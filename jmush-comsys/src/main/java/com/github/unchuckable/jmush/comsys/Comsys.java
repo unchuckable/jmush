@@ -434,6 +434,15 @@ final class Comsys {
     }
   }
 
+  /** {@code comsys_chown}: {@code from}'s channels now belong to {@code to}. */
+  void chown(DbRef from, DbRef to) {
+    for (Channel chp : channels.values()) {
+      if (chp.owner.equals(from)) {
+        chp.owner = to;
+      }
+    }
+  }
+
   /** {@code process_comsys}: {@code on}, {@code off}, {@code who}, or a message. */
   void process(ExecutionContext ctx, MushObject player, String arg, ChannelAlias cap) {
     Database db = ctx.database();

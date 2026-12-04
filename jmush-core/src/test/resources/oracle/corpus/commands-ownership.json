@@ -1,0 +1,246 @@
+{
+  "notes": "Ownership (@chown, @chownall), typed by world players: each case gets a fresh world, and every world player and God watch. box and plain are mortal's, in mortal's inventory (box carries NOTE, set by mortal; plain is INHERIT); gift is mortal's, CHOWN_OK, in other's inventory; rock is mortal's, in Limbo. poor has 5 pennies. A thing's deposit is (pennies - sacrifice_adjust) * sacrifice_factor.",
+  "world": {
+    "players": {
+      "mortal": {},
+      "other": {},
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "poor": {
+        "money": 5
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "location": "mortal",
+        "name": "Box",
+        "attributes": [
+          {
+            "name": "NOTE",
+            "text": "a note"
+          }
+        ]
+      },
+      "plain": {
+        "owner": "mortal",
+        "flags": [
+          "INHERIT"
+        ],
+        "location": "mortal",
+        "name": "Plain"
+      },
+      "gift": {
+        "owner": "mortal",
+        "flags": [
+          "CHOWN_OK"
+        ],
+        "location": "other",
+        "name": "Gift"
+      },
+      "rock": {
+        "owner": "mortal",
+        "name": "Rock"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @chown Box=me\nmortal| Owner changed.\n= <<mortal>> 150 1",
+      "as": "mortal",
+      "commands": [
+        "@chown Box=me"
+      ],
+      "check": "[owner(<<box>>)] [money(<<mortal>>)] [hasflag(<<box>>,halted)]"
+    },
+    {
+      "expected": "> @chown Box=<<other>>\nmortal| Permission denied.\n= <<mortal>> 150 150",
+      "as": "mortal",
+      "commands": [
+        "@chown Box=<<other>>"
+      ],
+      "check": "[owner(<<box>>)] [money(<<mortal>>)] [money(<<other>>)]"
+    },
+    {
+      "expected": "> @chown Box=nobody\nmortal| I couldn't find that player.\n= <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "@chown Box=nobody"
+      ],
+      "check": "owner(<<box>>)"
+    },
+    {
+      "expected": "> @chown Gift\nother| Owner changed.\n= <<other>> h 160 140",
+      "as": "other",
+      "commands": [
+        "@chown Gift"
+      ],
+      "check": "[owner(<<gift>>)] [flags(<<gift>>)] [money(<<mortal>>)] [money(<<other>>)]"
+    },
+    {
+      "expected": "> @chown <<box>>\nother| You don't have that!\n> @chown Box\nother| You don't have that!\n= <<mortal>>",
+      "as": "other",
+      "commands": [
+        "@chown <<box>>",
+        "@chown Box"
+      ],
+      "check": "owner(<<box>>)"
+    },
+    {
+      "expected": "> @chown Rock=me\nmortal| You don't have that!\n> @chown <<rock>>=me\nmortal| You don't have that!\n= <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "@chown Rock=me",
+        "@chown <<rock>>=me"
+      ],
+      "check": "owner(<<rock>>)"
+    },
+    {
+      "expected": "> @chown <<rock>>=<<other>>\nwiz| Owner changed.\n= <<other>> 140 160",
+      "as": "wiz",
+      "commands": [
+        "@chown <<rock>>=<<other>>"
+      ],
+      "check": "[owner(<<rock>>)] [money(<<other>>)] [money(<<mortal>>)]"
+    },
+    {
+      "expected": "> @chown <<box>>\nwiz| Owner changed.\n= <<wiz>> 150",
+      "as": "wiz",
+      "commands": [
+        "@chown <<box>>"
+      ],
+      "check": "[owner(<<box>>)] [money(<<wiz>>)]"
+    },
+    {
+      "expected": "> @chown <<box>>=me\nwiz| Owner changed.\n= <<wiz>>",
+      "as": "wiz",
+      "commands": [
+        "@chown <<box>>=me"
+      ],
+      "check": "owner(<<box>>)"
+    },
+    {
+      "expected": "> @chown <<mortal>>=<<other>>\nwiz| Players always own themselves.\n> @chown me=<<other>>\nwiz| Players always own themselves.",
+      "as": "wiz",
+      "commands": [
+        "@chown <<mortal>>=<<other>>",
+        "@chown me=<<other>>"
+      ]
+    },
+    {
+      "expected": "> @chown <<mortal>>=<<other>>\ngod| Sorry, that player doesn't have enough Pennies.",
+      "commands": [
+        "@chown <<mortal>>=<<other>>"
+      ]
+    },
+    {
+      "expected": "> @chown <<box>>=<<poor>>\nwiz| Sorry, that player doesn't have enough Pennies.\n= <<mortal>> 5",
+      "as": "wiz",
+      "commands": [
+        "@chown <<box>>=<<poor>>"
+      ],
+      "check": "[owner(<<box>>)] [money(<<poor>>)]"
+    },
+    {
+      "expected": "> @chown/nostrip <<plain>>=<<other>>\nwiz| Owner changed.\n= Ih <<other>>",
+      "as": "wiz",
+      "commands": [
+        "@chown/nostrip <<plain>>=<<other>>"
+      ],
+      "check": "[flags(<<plain>>)] [owner(<<plain>>)]"
+    },
+    {
+      "expected": "> @chown <<plain>>=<<other>>\nwiz| Owner changed.\n= h <<other>>",
+      "as": "wiz",
+      "commands": [
+        "@chown <<plain>>=<<other>>"
+      ],
+      "check": "[flags(<<plain>>)] [owner(<<plain>>)]"
+    },
+    {
+      "expected": "> @chown/nostrip Plain=me\nmortal| Permission denied.\n= Ih",
+      "as": "mortal",
+      "commands": [
+        "@chown/nostrip Plain=me"
+      ],
+      "check": "flags(<<plain>>)"
+    },
+    {
+      "expected": "> @chown here=me\nmortal| Permission denied.\n> @chown me=<<other>>\nmortal| Players always own themselves.\n= <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "@chown here=me",
+        "@chown me=<<other>>"
+      ],
+      "check": "owner(<<box>>)"
+    },
+    {
+      "expected": "> @chown Box/NOTE=<<other>>\nmortal| Permission denied.\n> @chown Box/NOTE=me\nmortal| Attribute owner changed.\n> @chown Box/DESC=me\nmortal| Attribute not present on object.\n> @chown Box/NOSUCH=me\nmortal| You don't have that!",
+      "as": "mortal",
+      "commands": [
+        "@chown Box/NOTE=<<other>>",
+        "@chown Box/NOTE=me",
+        "@chown Box/DESC=me",
+        "@chown Box/NOSUCH=me"
+      ]
+    },
+    {
+      "expected": "> @chown <<box>>/NOTE=<<other>>\nwiz| Attribute owner changed.\n> @chown <<box>>/NOTE=nobody\nwiz| I couldn't find that player.",
+      "as": "wiz",
+      "commands": [
+        "@chown <<box>>/NOTE=<<other>>",
+        "@chown <<box>>/NOTE=nobody"
+      ]
+    },
+    {
+      "expected": "> @set Box/NOTE=locked\nmortal| You can't set that!\n> @chown Box/NOTE=me\nmortal| Attribute owner changed.",
+      "as": "mortal",
+      "commands": [
+        "@set Box/NOTE=locked",
+        "@chown Box/NOTE=me"
+      ]
+    },
+    {
+      "expected": "> @chownall <<mortal>>=<<other>>\nwiz| 4 objects @chowned.\n= <<other>> <<other>> <<other>> <<other>> h",
+      "as": "wiz",
+      "commands": [
+        "@chownall <<mortal>>=<<other>>"
+      ],
+      "check": "[owner(<<box>>)] [owner(<<plain>>)] [owner(<<gift>>)] [owner(<<rock>>)] [flags(<<box>>)]"
+    },
+    {
+      "expected": "> @chownall <<mortal>>\nwiz| 4 objects @chowned.\n= <<wiz>> <<wiz>>",
+      "as": "wiz",
+      "commands": [
+        "@chownall <<mortal>>"
+      ],
+      "check": "[owner(<<box>>)] [owner(<<rock>>)]"
+    },
+    {
+      "expected": "> @chownall nobody=<<other>>\nwiz| I don't see that here.\n> @chownall <<mortal>>=nobody\nwiz| I don't see that here.",
+      "as": "wiz",
+      "commands": [
+        "@chownall nobody=<<other>>",
+        "@chownall <<mortal>>=nobody"
+      ]
+    },
+    {
+      "expected": "> @chownall <<other>>=me\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@chownall <<other>>=me"
+      ]
+    },
+    {
+      "expected": "> @chown [first(Box)]=[name(<<other>>)]\nmortal| Permission denied.\n= <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "@chown [first(Box)]=[name(<<other>>)]"
+      ],
+      "check": "owner(<<box>>)"
+    }
+  ]
+}

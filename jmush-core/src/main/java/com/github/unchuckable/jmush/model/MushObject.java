@@ -360,6 +360,14 @@ public class MushObject {
     return transientState;
   }
 
+  /**
+   * Drops this object's stack, x-variables and structures ({@code destroy_obj}'s {@code stack_clr},
+   * {@code xvars_clr} and {@code structure_clr}).
+   */
+  public void clearTransientState() {
+    transientState = null;
+  }
+
   /** {@link #getTransientState()} if this object has one yet, else {@code null}. */
   public TransientState findTransientState() {
     return transientState;

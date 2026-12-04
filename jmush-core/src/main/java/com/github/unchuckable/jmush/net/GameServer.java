@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.net;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.command.CommandProcessor;
+import com.github.unchuckable.jmush.command.Destruction;
 import com.github.unchuckable.jmush.command.QueueRunner;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeAccess;
@@ -115,6 +116,8 @@ public final class GameServer implements Connections {
   private volatile boolean shutdown;
   private int nextNumber = 1;
   private long lastSecond;
+  // mudstate.check_counter: when the next automatic @dbck is due (epoch seconds)
+  private long checkCounter;
   private final QueueRunner queue;
 
   /** {@code mudstate.record_players}. */
@@ -163,6 +166,11 @@ public final class GameServer implements Connections {
 
   /** {@code shovechars}: runs until {@link #shutdown}. Call {@link #bind} first. */
   public void run() throws IOException {
+    // game.c: a dbck before the startups, then every check_interval from check_offset on
+    automaticDbck();
+    long start = db.clock().instant().getEpochSecond();
+    checkCounter =
+        start + (config.checkOffset() == 0 ? config.checkInterval() : config.checkOffset());
     runStartups();
     long lastSlice = System.nanoTime();
     try {
@@ -186,6 +194,10 @@ public final class GameServer implements Connections {
         if (now != lastSecond) {
           lastSecond = now;
           db.queue().second(db, now);
+          if (checkCounter <= now) {
+            checkCounter = config.checkInterval() + now;
+            automaticDbck();
+          }
         }
         // que_next(), and the next timeslice when throttled input is waiting
         long timeout = db.queue().nextTimeout(now) * 1000L;
@@ -350,6 +362,21 @@ public final class GameServer implements Connections {
         return;
       }
     }
+  }
+
+  @Override
+  public int boot(MushObject player, String message) {
+    int count = 0;
+    for (Descriptor d : List.copyOf(descriptors)) {
+      if (d.player == player && !d.closed) {
+        if (message != null && !message.isEmpty()) {
+          queueLine(d, message);
+        }
+        shutdownSocket(d, Reason.BOOT);
+        count++;
+      }
+    }
+    return count;
   }
 
   private void perform(Descriptor d, LoggedOutCommand command, String argument) {
@@ -612,6 +639,14 @@ public final class GameServer implements Connections {
     String action = AttributeAccess.getInherited(db, obj, attribute).text();
     if (!action.isEmpty()) {
       Queue.waitQue(ctx, obj, player, 0, null, null, action, args, CommandQueue.emptyRegisters());
+    }
+  }
+
+  /** {@code do_dbck(NOTHING, NOTHING, 0)}: no one hears "Done.". */
+  private void automaticDbck() {
+    MushObject god = db.get(Database.GOD);
+    if (god != null) {
+      Destruction.dbck(processor.context(god), null);
     }
   }
 

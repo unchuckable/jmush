@@ -239,4 +239,25 @@ class ComsysModuleTest {
     }
     assertEquals(DbRef.of(1), Comsys.of(game.database()).channel("Public").owner);
   }
+
+  @Test
+  void destroyingAPlayerClearsItsMembershipsAndHandsItsChannelsToTheDestroyer() {
+    Game game = game();
+    Database db = game.database();
+    MushObject alice = player(game, "Alice");
+    MushObject bob = player(game, "Bob");
+    ExecutionContext ctx = game.processor().context(alice);
+    game.modules().playerCreated(ctx, alice, false);
+    game.modules().playerCreated(ctx, bob, false);
+    Comsys comsys = Comsys.of(db);
+    Channel pub = comsys.channel("Public");
+    pub.owner = alice.getDbRef();
+    assertEquals(2, pub.who.size());
+    type(game, god(game), "@destroy/override *Alice");
+    type(game, god(game), "@dbck");
+    assertEquals(god(game).getDbRef(), pub.owner);
+    assertEquals(List.of(bob.getDbRef()), pub.who.stream().map(m -> m.player).toList());
+    assertEquals(List.of(), comsys.aliasList(alice.getDbRef()));
+    assertEquals(null, comsys.alias(alice.getDbRef(), "pub"));
+  }
 }

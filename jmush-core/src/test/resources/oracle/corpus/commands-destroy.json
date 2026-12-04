@@ -1,0 +1,243 @@
+{
+  "notes": "Destruction (@destroy, @dbck), typed by world players; each case gets a fresh world. box is mortal's, in mortal's inventory; gift is mortal's and DESTROY_OK, in other's inventory (instant_recycle is on); vault is mortal's and SAFE, in mortal's inventory; inner (other's) sits in box; kid (other's) has box as parent and hall as home, and is in other's inventory; hall is mortal's room, yard other's; door is other's exit from hall to yard. Both rooms float (no exit leads to them from Limbo), which every @dbck reports. @destroy only marks an object GOING; @dbck destroys it, refunding the owner. Freelist reuse (@create after @dbck) isn't covered here: the oracle's freelist holds garbage from earlier files.",
+  "world": {
+    "players": {
+      "mortal": {},
+      "other": {},
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "location": "mortal",
+        "name": "Box",
+        "attributes": [
+          {
+            "name": "ACT",
+            "text": "@wait 10=think hi;@destroy/instant me"
+          }
+        ]
+      },
+      "gift": {
+        "owner": "mortal",
+        "flags": [
+          "DESTROY_OK"
+        ],
+        "location": "other",
+        "name": "Gift"
+      },
+      "inner": {
+        "owner": "other",
+        "location": "box",
+        "name": "Inner"
+      },
+      "kid": {
+        "owner": "other",
+        "parent": "box",
+        "location": "other",
+        "home": "hall",
+        "name": "Kid"
+      },
+      "vault": {
+        "owner": "mortal",
+        "flags": [
+          "SAFE"
+        ],
+        "location": "mortal",
+        "name": "Vault"
+      }
+    },
+    "rooms": {
+      "hall": {
+        "owner": "mortal",
+        "name": "Hall"
+      },
+      "yard": {
+        "owner": "other",
+        "name": "Yard"
+      }
+    },
+    "exits": {
+      "door": {
+        "owner": "other",
+        "name": "Door",
+        "source": "hall",
+        "destination": "yard"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @destroy Box\nmortal| The thing shakes and begins to crumble.\nmortal| You will be rewarded shortly for Box(<<box>>).\n= 1 150 <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "@destroy Box"
+      ],
+      "check": "[hasflag(<<box>>,going)] [money(<<mortal>>)] [loc(<<box>>)]"
+    },
+    {
+      "expected": "> @destroy Box\nmortal| The thing shakes and begins to crumble.\nmortal| You will be rewarded shortly for Box(<<box>>).\n> @destroy Box\nmortal| That thing has already been destroyed.\n> @destroy/instant <<box>>\nmortal| You get back your 10 Penny deposit for Box(<<box>>).\n= I don't see that here.\n= #-1 NOT FOUND",
+      "as": "mortal",
+      "commands": [
+        "@destroy Box",
+        "@destroy Box",
+        "@destroy/instant <<box>>"
+      ],
+      "check": "hasflag(<<box>>,going)"
+    },
+    {
+      "expected": "> @destroy <<box>>\nwiz| The thing shakes and begins to crumble.\nwiz| Destroyed. JmushMortal's Box(<<box>>)\nmortal| You will be rewarded shortly for Box(<<box>>).\n> @dbck\nwiz| Done.\nmortal| You own a floating room: Hall(<<hall>>)\nmortal| You get back your 10 Penny deposit for Box(<<box>>).\nother| Parent cleared on Kid(<<kid>>)\nother| You own a floating room: Yard(<<yard>>)\n= 160 0 #0 #-1",
+      "as": "wiz",
+      "commands": [
+        "@destroy <<box>>",
+        "@dbck"
+      ],
+      "check": "[money(<<mortal>>)] [isdbref(<<box>>)] [loc(<<inner>>)] [parent(<<kid>>)]"
+    },
+    {
+      "expected": "> @destroy/instant Box\nmortal| You get back your 10 Penny deposit for Box(<<box>>).\n= 160 0 #0 #0",
+      "as": "mortal",
+      "commands": [
+        "@destroy/instant Box"
+      ],
+      "check": "[money(<<mortal>>)] [isdbref(<<box>>)] [loc(<<inner>>)] [home(<<inner>>)]"
+    },
+    {
+      "expected": "> @destroy Box\nother| I don't see that here.\n> @destroy <<box>>\nother| I don't see that here.\n> @destroy <<hall>>\nother| I don't see that here.",
+      "as": "other",
+      "commands": [
+        "@destroy Box",
+        "@destroy <<box>>",
+        "@destroy <<hall>>"
+      ]
+    },
+    {
+      "expected": "> @destroy Gift\nother| Gift has left.\nmortal| You get back your 10 Penny deposit for Gift(<<gift>>).\n= 0 160",
+      "as": "other",
+      "commands": [
+        "@destroy Gift"
+      ],
+      "check": "[isdbref(<<gift>>)] [money(<<mortal>>)]"
+    },
+    {
+      "expected": "> @destroy Vault\nmortal| Sorry, that object is protected.  Use @destroy/override to destroy it.\n> @destroy/override Vault\nmortal| The thing shakes and begins to crumble.\nmortal| You will be rewarded shortly for Vault(<<vault>>).\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@destroy Vault",
+        "@destroy/override Vault"
+      ],
+      "check": "hasflag(<<vault>>,going)"
+    },
+    {
+      "expected": "> @destroy me\nmortal| Sorry, that object is protected.  Use @destroy/override to destroy it.\n> @destroy/override me\nmortal| Sorry, no suicide allowed.\n> @destroy here\nmortal| I don't see that here.\n> @dbck\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@destroy me",
+        "@destroy/override me",
+        "@destroy here",
+        "@dbck"
+      ]
+    },
+    {
+      "expected": "> @destroy/override me\nwiz| Even you can't do that!\n> @destroy here\nwiz| You can't destroy that!\n> @destroy/override #1\nwiz| I don't see that here.\n> @destroy #1\nwiz| I don't see that here.",
+      "as": "wiz",
+      "commands": [
+        "@destroy/override me",
+        "@destroy here",
+        "@destroy/override #1",
+        "@destroy #1"
+      ]
+    },
+    {
+      "expected": "> @destroy <<hall>>\nmortal| You will be rewarded shortly for Hall(<<hall>>).\n= 1 150",
+      "as": "mortal",
+      "commands": [
+        "@destroy <<hall>>"
+      ],
+      "check": "[hasflag(<<hall>>,going)] [money(<<mortal>>)]"
+    },
+    {
+      "expected": "> @set Box=!halted\nmortal| Cleared.\n> @trigger Box/act\nmortal| Triggered.\nmortal| Halted.\nmortal| You get back your 10 Penny deposit for Box(<<box>>).\n= 0 160",
+      "as": "mortal",
+      "commands": [
+        "@set Box=!halted",
+        "@trigger Box/act"
+      ],
+      "check": "[isdbref(<<box>>)] [money(<<mortal>>)]"
+    },
+    {
+      "expected": "> @destroy/instant <<box>>\nmortal| You get back your 10 Penny deposit for Box(<<box>>).\n> @create Fresh\nwiz| Fresh created as object <<new1>>\n= I don't see that here.\n= 0 #-1",
+      "as": "wiz",
+      "commands": [
+        "@destroy/instant <<box>>",
+        "@create Fresh"
+      ],
+      "check": "[isdbref(<<box>>)] [owner(<<box>>)]"
+    },
+    {
+      "expected": "> @destroy/instant/override Box\nmortal| You get back your 10 Penny deposit for Box(<<box>>).\n= I don't see that here.\n= #-1 NOT FOUND 0",
+      "as": "mortal",
+      "commands": [
+        "@destroy/instant/override Box"
+      ],
+      "check": "[hasflag(<<box>>,going)] [isdbref(<<box>>)]"
+    },
+    {
+      "expected": "> @destroy [first(<<box>> x)]\nwiz| The thing shakes and begins to crumble.\nwiz| Destroyed. JmushMortal's Box(<<box>>)\nmortal| You will be rewarded shortly for Box(<<box>>).\n= 1 150",
+      "as": "wiz",
+      "commands": [
+        "@destroy [first(<<box>> x)]"
+      ],
+      "check": "[hasflag(<<box>>,going)] [money(<<mortal>>)]"
+    },
+    {
+      "expected": "> @destroy <<hall>>\nwiz| Destroyed. JmushMortal's Hall(<<hall>>)\nmortal| You will be rewarded shortly for Hall(<<hall>>).\n> @dbck\nwiz| Done.\nmortal| You get back your 10 Penny deposit for Hall(<<hall>>).\nother| Home reset on Kid(<<kid>>)\nother| You get back your 1 Penny deposit for Door(<<door>>).\nother| You own a floating room: Yard(<<yard>>)\n= 160 0 <<other>> 0 151",
+      "as": "wiz",
+      "commands": [
+        "@destroy <<hall>>",
+        "@dbck"
+      ],
+      "check": "[money(<<mortal>>)] [isdbref(<<hall>>)] [home(<<kid>>)] [isdbref(<<door>>)] [money(<<other>>)]"
+    },
+    {
+      "expected": "> @destroy <<yard>>\nwiz| Destroyed. JmushOther's Yard(<<yard>>)\nother| You will be rewarded shortly for Yard(<<yard>>).\n> @dbck\nwiz| Done.\nmortal| You own a floating room: Hall(<<hall>>)\nother| You get back your 1 Penny deposit for Door(<<door>>).\nother| You get back your 10 Penny deposit for Yard(<<yard>>).\n= 0  161",
+      "as": "wiz",
+      "commands": [
+        "@destroy <<yard>>",
+        "@dbck"
+      ],
+      "check": "[isdbref(<<door>>)] [lexits(<<hall>>)] [money(<<other>>)]"
+    },
+    {
+      "expected": "> @destroy/instant <<door>>\nother| You get back your 1 Penny deposit for Door(<<door>>).\n= 0 ",
+      "as": "wiz",
+      "commands": [
+        "@destroy/instant <<door>>"
+      ],
+      "check": "[isdbref(<<door>>)] [lexits(<<hall>>)]"
+    },
+    {
+      "expected": "> @destroy <<door>>\nmortal| I don't see that here.\n= 1",
+      "as": "mortal",
+      "commands": [
+        "@destroy <<door>>"
+      ],
+      "check": "isdbref(<<door>>)"
+    },
+    {
+      "expected": "> @tel <<hall>>\nwiz| Hall(<<hall>>Rh)\nwiz| Obvious exits:\nwiz| Door\nmortal| JmushWiz has left.\nother| JmushWiz has left.\ngod| JmushWiz has left.\n> @destroy Door\nwiz| The exit shakes and begins to crumble.\nwiz| Destroyed. JmushOther's Door(<<door>>)\nother| You will be rewarded shortly for Door(<<door>>).\n> @dbck\nwiz| Done.\nmortal| You own a floating room: Hall(<<hall>>)\nother| You get back your 1 Penny deposit for Door(<<door>>).\nother| You own a floating room: Yard(<<yard>>)\n> @tel #0\nwiz| Limbo(#0R)\nwiz| Contents:\nwiz| Wizard(#1PWc)\nwiz| JmushOther(<<other>>Pc)\nwiz| JmushMortal(<<mortal>>Pc)\nmortal| JmushWiz has arrived.\nother| JmushWiz has arrived.\ngod| JmushWiz has arrived.\n= 0 ",
+      "as": "wiz",
+      "commands": [
+        "@tel <<hall>>",
+        "@destroy Door",
+        "@dbck",
+        "@tel #0"
+      ],
+      "check": "[isdbref(<<door>>)] [lexits(<<hall>>)]"
+    }
+  ]
+}

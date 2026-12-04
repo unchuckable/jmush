@@ -117,7 +117,7 @@ final class BuildCommands {
    */
   static MushObject createThing(ExecutionContext ctx, MushObject player, String name, int cost) {
     Database db = ctx.database();
-    if (db.top() + 1 >= db.config().buildingLimit()) {
+    if (db.buildingLimitReached()) {
       Notify.notify(ctx, player, "The database building limit has been reached.");
       return null;
     }
@@ -138,7 +138,7 @@ final class BuildCommands {
     Money.payFor(db, player, price);
     MushObject thing =
         new MushObject()
-            .setDbRef(DbRef.of(db.top()))
+            .setDbRef(db.newObjectRef())
             .setType(ObjectType.THING)
             .setName(CLocale.compressSpaces(name))
             .setOwner(owner.getDbRef())
@@ -175,7 +175,7 @@ final class BuildCommands {
    * {@code new_home}: where the creator is, if its owner may set homes there; else the owner's
    * home, on the same terms; else {@link #defaultHome}.
    */
-  private static DbRef newHome(ExecutionContext ctx, MushObject player) {
+  static DbRef newHome(ExecutionContext ctx, MushObject player) {
     Database db = ctx.database();
     MushObject owner = db.get(player.getOwner());
     MushObject location = db.get(player.getLocation());
@@ -190,7 +190,7 @@ final class BuildCommands {
   }
 
   /** {@code default_home()}: {@code default_home}, else the starting home. */
-  private static DbRef defaultHome(Database db) {
+  static DbRef defaultHome(Database db) {
     int home = db.config().defaultHome();
     return home != DbRef.NOTHING.number() ? DbRef.of(home) : Players.startHome(db);
   }

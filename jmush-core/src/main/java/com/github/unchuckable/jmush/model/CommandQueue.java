@@ -217,6 +217,27 @@ public final class CommandQueue {
     return released;
   }
 
+  /**
+   * {@code nfy_que(..., sem, 0, NFY_DRAIN, 0)}, as {@code destroy_obj} calls it: discards
+   * (refunding) every entry waiting on {@code semaphore}, whatever its attribute; how many.
+   */
+  public int drainAll(Database db, DbRef semaphore) {
+    int drained = 0;
+    for (Iterator<Entry> it = semaphoreQueue.iterator(); it.hasNext(); ) {
+      Entry entry = it.next();
+      if (entry.semaphore.equals(semaphore)) {
+        drained++;
+        it.remove();
+        MushObject who = db.get(entry.player);
+        if (who != null) {
+          Money.giveTo(db, who, db.config().waitCost());
+          adjustCount(db, who.getOwner(), -1);
+        }
+      }
+    }
+    return drained;
+  }
+
   /** Whether the object queue has an entry (waiting for the next second). */
   public boolean hasObjectEntries() {
     return !objectQueue.isEmpty();

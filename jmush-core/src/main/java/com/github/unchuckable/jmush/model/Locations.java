@@ -158,7 +158,7 @@ public final class Locations {
   }
 
   /** {@code remove_first}: the list from {@code head} without {@code thing} (its new head). */
-  static DbRef removeFirst(Database db, DbRef head, MushObject thing) {
+  public static DbRef removeFirst(Database db, DbRef head, MushObject thing) {
     if (head.equals(thing.getDbRef())) {
       return thing.getNext();
     }

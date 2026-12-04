@@ -8,6 +8,7 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.module.ConnectionListener;
 import com.github.unchuckable.jmush.module.ModuleContext;
 import com.github.unchuckable.jmush.module.MushModule;
+import com.github.unchuckable.jmush.module.ObjectListener;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 
 /**
@@ -72,6 +73,19 @@ public final class ComsysModule implements MushModule {
         (ctx, player, guest) -> {
           if (comsys.enabled) {
             comsys.playerCreated(ctx, player, guest);
+          }
+        });
+    // as C, regardless of have_comsys: the mess is cleaned up either way
+    context.objectListener(
+        new ObjectListener() {
+          @Override
+          public void destroyed(ExecutionContext ctx, MushObject object) {
+            comsys.clear(ctx, object);
+          }
+
+          @Override
+          public void playerDestroyed(ExecutionContext ctx, MushObject victim, MushObject heir) {
+            comsys.chown(victim.getDbRef(), heir.getDbRef());
           }
         });
   }

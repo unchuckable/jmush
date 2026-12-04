@@ -72,7 +72,7 @@ public final class Players {
       return null;
     }
     MushObject player =
-        new MushObject().setDbRef(DbRef.of(db.top())).setType(ObjectType.PLAYER).setName(clean);
+        new MushObject().setDbRef(db.newObjectRef()).setType(ObjectType.PLAYER).setName(clean);
     player.setOwner(player.getDbRef());
     player.setPennies(db.config().startingMoney());
     db.add(player);

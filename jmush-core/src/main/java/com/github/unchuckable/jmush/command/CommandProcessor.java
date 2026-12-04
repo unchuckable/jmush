@@ -65,6 +65,8 @@ public final class CommandProcessor {
     this.parser = parser;
     this.db = db;
     this.modules = modules;
+    // for code that runs without the processor at hand, such as object destruction
+    db.setExtension(Modules.class, modules);
   }
 
   /** The game's installed modules. */

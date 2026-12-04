@@ -26,4 +26,12 @@ public interface Connections {
    * player's connections that isn't idle (the one that typed it, normally).
    */
   void loggedOut(MushObject player, LoggedOutCommand command, String argument);
+
+  /**
+   * {@code boot_off}: every connection of {@code player} is told {@code message} (if not empty) and
+   * closed; how many there were.
+   */
+  default int boot(MushObject player, String message) {
+    return 0;
+  }
 }

@@ -60,6 +60,8 @@ public final class Database {
   private int restarts;
   private Connections connections = Connections.NONE;
   private final CommandQueue queue = new CommandQueue();
+  // mudstate.freelist: clean garbage for create_obj to reuse, chained through Link, lowest first
+  private DbRef freelist = DbRef.NOTHING;
 
   /**
    * Production's {@code SAVE_INVOKER} {@code %@}: the executor that last called {@code u()} and
@@ -340,6 +342,61 @@ public final class Database {
    */
   public int top() {
     return objects.size();
+  }
+
+  /**
+   * {@code IS_CLEAN}: garbage that {@code destroy_obj} left as it leaves it -- GOING, owned by God,
+   * in no list.
+   */
+  public static boolean isClean(MushObject x) {
+    return x != null
+        && x.getType() == ObjectType.GARBAGE
+        && x.hasFlag(Flag.GOING)
+        && x.getLocation().equals(DbRef.NOTHING)
+        && x.getContents().equals(DbRef.NOTHING)
+        && x.getExits().equals(DbRef.NOTHING)
+        && x.getNext().equals(DbRef.NOTHING)
+        && x.getOwner().equals(GOD);
+  }
+
+  /**
+   * {@code make_freelist} ({@code @dbck}'s first step): every clean garbage object, lowest dbref
+   * first, chained through its link.
+   */
+  public void makeFreelist() {
+    freelist = DbRef.NOTHING;
+    for (int i = top() - 1; i >= 0; i--) {
+      MushObject x = get(i);
+      if (isClean(x)) {
+        x.setLink(freelist);
+        freelist = x.getDbRef();
+      }
+    }
+  }
+
+  /**
+   * {@code create_obj}'s first check: the database has reached {@code building_limit} and there's
+   * no garbage to reuse.
+   */
+  public boolean buildingLimitReached() {
+    return top() + 1 >= config.buildingLimit() && freelist.equals(DbRef.NOTHING);
+  }
+
+  /**
+   * {@code create_obj}'s pick of a dbref for a new object: the freelist's head if it is still clean
+   * (else the freelist is dropped), otherwise the next one past the top. The caller adds the object
+   * under it.
+   */
+  public DbRef newObjectRef() {
+    if (!freelist.equals(DbRef.NOTHING)) {
+      MushObject head = get(freelist);
+      if (isClean(head)) {
+        freelist = head.getLink();
+        return head.getDbRef();
+      }
+      freelist = DbRef.NOTHING;
+    }
+    return DbRef.of(top());
   }
 
   /** C's {@code Good_obj}: an existing object whose type isn't garbage. */
