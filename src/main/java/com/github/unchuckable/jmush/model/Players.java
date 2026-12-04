@@ -47,8 +47,8 @@ public final class Players {
    * it). Refusals go to {@code complaints} with C's messages ({@code creator} {@code NOTHING} in C
    * sends them nowhere -- pass a no-op); {@code null} then.
    *
-   * <p>Not yet: {@code player_flags}, {@code player_parent}, bad-name lists, money and quotas
-   * beyond the {@code Quota}/{@code RQuota} text, the free list.
+   * <p>Not yet: {@code player_flags}, {@code player_parent}, bad-name lists, quotas beyond the
+   * {@code Quota}/{@code RQuota} text, the free list.
    */
   public static MushObject create(
       Database db, String name, String password, boolean guest, Consumer<String> complaints) {
@@ -74,6 +74,7 @@ public final class Players {
     MushObject player =
         new MushObject().setDbRef(DbRef.of(db.top())).setType(ObjectType.PLAYER).setName(clean);
     player.setOwner(player.getDbRef());
+    player.setPennies(db.config().startingMoney());
     db.add(player);
     Instant now = db.clock().instant();
     player.setAttribute(BuiltinAttributes.LAST, CTime.ctime(now, db.clock().getZone()));
@@ -106,13 +107,15 @@ public final class Players {
             .setDbRef(DbRef.of(0))
             .setType(ObjectType.ROOM)
             .setName("Limbo")
-            .setOwner(Database.GOD);
+            .setOwner(Database.GOD)
+            .setPennies(1);
     db.add(limbo);
     MushObject god = create(db, "Wizard", MINIMAL_GOD_PASSWORD, true, message -> {});
     if (god == null || !god.getDbRef().equals(Database.GOD)) {
       throw new IllegalStateException("db_make_minimal: Wizard isn't #1");
     }
     god.addFlag(Flag.WIZARD);
+    god.setPennies(1000);
     god.setLocation(limbo.getDbRef());
     god.setNext(DbRef.NOTHING);
     limbo.setContents(god.getDbRef());

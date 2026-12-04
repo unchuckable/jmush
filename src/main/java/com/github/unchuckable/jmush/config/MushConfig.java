@@ -189,6 +189,19 @@ public final class MushConfig {
     HTML_CONNECT_FILE("html_connect_file", Kind.STRING, "text/htmlconn.txt"),
     PUEBLO_MESSAGE("pueblo_message", Kind.STRING, "</xch_mudtext><img xch_mode=html><tt>"),
     WIZARD_MOTD_MESSAGE("wizard_motd_message", Kind.STRING, ""),
+    STARTING_MONEY("starting_money", Kind.INT, "0"),
+    CREATE_MIN_COST("create_min_cost", Kind.INT, "10"),
+    CREATE_MAX_COST("create_max_cost", Kind.INT, "505"),
+    SACRIFICE_FACTOR("sacrifice_factor", Kind.INT, "5"),
+    SACRIFICE_ADJUST("sacrifice_adjust", Kind.INT, "-1"),
+    LINK_COST("link_cost", Kind.INT, "1"),
+    OPEN_COST("open_cost", Kind.INT, "1"),
+    MONEY_NAME_PLURAL("money_name_plural", Kind.STRING, "pennies"),
+    MONEY_NAME_SINGULAR("money_name_singular", Kind.STRING, "penny"),
+    BUILDING_LIMIT("building_limit", Kind.INT, "50000"),
+    AUTOZONE("autozone", Kind.BOOL, "1"),
+    DEFAULT_HOME("default_home", Kind.INT, "-1"),
+    WIZARD_OBEYS_LINKLOCK("wizard_obeys_linklock", Kind.BOOL, "0"),
     TEXT_MODE(
         "text_mode",
         Kind.TEXT_MODE,
@@ -287,6 +300,71 @@ public final class MushConfig {
 
   private int integer(Setting setting) {
     return ints[setting.ordinal()];
+  }
+
+  /** {@code starting_money} ({@code paystart}): a new player's pennies. Default 0. */
+  public int startingMoney() {
+    return integer(Setting.STARTING_MONEY);
+  }
+
+  /** {@code create_min_cost}: what {@code @create} costs at least. Default 10. */
+  public int createMinCost() {
+    return integer(Setting.CREATE_MIN_COST);
+  }
+
+  /** {@code create_max_cost}: what {@code @create} costs at most. Default 505. */
+  public int createMaxCost() {
+    return integer(Setting.CREATE_MAX_COST);
+  }
+
+  /** {@code sacrifice_factor}: {@code OBJECT_ENDOWMENT}'s divisor. Default 5. */
+  public int sacrificeFactor() {
+    return integer(Setting.SACRIFICE_FACTOR);
+  }
+
+  /** {@code sacrifice_adjust}: {@code OBJECT_ENDOWMENT}'s addend. Default -1. */
+  public int sacrificeAdjust() {
+    return integer(Setting.SACRIFICE_ADJUST);
+  }
+
+  /** {@code link_cost}: what linking costs. Default 1. */
+  public int linkCost() {
+    return integer(Setting.LINK_COST);
+  }
+
+  /** {@code open_cost}: what opening an exit costs (and taking over someone's). Default 1. */
+  public int openCost() {
+    return integer(Setting.OPEN_COST);
+  }
+
+  /** {@code money_name_plural} ({@code many_coins}). Default {@code pennies}. */
+  public String moneyNamePlural() {
+    return strings[Setting.MONEY_NAME_PLURAL.ordinal()];
+  }
+
+  /** {@code money_name_singular} ({@code one_coin}). Default {@code penny}. */
+  public String moneyNameSingular() {
+    return strings[Setting.MONEY_NAME_SINGULAR.ordinal()];
+  }
+
+  /** {@code building_limit}: the database grows to fewer objects than this. Default 50000. */
+  public int buildingLimit() {
+    return integer(Setting.BUILDING_LIMIT);
+  }
+
+  /** {@code autozone}: new objects get their creator's zone. Default on. */
+  public boolean autozone() {
+    return bool(Setting.AUTOZONE);
+  }
+
+  /** {@code default_home}: the home of last resort; NOTHING (-1), the starting home. */
+  public int defaultHome() {
+    return integer(Setting.DEFAULT_HOME);
+  }
+
+  /** {@code wizard_obeys_linklock}: LinkLocks bind who may link anywhere too. Default off. */
+  public boolean wizardObeysLinklock() {
+    return bool(Setting.WIZARD_OBEYS_LINKLOCK);
   }
 
   /** {@code read_remote_name}: names are public, even to players not nearby. Default off. */

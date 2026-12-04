@@ -10,6 +10,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
+import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Perspective;
@@ -64,6 +65,9 @@ final class OracleWorld {
   /** Fixed password for the persistent oracle test players. */
   static final String PLAYER_PASSWORD = "jmushtest";
 
+  /** A world player's pennies unless its spec says otherwise (the oracle's starting money). */
+  static final int PLAYER_MONEY = 150;
+
   private static final Pattern PLACEHOLDER = Pattern.compile("<<(\\w+)>>");
   private static final Pattern DBREF = Pattern.compile("#(\\d+)");
 
@@ -115,6 +119,36 @@ final class OracleWorld {
       throw new IllegalArgumentException("unknown world object: " + key);
     }
     return ref;
+  }
+
+  /** A world player's pennies: its spec's {@code money}, else {@link #PLAYER_MONEY}. */
+  static int playerMoney(OracleCorpus.ObjectSpec spec) {
+    return spec.money != null ? spec.money : PLAYER_MONEY;
+  }
+
+  /**
+   * Replaces the dbrefs of objects a case created ({@code isNew}) with {@code <<new1>>}, {@code
+   * <<new2>>}, ... in order of first appearance -- their numbers differ between the oracle (which
+   * reuses destroyed objects') and jmush.
+   */
+  static String normalizeCreated(String text, java.util.function.IntPredicate isNew) {
+    Map<Integer, String> names = new LinkedHashMap<>();
+    Matcher m = DBREF.matcher(text);
+    StringBuilder out = new StringBuilder();
+    while (m.find()) {
+      String replacement = m.group();
+      try {
+        int number = Integer.parseInt(m.group(1));
+        if (isNew.test(number)) {
+          replacement = names.computeIfAbsent(number, n -> "<<new" + (names.size() + 1) + ">>");
+        }
+      } catch (NumberFormatException tooLong) {
+        // not a dbref anyone made
+      }
+      m.appendReplacement(out, Matcher.quoteReplacement(replacement));
+    }
+    m.appendTail(out);
+    return out.toString();
   }
 
   /** Replaces every {@code <<key>>} with that object's dbref. */
@@ -252,6 +286,14 @@ final class OracleWorld {
     Map<String, OracleCorpus.ObjectSpec> players = orEmpty(world.players);
     Map<String, OracleCorpus.ObjectSpec> rooms = orEmpty(world.rooms);
     Map<String, OracleCorpus.ObjectSpec> things = orEmpty(world.things);
+    Map<String, OracleCorpus.ObjectSpec> nonPlayers = new LinkedHashMap<>(rooms);
+    nonPlayers.putAll(things);
+    nonPlayers.putAll(orEmpty(world.exits));
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : nonPlayers.entrySet()) {
+      if (entry.getValue().money != null) {
+        throw new IllegalArgumentException("only players have money: " + entry.getKey());
+      }
+    }
     for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : players.entrySet()) {
       if (entry.getValue().name != null) {
         throw new IllegalArgumentException("players keep their names: " + entry.getKey());
@@ -266,6 +308,7 @@ final class OracleWorld {
               .setName(playerName(key))
               .setType(ObjectType.PLAYER)
               .setLink(LIMBO)
+              .setPennies(playerMoney(players.get(key)))
               // logged in while the recorder evaluates, as on the oracle
               .addFlag(Flag.CONNECTED);
       db.add(player);
@@ -293,7 +336,9 @@ final class OracleWorld {
           new MushObject()
               .setDbRef(ref)
               .setName(typedObjectName(key, things.get(key)))
-              .setLink(LIMBO);
+              .setLink(LIMBO)
+              // create(name,): the minimum cost, so worth its endowment
+              .setPennies(Money.endowment(db, db.config().createMinCost()));
       db.add(thing);
       Locations.move(db, thing, god.getDbRef());
       objects.put(key, thing);

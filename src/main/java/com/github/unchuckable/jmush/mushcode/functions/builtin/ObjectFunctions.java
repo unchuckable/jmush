@@ -52,6 +52,16 @@ public final class ObjectFunctions {
     return it == null ? NOTHING : Value.ofDbRef(it.getDbRef());
   }
 
+  /** {@code money(obj)}: its pennies, for an object the executor may examine; else {@code #-1}. */
+  @MushFunction(name = "money")
+  public static Value money(ExecutionContext ctx, Value name) {
+    MushObject it = matchThing(ctx, name.asString());
+    if (it == null || !AttributeAccess.examinable(ctx, ctx.getExecutor(), it)) {
+      return Value.of("#-1");
+    }
+    return Value.ofInt(it.getPennies());
+  }
+
   /**
    * {@code name(obj)}: the object's name -- for an exit only up to its first {@code ;} (the aliases
    * are cut). Not for objects the executor neither controls nor is near, unless they're players or

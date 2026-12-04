@@ -133,6 +133,7 @@ class CompatibilityOracleTest {
     CommandProcessor processor = new CommandProcessor(COMMANDS, PARSER, built.database());
     String actorKey = c.as == null ? OracleWorld.GOD : c.as;
     MushObject actor = built.viewer(c.as);
+    int worldTop = built.database().top();
     List<String> viewers = OracleWorld.viewerKeys(world, actorKey);
     List<Map<String, String>> received = new ArrayList<>();
     for (String command : c.commands) {
@@ -148,7 +149,10 @@ class CompatibilityOracleTest {
       MushObject god = built.viewer(null);
       checked = receivedBy(built, processor.typed(god, typed(built, "think " + c.check)), god);
     }
-    return OracleWorld.transcript(c.commands, received, checked);
+    int top = built.database().top();
+    return OracleWorld.normalizeCreated(
+        OracleWorld.transcript(c.commands, received, checked),
+        number -> number >= worldTop && number < top);
   }
 
   /** A command line as the oracle receives it: placeholders filled, through process_input. */

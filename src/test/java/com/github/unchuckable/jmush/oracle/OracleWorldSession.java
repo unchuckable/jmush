@@ -68,6 +68,10 @@ final class OracleWorldSession implements Closeable {
   private final Map<String, DbRef> refs = new LinkedHashMap<>();
   private final Set<String> playerFlags = new LinkedHashSet<>(RESET_FLAGS);
   private final Set<String> playerLockTypes = new LinkedHashSet<>();
+
+  /** Objects the cases created, destroyed on {@link #close}. */
+  private final Set<DbRef> created = new LinkedHashSet<>();
+
   private OracleWorld placeholders;
 
   private OracleWorldSession(OracleClient god, OracleCorpus.World world) {
@@ -112,7 +116,7 @@ final class OracleWorldSession implements Closeable {
       god.command("@pcreate " + name + "=" + OracleWorld.PLAYER_PASSWORD);
       DbRef ref = DbRef.parse(god.eval("num(*" + name + ")").trim());
       refs.put(key, ref);
-      resetPlayer(name);
+      resetPlayer(key);
       OracleClient client = new OracleClient();
       players.put(key, client);
       client.loginPlayer(name, OracleWorld.PLAYER_PASSWORD);
@@ -228,6 +232,7 @@ final class OracleWorldSession implements Closeable {
         }
       }
     }
+    setMoney();
     // after the attributes: a key can only name user attributes that exist (atr_str)
     for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
       for (Map.Entry<String, String> lock :
@@ -314,6 +319,7 @@ final class OracleWorldSession implements Closeable {
   String commands(String as, List<String> commands, String check) throws IOException {
     clearTransientState();
     String actor = as == null ? OracleWorld.GOD : as;
+    Set<DbRef> before = allObjects();
     List<String> viewers = OracleWorld.viewerKeys(world, actor);
     for (String viewer : viewers) {
       client(viewer).drain();
@@ -332,7 +338,15 @@ final class OracleWorldSession implements Closeable {
     }
     String checked =
         check == null ? null : placeholders.normalize(god.eval(placeholders.substitute(check)));
-    return OracleWorld.transcript(commands, received, checked);
+    Set<Integer> made = new LinkedHashSet<>();
+    for (DbRef ref : allObjects()) {
+      if (!before.contains(ref)) {
+        created.add(ref);
+        made.add(ref.number());
+      }
+    }
+    return OracleWorld.normalizeCreated(
+        OracleWorld.transcript(commands, received, checked), made::contains);
   }
 
   /** Drops the CRLF ending the last line of raw output. */
@@ -382,7 +396,8 @@ final class OracleWorldSession implements Closeable {
     return ref;
   }
 
-  private void resetPlayer(String name) throws IOException {
+  private void resetPlayer(String key) throws IOException {
+    String name = OracleWorld.playerName(key);
     // back to Limbo and homed there; teleporting also puts the player first in Limbo's contents
     expectTeleported(god.command("@tel *" + name + "=#0"), "@tel " + name + " to Limbo");
     expectOk(god.command("@link *" + name + "=#0"), "@link " + name + " to Limbo");
@@ -401,6 +416,50 @@ final class OracleWorldSession implements Closeable {
       expectReply(
           god.command("@set *" + name + "=!" + flag), "@set " + name + "=!" + flag, "Cleared.");
     }
+  }
+
+  /**
+   * Gives each world player its pennies ({@code give} by God, which may take money too). Last in
+   * the setup: {@code @chown} charges the new owner, and a wizard's money doesn't change.
+   */
+  private void setMoney() throws IOException {
+    for (Map.Entry<String, OracleCorpus.ObjectSpec> entry :
+        OracleWorld.orEmpty(world.players).entrySet()) {
+      String name = OracleWorld.playerName(entry.getKey());
+      int money = OracleWorld.playerMoney(entry.getValue());
+      boolean wizard = OracleWorld.orEmpty(entry.getValue().flags).contains("WIZARD");
+      if (wizard) {
+        expectReply(
+            god.command("@set *" + name + "=!WIZARD"), "@set " + name + "=!WIZARD", "Cleared.");
+      }
+      int have = Integer.parseInt(god.eval("money(*" + name + ")").trim());
+      if (have != money) {
+        god.command("give/quiet *" + name + "=" + (money - have));
+      }
+      String now = god.eval("money(*" + name + ")").trim();
+      if (wizard) {
+        expectOk(god.command("@set *" + name + "=WIZARD"), "@set " + name + "=WIZARD");
+      }
+      if (!now.equals(Integer.toString(money))) {
+        throw new IOException("can't give " + name + " " + money + " pennies: has " + now);
+      }
+    }
+  }
+
+  /**
+   * Every object's dbref: {@code search(type=...)} as God for each type (a bare {@code search()}
+   * leaves other players' objects out).
+   */
+  private Set<DbRef> allObjects() throws IOException {
+    Set<DbRef> all = new LinkedHashSet<>();
+    for (String type : List.of("player", "room", "exit", "thing")) {
+      for (String word : god.eval("search(type=" + type + ")").trim().split(" ")) {
+        if (!word.isEmpty()) {
+          all.add(DbRef.parse(word));
+        }
+      }
+    }
+    return all;
   }
 
   /**
@@ -481,7 +540,10 @@ final class OracleWorldSession implements Closeable {
     if (world != null) {
       // players first, out of the world's rooms before those go
       for (String key : OracleWorld.orEmpty(world.players).keySet()) {
-        attempt(failures, () -> resetPlayer(OracleWorld.playerName(key)));
+        attempt(failures, () -> resetPlayer(key));
+      }
+      for (DbRef ref : created) {
+        attempt(failures, () -> god.command("@destroy/override/instant " + ref));
       }
       List<String> destroyed = new ArrayList<>(OracleWorld.orEmpty(world.exits).keySet());
       destroyed.addAll(OracleWorld.orEmpty(world.things).keySet());

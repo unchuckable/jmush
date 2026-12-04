@@ -91,6 +91,12 @@ final class OracleCorpus {
     public String parent;
 
     /**
+     * A player's pennies, set on every reset ({@code give} by God); default {@link
+     * OracleWorld#PLAYER_MONEY}. Only for players.
+     */
+    public Integer money;
+
+    /**
      * Key of where a player or thing is ({@code @tel}); default: players in Limbo (#0), things in
      * God's inventory, where {@code create()} puts them.
      */

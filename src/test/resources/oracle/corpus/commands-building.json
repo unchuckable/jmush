@@ -1,0 +1,708 @@
+{
+  "notes": "Object commands (@create, @name, @parent, @link, @unlink) typed by world players; God checks. Created objects show as <<newN>>. World players have 150 pennies (pauper 5); box/box2/study/door are mortal's, rock/pillar/statue/gate/hatch stranger's; den is ABODE and LINK_OK.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      },
+      "pauper": {
+        "money": 5,
+        "location": "hall"
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "location": "hall"
+      },
+      "box2": {
+        "owner": "mortal",
+        "location": "hall"
+      },
+      "rock": {
+        "owner": "stranger",
+        "location": "hall"
+      },
+      "pillar": {
+        "owner": "stranger",
+        "flags": [
+          "PARENT_OK"
+        ],
+        "location": "hall"
+      },
+      "statue": {
+        "owner": "stranger",
+        "flags": [
+          "PARENT_OK"
+        ],
+        "location": "hall",
+        "locks": {
+          "parentlock": "<<stranger>>"
+        }
+      }
+    },
+    "rooms": {
+      "hall": {},
+      "den": {
+        "flags": [
+          "ABODE",
+          "LINK_OK"
+        ]
+      },
+      "study": {
+        "owner": "mortal"
+      }
+    },
+    "exits": {
+      "door": {
+        "owner": "mortal",
+        "name": "Door;dr",
+        "source": "hall"
+      },
+      "gate": {
+        "owner": "stranger",
+        "name": "Gate",
+        "source": "hall",
+        "destination": "den"
+      },
+      "hatch": {
+        "owner": "stranger",
+        "name": "Hatch",
+        "source": "hall"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @create Widget\nmortal| Widget created as object <<new1>>\n= 140 Widget <<mortal>> #0 1 <<mortal>> #-1",
+      "as": "mortal",
+      "commands": [
+        "@create Widget"
+      ],
+      "check": "[money(<<mortal>>)] [name(lastcreate(<<mortal>>,t))] [loc(lastcreate(<<mortal>>,t))] [home(lastcreate(<<mortal>>,t))] [money(lastcreate(<<mortal>>,t))] [owner(lastcreate(<<mortal>>,t))] [zone(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @create Widget=50\nmortal| Widget created as object <<new1>>\n= 100 9",
+      "as": "mortal",
+      "commands": [
+        "@create Widget=50"
+      ],
+      "check": "[money(<<mortal>>)] [money(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @create Widget=abc\nmortal| Widget created as object <<new1>>\n= 140 1",
+      "as": "mortal",
+      "commands": [
+        "@create Widget=abc"
+      ],
+      "check": "[money(<<mortal>>)] [money(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @create Widget=1000\nmortal| Sorry, you don't have enough Pennies.\n= 150",
+      "as": "mortal",
+      "commands": [
+        "@create Widget=1000"
+      ],
+      "check": "money(<<mortal>>)"
+    },
+    {
+      "expected": "> @create Widget=140\nmortal| Widget created as object <<new1>>\n= 10 27",
+      "as": "mortal",
+      "commands": [
+        "@create Widget=140"
+      ],
+      "check": "[money(<<mortal>>)] [money(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @create\nmortal| Create what?",
+      "as": "mortal",
+      "commands": [
+        "@create"
+      ]
+    },
+    {
+      "expected": "> @create =5\nmortal| Create what?",
+      "as": "mortal",
+      "commands": [
+        "@create =5"
+      ]
+    },
+    {
+      "expected": "> @create Widget=-5\nmortal| You can't create an object for less than nothing!",
+      "as": "mortal",
+      "commands": [
+        "@create Widget=-5"
+      ]
+    },
+    {
+      "expected": "> @create me\nmortal| That's a silly name for a thing!",
+      "as": "mortal",
+      "commands": [
+        "@create me"
+      ]
+    },
+    {
+      "expected": "> @create here\nmortal| That's a silly name for a thing!",
+      "as": "mortal",
+      "commands": [
+        "@create here"
+      ]
+    },
+    {
+      "expected": "> @create Two   Spaced Words\nmortal| Two Spaced Words created as object <<new1>>\n= Two Spaced Words",
+      "as": "mortal",
+      "commands": [
+        "@create Two   Spaced Words"
+      ],
+      "check": "name(lastcreate(<<mortal>>,t))"
+    },
+    {
+      "expected": "> @create Widget\nmortal| Widget created as object <<new1>>\n> @create Gadget\nmortal| Gadget created as object <<new2>>\n= <<new2>> <<new1>> <<new2>> #-1",
+      "as": "mortal",
+      "commands": [
+        "@create Widget",
+        "@create Gadget"
+      ],
+      "check": "[lcon(<<mortal>>)] [lastcreate(<<mortal>>,t)] [lastcreate(<<mortal>>,r)]"
+    },
+    {
+      "expected": "> @create [add(1,2)] things\nmortal| 3 things created as object <<new1>>\n= 3 things",
+      "as": "mortal",
+      "commands": [
+        "@create [add(1,2)] things"
+      ],
+      "check": "name(lastcreate(<<mortal>>,t))"
+    },
+    {
+      "expected": "> @create Widget\npauper| Sorry, you don't have enough Pennies.\n= 5",
+      "as": "pauper",
+      "commands": [
+        "@create Widget"
+      ],
+      "check": "money(<<pauper>>)"
+    },
+    {
+      "expected": "> @create Widget=5\npauper| Sorry, you don't have enough Pennies.\n= 5",
+      "as": "pauper",
+      "commands": [
+        "@create Widget=5"
+      ],
+      "check": "money(<<pauper>>)"
+    },
+    {
+      "expected": "> @create Freebie=100\nwiz| Freebie created as object <<new1>>\n= 150 19 <<hall>>",
+      "as": "wiz",
+      "commands": [
+        "@create Freebie=100"
+      ],
+      "check": "[money(<<wiz>>)] [money(lastcreate(<<wiz>>,t))] [home(lastcreate(<<wiz>>,t))]"
+    },
+    {
+      "expected": "> @create Widget\nmortal| Widget created as object <<new1>>\n> think [name(Widget)]\nmortal| Widget",
+      "as": "mortal",
+      "commands": [
+        "@create Widget",
+        "think [name(Widget)]"
+      ]
+    },
+    {
+      "expected": "> @name box=Crate\nmortal| I don't know which one you mean!\n= JmushFixture_box",
+      "as": "mortal",
+      "commands": [
+        "@name box=Crate"
+      ],
+      "check": "name(<<box>>)"
+    },
+    {
+      "expected": "> @name box=\nmortal| I don't know which one you mean!\n= JmushFixture_box",
+      "as": "mortal",
+      "commands": [
+        "@name box="
+      ],
+      "check": "name(<<box>>)"
+    },
+    {
+      "expected": "> @name rock=Pebble\nmortal| Permission denied.\n= JmushFixture_rock",
+      "as": "mortal",
+      "commands": [
+        "@name rock=Pebble"
+      ],
+      "check": "name(<<rock>>)"
+    },
+    {
+      "expected": "> @name nowhere=Pebble\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@name nowhere=Pebble"
+      ]
+    },
+    {
+      "expected": "> @name box=me\nmortal| I don't know which one you mean!\n= JmushFixture_box",
+      "as": "mortal",
+      "commands": [
+        "@name box=me"
+      ],
+      "check": "name(<<box>>)"
+    },
+    {
+      "expected": "> @name box=#5\nmortal| I don't know which one you mean!\n= JmushFixture_box",
+      "as": "mortal",
+      "commands": [
+        "@name box=#5"
+      ],
+      "check": "name(<<box>>)"
+    },
+    {
+      "expected": "> @name box=[ucstr(crate)]\nmortal| I don't know which one you mean!\n= JmushFixture_box",
+      "as": "mortal",
+      "commands": [
+        "@name box=[ucstr(crate)]"
+      ],
+      "check": "name(<<box>>)"
+    },
+    {
+      "expected": "> @name dr=Portal;pt\nmortal| Name set.\n= Portal;pt",
+      "as": "mortal",
+      "commands": [
+        "@name dr=Portal;pt"
+      ],
+      "check": "fullname(<<door>>)"
+    },
+    {
+      "expected": "> @name me=JmushStranger\nmortal| That name is already in use.",
+      "as": "mortal",
+      "commands": [
+        "@name me=JmushStranger"
+      ]
+    },
+    {
+      "expected": "> @name me=\nmortal| Give it what new name?",
+      "as": "mortal",
+      "commands": [
+        "@name me="
+      ]
+    },
+    {
+      "expected": "> @name me=Has=Equals\nmortal| You can't use that name.",
+      "as": "mortal",
+      "commands": [
+        "@name me=Has=Equals"
+      ]
+    },
+    {
+      "expected": "> @parent box=pillar\nmortal| I don't know which one you mean!\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@parent box=pillar"
+      ],
+      "check": "parent(<<box>>)"
+    },
+    {
+      "expected": "> @parent box=pillar\nmortal| I don't know which one you mean!\n> @parent box=\nmortal| I don't know which one you mean!\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@parent box=pillar",
+        "@parent box="
+      ],
+      "check": "parent(<<box>>)"
+    },
+    {
+      "expected": "> @parent box=\nmortal| I don't know which one you mean!\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@parent box="
+      ],
+      "check": "parent(<<box>>)"
+    },
+    {
+      "expected": "> @parent box=rock\nmortal| I don't know which one you mean!\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@parent box=rock"
+      ],
+      "check": "parent(<<box>>)"
+    },
+    {
+      "expected": "> @parent box=statue\nmortal| I don't know which one you mean!\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@parent box=statue"
+      ],
+      "check": "parent(<<box>>)"
+    },
+    {
+      "expected": "> @parent rock=statue\nstranger| Parent set.\n= <<statue>>",
+      "as": "stranger",
+      "commands": [
+        "@parent rock=statue"
+      ],
+      "check": "parent(<<rock>>)"
+    },
+    {
+      "expected": "> @parent rock=box\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@parent rock=box"
+      ]
+    },
+    {
+      "expected": "> @parent box=box\nmortal| I don't know which one you mean!",
+      "as": "mortal",
+      "commands": [
+        "@parent box=box"
+      ]
+    },
+    {
+      "expected": "> @parent box2=box\nmortal| I don't know which one you mean!\n> @parent box=box2\nmortal| I don't know which one you mean!\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@parent box2=box",
+        "@parent box=box2"
+      ],
+      "check": "parent(<<box>>)"
+    },
+    {
+      "expected": "> @parent box=nowhere\nmortal| I don't know which one you mean!",
+      "as": "mortal",
+      "commands": [
+        "@parent box=nowhere"
+      ]
+    },
+    {
+      "expected": "> @parent box=[name(me)]\nmortal| I don't know which one you mean!",
+      "as": "mortal",
+      "commands": [
+        "@parent box=[name(me)]"
+      ]
+    },
+    {
+      "expected": "> @parent box=me\nmortal| I don't know which one you mean!",
+      "as": "mortal",
+      "commands": [
+        "@parent box=me"
+      ]
+    },
+    {
+      "expected": "> @parent me=box\nmortal| I don't know which one you mean!\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@parent me=box"
+      ],
+      "check": "parent(<<mortal>>)"
+    },
+    {
+      "expected": "> @parent nowhere=box\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@parent nowhere=box"
+      ]
+    },
+    {
+      "expected": "> @link box=den\nmortal| I don't know which one you mean!\n= #0",
+      "as": "mortal",
+      "commands": [
+        "@link box=den"
+      ],
+      "check": "home(<<box>>)"
+    },
+    {
+      "expected": "> @link box=here\nmortal| I don't know which one you mean!\n= #0",
+      "as": "mortal",
+      "commands": [
+        "@link box=here"
+      ],
+      "check": "home(<<box>>)"
+    },
+    {
+      "expected": "> @link box=me\nmortal| I don't know which one you mean!\n= #0",
+      "as": "mortal",
+      "commands": [
+        "@link box=me"
+      ],
+      "check": "home(<<box>>)"
+    },
+    {
+      "expected": "> @link box=box\nmortal| I don't know which one you mean!\n= #0",
+      "as": "mortal",
+      "commands": [
+        "@link box=box"
+      ],
+      "check": "home(<<box>>)"
+    },
+    {
+      "expected": "> @link box=dr\nmortal| I don't know which one you mean!",
+      "as": "mortal",
+      "commands": [
+        "@link box=dr"
+      ]
+    },
+    {
+      "expected": "> @link box=nowhere\nmortal| I don't know which one you mean!",
+      "as": "mortal",
+      "commands": [
+        "@link box=nowhere"
+      ]
+    },
+    {
+      "expected": "> @link box=home\nmortal| I don't know which one you mean!",
+      "as": "mortal",
+      "commands": [
+        "@link box=home"
+      ]
+    },
+    {
+      "expected": "> @link rock=den\nmortal| Permission denied.\n= #0",
+      "as": "mortal",
+      "commands": [
+        "@link rock=den"
+      ],
+      "check": "home(<<rock>>)"
+    },
+    {
+      "expected": "> @link me=den\nmortal| I don't see that here.\n= #0",
+      "as": "mortal",
+      "commands": [
+        "@link me=den"
+      ],
+      "check": "home(<<mortal>>)"
+    },
+    {
+      "expected": "> @link me=<<study>>\nmortal| Home set.\n= <<study>>",
+      "as": "mortal",
+      "commands": [
+        "@link me=<<study>>"
+      ],
+      "check": "home(<<mortal>>)"
+    },
+    {
+      "expected": "> @link <<rock>>=here\nwiz| Home set.\n= <<hall>>",
+      "as": "wiz",
+      "commands": [
+        "@link <<rock>>=here"
+      ],
+      "check": "home(<<rock>>)"
+    },
+    {
+      "expected": "> @link dr=den\nmortal| That's not a valid object.\n= #-1 150",
+      "as": "mortal",
+      "commands": [
+        "@link dr=den"
+      ],
+      "check": "[loc(<<door>>)] [money(<<mortal>>)]"
+    },
+    {
+      "expected": "> @link dr=<<den>>\nmortal| Linked.\n= <<den>>",
+      "as": "mortal",
+      "commands": [
+        "@link dr=<<den>>"
+      ],
+      "check": "loc(<<door>>)"
+    },
+    {
+      "expected": "> @link dr=here\nmortal| You can't link to that.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@link dr=here"
+      ],
+      "check": "loc(<<door>>)"
+    },
+    {
+      "expected": "> @link dr=home\nmortal| Linked.\n= #-3",
+      "as": "mortal",
+      "commands": [
+        "@link dr=home"
+      ],
+      "check": "loc(<<door>>)"
+    },
+    {
+      "expected": "> @link dr=variable\nmortal| Permission denied.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@link dr=variable"
+      ],
+      "check": "loc(<<door>>)"
+    },
+    {
+      "expected": "> @link dr=nowhere\nmortal| That's not a valid object.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@link dr=nowhere"
+      ],
+      "check": "loc(<<door>>)"
+    },
+    {
+      "expected": "> @link dr=box\nmortal| That's not a valid object.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@link dr=box"
+      ],
+      "check": "loc(<<door>>)"
+    },
+    {
+      "expected": "> @link dr=<<study>>\nmortal| Linked.\n= <<study>>",
+      "as": "mortal",
+      "commands": [
+        "@link dr=<<study>>"
+      ],
+      "check": "loc(<<door>>)"
+    },
+    {
+      "expected": "> @link gate=<<study>>\nmortal| Permission denied.\n= <<den>>",
+      "as": "mortal",
+      "commands": [
+        "@link gate=<<study>>"
+      ],
+      "check": "loc(<<gate>>)"
+    },
+    {
+      "expected": "> @link hatch=den\nmortal| That's not a valid object.\n= #-1 <<stranger>> 150 150 1",
+      "as": "mortal",
+      "commands": [
+        "@link hatch=den"
+      ],
+      "check": "[loc(<<hatch>>)] [owner(<<hatch>>)] [money(<<mortal>>)] [money(<<stranger>>)] [hasflag(<<hatch>>,HALTED)]"
+    },
+    {
+      "expected": "> @link hatch=den\npauper| That's not a valid object.\n> @link hatch=den\npauper| That's not a valid object.\n> @link hatch=den\npauper| That's not a valid object.\n= #-1 <<stranger>> 5",
+      "as": "pauper",
+      "commands": [
+        "@link hatch=den",
+        "@link hatch=den",
+        "@link hatch=den"
+      ],
+      "check": "[loc(<<hatch>>)] [owner(<<hatch>>)] [money(<<pauper>>)]"
+    },
+    {
+      "expected": "> @link gate=here\nwiz| Linked.\n= <<hall>> <<wiz>> 151",
+      "as": "wiz",
+      "commands": [
+        "@link gate=here"
+      ],
+      "check": "[loc(<<gate>>)] [owner(<<gate>>)] [money(<<stranger>>)]"
+    },
+    {
+      "expected": "> @link dr=variable\nwiz| Linked.\n= #-2",
+      "as": "wiz",
+      "commands": [
+        "@link dr=variable"
+      ],
+      "check": "loc(<<door>>)"
+    },
+    {
+      "expected": "> @link dr=den\nmortal| That's not a valid object.\n> @link dr=\nmortal| Unlinked.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@link dr=den",
+        "@link dr="
+      ],
+      "check": "loc(<<door>>)"
+    },
+    {
+      "expected": "> @link <<study>>=den\nmortal| That's not a valid object.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@link <<study>>=den"
+      ],
+      "check": "home(<<study>>)"
+    },
+    {
+      "expected": "> @link <<study>>=home\nmortal| Dropto set.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@link <<study>>=home"
+      ],
+      "check": "home(<<study>>)"
+    },
+    {
+      "expected": "> @link <<study>>=box\nmortal| That's not a valid object.",
+      "as": "mortal",
+      "commands": [
+        "@link <<study>>=box"
+      ]
+    },
+    {
+      "expected": "> @link <<study>>=here\nmortal| You can't link to that.",
+      "as": "mortal",
+      "commands": [
+        "@link <<study>>=here"
+      ]
+    },
+    {
+      "expected": "> @link here=den\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@link here=den"
+      ]
+    },
+    {
+      "expected": "> @link <<study>>=den\nmortal| That's not a valid object.\n> @unlink <<study>>\nmortal| Dropto removed.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@link <<study>>=den",
+        "@unlink <<study>>"
+      ],
+      "check": "home(<<study>>)"
+    },
+    {
+      "expected": "> @link dr=den\nmortal| That's not a valid object.\n> @unlink dr\nmortal| Unlinked.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@link dr=den",
+        "@unlink dr"
+      ],
+      "check": "loc(<<door>>)"
+    },
+    {
+      "expected": "> @unlink box\nmortal| I don't know which one you mean!",
+      "as": "mortal",
+      "commands": [
+        "@unlink box"
+      ]
+    },
+    {
+      "expected": "> @unlink nowhere\nmortal| Unlink what?",
+      "as": "mortal",
+      "commands": [
+        "@unlink nowhere"
+      ]
+    },
+    {
+      "expected": "> @unlink gate\nmortal| Permission denied.\n= <<den>>",
+      "as": "mortal",
+      "commands": [
+        "@unlink gate"
+      ],
+      "check": "loc(<<gate>>)"
+    },
+    {
+      "expected": "> @unlink\nmortal| Unlink what?",
+      "as": "mortal",
+      "commands": [
+        "@unlink"
+      ]
+    },
+    {
+      "expected": "> @link\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@link"
+      ]
+    },
+    {
+      "expected": "> @link nowhere=den\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@link nowhere=den"
+      ]
+    }
+  ]
+}

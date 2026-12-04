@@ -40,6 +40,7 @@ public class MushObject {
   private DbRef next = DbRef.NOTHING;
   private DbRef link = DbRef.NOTHING;
   private DbRef zone = DbRef.NOTHING;
+  private int pennies;
 
   private final Map<AttributeDefinition, AttributeValue> attributes = new LinkedHashMap<>();
 
@@ -228,6 +229,19 @@ public class MushObject {
 
   public MushObject setZone(DbRef zone) {
     this.zone = zone;
+    return this;
+  }
+
+  /**
+   * {@code Pennies(x)}: a player's money, a thing's value (C keeps it in the internal {@code Money}
+   * attribute).
+   */
+  public int getPennies() {
+    return pennies;
+  }
+
+  public MushObject setPennies(int pennies) {
+    this.pennies = pennies;
     return this;
   }
 

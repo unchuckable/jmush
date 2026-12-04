@@ -1022,9 +1022,16 @@ handful of commands needed for a minimal experience, not the full command table.
       `@prefix`/`@filter`; not yet `@ahear`/`^`-listens, which need the queue), and
       `SpeechCommands` (`think`, `say`, `pose`, the lead-ins, `@emit`, `@pemit`/`@npemit`,
       `@oemit`, `whisper`); `%c`/`%l`; command cases in the oracle harness
-      (`commands-speech.json`). Next: 1b setting (`&`, `@<attr>`, `@set`, `@wipe`,
-      `@lock`/`@unlock`), 1c objects (`@create`, `@name`, `@parent`, `@link`), then
-      movement (exits, `home`, `@tel`, `look`), then the queue.
+      (`commands-speech.json`). **Step 1b** (setting: `&`, `@<attr>`, `@set`, `@wipe`,
+      `@lock`/`@unlock`; `commands-setting.json`) committed 2026-12-04. **Step 1c built
+      2026-12-04:** `BuildCommands` (`@create`, `@name`, `@parent`, `@link`, `@unlink`),
+      money (`MushObject` pennies, `model.Money`'s `payfor`/`giveto`/`canpayfees` without
+      quotas, `OBJECT_ENDOWMENT`, the money directives, `money()`), `commands-building.json`;
+      the harness gives world players their money last in the setup and names created objects
+      `<<newN>>`, destroying them afterwards. Not yet: `@create`'s `did_it` on the creator
+      (`@enter`/`@oenter`/`@aenter`, with movement), `@name`'s `[Suspect]` broadcast,
+      quotas, `thing_flags`/`thing_parent`, the free list (new objects always go at the top).
+      Next: movement (exits, `home`, `@tel`, `look`), then the queue.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → built-in table → exits (`goto`) → master-room exits → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone
