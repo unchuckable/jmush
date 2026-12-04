@@ -39,8 +39,6 @@ import org.junit.jupiter.api.Test;
  */
 class OracleFixtureRecorder {
 
-  private static final Path CORPUS_DIR = Paths.get("src/test/resources/oracle/corpus");
-
   private static OracleClient oracle;
 
   @BeforeAll
@@ -67,10 +65,18 @@ class OracleFixtureRecorder {
     }
   }
 
+  /**
+   * The corpus directory, relative to the module being built: core's; a module's recorder overrides
+   * it, recording its own files with this recorder from core's test-jar.
+   */
+  protected Path corpusDirectory() {
+    return Paths.get("src/test/resources/oracle/corpus");
+  }
+
   @Test
   void recordCorpusFiles() throws IOException {
     Set<String> only = requestedCorpusNames();
-    try (DirectoryStream<Path> files = Files.newDirectoryStream(CORPUS_DIR, "*.json")) {
+    try (DirectoryStream<Path> files = Files.newDirectoryStream(corpusDirectory(), "*.json")) {
       for (Path path : files) {
         if (only.isEmpty() || only.contains(path.getFileName().toString())) {
           record(path);

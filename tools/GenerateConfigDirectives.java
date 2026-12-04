@@ -63,6 +63,10 @@ public class GenerateConfigDirectives {
     int start = require(conf, conf.indexOf("CONF conftable[] = {"), "CONF conftable[] = {");
     int end = require(conf, conf.indexOf("{ NULL", start), "conftable's { NULL terminator");
     List<String> rows = new ArrayList<>();
+    // a directive conftable lists twice is in both branches of an #ifdef (have_comsys under
+    // USE_COMSYS, have_mailer under USE_MAIL): the first, the "#ifdef" branch, is the build the
+    // oracle is (-DUSE_COMSYS -DUSE_MAIL)
+    java.util.Set<String> seen = new java.util.HashSet<>();
     for (String line : conf.substring(start, end).split("\n")) {
       if (!line.startsWith("{(char *)")) {
         continue;
@@ -70,6 +74,9 @@ public class GenerateConfigDirectives {
       Matcher m = ENTRY.matcher(line.trim());
       if (!m.matches()) {
         throw new IllegalStateException("unparseable conftable entry: " + line);
+      }
+      if (!seen.add(m.group(1))) {
+        continue;
       }
       String extra = clean(m.group(6));
       String description = "";

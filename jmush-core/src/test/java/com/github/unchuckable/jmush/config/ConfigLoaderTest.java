@@ -144,15 +144,25 @@ class ConfigLoaderTest {
   }
 
   @Test
+  void subsystemSwitchesReadZeroUntilTheirModuleClaimsThem() throws IOException {
+    MushConfig config = load("have_comsys 1\n");
+    assertEquals("0", config.display("have_comsys").value());
+    assertEquals("0", config.display("have_mailer").value());
+    assertEquals("1", config.claim("have_comsys", "", ""));
+    assertEquals("1", config.display("have_comsys").value());
+    assertEquals("0", load("have_comsys 0\n").claim("have_comsys", "", ""));
+  }
+
+  @Test
   void displayShowsHonoredFileAndDefaultValues() throws IOException {
     MushConfig config =
-        load("read_remote_name yes\nidle_timeout 99\nhave_comsys 0\nmud_name Test MUSH\n");
+        load("read_remote_name yes\nidle_timeout 99\nlag_check 1\nmud_name Test MUSH\n");
     assertEquals("1", config.display("read_remote_name").value());
     assertEquals("0", config.display("READ_REMOTE_DESC").value());
     assertEquals("2500", config.display("function_invocation_limit").value());
     assertEquals("Test MUSH", config.display("mud_name").value());
     assertEquals("99", config.display("idle_timeout").value()); // not honored: the file's value
-    assertEquals("1", config.display("have_comsys").value()); // cf_const can't be changed
+    assertEquals("0", config.display("lag_check").value()); // cf_const can't be changed
     assertEquals("pennies", config.display("money_name_plural").value()); // C's default
     assertNull(config.display("access").value()); // not a displayable kind
     assertNull(config.display("no_such_directive"));

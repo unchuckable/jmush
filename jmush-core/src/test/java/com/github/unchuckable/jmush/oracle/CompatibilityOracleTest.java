@@ -56,10 +56,23 @@ class CompatibilityOracleTest {
    * One test container per corpus file, discovered from the corpus directory on the test classpath
    * -- adding a category needs only a new JSON file, no code.
    */
+  /**
+   * The classpath directory holding the corpus files: core's; a module's corpus test overrides it
+   * (with {@link #processor}), running its own files with this harness from core's test-jar.
+   */
+  protected String corpusDirectory() {
+    return "/oracle/corpus";
+  }
+
+  /** The command processor a case runs in, on its freshly built world. */
+  protected CommandProcessor processor(OracleWorld.Built built) {
+    return new CommandProcessor(COMMANDS, PARSER, built.database());
+  }
+
   @TestFactory
   Stream<DynamicContainer> corpusMatchesOracle() throws IOException {
     List<String> names;
-    try (Stream<Path> files = Files.list(OracleCorpus.classpathResource("/oracle/corpus"))) {
+    try (Stream<Path> files = Files.list(OracleCorpus.classpathResource(corpusDirectory()))) {
       names =
           files
               .map(path -> path.getFileName().toString())
@@ -75,7 +88,8 @@ class CompatibilityOracleTest {
   }
 
   private Stream<DynamicTest> corpusTests(String resourceName) throws IOException {
-    OracleCorpus.CorpusFile corpus = OracleCorpus.loadFromClasspath(resourceName);
+    OracleCorpus.CorpusFile corpus =
+        OracleCorpus.loadFromClasspath(corpusDirectory() + "/" + resourceName);
     // fail early on a malformed world, rather than once per case
     OracleWorld.build(corpus.world);
     return corpus.cases.stream()
@@ -108,7 +122,8 @@ class CompatibilityOracleTest {
   private String evaluate(OracleCorpus.World world, OracleCorpus.Case c) {
     OracleWorld.Built built = OracleWorld.build(world);
     MushObject viewer = built.viewer(c.as);
-    CommandProcessor processor = new CommandProcessor(COMMANDS, PARSER, built.database());
+    CommandProcessor processor = processor(built);
+    runSetup(world, built, processor);
     // the oracle receives the input over a connection, so it passes process_input's filter, and
     // runs it as the typed command "think <input>"
     String input = TextRules.COMPATIBLE.filterInput(built.placeholders().substitute(c.input));
@@ -135,7 +150,8 @@ class CompatibilityOracleTest {
    */
   private String runCommands(OracleCorpus.World world, OracleCorpus.Case c) {
     OracleWorld.Built built = OracleWorld.build(world);
-    CommandProcessor processor = new CommandProcessor(COMMANDS, PARSER, built.database());
+    CommandProcessor processor = processor(built);
+    runSetup(world, built, processor);
     String actorKey = c.as == null ? OracleWorld.GOD : c.as;
     MushObject actor = built.viewer(c.as);
     int worldTop = built.database().top();
@@ -162,6 +178,20 @@ class CompatibilityOracleTest {
     return OracleWorld.normalizeCreated(
         OracleWorld.transcript(c.commands, received, checked),
         number -> number >= worldTop && number < top);
+  }
+
+  /** The world's {@code setup} commands, typed before the case; their messages aren't kept. */
+  private static void runSetup(
+      OracleCorpus.World world, OracleWorld.Built built, CommandProcessor processor) {
+    if (world == null || world.setup == null) {
+      return;
+    }
+    QueueRunner queue = new QueueRunner(processor);
+    for (OracleCorpus.SetupCommand step : world.setup) {
+      List<ExecutionContext> ran = new ArrayList<>();
+      ran.add(processor.typed(built.viewer(step.as), typed(built, step.command)));
+      settleQueue(built.database(), queue, ran);
+    }
   }
 
   /** A command line as the oracle receives it: placeholders filled, through process_input. */

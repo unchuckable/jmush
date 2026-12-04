@@ -1,0 +1,621 @@
+{
+  "notes": "comsys (comsys.c) as the comsys module, typed by world players: each case gets a fresh world, and every world player and God watch. Setup (on both sides): God creates Chat, Loud (LOUD), Locked (no p_join; join-locked to stranger) and Pricey (charge 5) and joins each -- so no channel is ever emptied by leaving: C's remove_from_channel then leaves connect_who pointing at freed memory, and the next message to the channel reads it (it hung the oracle); mortal and spoofy have alias c and stranger ch for Chat, stranger l for Loud. On the oracle, godReset (God destroys the channels, then clears its own aliases) and then playerReset (each player's clearcom) clear what comsys keeps outside the object database. Avoid @clist/full and listings of Public's members: the oracle's Public channel has members and counts from its history. jmush lists channels alphabetically where C uses hash order (a listed divergence), so cases only list channels in an order both give. The reset destroys the channels before the players' clearcom, for the same reason.",
+  "world": {
+    "players": {
+      "mortal": {},
+      "stranger": {},
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "spoofy": {
+        "flags": [
+          "NOSPOOF"
+        ]
+      },
+      "gagged": {
+        "flags": [
+          "GAGGED"
+        ]
+      },
+      "shadow": {
+        "flags": [
+          "DARK"
+        ]
+      }
+    },
+    "things": {
+      "box": {
+        "name": "Box",
+        "attributes": [
+          {
+            "name": "HELLO",
+            "text": "addcom bx=Chat"
+          },
+          {
+            "name": "SAY",
+            "text": "bx Hi from the box"
+          }
+        ]
+      }
+    },
+    "playerReset": [
+      "clearcom"
+    ],
+    "godReset": [
+      "@cdestroy Chat",
+      "@cdestroy Loud",
+      "@cdestroy Locked",
+      "@cdestroy Pricey",
+      "@cdestroy New Chan",
+      "clearcom"
+    ],
+    "setup": [
+      {
+        "command": "@ccreate Chat"
+      },
+      {
+        "command": "@ccreate Loud"
+      },
+      {
+        "command": "@channel Loud=loud"
+      },
+      {
+        "command": "@ccreate Locked"
+      },
+      {
+        "command": "@channel Locked=!p_join"
+      },
+      {
+        "command": "@channel/lock/join Locked=<<stranger>>"
+      },
+      {
+        "command": "@ccreate Pricey"
+      },
+      {
+        "command": "@channel/charge Pricey=5"
+      },
+      {
+        "command": "addcom gchat=Chat"
+      },
+      {
+        "command": "addcom gloud=Loud"
+      },
+      {
+        "command": "addcom glock=Locked"
+      },
+      {
+        "command": "addcom gprice=Pricey"
+      },
+      {
+        "as": "mortal",
+        "command": "addcom c=Chat"
+      },
+      {
+        "as": "stranger",
+        "command": "addcom ch=Chat"
+      },
+      {
+        "as": "spoofy",
+        "command": "addcom c=Chat"
+      },
+      {
+        "as": "stranger",
+        "command": "addcom l=Loud"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "expected": "> comlist\nmortal| Alias      Channel              Title\nmortal| c          Chat                                                           [on]\nmortal| You have 1 channel alias.",
+      "as": "mortal",
+      "commands": [
+        "comlist"
+      ]
+    },
+    {
+      "expected": "> c Hello there\nmortal| [Chat] JmushMortal says, \"Hello there\"\nstranger| [Chat] JmushMortal says, \"Hello there\"\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal says, \"Hello there\"\ngod| [Chat] JmushMortal says, \"Hello there\"",
+      "as": "mortal",
+      "commands": [
+        "c Hello there"
+      ]
+    },
+    {
+      "expected": "> c :waves.\nmortal| [Chat] JmushMortal waves.\nstranger| [Chat] JmushMortal waves.\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal waves.\ngod| [Chat] JmushMortal waves.",
+      "as": "mortal",
+      "commands": [
+        "c :waves."
+      ]
+    },
+    {
+      "expected": "> c ;'s here.\nmortal| [Chat] JmushMortal's here.\nstranger| [Chat] JmushMortal's here.\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal's here.\ngod| [Chat] JmushMortal's here.",
+      "as": "mortal",
+      "commands": [
+        "c ;'s here."
+      ]
+    },
+    {
+      "expected": "> c\nmortal| No message.",
+      "as": "mortal",
+      "commands": [
+        "c"
+      ]
+    },
+    {
+      "expected": "> c    \nmortal| No message.",
+      "as": "mortal",
+      "commands": [
+        "c    "
+      ]
+    },
+    {
+      "expected": "> c off\nmortal| You leave channel Chat.\nstranger| [Chat] JmushMortal has left this channel.\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal has left this channel.\ngod| [Chat] JmushMortal has left this channel.\n> c Hello\nmortal| You must be on Chat to do that.\n> c off\nmortal| You are not on channel Chat.\n> c on\nmortal| [Chat] JmushMortal has joined this channel.\nstranger| [Chat] JmushMortal has joined this channel.\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal has joined this channel.\ngod| [Chat] JmushMortal has joined this channel.\n> c on\nmortal| You are already on channel Chat.",
+      "as": "mortal",
+      "commands": [
+        "c off",
+        "c Hello",
+        "c off",
+        "c on",
+        "c on"
+      ]
+    },
+    {
+      "expected": "> c who\nmortal| -- Players --\nmortal| JmushSpoofy\nmortal| JmushStranger\nmortal| JmushMortal(<<mortal>>Pc)\nmortal| Wizard\nmortal| -- Objects -- \nmortal| -- Chat --",
+      "as": "mortal",
+      "commands": [
+        "c who"
+      ]
+    },
+    {
+      "expected": "> ch who\nstranger| -- Players --\nstranger| JmushSpoofy\nstranger| JmushStranger(<<stranger>>Pc)\nstranger| JmushMortal\nstranger| Wizard\nstranger| -- Objects -- \nstranger| -- Chat --\n> ch off\nstranger| You leave channel Chat.\nmortal| [Chat] JmushStranger has left this channel.\nspoofy| [JmushStranger(<<stranger>>)] [Chat] JmushStranger has left this channel.\ngod| [Chat] JmushStranger has left this channel.\n> c who\nstranger| Huh?  (Type \"help\" for help.)",
+      "as": "stranger",
+      "commands": [
+        "ch who",
+        "ch off",
+        "c who"
+      ]
+    },
+    {
+      "expected": "> addcom c=Chat\nmortal| You are already using that channel alias.",
+      "as": "mortal",
+      "commands": [
+        "addcom c=Chat"
+      ]
+    },
+    {
+      "expected": "> addcom c2=Chat\nmortal| Alias 'c2' added for channel 'Chat'.\n> comlist\nmortal| Alias      Channel              Title\nmortal| c2         Chat                                                           [on]\nmortal| c          Chat                                                           [on]\nmortal| You have 2 channel aliases.\n> c2 via the second alias\nmortal| [Chat] JmushMortal says, \"via the second alias\"\nstranger| [Chat] JmushMortal says, \"via the second alias\"\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal says, \"via the second alias\"\ngod| [Chat] JmushMortal says, \"via the second alias\"",
+      "as": "mortal",
+      "commands": [
+        "addcom c2=Chat",
+        "comlist",
+        "c2 via the second alias"
+      ]
+    },
+    {
+      "expected": "> addcom c2=Chat,The Great\nmortal| Alias 'c2' with title 'The Great' added for channel 'Chat'.\n> c2 hi\nmortal| [Chat] The Great JmushMortal says, \"hi\"\nstranger| [Chat] The Great JmushMortal says, \"hi\"\nspoofy| [JmushMortal(<<mortal>>)] [Chat] The Great JmushMortal says, \"hi\"\ngod| [Chat] The Great JmushMortal says, \"hi\"\n> c hi\nmortal| [Chat] JmushMortal says, \"hi\"\nstranger| [Chat] JmushMortal says, \"hi\"\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal says, \"hi\"\ngod| [Chat] JmushMortal says, \"hi\"\n> comlist\nmortal| Alias      Channel              Title\nmortal| c2         Chat                 The Great                                 [on]\nmortal| c          Chat                                                           [on]\nmortal| You have 2 channel aliases.",
+      "as": "mortal",
+      "commands": [
+        "addcom c2=Chat,The Great",
+        "c2 hi",
+        "c hi",
+        "comlist"
+      ]
+    },
+    {
+      "expected": "> addcom x=Nope\nmortal| That is not a valid channel name.",
+      "as": "mortal",
+      "commands": [
+        "addcom x=Nope"
+      ]
+    },
+    {
+      "expected": "> addcom toolongname=Chat\nmortal| That is not a valid channel alias.\n> addcom ninechars=Chat\nmortal| Alias 'ninechars' added for channel 'Chat'.",
+      "as": "mortal",
+      "commands": [
+        "addcom toolongname=Chat",
+        "addcom ninechars=Chat"
+      ]
+    },
+    {
+      "expected": "> addcom a b=Chat\nmortal| That is not a valid channel alias.",
+      "as": "mortal",
+      "commands": [
+        "addcom a b=Chat"
+      ]
+    },
+    {
+      "expected": "> addcom x\nmortal| That is not a valid channel name.",
+      "as": "mortal",
+      "commands": [
+        "addcom x"
+      ]
+    },
+    {
+      "expected": "> addcom x=\nmortal| That is not a valid channel name.",
+      "as": "mortal",
+      "commands": [
+        "addcom x="
+      ]
+    },
+    {
+      "expected": "> addcom x=Chat,\nmortal| Alias 'x' with title '(null)' added for channel 'Chat'.",
+      "as": "mortal",
+      "commands": [
+        "addcom x=Chat,"
+      ]
+    },
+    {
+      "expected": "> addcom x=Chat,Title,extra\nmortal| Alias 'x' with title 'Title' added for channel 'Chat'.",
+      "as": "mortal",
+      "commands": [
+        "addcom x=Chat,Title,extra"
+      ]
+    },
+    {
+      "expected": "> addcom k=Locked\nmortal| You cannot join that channel.",
+      "as": "mortal",
+      "commands": [
+        "addcom k=Locked"
+      ]
+    },
+    {
+      "expected": "> addcom k=Locked\nstranger| [Locked] JmushStranger has joined this channel.\nstranger| Channel 'Locked' added with alias 'k'.\ngod| [Locked] JmushStranger has joined this channel.\n> k hello\nstranger| [Locked] JmushStranger says, \"hello\"\ngod| [Locked] JmushStranger says, \"hello\"",
+      "as": "stranger",
+      "commands": [
+        "addcom k=Locked",
+        "k hello"
+      ]
+    },
+    {
+      "expected": "> delcom c\nmortal| You leave channel Chat.\nstranger| [Chat] JmushMortal has left this channel.\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal has left this channel.\ngod| [Chat] JmushMortal has left this channel.\n> c hi\nmortal| Huh?  (Type \"help\" for help.)\n> comlist\nmortal| You are not on any channels.",
+      "as": "mortal",
+      "commands": [
+        "delcom c",
+        "c hi",
+        "comlist"
+      ]
+    },
+    {
+      "expected": "> addcom c2=Chat\nmortal| Alias 'c2' added for channel 'Chat'.\n> delcom c\nmortal| You remove the alias 'c' for channel Chat.\n> comlist\nmortal| Alias      Channel              Title\nmortal| c2         Chat                                                           [on]\nmortal| You have 1 channel alias.\n> c2 still here\nmortal| [Chat] JmushMortal says, \"still here\"\nstranger| [Chat] JmushMortal says, \"still here\"\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal says, \"still here\"\ngod| [Chat] JmushMortal says, \"still here\"",
+      "as": "mortal",
+      "commands": [
+        "addcom c2=Chat",
+        "delcom c",
+        "comlist",
+        "c2 still here"
+      ]
+    },
+    {
+      "expected": "> delcom zz\nmortal| No such channel alias.",
+      "as": "mortal",
+      "commands": [
+        "delcom zz"
+      ]
+    },
+    {
+      "expected": "> clearcom\nstranger| You remove yourself from all channels.\nmortal| [Chat] JmushStranger has left this channel.\nspoofy| [JmushStranger(<<stranger>>)] [Chat] JmushStranger has left this channel.\ngod| [Loud] JmushStranger has left this channel.\ngod| [Chat] JmushStranger has left this channel.\n> comlist\nstranger| You are not on any channels.\n> ch hi\nstranger| Huh?  (Type \"help\" for help.)",
+      "as": "stranger",
+      "commands": [
+        "clearcom",
+        "comlist",
+        "ch hi"
+      ]
+    },
+    {
+      "expected": "> comtitle c=The Boss\nmortal| Title set to 'The Boss' on channel Chat.\n> c hi\nmortal| [Chat] The Boss JmushMortal says, \"hi\"\nstranger| [Chat] The Boss JmushMortal says, \"hi\"\nspoofy| [JmushMortal(<<mortal>>)] [Chat] The Boss JmushMortal says, \"hi\"\ngod| [Chat] The Boss JmushMortal says, \"hi\"\n> comtitle c=\nmortal| Title cleared on channel Chat.\n> c hi\nmortal| [Chat] JmushMortal says, \"hi\"\nstranger| [Chat] JmushMortal says, \"hi\"\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal says, \"hi\"\ngod| [Chat] JmushMortal says, \"hi\"",
+      "as": "mortal",
+      "commands": [
+        "comtitle c=The Boss",
+        "c hi",
+        "comtitle c=",
+        "c hi"
+      ]
+    },
+    {
+      "expected": "> comtitle zz=x\nmortal| No such channel alias.",
+      "as": "mortal",
+      "commands": [
+        "comtitle zz=x"
+      ]
+    },
+    {
+      "expected": "> addcom p=Pricey\nmortal| [Pricey] JmushMortal has joined this channel.\nmortal| Channel 'Pricey' added with alias 'p'.\ngod| [Pricey] JmushMortal has joined this channel.\n> allcom hello all\nmortal| [Pricey] JmushMortal says, \"hello all\"\nmortal| [Chat] JmushMortal says, \"hello all\"\nstranger| [Chat] JmushMortal says, \"hello all\"\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal says, \"hello all\"\ngod| [Pricey] JmushMortal says, \"hello all\"\ngod| [Chat] JmushMortal says, \"hello all\"\n> comlist\nmortal| Alias      Channel              Title\nmortal| p          Pricey                                                         [on]\nmortal| c          Chat                                                           [on]\nmortal| You have 2 channel aliases.\n= 145",
+      "as": "mortal",
+      "commands": [
+        "addcom p=Pricey",
+        "allcom hello all",
+        "comlist"
+      ],
+      "check": "money(<<mortal>>)"
+    },
+    {
+      "expected": "> allcom who\nmortal| -- Players --\nmortal| JmushSpoofy\nmortal| JmushStranger\nmortal| JmushMortal(<<mortal>>Pc)\nmortal| Wizard\nmortal| -- Objects -- \nmortal| -- Chat --",
+      "as": "mortal",
+      "commands": [
+        "allcom who"
+      ]
+    },
+    {
+      "expected": "> allcom\nmortal| No message.",
+      "as": "mortal",
+      "commands": [
+        "allcom"
+      ]
+    },
+    {
+      "expected": "> addcom g=Chat\ngagged| [Chat] JmushGagged has joined this channel.\ngagged| Channel 'Chat' added with alias 'g'.\nmortal| [Chat] JmushGagged has joined this channel.\nstranger| [Chat] JmushGagged has joined this channel.\nspoofy| [JmushGagged(<<gagged>>)] [Chat] JmushGagged has joined this channel.\ngod| [Chat] JmushGagged has joined this channel.\n> g hi\ngagged| Permission denied.",
+      "as": "gagged",
+      "commands": [
+        "addcom g=Chat",
+        "g hi"
+      ]
+    },
+    {
+      "expected": "> @ccreate Foo\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@ccreate Foo"
+      ]
+    },
+    {
+      "expected": "> @channel Chat=loud\nmortal| Permission denied.\n> @cdestroy Chat\nmortal| Permission denied.\n> @cemit Chat=x\nmortal| Permission denied.\n> @cwho Chat\nmortal| Permission denied.\n> @cboot Chat=me\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@channel Chat=loud",
+        "@cdestroy Chat",
+        "@cemit Chat=x",
+        "@cwho Chat",
+        "@cboot Chat=me"
+      ]
+    },
+    {
+      "expected": "> @ccreate New Chan\nwiz| Channel New Chan created.\n> @clist New Chan\nwiz| New Chan\nwiz| Flags: P_Join P_Receive P_Transmit O_Join O_Receive O_Transmit\nwiz| Join Lock: *UNLOCKED*\nwiz| Transmit Lock: *UNLOCKED*\nwiz| Receive Lock: *UNLOCKED*\n> addcom n=New Chan\nwiz| [New Chan] JmushWiz has joined this channel.\nwiz| Channel 'New Chan' added with alias 'n'.\n> @cwho New Chan\nwiz|       Name                      Player?\nwiz| [on]  JmushWiz                      Yes\nwiz| Counted 1 player and 0 objects on channel New Chan.\n> n hi\nwiz| [New Chan] JmushWiz says, \"hi\"\n> @cdestroy New Chan\nwiz| Channel New Chan has been destroyed by JmushWiz.\nwiz| Channel New Chan destroyed.\n> comlist\nwiz| You are not on any channels.",
+      "as": "wiz",
+      "commands": [
+        "@ccreate New Chan",
+        "@clist New Chan",
+        "addcom n=New Chan",
+        "@cwho New Chan",
+        "n hi",
+        "@cdestroy New Chan",
+        "comlist"
+      ]
+    },
+    {
+      "expected": "> @ccreate ThisNameIsWayTooLongForIt\nwiz| That is not a valid channel name.\n> @ccreate \nwiz| That is not a valid channel name.\n> @ccreate Chat\nwiz| That channel name is in use.\n> @cdestroy Nope\nwiz| That is not a valid channel name.",
+      "as": "wiz",
+      "commands": [
+        "@ccreate ThisNameIsWayTooLongForIt",
+        "@ccreate ",
+        "@ccreate Chat",
+        "@cdestroy Nope"
+      ]
+    },
+    {
+      "expected": "> @clist\nmortal| Channel              Owner              Description\nmortal| Guests               Wizard                                                   \nmortal| Public               Wizard                                                   \nmortal| There are 2 channels visible to you.\n> @clist Chat\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@clist",
+        "@clist Chat"
+      ]
+    },
+    {
+      "expected": "> @clist Pricey\nwiz| Pricey\nwiz| Flags: P_Join P_Receive P_Transmit O_Join O_Receive O_Transmit\nwiz| Join Lock: *UNLOCKED*\nwiz| Transmit Lock: *UNLOCKED*\nwiz| Receive Lock: *UNLOCKED*\n> @clist Locked\nwiz| Locked\nwiz| Flags: P_Receive P_Transmit O_Join O_Receive O_Transmit\nwiz| Join Lock: JmushStranger(<<stranger>>Pc)\nwiz| Transmit Lock: *UNLOCKED*\nwiz| Receive Lock: *UNLOCKED*",
+      "as": "wiz",
+      "commands": [
+        "@clist Pricey",
+        "@clist Locked"
+      ]
+    },
+    {
+      "expected": "> @channel Chat=bogus\nwiz| That is not a valid channel flag name.\n> @channel Chat=loud\nwiz| Set.\n> @channel/set Chat=!p_transmit\nwiz| Set.\n> @clist Chat\nwiz| Chat\nwiz| Flags: Loud P_Join P_Receive O_Join O_Receive O_Transmit\nwiz| Join Lock: *UNLOCKED*\nwiz| Transmit Lock: *UNLOCKED*\nwiz| Receive Lock: *UNLOCKED*\n> @channel Chat=!loud\nwiz| Set.\n> @channel Chat=P_TRANSMIT\nwiz| Set.\n> @clist Chat\nwiz| Chat\nwiz| Flags: P_Join P_Receive P_Transmit O_Join O_Receive O_Transmit\nwiz| Join Lock: *UNLOCKED*\nwiz| Transmit Lock: *UNLOCKED*\nwiz| Receive Lock: *UNLOCKED*",
+      "as": "wiz",
+      "commands": [
+        "@channel Chat=bogus",
+        "@channel Chat=loud",
+        "@channel/set Chat=!p_transmit",
+        "@clist Chat",
+        "@channel Chat=!loud",
+        "@channel Chat=P_TRANSMIT",
+        "@clist Chat"
+      ]
+    },
+    {
+      "expected": "> @channel/charge Chat=-1\nwiz| That is not a reasonable cost.\n> @channel/charge Chat=40000\nwiz| That is not a reasonable cost.\n> @channel/charge Chat=10\nwiz| Set.\n> @channel/desc Chat=A place to talk\nwiz| Set.\n> @clist Chat\nwiz| Chat\nwiz| Flags: P_Join P_Receive P_Transmit O_Join O_Receive O_Transmit\nwiz| Join Lock: *UNLOCKED*\nwiz| Transmit Lock: *UNLOCKED*\nwiz| Receive Lock: *UNLOCKED*\nwiz| Description: A place to talk\n> @channel/desc Chat=\nwiz| Set.\n> @clist Chat\nwiz| Chat\nwiz| Flags: P_Join P_Receive P_Transmit O_Join O_Receive O_Transmit\nwiz| Join Lock: *UNLOCKED*\nwiz| Transmit Lock: *UNLOCKED*\nwiz| Receive Lock: *UNLOCKED*",
+      "as": "wiz",
+      "commands": [
+        "@channel/charge Chat=-1",
+        "@channel/charge Chat=40000",
+        "@channel/charge Chat=10",
+        "@channel/desc Chat=A place to talk",
+        "@clist Chat",
+        "@channel/desc Chat=",
+        "@clist Chat"
+      ]
+    },
+    {
+      "expected": "> @channel/owner Chat=<<mortal>>\nwiz| Owner set.\n> @channel/owner Chat=Nobody\nwiz| No such player.\n> @clist Chat\nwiz| Chat\nwiz| Flags: P_Join P_Receive P_Transmit O_Join O_Receive O_Transmit\nwiz| Join Lock: *UNLOCKED*\nwiz| Transmit Lock: *UNLOCKED*\nwiz| Receive Lock: *UNLOCKED*",
+      "as": "wiz",
+      "commands": [
+        "@channel/owner Chat=<<mortal>>",
+        "@channel/owner Chat=Nobody",
+        "@clist Chat"
+      ]
+    },
+    {
+      "expected": "> @channel/owner Chat=<<mortal>>\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@channel/owner Chat=<<mortal>>"
+      ]
+    },
+    {
+      "expected": "> @channel/lock Chat=me\nwiz| You must specify a valid lock type.\n> @channel/lock/receive Chat=<<mortal>>\nwiz| Channel locked.\n> @channel Chat=!p_receive\nwiz| Set.\n> @clist Chat\nwiz| Chat\nwiz| Flags: P_Join P_Transmit O_Join O_Receive O_Transmit\nwiz| Join Lock: *UNLOCKED*\nwiz| Transmit Lock: *UNLOCKED*\nwiz| Receive Lock: JmushMortal(<<mortal>>Pc)\n> @cemit Chat=Who hears this?\nmortal| [Chat] Who hears this?\ngod| [Chat] Who hears this?\n> @channel/lock/receive Chat=\nwiz| Channel unlocked.\n> @clist Chat\nwiz| Chat\nwiz| Flags: P_Join P_Transmit O_Join O_Receive O_Transmit\nwiz| Join Lock: *UNLOCKED*\nwiz| Transmit Lock: *UNLOCKED*\nwiz| Receive Lock: *UNLOCKED*",
+      "as": "wiz",
+      "commands": [
+        "@channel/lock Chat=me",
+        "@channel/lock/receive Chat=<<mortal>>",
+        "@channel Chat=!p_receive",
+        "@clist Chat",
+        "@cemit Chat=Who hears this?",
+        "@channel/lock/receive Chat=",
+        "@clist Chat"
+      ]
+    },
+    {
+      "expected": "> @channel/join Chat\nwiz| Invalid channel command.\n> @channel/lock/join Chat=nosuchthing\nwiz| I don't see nosuchthing here.\nwiz| I don't understand that key.",
+      "as": "wiz",
+      "commands": [
+        "@channel/join Chat",
+        "@channel/lock/join Chat=nosuchthing"
+      ]
+    },
+    {
+      "expected": "> @channel Chat=!p_transmit\nwiz| Set.\n> @channel/lock/transmit Chat=<<stranger>>\nwiz| Channel locked.",
+      "as": "wiz",
+      "commands": [
+        "@channel Chat=!p_transmit",
+        "@channel/lock/transmit Chat=<<stranger>>"
+      ]
+    },
+    {
+      "expected": "> @channel/charge Chat=1\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@channel/charge Chat=1"
+      ]
+    },
+    {
+      "expected": "> @cemit Chat=Announcement\nmortal| [Chat] Announcement\nstranger| [Chat] Announcement\nspoofy| [JmushWiz(<<wiz>>)] [Chat] Announcement\ngod| [Chat] Announcement\n> @cemit/noheader Chat=Raw text\nmortal| Raw text\nstranger| Raw text\nspoofy| [JmushWiz(<<wiz>>)] Raw text\ngod| Raw text",
+      "as": "wiz",
+      "commands": [
+        "@cemit Chat=Announcement",
+        "@cemit/noheader Chat=Raw text"
+      ]
+    },
+    {
+      "expected": "> @cboot Chat=*<<mortal>>\nwiz| You boot JmushMortal off channel Chat.\nmortal| JmushWiz boots you off channel Chat.\nstranger| [Chat] JmushWiz boots JmushMortal off the channel.\nspoofy| [JmushWiz(<<wiz>>)] [Chat] JmushWiz boots JmushMortal off the channel.\ngod| [Chat] JmushWiz boots JmushMortal off the channel.",
+      "as": "wiz",
+      "commands": [
+        "@cboot Chat=*<<mortal>>"
+      ]
+    },
+    {
+      "expected": "> @cboot Chat=<<mortal>>\nwiz| You boot JmushMortal off channel Chat.\nmortal| JmushWiz boots you off channel Chat.\nstranger| [Chat] JmushWiz boots JmushMortal off the channel.\nspoofy| [JmushWiz(<<wiz>>)] [Chat] JmushWiz boots JmushMortal off the channel.\ngod| [Chat] JmushWiz boots JmushMortal off the channel.\n> @cboot/quiet Chat=<<stranger>>\nwiz| You boot JmushStranger off channel Chat.\nstranger| JmushWiz boots you off channel Chat.\nspoofy| [JmushStranger(<<stranger>>)<-(<<stranger>>)] [Chat] JmushStranger has left this channel.\ngod| [Chat] JmushStranger has left this channel.\n> @cwho/all Chat\nwiz|       Name                      Player?\nwiz| [on]  JmushSpoofy                   Yes\nwiz| [on]  Wizard                        Yes\nwiz| Counted 2 players and 0 objects on channel Chat.",
+      "as": "wiz",
+      "commands": [
+        "@cboot Chat=<<mortal>>",
+        "@cboot/quiet Chat=<<stranger>>",
+        "@cwho/all Chat"
+      ]
+    },
+    {
+      "expected": "> @cboot Chat=me\nwiz| Your target is not on that channel.\n> @cboot Chat=nosuchthing\nwiz| I don't see that here.",
+      "as": "wiz",
+      "commands": [
+        "@cboot Chat=me",
+        "@cboot Chat=nosuchthing"
+      ]
+    },
+    {
+      "expected": "> @cwho Chat\nwiz|       Name                      Player?\nwiz| [on]  JmushSpoofy                   Yes\nwiz| [on]  JmushStranger                 Yes\nwiz| [on]  JmushMortal                   Yes\nwiz| [on]  Wizard                        Yes\nwiz| Counted 4 players and 0 objects on channel Chat.\n> @cwho/all Chat\nwiz|       Name                      Player?\nwiz| [on]  JmushSpoofy                   Yes\nwiz| [on]  JmushStranger                 Yes\nwiz| [on]  JmushMortal                   Yes\nwiz| [on]  Wizard                        Yes\nwiz| Counted 4 players and 0 objects on channel Chat.\n> @cwho Nope\nwiz| That is not a valid channel name.",
+      "as": "wiz",
+      "commands": [
+        "@cwho Chat",
+        "@cwho/all Chat",
+        "@cwho Nope"
+      ]
+    },
+    {
+      "expected": "> think cwho(Chat)\nwiz| <<spoofy>> <<stranger>> <<mortal>> #1\n> think cwho(Nope)\nwiz| #-1 CHANNEL NOT FOUND\n> think cwho(chat)\nwiz| #-1 CHANNEL NOT FOUND",
+      "as": "wiz",
+      "commands": [
+        "think cwho(Chat)",
+        "think cwho(Nope)",
+        "think cwho(chat)"
+      ]
+    },
+    {
+      "expected": "> think cwho(Chat)\nmortal| #-1 NO PERMISSION TO USE",
+      "as": "mortal",
+      "commands": [
+        "think cwho(Chat)"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\ngod| Cleared.\n> @trigger <<box>>/HELLO\ngod| Triggered.\ngod| [Chat] Box has joined this channel.\nmortal| [Chat] Box has joined this channel.\nstranger| [Chat] Box has joined this channel.\nspoofy| [Box(<<box>>){Wizard}<-(<<box>>)] [Chat] Box has joined this channel.\n> @trigger <<box>>/SAY\ngod| Triggered.\ngod| [Chat] Box says, \"Hi from the box\"\nmortal| [Chat] Box says, \"Hi from the box\"\nstranger| [Chat] Box says, \"Hi from the box\"\nspoofy| [Box(<<box>>){Wizard}<-(<<box>>)] [Chat] Box says, \"Hi from the box\"\n> @cwho Chat\ngod|       Name                      Player?\ngod| [on]  Box                            No\ngod| [on]  JmushSpoofy                   Yes\ngod| [on]  JmushStranger                 Yes\ngod| [on]  JmushMortal                   Yes\ngod| [on]  Wizard                        Yes\ngod| Counted 4 players and 1 object on channel Chat.",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@trigger <<box>>/HELLO",
+        "@trigger <<box>>/SAY",
+        "@cwho Chat"
+      ]
+    },
+    {
+      "expected": "> addcom c=Chat\nshadow| Channel 'Chat' added with alias 'c'.\n> c who\nshadow| -- Players --\nshadow| JmushSpoofy\nshadow| JmushStranger\nshadow| JmushMortal\nshadow| Wizard\nshadow| -- Objects -- \nshadow| -- Chat --\n> c hi\nshadow| [Chat] JmushShadow says, \"hi\"\nmortal| [Chat] JmushShadow says, \"hi\"\nstranger| [Chat] JmushShadow says, \"hi\"\nspoofy| [JmushShadow(<<shadow>>)] [Chat] JmushShadow says, \"hi\"\ngod| [Chat] JmushShadow says, \"hi\"",
+      "as": "shadow",
+      "commands": [
+        "addcom c=Chat",
+        "c who",
+        "c hi"
+      ]
+    },
+    {
+      "expected": "> @set me=nospoof\nmortal| Set.\n> c hi\nmortal| [Chat] JmushMortal says, \"hi\"\nstranger| [Chat] JmushMortal says, \"hi\"\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal says, \"hi\"\ngod| [Chat] JmushMortal says, \"hi\"",
+      "as": "mortal",
+      "commands": [
+        "@set me=nospoof",
+        "c hi"
+      ]
+    },
+    {
+      "expected": "> addcom c=Chat\nwiz| [Chat] JmushWiz has joined this channel.\nwiz| Channel 'Chat' added with alias 'c'.\nmortal| [Chat] JmushWiz has joined this channel.\nstranger| [Chat] JmushWiz has joined this channel.\nspoofy| [JmushWiz(<<wiz>>)] [Chat] JmushWiz has joined this channel.\ngod| [Chat] JmushWiz has joined this channel.\n> @set <<spoofy>>=!nospoof\nwiz| Cleared.\n> c hi\nwiz| [Chat] JmushWiz says, \"hi\"\nmortal| [Chat] JmushWiz says, \"hi\"\nstranger| [Chat] JmushWiz says, \"hi\"\nspoofy| [Chat] JmushWiz says, \"hi\"\ngod| [Chat] JmushWiz says, \"hi\"",
+      "as": "wiz",
+      "commands": [
+        "addcom c=Chat",
+        "@set <<spoofy>>=!nospoof",
+        "c hi"
+      ]
+    },
+    {
+      "expected": "> addcom p=Pricey\nmortal| [Pricey] JmushMortal has joined this channel.\nmortal| Channel 'Pricey' added with alias 'p'.\ngod| [Pricey] JmushMortal has joined this channel.\n> p hi\nmortal| [Pricey] JmushMortal says, \"hi\"\ngod| [Pricey] JmushMortal says, \"hi\"",
+      "as": "mortal",
+      "commands": [
+        "addcom p=Pricey",
+        "p hi"
+      ]
+    },
+    {
+      "expected": "> c spaces   inside    stay\nmortal| [Chat] JmushMortal says, \"spaces inside stay\"\nstranger| [Chat] JmushMortal says, \"spaces inside stay\"\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal says, \"spaces inside stay\"\ngod| [Chat] JmushMortal says, \"spaces inside stay\"",
+      "as": "mortal",
+      "commands": [
+        "c spaces   inside    stay"
+      ]
+    },
+    {
+      "expected": "> C uppercase alias\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "C uppercase alias"
+      ]
+    },
+    {
+      "expected": "> addcom C=Chat\nmortal| Alias 'C' added for channel 'Chat'.\n> C uppercase alias\nmortal| [Chat] JmushMortal says, \"uppercase alias\"\nstranger| [Chat] JmushMortal says, \"uppercase alias\"\nspoofy| [JmushMortal(<<mortal>>)] [Chat] JmushMortal says, \"uppercase alias\"\ngod| [Chat] JmushMortal says, \"uppercase alias\"\n> comlist\nmortal| Alias      Channel              Title\nmortal| C          Chat                                                           [on]\nmortal| c          Chat                                                           [on]\nmortal| You have 2 channel aliases.",
+      "as": "mortal",
+      "commands": [
+        "addcom C=Chat",
+        "C uppercase alias",
+        "comlist"
+      ]
+    },
+    {
+      "expected": "> comlist\nmortal| Alias      Channel              Title\nmortal| c          Chat                                                           [on]\nmortal| You have 1 channel alias.\n> @clist Nope\nmortal| That is not a valid channel name.",
+      "as": "mortal",
+      "commands": [
+        "comlist",
+        "@clist Nope"
+      ]
+    }
+  ]
+}

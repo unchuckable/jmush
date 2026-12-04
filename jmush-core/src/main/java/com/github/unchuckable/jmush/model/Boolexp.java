@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.model;
 
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * A lock key: {@code boolexp.c}'s parse tree. Immutable; {@link #parse} reads one (C's {@code
@@ -74,7 +75,7 @@ public sealed interface Boolexp {
    * TRUE_BOOLEXP}) if it's empty or doesn't parse. {@code notify} gets C's messages to {@code
    * player} about objects that don't match (typed keys only).
    */
-  static Boolexp parse(
+  public static Boolexp parse(
       Perspective pv, MushObject player, String text, boolean stored, Consumer<String> notify) {
     if (text == null || text.isEmpty()) {
       return null;
@@ -85,8 +86,27 @@ public sealed interface Boolexp {
   /** The stored form, as {@code unparse_boolexp_quiet} writes it into a lock attribute. */
   static String unparseStored(Database db, Boolexp b) {
     StringBuilder out = new StringBuilder();
-    unparse(db, b, null, false, out);
+    unparse(db, b, null, ref -> quiet(ref.number()), out, 0);
     return out.toString();
+  }
+
+  /**
+   * {@code unparse_boolexp(player, b)}, C's {@code F_EXAMINE} form: each object as {@code object}
+   * writes it ({@code unparse_object(player, thing, 0)}: {@code Name(#n...)}), and {@code
+   * *UNLOCKED*} for no key.
+   */
+  public static String unparseExamine(Database db, Boolexp b, Function<DbRef, String> object) {
+    if (b == null) {
+      return "*UNLOCKED*";
+    }
+    StringBuilder out = new StringBuilder();
+    unparse(db, b, null, object, out, 0);
+    return out.toString();
+  }
+
+  /** {@code unparse_object_quiet}. */
+  private static String quiet(int n) {
+    return n == -1 ? "-1" : n == -3 ? "-3" : "(#" + n + ")";
   }
 
   /**
@@ -95,17 +115,28 @@ public sealed interface Boolexp {
    */
   static String unparseFunction(Database db, Boolexp b) {
     StringBuilder out = new StringBuilder();
-    unparse(db, b, null, true, out);
+    unparse(
+        db,
+        b,
+        null,
+        ref -> {
+          MushObject object = db.get(ref);
+          return object != null && object.getType() == ObjectType.PLAYER
+              ? "*" + object.getName()
+              : ref.toString();
+        },
+        out,
+        0);
     return out.toString();
   }
 
   private static void unparse(
-      Database db, Boolexp b, Class<?> outer, boolean function, StringBuilder out) {
-    unparse(db, b, outer, function, out, 0);
-  }
-
-  private static void unparse(
-      Database db, Boolexp b, Class<?> outer, boolean function, StringBuilder out, int depth) {
+      Database db,
+      Boolexp b,
+      Class<?> outer,
+      Function<DbRef, String> object,
+      StringBuilder out,
+      int depth) {
     if (depth > MAX_TREE_DEPTH) {
       return;
     }
@@ -120,11 +151,11 @@ public sealed interface Boolexp {
         // a chain a&b&c is right-nested; walked as a loop, so its length costs no stack
         Boolexp rest = and;
         while (rest instanceof And link) {
-          unparse(db, link.left(), And.class, function, out, inner);
+          unparse(db, link.left(), And.class, object, out, inner);
           out.append('&');
           rest = link.right();
         }
-        unparse(db, rest, And.class, function, out, inner);
+        unparse(db, rest, And.class, object, out, inner);
         close(parens, out);
       }
       case Or or -> {
@@ -132,11 +163,11 @@ public sealed interface Boolexp {
         open(parens, out);
         Boolexp rest = or;
         while (rest instanceof Or link) {
-          unparse(db, link.left(), Or.class, function, out, inner);
+          unparse(db, link.left(), Or.class, object, out, inner);
           out.append('|');
           rest = link.right();
         }
-        unparse(db, rest, Or.class, function, out, inner);
+        unparse(db, rest, Or.class, object, out, inner);
         close(parens, out);
       }
       case Not not -> {
@@ -145,38 +176,25 @@ public sealed interface Boolexp {
           out.append('!');
           rest = link.operand();
         }
-        unparse(db, rest, Not.class, function, out, inner);
+        unparse(db, rest, Not.class, object, out, inner);
       }
       case Indirect indirect -> {
         out.append('@');
-        unparse(db, indirect.object(), Indirect.class, function, out, inner);
+        unparse(db, indirect.object(), Indirect.class, object, out, inner);
       }
       case Is is -> {
         out.append('=');
-        unparse(db, is.operand(), Is.class, function, out, inner);
+        unparse(db, is.operand(), Is.class, object, out, inner);
       }
       case Carry carry -> {
         out.append('+');
-        unparse(db, carry.operand(), Carry.class, function, out, inner);
+        unparse(db, carry.operand(), Carry.class, object, out, inner);
       }
       case Owner owner -> {
         out.append('$');
-        unparse(db, owner.object(), Owner.class, function, out, inner);
+        unparse(db, owner.object(), Owner.class, object, out, inner);
       }
-      case Const c -> {
-        int n = c.object().number();
-        if (!function) {
-          // unparse_object_quiet
-          out.append(n == -1 ? "-1" : n == -3 ? "-3" : "(#" + n + ")");
-        } else {
-          MushObject object = db.get(c.object());
-          if (object != null && object.getType() == ObjectType.PLAYER) {
-            out.append('*').append(object.getName());
-          } else {
-            c.object().appendTo(out);
-          }
-        }
-      }
+      case Const c -> out.append(object.apply(c.object()));
       case Attr attr -> {
         if (attr.attribute() != null) {
           out.append(attr.attribute().name());

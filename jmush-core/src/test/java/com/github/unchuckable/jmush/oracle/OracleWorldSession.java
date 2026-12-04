@@ -244,6 +244,8 @@ final class OracleWorldSession implements Closeable {
       }
     }
     setMoney();
+    resetOutsideState();
+    runSetup();
     // after the attributes: a key can only name user attributes that exist (atr_str)
     for (Map.Entry<String, OracleCorpus.ObjectSpec> entry : all.entrySet()) {
       for (Map.Entry<String, String> lock :
@@ -458,6 +460,48 @@ final class OracleWorldSession implements Closeable {
     return ref;
   }
 
+  /**
+   * The world's {@code godReset} commands typed by God, then its {@code playerReset} commands by
+   * each world player; their output, and whatever they make others receive, is discarded.
+   */
+  private void resetOutsideState() throws IOException {
+    List<String> playerCommands = OracleWorld.orEmpty(world.playerReset);
+    List<String> godCommands = OracleWorld.orEmpty(world.godReset);
+    if (playerCommands.isEmpty() && godCommands.isEmpty()) {
+      return;
+    }
+    // God's first: they can remove what the players' commands would otherwise empty out
+    for (String command : godCommands) {
+      god.command(command);
+    }
+    for (OracleClient client : players.values()) {
+      for (String command : playerCommands) {
+        client.command(command);
+      }
+    }
+    for (OracleClient client : players.values()) {
+      client.drain();
+    }
+    god.drain();
+  }
+
+  /** The world's {@code setup} commands; what anyone receives from them is discarded. */
+  private void runSetup() throws IOException {
+    List<OracleCorpus.SetupCommand> setup = OracleWorld.orEmpty(world.setup);
+    if (setup.isEmpty()) {
+      return;
+    }
+    for (OracleCorpus.SetupCommand step : setup) {
+      client(step.as == null ? OracleWorld.GOD : step.as)
+          .command(placeholders.substitute(step.command));
+      settleQueue();
+    }
+    for (OracleClient client : players.values()) {
+      client.drain();
+    }
+    god.drain();
+  }
+
   private void resetPlayer(String key) throws IOException {
     String name = OracleWorld.playerName(key);
     // QUIET first: it silences the confirmations the steps below check for
@@ -609,6 +653,7 @@ final class OracleWorldSession implements Closeable {
   public void close() throws IOException {
     List<Exception> failures = new ArrayList<>();
     if (world != null) {
+      attempt(failures, this::resetOutsideState);
       // players first, out of the world's rooms before those go
       for (String key : OracleWorld.orEmpty(world.players).keySet()) {
         attempt(failures, () -> resetPlayer(key));

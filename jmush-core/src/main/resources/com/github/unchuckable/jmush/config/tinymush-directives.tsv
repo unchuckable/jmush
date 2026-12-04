@@ -86,9 +86,7 @@ guests_channel	cf_string	guests_channel	"Guests"		CA_PUBLIC	64
 guest_site	cf_site				CA_DISABLED	H_GUEST
 guest_starting_room	cf_int	guest_start_room	NOTHING		CA_WIZARD	0
 have_comsys	cf_bool	have_comsys	1	Built-in comsys enabled	CA_PUBLIC	
-have_comsys	cf_const	have_comsys	1	Built-in comsys enabled	CA_PUBLIC	
 have_mailer	cf_bool	have_mailer	1	Built-in @mail system enabled	CA_PUBLIC	
-have_mailer	cf_const	have_mailer	1	Built-in @mail system enabled	CA_PUBLIC	
 have_pueblo	cf_const	have_pueblo	1	Pueblo client extensions are supported	CA_PUBLIC	
 have_zones	cf_bool	have_zones	1	Multiple control via ControlLocks is permitted	CA_PUBLIC	
 helpfile	cf_helpfile				CA_DISABLED	0

@@ -78,6 +78,32 @@ final class OracleCorpus {
      * homed; each is first in its source's exits list when made, so later ones come first.
      */
     public Map<String, ObjectSpec> exits;
+
+    /**
+     * Commands each world player types on the oracle when the world is set up and torn down, their
+     * output ignored: they reset state a world player keeps outside the object database (e.g. a
+     * module's {@code clearcom}). jmush builds every world fresh, so it runs nothing for them.
+     */
+    public List<String> playerReset;
+
+    /** As {@link #playerReset}, typed by God before the players' (e.g. {@code @cdestroy}). */
+    public List<String> godReset;
+
+    /**
+     * Commands typed once the world is built, on both sides, before each case, in order (what they
+     * queue runs too); what anyone receives from them is discarded. For state the world can't
+     * declare, such as a module's (channels to join).
+     */
+    public List<SetupCommand> setup;
+  }
+
+  /** One {@link World#setup} command. */
+  public static class SetupCommand {
+    /** Who types it: a world player's key, default God. */
+    public String as;
+
+    /** The command line, {@code <<key>>} placeholders allowed. */
+    public String command;
   }
 
   public static class ObjectSpec {
@@ -151,7 +177,9 @@ final class OracleCorpus {
   private OracleCorpus() {}
 
   static CorpusFile loadFromClasspath(String resourceName) throws IOException {
-    URL url = OracleCorpus.class.getResource("/oracle/corpus/" + resourceName);
+    // a bare file name is core's corpus; a path from the classpath root names another directory
+    String path = resourceName.startsWith("/") ? resourceName : "/oracle/corpus/" + resourceName;
+    URL url = OracleCorpus.class.getResource(path);
     if (url == null) {
       throw new IOException("Corpus resource not found: " + resourceName);
     }

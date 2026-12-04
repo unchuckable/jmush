@@ -346,7 +346,8 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   have. A server loads module jars from a plugin directory, each in its own classloader, and
   enables them with `module <name>` lines in netmush.conf (TinyMUSH 3.1's directive; may be
   revisited) -- their order is the order their hooks run, so behaviour is deterministic. C 3.0's
-  `have_comsys` stays answerable by `config()`, derived from whether the module is enabled.
+  `have_comsys` stays answerable by `config()`: 0 unless the comsys module is enabled (it
+  claims the directive), then the file's value, which can still switch the comsys off.
   Hooks a module can register (commands, functions, config directives, line interception,
   connect/disconnect, object lifecycle) cost nothing on hot paths when no module uses them.
   Built 2026-12-04 (step 2 of 3): `module` package -- `MushModule`, `ModuleContext`, `Modules`,
@@ -358,7 +359,16 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   unchanged: `arithmetic` 3168 B, `ufun` 768 B before and after). Not yet: a stable, versioned
   API surface -- modules use jmush's public classes directly for now; module-defined flags and powers
   (planned after comsys: C's enums stay as they are, plus a registry of module definitions and a
-  second, lazily created per-object set). Next: comsys (step 3).
+  second, lazily created per-object set).
+  Step 3 built 2026-12-04: comsys as `jmush-comsys` (`comsys.c`: every command, `cwho()`, the
+  alias line handler, LOUD connect/disconnect announcements, new players joining `public_channel`
+  / `guests_channel`; `mvn install` copies its jar into `game/modules`, and the dev
+  netmush.conf enables it). Its oracle corpus runs with core's harness from the test-jar (a
+  subclass naming its corpus directory and assembling games with the module); worlds gained
+  `setup` commands (typed on both sides) and oracle-only `playerReset`/`godReset` for state
+  outside the object database. Nothing is saved yet (`comsys_database` stays unhonored), and
+  `@destroy`/`@chown` don't clear or reassign channel membership until those commands and
+  their hooks exist.
 
 ## Known deliberate divergences
 
@@ -454,6 +464,16 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   write position through every nested evaluation and function call, which cost function-heavy
   code (`fold`, `iter`, `sort`, recursion) about 2-9%; the difference shows only with colored
   output within a few characters of 8000. The excluded cases are listed in `ansi.json`'s notes.
+- **Channels are listed alphabetically** (comsys: `@clist`, and the order of connect and
+  disconnect announcements across channels): C walks its channel hash table, whose order depends
+  on the table size set at the last startup and on lookup history (an entry found more than 20
+  times moves to the front of its bucket) -- deterministic, but arbitrary and liable to change
+  on any restart. jmush sorts case-insensitively (ties case-sensitively) instead of porting the
+  hash table (maintainer decision 2026-12-04).
+- **The last member leaving a channel** (comsys): C's `remove_from_channel` frees the member
+  list without rebuilding `connect_who`, which keeps pointing at the freed entry, so the next
+  message to the channel reads freed memory (it crashed the oracle in testing). jmush empties
+  both, so the channel is simply silent; like C, no "has left" message is sent.
 - Not modeled at all (rather than divergent): player aliases in `*player` lookups, and
   `objeval_requires_control` (C's default rule applies).
 
@@ -784,7 +804,7 @@ fresh registers instead.
 - [ ] **Started** (`config` package; see CLAUDE.md): `ConfigLoader` reads `netmush.conf` with
       includes; `MushConfig` honors read_remote_name/desc, public_flags, lattr_default_oldstyle,
       the function/parent limits and flag/attr/function aliases, with per-value source
-      locations; every other directive is classified against a generated catalog of all 232 C
+      locations; every other directive is classified against a generated catalog of all 225 C
       directives (NOT_HONORED vs. UNKNOWN), and `describe()` summarizes it. The oracle's own
       conf files are copied into test resources, so the corpus runs under the oracle's config.
       Still to do: honor the remaining directives as their subsystems land.
@@ -1122,7 +1142,8 @@ handful of commands needed for a minimal experience, not the full command table.
       game thread, preserving TinyMUSH's queue-draining order. Steps 1 and 2 done (see the
       command table item); queued listeners remain. (Queue state is not preserved across `@restart` — the C
       server's `restart.db` doesn't preserve `cque` either, so this matches.)
-- [ ] Comsys/`@channel` system (`comsys.c` equivalent) — has its own persisted state
+- [x] Comsys/`@channel` system (`comsys.c` equivalent) — built 2026-12-04 as the
+      `jmush-comsys` module (see the module decision). Still open: its own persisted state
       (`comsys.db` analogue) riding alongside the object-graph snapshot, not inside it.
 - [ ] `@mail` system (`mail.c` equivalent) — likewise its own persisted state alongside the
       snapshot.

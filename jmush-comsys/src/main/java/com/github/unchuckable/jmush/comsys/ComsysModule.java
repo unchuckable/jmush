@@ -1,0 +1,78 @@
+package com.github.unchuckable.jmush.comsys;
+
+import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.command.CommandEntry;
+import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.Flag;
+import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.module.ConnectionListener;
+import com.github.unchuckable.jmush.module.ModuleContext;
+import com.github.unchuckable.jmush.module.MushModule;
+import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+
+/**
+ * TinyMUSH 3.0's built-in comsys ({@code comsys.c}, a {@code USE_COMSYS} build) as a module:
+ * channels, per-player aliases typed as {@code <alias> <message>}, the {@code @c...} administration
+ * commands and {@code cwho()}. Enabled with {@code module comsys}; reads C's {@code have_comsys},
+ * {@code public_channel}/{@code guests_channel} and {@code public_calias}/{@code guests_calias}.
+ * Nothing is saved yet ({@code comsys_database} stays unhonored): every start has C's fresh {@code
+ * make_vanilla_comsys} state, the public and guests channels.
+ */
+public final class ComsysModule implements MushModule {
+
+  @Override
+  public String name() {
+    return "comsys";
+  }
+
+  @Override
+  public void install(ModuleContext context) {
+    String have = context.setting("have_comsys");
+    Comsys comsys =
+        new Comsys(
+            CNumbers.atoi(have, 0, have.length()) != 0,
+            context.setting("public_channel"),
+            context.setting("guests_channel"),
+            context.setting("public_calias"),
+            context.setting("guests_calias"));
+    // make_vanilla_comsys: do_ccreate as God, then PUBLIC set
+    for (String name : new String[] {comsys.publicChannel, comsys.guestsChannel}) {
+      if (Comsys.okChannelString(name, 20, true) && comsys.channel(name) == null) {
+        comsys.create(name, Database.GOD).flags |= Channel.PUBLIC;
+      }
+    }
+    context.state(Comsys.class, comsys);
+    context.commands(ComsysCommands.all().toArray(new CommandEntry[0]));
+    context.functions(ComsysFunctions.class);
+    // do_comsys runs for non-SLAVE players when the comsys is on
+    context.lineHandler(
+        (ctx, line) -> {
+          MushObject player = ctx.getExecutor();
+          return comsys.enabled
+              && !player.hasFlag(Flag.SLAVE)
+              && comsys.handleLine(ctx, player, line);
+        });
+    context.connectionListener(
+        new ConnectionListener() {
+          @Override
+          public void connected(ExecutionContext ctx, MushObject player) {
+            if (comsys.enabled) {
+              comsys.connected(ctx, player);
+            }
+          }
+
+          @Override
+          public void disconnected(ExecutionContext ctx, MushObject player) {
+            if (comsys.enabled) {
+              comsys.disconnected(ctx, player);
+            }
+          }
+        });
+    context.playerListener(
+        (ctx, player, guest) -> {
+          if (comsys.enabled) {
+            comsys.playerCreated(ctx, player, guest);
+          }
+        });
+  }
+}

@@ -27,7 +27,7 @@ import java.util.Map;
  * with the Pueblo variants. Not yet: {@code indent_desc}, possessive looks ({@code look box's
  * coin}).
  */
-final class Looking {
+public final class Looking {
 
   // look_in's keys
   static final int SHOW_ATTRIBUTES = 1; // LK_SHOWATTR
@@ -55,7 +55,7 @@ final class Looking {
    * ({@code MyopicExam} with {@code obeyMyopic}) or it's CHOWN_OK, JUMP_OK, LINK_OK, DESTROY_OK or
    * ABODE; C's {@code *NOTHING*}, {@code *HOME*}, {@code *VARIABLE*} and {@code *ILLEGAL*} forms.
    */
-  static String unparseObject(
+  public static String unparseObject(
       ExecutionContext ctx, MushObject player, DbRef ref, boolean obeyMyopic) {
     if (ref.equals(DbRef.NOTHING)) {
       return "*NOTHING*";

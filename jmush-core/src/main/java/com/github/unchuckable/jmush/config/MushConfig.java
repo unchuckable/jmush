@@ -316,6 +316,13 @@ public final class MushConfig {
   /** The {@code module} lines' names, in order, with where each was given. */
   private final Map<String, Source> modules = new LinkedHashMap<>();
 
+  /**
+   * C's switches for built-in subsystems that are modules in jmush ({@code have_comsys}: the comsys
+   * module): {@link #display} shows {@code 0} unless the module has claimed the directive, i.e. is
+   * enabled -- then the module reads it, and the file can still turn the subsystem off.
+   */
+  private static final Set<String> SUBSYSTEM_SWITCHES = Set.of("have_comsys", "have_mailer");
+
   /** Directives modules have claimed ({@link #claim}), with their descriptions. */
   private final Map<String, String> claimed = new LinkedHashMap<>();
 
@@ -859,7 +866,10 @@ public final class MushConfig {
     }
     Setting setting = Setting.BY_NAME.get(directive.name());
     String value;
-    if (setting != null) {
+    if (SUBSYSTEM_SWITCHES.contains(directive.name()) && !claimed.containsKey(directive.name())) {
+      // the subsystem is a module that isn't enabled: the server doesn't have it
+      value = "0";
+    } else if (setting != null) {
       value =
           setting.kind == Kind.STRING
               ? strings[setting.ordinal()]
