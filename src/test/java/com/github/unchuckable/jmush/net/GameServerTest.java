@@ -10,9 +10,12 @@ import com.github.unchuckable.jmush.command.CommandProcessor;
 import com.github.unchuckable.jmush.command.CommandTable;
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.model.AttributeValue;
+import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
+import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.TestParsers;
@@ -28,6 +31,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -44,11 +48,16 @@ class GameServerTest {
   private final List<Client> clients = new ArrayList<>();
 
   private void start(String conf) throws IOException {
+    start(conf, database -> {});
+  }
+
+  private void start(String conf, Consumer<Database> setup) throws IOException {
     Path file = dir.resolve("netmush.conf");
     Files.writeString(file, conf);
     MushConfig config = ConfigLoader.load(file);
     db = new Database(config);
     Players.makeMinimal(db);
+    setup.accept(db);
     CommandProcessor processor =
         new CommandProcessor(
             CommandTable.of(BuiltinCommands.all(), config),
@@ -325,6 +334,43 @@ class GameServerTest {
     c.socket.setSoTimeout(500);
     assertFalse(c.closed());
     assertFalse(c.rest().contains("maximum."));
+  }
+
+  @Test
+  void aconnectAndAdisconnectAreQueuedWithTheReason() throws IOException {
+    start("starting_money 100\n"); // queueing costs a deposit
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("create Newbie secret");
+    c.sync();
+    wizard.command("@aconnect *newbie=@pemit #1=hello from %n");
+    wizard.command("@adisconnect *newbie=@pemit #1=bye from %n: %0");
+    c.send("QUIT");
+    assertTrue(c.closed());
+    wizard.readUntil("bye from Newbie: quit\r\n");
+    Client again = connectedAs("Newbie", "secret");
+    wizard.readUntil("hello from Newbie\r\n");
+    again.send("QUIT");
+    assertTrue(again.closed());
+  }
+
+  @Test
+  void startupAttributesRunWhenTheServerStarts() throws IOException {
+    start(
+        "",
+        database -> {
+          MushObject thing =
+              new MushObject()
+                  .setDbRef(DbRef.of(2))
+                  .setName("Starter")
+                  .setOwner(DbRef.of(1))
+                  .setLocation(DbRef.of(0));
+          database.add(thing);
+          thing.setAttribute(BuiltinAttributes.STARTUP, AttributeValue.of("&ran me=yes"));
+        });
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    assertEquals("yes", wizard.command("think [get(#2/ran)]").trim());
   }
 
   @Test

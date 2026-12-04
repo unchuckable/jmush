@@ -456,6 +456,9 @@ final class QueueCommands {
         // C writes the arguments over the start of the name's buffer
         StringBuilder args = new StringBuilder();
         for (int i = 0; i < entry.args().size(); i++) {
+          if (entry.args().get(i) == null) {
+            continue;
+          }
           args.append("; Arg").append((char) ('0' + i)).append("='");
           args.append(entry.args().get(i)).append('\'');
         }

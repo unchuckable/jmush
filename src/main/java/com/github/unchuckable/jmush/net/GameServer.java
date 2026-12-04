@@ -5,9 +5,11 @@ import com.github.unchuckable.jmush.command.CommandProcessor;
 import com.github.unchuckable.jmush.command.QueueRunner;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.CTime;
+import com.github.unchuckable.jmush.model.CommandQueue;
 import com.github.unchuckable.jmush.model.Connections;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
@@ -15,11 +17,15 @@ import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
+import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Notify;
+import com.github.unchuckable.jmush.mushcode.Queue;
+import com.github.unchuckable.jmush.mushcode.Verbs;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -157,6 +163,7 @@ public final class GameServer implements Connections {
 
   /** {@code shovechars}: runs until {@link #shutdown}. Call {@link #bind} first. */
   public void run() throws IOException {
+    runStartups();
     long lastSlice = System.nanoTime();
     try {
       while (!shutdown) {
@@ -559,10 +566,84 @@ public final class GameServer implements Connections {
     if (player.hasFlag(Flag.SUSPECT)) {
       broadcast(Flag.WIZARD, "[Suspect] " + player.getName() + " has connected.");
     }
+    connectActions(player, BuiltinAttributes.ACONNECT, List.of());
+  }
+
+  /**
+   * Queues {@code attribute} ({@code @aconnect} or {@code @adisconnect}) caused by {@code player}:
+   * the player's own, the master room's and its contents' ({@code use_global_aconn}; with {@code
+   * global_aconn_uselocks} only those whose USE lock it passes), and its location's zone's -- a
+   * zone thing's own, a zone room's contents'. No registers, as C passes none.
+   */
+  private void connectActions(MushObject player, AttributeDefinition attribute, List<String> args) {
+    ExecutionContext ctx = processor.context(player);
+    queueAction(ctx, player, player, attribute, args);
+    MushObject master = db.get(config.masterRoom());
+    if (MushObject.isGood(master) && config.useGlobalAconn()) {
+      queueAction(ctx, master, player, attribute, args);
+      for (MushObject obj : Locations.contents(db, master)) {
+        if (!config.globalAconnUselocks()
+            || Locks.couldDoit(ctx, player, obj, BuiltinAttributes.LUSE)) {
+          queueAction(ctx, obj, player, attribute, args);
+        }
+      }
+    }
+    MushObject loc = db.get(player.getLocation());
+    MushObject zone = loc == null ? null : db.get(loc.getZone());
+    if (config.haveZones() && MushObject.isGood(zone)) {
+      if (zone.getType() == ObjectType.THING) {
+        queueAction(ctx, zone, player, attribute, args);
+      } else if (zone.getType() == ObjectType.ROOM) {
+        for (MushObject obj : Locations.contents(db, zone)) {
+          queueAction(ctx, obj, player, attribute, args);
+        }
+      }
+    }
+  }
+
+  private void queueAction(
+      ExecutionContext ctx,
+      MushObject obj,
+      MushObject player,
+      AttributeDefinition attribute,
+      List<String> args) {
+    String action = AttributeAccess.getInherited(db, obj, attribute).text();
+    if (!action.isEmpty()) {
+      Queue.waitQue(ctx, obj, player, 0, null, null, action, args, CommandQueue.emptyRegisters());
+    }
+  }
+
+  /**
+   * {@code process_preload}'s startups: every object with {@code @startup} (HAS_STARTUP, not GOING)
+   * runs it, caused by its owner, the queue run as they're added.
+   */
+  void runStartups() {
+    for (int i = 0; i < db.top(); i++) {
+      MushObject thing = db.get(i);
+      if (thing == null || thing.hasFlag(Flag.GOING)) {
+        continue;
+      }
+      queue.runTop(10);
+      MushObject owner = db.get(thing.getOwner());
+      if (thing.hasFlag(Flag.HAS_STARTUP) && owner != null) {
+        Verbs.perform(
+            processor.context(owner),
+            owner,
+            thing,
+            null,
+            null,
+            null,
+            null,
+            BuiltinAttributes.STARTUP,
+            List.of());
+        db.queue().second(db, db.clock().instant().getEpochSecond());
+        queue.runTop(10);
+      }
+    }
   }
 
   /** {@code announce_disconnect}. */
-  private void announceDisconnect(MushObject player) {
+  private void announceDisconnect(MushObject player, String reason) {
     if (player.hasFlag(Flag.SUSPECT)) {
       broadcast(Flag.WIZARD, "[Suspect] " + player.getName() + " has disconnected.");
     }
@@ -571,6 +652,7 @@ public final class GameServer implements Connections {
       broadcast(Flag.WATCHER, "GAME: " + player.getName() + " has disconnected.");
       player.removeFlag(Flag.CONNECTED);
       player.removeFlag(Flag.HTML);
+      connectActions(player, BuiltinAttributes.ADISCONNECT, List.of(reason));
     } else {
       announce(player, player.getName() + " has partially disconnected.");
       broadcast(Flag.WATCHER, "GAME: " + player.getName() + " has partially disconnected.");
@@ -609,7 +691,7 @@ public final class GameServer implements Connections {
       if (reason != Reason.LOGOUT && reason != Reason.SOCKDIED) {
         d.queueWrite(files.get(TextFiles.Kind.QUIT));
       }
-      announceDisconnect(d.player);
+      announceDisconnect(d.player, reason.message);
     } else if (reason == Reason.LOGOUT) {
       reason = Reason.QUIT;
     }

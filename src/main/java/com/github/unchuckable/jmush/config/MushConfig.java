@@ -156,6 +156,8 @@ public final class MushConfig {
     DARK_SLEEPERS("dark_sleepers", Kind.BOOL, "1"),
     SEE_OWNED_DARK("see_owned_dark", Kind.BOOL, "1"),
     HAVE_ZONES("have_zones", Kind.BOOL, "1"),
+    USE_GLOBAL_ACONN("use_global_aconn", Kind.BOOL, "1"),
+    GLOBAL_ACONN_USELOCKS("global_aconn_uselocks", Kind.BOOL, "0"),
     ZONE_RECURSION_LIMIT("zone_recursion_limit", Kind.INT, "20"),
     STACK_LIMIT("stack_limit", Kind.INT, "50"),
     OUTPUT_LIMIT("output_limit", Kind.INT, "16384"),
@@ -578,6 +580,21 @@ public final class MushConfig {
   /** {@code have_zones}: zones (and control through them) exist at all. Default on. */
   public boolean haveZones() {
     return bool(Setting.HAVE_ZONES);
+  }
+
+  /**
+   * {@code use_global_aconn}: the master room's and its contents' {@code @aconnect}/{@code
+   * @adisconnect} run too. Default on.
+   */
+  public boolean useGlobalAconn() {
+    return bool(Setting.USE_GLOBAL_ACONN);
+  }
+
+  /**
+   * {@code global_aconn_uselocks}: those of the master room's contents obey USE locks. Default off.
+   */
+  public boolean globalAconnUselocks() {
+    return bool(Setting.GLOBAL_ACONN_USELOCKS);
   }
 
   /** {@code zone_recursion_limit}: how far up a zone chain control is looked for. Default 20. */

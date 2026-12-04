@@ -8,6 +8,7 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.ParseTo;
 import com.github.unchuckable.jmush.mushcode.Value;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -47,7 +48,10 @@ public final class QueueRunner {
         if (!player.hasFlag(Flag.HALTED)) {
           queue.setRegisters(entry.registers());
           MushObject cause = db.get(entry.cause());
-          List<Value> args = entry.args().stream().map(Value::of).toList();
+          List<Value> args = new ArrayList<>(entry.args().size());
+          for (String arg : entry.args()) {
+            args.add(Value.of(arg == null ? "" : arg));
+          }
           ParseTo cursor = new ParseTo(entry.command(), db.config().spaceCompress());
           // C stops when the queue's head changes under it (a nested do_top)
           while (!cursor.done() && queue.top() == entry) {

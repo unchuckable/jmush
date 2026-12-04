@@ -22,10 +22,10 @@ import java.util.List;
  * {@code @prefix}/{@code @filter} (and their {@code In} forms) evaluated on the way. Exits hear
  * nothing. A NOSPOOF target sees who sent it.
  *
- * <p>Not yet: what a heard message <em>triggers</em> -- {@code @ahear}/{@code @amhear}/{@code
- * @aahear} after an {@code @listen} match and {@code ^}-patterns on MONITOR objects -- since that
- * queues commands, and there is no queue yet. The {@code @listen} match itself is made, as it
- * decides whether a listening object relays the message to its contents.
+ * <p>A heard message also <em>triggers</em>: past the target's USE lock, an {@code @listen} match
+ * queues {@code @ahear} (or {@code @amhear} for its own message) and {@code @aahear}, with what the
+ * wildcards matched as {@code %0}-{@code %9}, and a MONITOR object's {@code ^}-patterns are matched
+ * ({@link CommandPatterns}).
  */
 public final class Notify {
 
@@ -189,12 +189,38 @@ public final class Notify {
       toPuppetOwner(db, state, target, targetLocRef, msgNs, key);
     }
 
-    boolean passListen =
-        checkListens
-            && (key & (ME | INV_L)) != 0
-            && matchesListen(AttributeAccess.get(target, BuiltinAttributes.LISTEN).text(), msg);
-    // the USE lock decides whether @ahear and ^-listens fire -- not modeled yet (no queue), and
-    // evaluating it has no other effect, so it's skipped
+    String[] listenArgs = null;
+    if (checkListens && (key & (ME | INV_L)) != 0) {
+      String listen = AttributeAccess.get(target, BuiltinAttributes.LISTEN).text();
+      if (!listen.isEmpty()) {
+        listenArgs = WildcardMatcher.capture(listen, msg, LISTEN_ARGS);
+      }
+    }
+    boolean passListen = listenArgs != null;
+    boolean forMe = (key & ME) != 0;
+    boolean passUseLock =
+        forMe
+            && checkListens
+            && sender != null
+            && (passListen || target.hasFlag(Flag.MONITOR))
+            && Locks.couldDoit(ctx, sender, target, BuiltinAttributes.LUSE);
+    if (forMe && passListen && passUseLock) {
+      List<String> args = trimTrailingEmpty(listenArgs);
+      Verbs.perform(
+          ctx,
+          sender,
+          target,
+          null,
+          null,
+          null,
+          null,
+          sender != target ? BuiltinAttributes.AHEAR : BuiltinAttributes.AMHEAR,
+          args);
+      Verbs.perform(ctx, sender, target, null, null, null, null, BuiltinAttributes.AAHEAR, args);
+    }
+    if (forMe && passUseLock && sender != target && target.hasFlag(Flag.MONITOR)) {
+      CommandPatterns.match(ctx, target, sender, CommandPatterns.LISTEN, msg, msg, false);
+    }
 
     if ((key & FWDLIST) != 0 && isAudible) {
       toForwardList(ctx, db, target, sender, msg);
@@ -264,8 +290,17 @@ public final class Notify {
     }
   }
 
-  private static boolean matchesListen(String listen, String msg) {
-    return !listen.isEmpty() && WildcardMatcher.matches(listen, msg);
+  private static final int LISTEN_ARGS = 10;
+
+  /**
+   * {@code did_it}'s {@code nargs} after an {@code @listen} match: up to the last non-empty one.
+   */
+  private static List<String> trimTrailingEmpty(String[] args) {
+    int count = args.length;
+    while (count > 0 && (args[count - 1] == null || args[count - 1].isEmpty())) {
+      count--;
+    }
+    return java.util.Arrays.asList(args).subList(0, count);
   }
 
   /**

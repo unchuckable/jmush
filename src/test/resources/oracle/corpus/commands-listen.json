@@ -1,0 +1,336 @@
+{
+  "notes": "Queued listeners (queue step 3): @listen matches with @ahear/@aahear/@amhear and the USE lock, ^-patterns on MONITOR objects (REGEXP, NOPROG, escaped colons; not inherited from parents), and wild()'s captures (Cap: God sets a ^-pattern and @pemits it). Listeners are God's, so not HALTED; Sleeper is mortal's and stays HALTED.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "hall"
+      }
+    },
+    "things": {
+      "parrot": {
+        "location": "hall",
+        "name": "Parrot",
+        "attributes": [
+          {
+            "name": "LISTEN",
+            "text": "* says \"*\""
+          },
+          {
+            "name": "AHEAR",
+            "text": "@pemit %#=Parrot: %0 said %1 (%2)"
+          },
+          {
+            "name": "AAHEAR",
+            "text": "@pemit %#=Parrot any"
+          }
+        ]
+      },
+      "mirror": {
+        "location": "hall",
+        "name": "Mirror",
+        "attributes": [
+          {
+            "name": "LISTEN",
+            "text": "*"
+          },
+          {
+            "name": "AHEAR",
+            "text": "@pemit %#=Mirror heard: %0"
+          },
+          {
+            "name": "AMHEAR",
+            "text": "@pemit <<mortal>>=Mirror heard itself: %0"
+          },
+          {
+            "name": "TALK",
+            "text": "@emit self talk"
+          }
+        ]
+      },
+      "guard": {
+        "location": "hall",
+        "name": "Guard",
+        "locks": {
+          "use": "<<stranger>>"
+        },
+        "attributes": [
+          {
+            "name": "LISTEN",
+            "text": "*"
+          },
+          {
+            "name": "AHEAR",
+            "text": "@pemit %#=Guard lets you in"
+          }
+        ]
+      },
+      "monitor": {
+        "flags": [
+          "MONITOR"
+        ],
+        "location": "hall",
+        "name": "Monitor",
+        "attributes": [
+          {
+            "name": "HI",
+            "text": "^* says \"hello*\":@pemit %#=greet %0/%1"
+          },
+          {
+            "name": "WAVE",
+            "text": "^*waves*:@pemit %#=wave seen"
+          },
+          {
+            "name": "RX",
+            "text": "^^([A-Za-z]+) says \"(b+)(c)?\":@pemit %#=rx <%0|%1|%2|%3|%4>",
+            "flags": [
+              "REGEXP"
+            ]
+          },
+          {
+            "name": "NP",
+            "text": "^*np*:@pemit %#=noprog fired",
+            "flags": [
+              "NOPROG"
+            ]
+          },
+          {
+            "name": "ESC",
+            "text": "^*a\\:b*:@pemit %#=escaped colon <%0|%1>"
+          }
+        ]
+      },
+      "kid": {
+        "flags": [
+          "MONITOR"
+        ],
+        "parent": "monitor",
+        "location": "hall",
+        "name": "Kid"
+      },
+      "deaf": {
+        "location": "hall",
+        "name": "Deaf",
+        "attributes": [
+          {
+            "name": "HI",
+            "text": "^*hello*:@pemit %#=deaf heard"
+          }
+        ]
+      },
+      "halted": {
+        "owner": "mortal",
+        "location": "hall",
+        "name": "Sleeper",
+        "attributes": [
+          {
+            "name": "LISTEN",
+            "text": "*"
+          },
+          {
+            "name": "AHEAR",
+            "text": "@pemit %#=sleeper woke"
+          }
+        ]
+      },
+      "cap": {
+        "flags": [
+          "MONITOR"
+        ],
+        "name": "Cap"
+      }
+    },
+    "rooms": {
+      "hall": {
+        "name": "Hall"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> say hi there\nmortal| You say \"hi there\"\nmortal| Mirror heard: JmushMortal says \"hi there\"\nmortal| Parrot: JmushMortal said hi there ()\nmortal| Parrot any\nstranger| JmushMortal says \"hi there\"",
+      "as": "mortal",
+      "commands": [
+        "say hi there"
+      ]
+    },
+    {
+      "expected": "> say hi\nstranger| You say \"hi\"\nstranger| Guard lets you in\nstranger| Mirror heard: JmushStranger says \"hi\"\nstranger| Parrot: JmushStranger said hi ()\nstranger| Parrot any\nmortal| JmushStranger says \"hi\"",
+      "as": "stranger",
+      "commands": [
+        "say hi"
+      ]
+    },
+    {
+      "expected": "> say hello world\nmortal| You say \"hello world\"\nmortal| greet JmushMortal/ world\nmortal| Mirror heard: JmushMortal says \"hello world\"\nmortal| Parrot: JmushMortal said hello world ()\nmortal| Parrot any\nstranger| JmushMortal says \"hello world\"",
+      "as": "mortal",
+      "commands": [
+        "say hello world"
+      ]
+    },
+    {
+      "expected": "> pose waves\nmortal| JmushMortal waves\nmortal| wave seen\nmortal| Mirror heard: JmushMortal waves\nstranger| JmushMortal waves",
+      "as": "mortal",
+      "commands": [
+        "pose waves"
+      ]
+    },
+    {
+      "expected": "> say bbc\nmortal| You say \"bbc\"\nmortal| rx <JmushMortal says \"bbc\"|JmushMortal|bb|c|>\nmortal| Mirror heard: JmushMortal says \"bbc\"\nmortal| Parrot: JmushMortal said bbc ()\nmortal| Parrot any\nstranger| JmushMortal says \"bbc\"",
+      "as": "mortal",
+      "commands": [
+        "say bbc"
+      ]
+    },
+    {
+      "expected": "> say bb\nmortal| You say \"bb\"\nmortal| rx <JmushMortal says \"bb\"|JmushMortal|bb||>\nmortal| Mirror heard: JmushMortal says \"bb\"\nmortal| Parrot: JmushMortal said bb ()\nmortal| Parrot any\nstranger| JmushMortal says \"bb\"",
+      "as": "mortal",
+      "commands": [
+        "say bb"
+      ]
+    },
+    {
+      "expected": "> say np\nmortal| You say \"np\"\nmortal| Mirror heard: JmushMortal says \"np\"\nmortal| Parrot: JmushMortal said np ()\nmortal| Parrot any\nstranger| JmushMortal says \"np\"",
+      "as": "mortal",
+      "commands": [
+        "say np"
+      ]
+    },
+    {
+      "expected": "> say a:b c\nmortal| You say \"a:b c\"\nmortal| escaped colon <JmushMortal says \"| c\">\nmortal| Mirror heard: JmushMortal says \"a:b c\"\nmortal| Parrot: JmushMortal said a:b c ()\nmortal| Parrot any\nstranger| JmushMortal says \"a:b c\"",
+      "as": "mortal",
+      "commands": [
+        "say a:b c"
+      ]
+    },
+    {
+      "expected": "> @trigger <<mirror>>/talk\ngod| Triggered.\nmortal| self talk\nmortal| Mirror heard itself: self talk\nstranger| self talk",
+      "as": "god",
+      "commands": [
+        "@trigger <<mirror>>/talk"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^*?x*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=abxcd\ngod| <a|b|cd||||>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^*?x*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=abxcd"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^**x:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=aax\ngod| <|aa|||||>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^**x:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=aax"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^a*b*c:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=aXbYbZc\ngod| <X|YbZ|||||>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^a*b*c:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=aXbYbZc"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^*?*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=hello\ngod| <|h|ello||||>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^*?*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=hello"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^?*?:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=ab\ngod| <a||b||||>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^?*?:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=ab"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^*a*a*b:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=xaaab\ngod| <x||a||||>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^*a*a*b:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=xaaab"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^HELLO*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=hello world\ngod| < world||||||>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^HELLO*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=hello world"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^????????????:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=abcdefghijkl\ngod| <a|b|c|d|e|f|j>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^????????????:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=abcdefghijkl"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^* *:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=a b c\ngod| <a|b c|||||>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^* *:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=a b c"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=x\ngod| <x||||||>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=x"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^a*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=bcd",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^a*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=bcd"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^*?:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=xyz\ngod| <xy|z|||||>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^*?:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=xyz"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^*??*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=abc\ngod| <|a|b|c|||>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^*??*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=abc"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^?**?:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=abcd\ngod| <a||bc|d|||>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^?**?:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=abcd"
+      ]
+    },
+    {
+      "expected": "> &pat <<cap>>=^*b*b*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>\ngod| Cap is now listening.\ngod| Set.\n> @pemit <<cap>>=abbbba\ngod| <a||bba||||>",
+      "as": "god",
+      "commands": [
+        "&pat <<cap>>=^*b*b*:@pemit %#=<%0|%1|%2|%3|%4|%5|%9>",
+        "@pemit <<cap>>=abbbba"
+      ]
+    }
+  ]
+}

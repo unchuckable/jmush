@@ -53,7 +53,10 @@ public final class CommandQueue {
       this.player = player;
       this.cause = cause;
       this.command = command;
-      this.args = List.copyOf(args.size() > MAX_ARGS ? args.subList(0, MAX_ARGS) : args);
+      // null: an argument C holds as NULL (an empty wildcard match), skipped by @ps/long
+      this.args =
+          Collections.unmodifiableList(
+              new ArrayList<>(args.size() > MAX_ARGS ? args.subList(0, MAX_ARGS) : args));
       this.registers = registers.clone();
     }
 

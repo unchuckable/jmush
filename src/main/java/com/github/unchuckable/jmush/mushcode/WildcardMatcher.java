@@ -81,4 +81,100 @@ public final class WildcardMatcher {
     }
     return CLocale.toLower(pc) == CLocale.toLower(c);
   }
+
+  /**
+   * {@code wild()}: matches like {@link #matches} and returns what the wildcards matched -- each
+   * {@code *} and {@code ?} in order, the first {@code max} of them ({@code null} for one that
+   * matched nothing, as C frees those) -- or {@code null} if the subject doesn't match.
+   *
+   * <p>C's {@code wild1} backtracks, each {@code *} taking as little as lets the rest match, so the
+   * captures are the lexicographically shortest assignment. This computes the same one without
+   * exponential backtracking: a table of which pattern suffixes match which subject suffixes (rows
+   * kept only after the capturing {@code *}s), then each capturing {@code *} takes the shortest
+   * length whose rest can still match. O(pattern x subject) time.
+   */
+  public static String[] capture(String pattern, String subject, int max) {
+    // tokens: a literal character, or -1 for ?, -2 for *
+    int[] tokens = new int[pattern.length()];
+    int count = 0;
+    for (int i = 0; i < pattern.length(); i++) {
+      char c = pattern.charAt(i);
+      if (c == '\\') {
+        if (++i >= pattern.length()) {
+          break; // a trailing backslash is ignored
+        }
+        tokens[count++] = pattern.charAt(i);
+      } else {
+        tokens[count++] = c == '?' ? ANY_ONE : c == '*' ? ANY_RUN : c;
+      }
+    }
+    int length = subject.length();
+    // which rows to keep: the one after each of the first max wildcards that is a *
+    boolean[][] kept = new boolean[count + 1][];
+    int wildcards = 0;
+    for (int t = 0; t < count && wildcards < max; t++) {
+      if (tokens[t] < 0) {
+        wildcards++;
+        if (tokens[t] == ANY_RUN) {
+          kept[t + 1] = new boolean[length + 1];
+        }
+      }
+    }
+    boolean[] row = new boolean[length + 1];
+    row[length] = true;
+    if (kept[count] != null) {
+      System.arraycopy(row, 0, kept[count], 0, length + 1);
+    }
+    boolean[] next = new boolean[length + 1];
+    for (int t = count - 1; t >= 0; t--) {
+      int token = tokens[t];
+      if (token == ANY_RUN) {
+        next[length] = row[length];
+        for (int j = length - 1; j >= 0; j--) {
+          next[j] = row[j] || next[j + 1];
+        }
+      } else {
+        next[length] = false;
+        for (int j = 0; j < length; j++) {
+          next[j] = row[j + 1] && (token == ANY_ONE || lower(subject.charAt(j)) == lower(token));
+        }
+      }
+      boolean[] swap = row;
+      row = next;
+      next = swap;
+      if (kept[t] != null) {
+        System.arraycopy(row, 0, kept[t], 0, length + 1);
+      }
+    }
+    if (!row[0]) {
+      return null;
+    }
+    String[] captures = new String[max];
+    int position = 0;
+    int captured = 0;
+    for (int t = 0; t < count && captured < max; t++) {
+      int token = tokens[t];
+      if (token == ANY_RUN) {
+        boolean[] rest = kept[t + 1];
+        int end = position;
+        while (!rest[end]) {
+          end++;
+        }
+        captures[captured++] = end > position ? subject.substring(position, end) : null;
+        position = end;
+      } else if (token == ANY_ONE) {
+        captures[captured++] = String.valueOf(subject.charAt(position++));
+      } else {
+        position++;
+      }
+    }
+    return captures;
+  }
+
+  private static final int ANY_ONE = -1;
+  private static final int ANY_RUN = -2;
+
+  private static int lower(int c) {
+    return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
+  }
 }

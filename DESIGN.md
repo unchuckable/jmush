@@ -1054,8 +1054,14 @@ handful of commands needed for a minimal experience, not the full command table.
       **Queue step 2 built 2026-12-04:** `@notify` (`/all`, `/first`, counts) and `@drain`
       (`nfy_que`/`do_notify`); `do_second` releases only one due `@wait` per second, as C's loop
       does (oracle-verified). C's due times use `time(NULL)` while `secs()` and `do_second` use
-      the per-tick `mudstate.now`, so C's delays can run a second long; jmush has one clock. Next:
-      queued listeners (`@ahear`, `^`-listens, `@aconnect`, `@startup`), pipes, `$commands`.
+      the per-tick `mudstate.now`, so C's delays can run a second long; jmush has one clock. 
+      **Queue step 3 built 2026-12-04:** queued listeners -- `@ahear`/`@amhear`/`@aahear` past the
+      USE lock, MONITOR `^`-patterns through `mushcode.CommandPatterns` (`atr_match`, ready for
+      `$commands`), `wild()`'s captures (`WildcardMatcher.capture`: C's shortest-first assignment
+      without exponential backtracking; empty captures are C's NULL; C's garbage captures for
+      escaped wildcards after the first are not reproduced -- C reads uninitialized buffers there),
+      `@aconnect`/`@adisconnect` (with the reason), `@startup` before the loop.
+      `commands-listen.json`, `WildcardCaptureTest`. Next: pipes, then `$commands`.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone
