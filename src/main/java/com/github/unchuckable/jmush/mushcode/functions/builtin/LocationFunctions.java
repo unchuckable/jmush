@@ -12,6 +12,7 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.util.EnumSet;
@@ -255,7 +256,7 @@ public final class LocationFunctions {
             ? matchThing(ctx, lookerArg.asString())
             : ObjectFunctions.matchControlled(ctx, lookerArg.asString());
     if (!MushObject.isGood(looker)) {
-      return Value.of("#-1 PERMISSION DENIED");
+      return Value.of(MushErrors.PERMISSION_DENIED);
     }
     String flags = flagsArg.asString();
     ObjectType preferred = null;

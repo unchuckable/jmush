@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.model;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -35,7 +36,8 @@ import java.util.Map;
  */
 public final class TransientState {
 
-  // C's SBUF_SIZE minus the NUL: the longest "<dbref>.<name>" key safe_sb_str builds.
+  // C's SBUF_SIZE minus the NUL: the longest "<dbref>.<name>" key safe_sb_str builds (mushcode's
+  // Lbuf.SBUF_SIZE - 1; model doesn't depend on mushcode).
   private static final int KEY_LIMIT = 63;
 
   /**

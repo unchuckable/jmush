@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.config;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -95,9 +96,11 @@ public final class ConfigLoader {
         lineNumber++;
       } else if (end == text.length() && chunk.length() < LBUF_SIZE - 1) {
         // fgets ran into the end of the file: feof is set, and the loop stops before the line
-        String directive = directiveOf(chunk);
-        if (!chunk.startsWith("#") && !directive.isEmpty()) {
-          config.ignoredLine(directive, chunk, source);
+        if (!chunk.startsWith("#")) {
+          String directive = chunk.substring(directiveStart(chunk), directiveEnd(chunk));
+          if (!directive.isEmpty()) {
+            config.ignoredLine(directive, chunk, source);
+          }
         }
         return;
       }
@@ -109,25 +112,21 @@ public final class ConfigLoader {
     if (chunk.startsWith("#")) {
       return;
     }
-    String line = chunk;
-    for (int i = 0; i < line.length(); i++) {
-      if (line.charAt(i) == '\n' || line.charAt(i) == '\0') {
-        line = line.substring(0, i);
-        break;
-      }
+    // the line's text ends at its newline or at a NUL, whichever comes first
+    int end = chunk.indexOf('\0');
+    String line = end >= 0 ? chunk.substring(0, end) : chunk;
+    int newline = line.indexOf('\n');
+    if (newline >= 0) {
+      line = line.substring(0, newline);
     }
-    int start = skipSpace(line, 0);
-    int space = start;
-    while (space < line.length() && !CText.isSpace(line.charAt(space))) {
-      space++;
-    }
-    String directive = line.substring(start, space);
-    String value = line.substring(skipSpace(line, space));
+    int space = directiveEnd(line);
+    String directive = line.substring(directiveStart(line), space);
+    String value = line.substring(CLocale.skipSpace(line, space));
     int comment = value.indexOf('#');
     if (comment >= 0) {
       value = value.substring(0, comment);
     }
-    value = value.substring(0, endWithoutSpace(value));
+    value = CLocale.strip(value); // it starts after white space: only its end is trimmed
     if (directive.isEmpty()) {
       return; // C would log a "not found" for the empty directive; nothing to record
     }
@@ -157,27 +156,13 @@ public final class ConfigLoader {
     read(target, source);
   }
 
-  private static String directiveOf(String chunk) {
-    int start = skipSpace(chunk, 0);
-    int end = start;
-    while (end < chunk.length() && !CText.isSpace(chunk.charAt(end))) {
-      end++;
-    }
-    return chunk.substring(start, end);
+  /** Where a line's directive starts: after its leading white space. */
+  private static int directiveStart(String line) {
+    return CLocale.skipSpace(line, 0);
   }
 
-  private static int skipSpace(String s, int i) {
-    while (i < s.length() && CText.isSpace(s.charAt(i))) {
-      i++;
-    }
-    return i;
-  }
-
-  private static int endWithoutSpace(String s) {
-    int end = s.length();
-    while (end > 0 && CText.isSpace(s.charAt(end - 1))) {
-      end--;
-    }
-    return end;
+  /** Where a line's directive (its first word) ends. */
+  private static int directiveEnd(String line) {
+    return CLocale.skipNonSpace(line, directiveStart(line));
   }
 }

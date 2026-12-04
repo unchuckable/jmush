@@ -56,7 +56,7 @@ public final class RegisterFunctions {
   public static Value r(ExecutionContext ctx, Value register) {
     int n = register.atoi();
     if (!CommandState.isValidRegister(n)) {
-      return Value.of("#-1 INVALID GLOBAL REGISTER");
+      return Value.of(MushErrors.INVALID_GLOBAL_REGISTER);
     }
     return ctx.command().getRegister(n);
   }

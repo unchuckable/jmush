@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.mushcode.expressions;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
@@ -38,8 +39,7 @@ public enum ContextExpressions implements Expression {
   ENACTOR_LOCATION {
     @Override
     public Value evaluateExpression(ExecutionContext context) {
-      return Value.ofDbRef(
-          com.github.unchuckable.jmush.model.Locations.whereIs(context.getEnactor()));
+      return Value.ofDbRef(Locations.whereIs(context.getEnactor()));
     }
   },
 

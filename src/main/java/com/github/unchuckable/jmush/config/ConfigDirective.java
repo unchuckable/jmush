@@ -6,25 +6,54 @@ import java.util.Objects;
  * One entry of TinyMUSH 3.0's {@code conftable} (see {@link ConfigDirectives}): what C knows about
  * a {@code netmush.conf} directive, whether or not jmush honors it yet.
  *
- * @param handler C's parse routine ({@code cf_bool}, {@code cf_int}, {@code cf_alias}, ...)
+ * @param handler C's parse routine, as far as jmush tells them apart
  * @param field the {@code mudconf} field it sets, or {@code ""}
  * @param cDefault the literal {@code cf_init} assigns, or {@code ""} if not a simple literal
  * @param description C's help text (boolean directives) or kind (alias directives), or {@code ""}
  * @param readAccess C's {@code rperms}, who may read it with {@code config()} ({@code CA_PUBLIC},
  *     {@code CA_WIZARD}, {@code CA_GOD}, ..., possibly {@code |}-combined)
- * @param extra the entry's {@code extra} argument: a number where C passes one (the buffer size
+ * @param limit the entry's {@code extra} argument where C passes a number there (the buffer size
  *     {@code cf_string} truncates to, the cap {@code cf_int} checks), resolved from {@code
- *     alloc.h}'s buffer sizes; else as written (a name table, a flag), or {@code ""} where it is
- *     {@code description}
+ *     alloc.h}'s buffer sizes; {@code 0} -- C's "no limit" -- where it is anything else
  */
 public record ConfigDirective(
     String name,
-    String handler,
+    Handler handler,
     String field,
     String cDefault,
     String description,
     String readAccess,
-    String extra) {
+    int limit) {
+
+  /** C's parse routine for a directive: the ones jmush reads values with, else {@link #OTHER}. */
+  public enum Handler {
+    /** {@code cf_bool}. */
+    BOOL,
+    /** {@code cf_int}. */
+    INT,
+    /** {@code cf_string}. */
+    STRING,
+    /** {@code cf_const}: a number that can't be changed. */
+    CONST,
+    /** Any other routine ({@code cf_alias}, {@code cf_access}, {@code cf_site}, ...). */
+    OTHER;
+
+    /** The kind of the C routine named {@code cName} ({@code cf_bool}, ...). */
+    public static Handler of(String cName) {
+      return switch (cName) {
+        case "cf_bool" -> BOOL;
+        case "cf_int" -> INT;
+        case "cf_string" -> STRING;
+        case "cf_const" -> CONST;
+        default -> OTHER;
+      };
+    }
+
+    /** Whether {@code config()} shows the value as a number ({@code cf_display}). */
+    public boolean numeric() {
+      return this == BOOL || this == INT || this == CONST;
+    }
+  }
 
   /**
    * Who may read a directive with {@code config()}: C's {@code CA_*} permission bits, as far as
@@ -52,8 +81,8 @@ public record ConfigDirective(
     return ReadAccess.of(readAccess);
   }
 
-  /** {@link #extra} as a number, {@code 0} if it isn't one (C's "no limit" for {@code cf_int}). */
-  public int numericExtra() {
+  /** A catalog {@code extra} column as a {@link #limit}: its digits, {@code 0} if it isn't one. */
+  static int limitOf(String extra) {
     int value = 0;
     for (int i = 0; i < extra.length(); i++) {
       char c = extra.charAt(i);
@@ -69,15 +98,18 @@ public record ConfigDirective(
     return new Builder();
   }
 
-  /** Every field defaults to {@code ""} except {@code name}, which is required. */
+  /**
+   * Every text field defaults to {@code ""}, {@code handler} to {@link Handler#OTHER}, {@code
+   * limit} to {@code 0}, except {@code name}, which is required.
+   */
   public static final class Builder {
     private String name;
-    private String handler = "";
+    private Handler handler = Handler.OTHER;
     private String field = "";
     private String cDefault = "";
     private String description = "";
     private String readAccess = "";
-    private String extra = "";
+    private int limit;
 
     private Builder() {}
 
@@ -86,7 +118,7 @@ public record ConfigDirective(
       return this;
     }
 
-    public Builder handler(String handler) {
+    public Builder handler(Handler handler) {
       this.handler = handler;
       return this;
     }
@@ -111,20 +143,20 @@ public record ConfigDirective(
       return this;
     }
 
-    public Builder extra(String extra) {
-      this.extra = extra;
+    public Builder limit(int limit) {
+      this.limit = limit;
       return this;
     }
 
     public ConfigDirective build() {
       return new ConfigDirective(
           Objects.requireNonNull(name, "name"),
-          handler,
+          Objects.requireNonNull(handler, "handler"),
           field,
           cDefault,
           description,
           readAccess,
-          extra);
+          limit);
     }
   }
 }

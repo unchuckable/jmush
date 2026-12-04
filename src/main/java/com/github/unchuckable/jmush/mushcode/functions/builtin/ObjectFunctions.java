@@ -2,13 +2,13 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.NOTHING;
 
+import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
-import com.github.unchuckable.jmush.model.CLocale;
-import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
@@ -19,6 +19,7 @@ import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
+import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.expressions.ContextExpressions;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
@@ -41,9 +42,6 @@ public final class ObjectFunctions {
   static final String NOMATCH_MESSAGE = "I don't see that here.";
   static final String AMBIGUOUS_MESSAGE = "I don't know which one you mean!";
   static final String NOPERM_MESSAGE = "Permission denied.";
-
-  /** {@code ESC_CHAR}, which starts an ANSI code. */
-  private static final char ESC = 27;
 
   private ObjectFunctions() {
     // static provider class, do not instantiate
@@ -138,7 +136,7 @@ public final class ObjectFunctions {
   public static Value type(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
     if (!MushObject.isGood(it)) {
-      return Value.of("#-1 NOT FOUND");
+      return Value.of(MushErrors.NOT_FOUND);
     }
     return Value.of(
         switch (it.getType()) {
@@ -158,7 +156,7 @@ public final class ObjectFunctions {
   public static Value hastype(ExecutionContext ctx, Value name, Value typeName) {
     MushObject it = matchThing(ctx, name.asString());
     if (it == null) {
-      return Value.of("#-1 NO MATCH");
+      return Value.of(MushErrors.NO_MATCH);
     }
     String t = typeName.asString();
     if (t.isEmpty()) {
@@ -237,10 +235,10 @@ public final class ObjectFunctions {
     MushObject player = ctx.getExecutor();
     MushObject it = matchThing(ctx, name.asString());
     if (!MushObject.isGood(it)) {
-      return Value.of("#-1 NO MATCH");
+      return Value.of(MushErrors.NO_MATCH);
     }
     if (!AttributeAccess.examinable(ctx, player, it)) {
-      return Value.of("#-1 PERMISSION DENIED");
+      return Value.of(MushErrors.PERMISSION_DENIED);
     }
     StringBuilder out = new StringBuilder(it.getDbRef().toString());
     MushObject current = it;
@@ -318,7 +316,7 @@ public final class ObjectFunctions {
     if (target != null) {
       AttributeDefinition attribute = target.attribute();
       if (attribute == null) {
-        return Value.of("#-1 NOT FOUND");
+        return Value.of(MushErrors.NOT_FOUND);
       }
       MushObject thing = target.thing();
       Resolved resolved = target.resolved();
@@ -331,10 +329,10 @@ public final class ObjectFunctions {
     }
     MushObject it = matchThing(ctx, spec.asString());
     if (!MushObject.isGood(it)) {
-      return Value.of("#-1 NOT FOUND");
+      return Value.of(MushErrors.NOT_FOUND);
     }
     if (!flagsPublicTo(ctx, it)) {
-      return Value.of("#-1 PERMISSION DENIED");
+      return Value.of(MushErrors.PERMISSION_DENIED);
     }
     Optional<Flag> flag = db.flagByName(flagName.asString());
     return Value.ofInt(
@@ -383,10 +381,10 @@ public final class ObjectFunctions {
   public static Value haspower(ExecutionContext ctx, Value name, Value powerName) {
     MushObject it = matchThing(ctx, name.asString());
     if (!MushObject.isGood(it)) {
-      return Value.of("#-1 NOT FOUND");
+      return Value.of(MushErrors.NOT_FOUND);
     }
     if (!flagsPublicTo(ctx, it)) {
-      return Value.of("#-1 PERMISSION DENIED");
+      return Value.of(MushErrors.PERMISSION_DENIED);
     }
     Optional<Power> power = Power.forName(powerName.asString());
     return Value.ofInt(power.isPresent() && it.hasPower(power.get()) ? 1 : 0);
@@ -491,10 +489,10 @@ public final class ObjectFunctions {
     MushObject player = ctx.getExecutor();
     MushObject thing = matchThing(ctx, name.asString());
     if (thing == null) {
-      return Value.of("#-1 NO MATCH");
+      return Value.of(MushErrors.NO_MATCH);
     }
     if (!AttributeAccess.examinable(ctx, player, thing)) {
-      return Value.of("#-1 PERMISSION DENIED");
+      return Value.of(MushErrors.PERMISSION_DENIED);
     }
     Optional<AttributeDefinition> attribute = db.attributes().byName(attr.asString());
     if (attribute.isEmpty()) {
@@ -519,7 +517,7 @@ public final class ObjectFunctions {
     if (!MushObject.isGood(it)
         || (it.getType() != ObjectType.PLAYER
             && !AttributeAccess.nearbyOrControl(ctx, ctx.getExecutor(), it))) {
-      return Value.of("#-1 NO MATCH");
+      return Value.of(MushErrors.NO_MATCH);
     }
     return ContextExpressions.pronoun(ctx.database(), it, kind);
   }
@@ -649,10 +647,10 @@ public final class ObjectFunctions {
       ExecutionContext ctx, Value object, Value pattern, Value text, boolean insensitive) {
     MushObject it = matchThing(ctx, object.asString());
     if (it == null) {
-      return Value.of("#-1 NO MATCH");
+      return Value.of(MushErrors.NO_MATCH);
     }
     if (!AttributeAccess.examinable(ctx, ctx.getExecutor(), it)) {
-      return Value.of("#-1 PERMISSION DENIED");
+      return Value.of(MushErrors.PERMISSION_DENIED);
     }
     if (pattern.asString().isEmpty()) {
       return Value.of("#-1 NO SUCH ATTRIBUTE");
@@ -740,10 +738,10 @@ public final class ObjectFunctions {
     String text = name.asString();
     if (text.startsWith("#")) {
       MushObject thing = matchThing(ctx, text);
-      return Value.ofDbRef(thing == null ? DbRef.NOTHING : thing.getDbRef());
+      return thing == null ? NOTHING : Value.ofDbRef(thing.getDbRef());
     }
     MushObject player = ObjectMatching.lookupPlayer(ctx.database(), ctx.getExecutor(), text);
-    return player == null ? Value.of("#-1 NO MATCH") : Value.ofDbRef(player.getDbRef());
+    return player == null ? Value.of(MushErrors.NO_MATCH) : Value.ofDbRef(player.getDbRef());
   }
 
   /**
@@ -753,7 +751,7 @@ public final class ObjectFunctions {
    */
   @MushFunction(name = "programmer")
   public static Value programmer(ExecutionContext ctx, Value name) {
-    return BuiltinSupport.NOTHING;
+    return NOTHING;
   }
 
   /**
@@ -768,7 +766,7 @@ public final class ObjectFunctions {
     MushObject player = ctx.getExecutor();
     MushObject thing = matchThing(ctx, object.asString());
     if (!MushObject.isGood(thing) || !AttributeAccess.controls(ctx, player, thing)) {
-      return BuiltinSupport.NOTHING;
+      return NOTHING;
     }
     String t = type.asString();
     int index =
@@ -783,15 +781,13 @@ public final class ObjectFunctions {
             };
     if (index < 0) {
       ctx.command().notify(player.getDbRef(), "Invalid object type.");
-      return BuiltinSupport.NOTHING;
+      return NOTHING;
     }
     String list = AttributeAccess.get(thing, BuiltinAttributes.NEWOBJS).text();
     if (list.isEmpty()) {
-      return BuiltinSupport.NOTHING;
+      return NOTHING;
     }
     List<String> numbers = BuiltinSupport.splitList(list, ' ');
-    return index < numbers.size()
-        ? Value.ofDbRef(DbRef.of(Value.of(numbers.get(index)).atoi()))
-        : BuiltinSupport.NOTHING;
+    return index < numbers.size() ? Value.ofDbRef(CNumbers.atoi(numbers.get(index))) : NOTHING;
   }
 }

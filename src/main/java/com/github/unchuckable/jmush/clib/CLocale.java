@@ -1,4 +1,4 @@
-package com.github.unchuckable.jmush.model;
+package com.github.unchuckable.jmush.clib;
 
 /**
  * C's {@code <ctype.h>} in the "C" locale, which TinyMUSH runs in: only ASCII letters have case,
@@ -109,13 +109,69 @@ public final class CLocale {
     return true;
   }
 
+  /** The first index at or after {@code from} that isn't {@link #isSpace}, or {@code to}. */
+  public static int skipSpace(CharSequence s, int from, int to) {
+    int i = from;
+    while (i < to && isSpace(s.charAt(i))) {
+      i++;
+    }
+    return i;
+  }
+
+  /** {@link #skipSpace(CharSequence, int, int)} up to the end of {@code s}. */
+  public static int skipSpace(CharSequence s, int from) {
+    return skipSpace(s, from, s.length());
+  }
+
+  /** The first index at or after {@code from} that is {@link #isSpace}, or the end of {@code s}. */
+  public static int skipNonSpace(CharSequence s, int from) {
+    int i = from;
+    while (i < s.length() && !isSpace(s.charAt(i))) {
+      i++;
+    }
+    return i;
+  }
+
+  /** {@code s} without leading {@link #isSpace} characters. */
+  public static String stripLeading(String s) {
+    int start = skipSpace(s, 0);
+    return start == 0 ? s : s.substring(start);
+  }
+
+  /**
+   * {@code s} trimmed of {@link #isSpace} characters, every inner run of them one space ({@code
+   * munge_space}); {@code s} itself if that changes nothing.
+   */
+  public static String compressSpaces(String s) {
+    int start = skipSpace(s, 0);
+    int end = s.length();
+    while (end > start && isSpace(s.charAt(end - 1))) {
+      end--;
+    }
+    boolean clean = start == 0 && end == s.length();
+    for (int i = start; clean && i < end; i++) {
+      char c = s.charAt(i);
+      clean = !isSpace(c) || (c == ' ' && !isSpace(s.charAt(i + 1)));
+    }
+    if (clean) {
+      return s;
+    }
+    StringBuilder out = new StringBuilder(end - start);
+    for (int i = start; i < end; ) {
+      if (isSpace(s.charAt(i))) {
+        out.append(' ');
+        i = skipSpace(s, i, end);
+      } else {
+        out.append(s.charAt(i++));
+      }
+    }
+    return out.toString();
+  }
+
   /** {@code s} without leading and trailing {@link #isSpace} characters. */
   public static String strip(String s) {
-    int start = 0;
+    int start = skipSpace(s, 0);
     int end = s.length();
-    while (start < end && isSpace(s.charAt(start))) {
-      start++;
-    }
     while (end > start && isSpace(s.charAt(end - 1))) {
       end--;
     }

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.config.MushConfig.Diagnostic.Kind;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.mushcode.TestParsers;
@@ -106,7 +107,7 @@ class ConfigLoaderTest {
   @Test
   void catalogKnowsCDirectivesWithDescriptions() {
     ConfigDirective directive = ConfigDirectives.byName("read_remote_desc").orElseThrow();
-    assertEquals("cf_bool", directive.handler());
+    assertEquals(ConfigDirective.Handler.BOOL, directive.handler());
     assertEquals("0", directive.cDefault());
     assertTrue(directive.description().startsWith("@Desc is public"));
     assertTrue(ConfigDirectives.all().size() > 200);
@@ -125,7 +126,7 @@ class ConfigLoaderTest {
   @Test
   void intCapsRefuseValuesOverTheLimit() throws IOException {
     // site_chars is capped at MBUF_SIZE - 2 (conftable's extra), compared after atoi's wrap
-    assertEquals(398, ConfigDirectives.byName("site_chars").orElseThrow().numericExtra());
+    assertEquals(398, ConfigDirectives.byName("site_chars").orElseThrow().limit());
     MushConfig over = load("site_chars 500\n");
     assertEquals("25", over.display("site_chars").value());
     assertEquals(1, of(over, Kind.INVALID_VALUE).size());
@@ -161,14 +162,15 @@ class ConfigLoaderTest {
     for (Map.Entry<String, String> entry : MushConfig.honoredDefaults().entrySet()) {
       ConfigDirective directive = ConfigDirectives.byName(entry.getKey()).orElse(null);
       if (directive == null) {
-        continue; // jmush's own (text_mode)
+        assertEquals("text_mode", entry.getKey()); // jmush's own; every other row is C's
+        continue;
       }
       String expected =
-          directive.handler().equals("cf_string")
+          directive.handler() == ConfigDirective.Handler.STRING
               ? directive.cDefault().replace("\"", "")
               : directive.cDefault().equals("NOTHING")
                   ? "-1"
-                  : Integer.toString(CText.atoi(directive.cDefault()));
+                  : Integer.toString(CNumbers.atoi(directive.cDefault()));
       assertEquals(expected, entry.getValue(), entry.getKey());
     }
   }

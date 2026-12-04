@@ -1,6 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.expressions;
 
-import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;

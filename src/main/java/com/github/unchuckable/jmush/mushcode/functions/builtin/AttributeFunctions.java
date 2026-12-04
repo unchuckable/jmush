@@ -12,6 +12,7 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.ReadCheck;
@@ -19,7 +20,6 @@ import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
-import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
@@ -28,6 +28,8 @@ import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
+import com.github.unchuckable.jmush.mushcode.Lbuf;
+import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
@@ -46,10 +48,10 @@ import java.util.List;
  */
 public final class AttributeFunctions {
 
-  private static final Value NO_MATCH = Value.of("#-1 NO MATCH");
+  private static final Value NO_MATCH = Value.of(MushErrors.NO_MATCH);
 
   /** C's {@code SBUF_SIZE} minus the terminating NUL: the longest small-buffer string. */
-  private static final int SBUF_LIMIT = 63;
+  private static final int SBUF_LIMIT = Lbuf.SBUF_SIZE - 1;
 
   /** C's {@code NUM_ENV_VARS}: the arguments {@code %0}-{@code %9} a frame can hold. */
   private static final int NUM_ENV_VARS = 10;

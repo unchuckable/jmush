@@ -15,6 +15,7 @@ import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Locks;
+import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.nio.charset.StandardCharsets;
@@ -315,7 +316,7 @@ public final class PatchFunctions {
     MushObject player = ctx.getExecutor();
     MushObject thing = ObjectFunctions.matchThing(ctx, object.asString());
     if (!MushObject.isGood(thing)) {
-      return Value.of("#-1 NOT FOUND");
+      return Value.of(MushErrors.NOT_FOUND);
     }
     if (!AttributeAccess.controls(ctx, player, thing)) {
       return Value.of("#-1");

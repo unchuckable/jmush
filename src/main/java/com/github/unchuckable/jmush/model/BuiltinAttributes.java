@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.model;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;

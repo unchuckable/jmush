@@ -1,9 +1,11 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
-import com.github.unchuckable.jmush.model.CNumbers;
+import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.model.CTime;
 import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.time.DateTimeException;
@@ -32,11 +34,6 @@ public final class TimeFunctions {
     return ctx.database().clock().getZone();
   }
 
-  /** {@code ctime()} without its newline (see {@link CTime#ctime}). */
-  static String ctime(Instant instant, ZoneId zone) {
-    return CTime.ctime(instant, zone);
-  }
-
   /** {@code secs()}: the command's time in seconds since the epoch. */
   @MushFunction(name = "secs")
   public static Value secs(ExecutionContext ctx) {
@@ -46,7 +43,7 @@ public final class TimeFunctions {
   /** {@code time()}: the command's time as {@code ctime()} text. */
   @MushFunction(name = "time")
   public static Value time(ExecutionContext ctx) {
-    return Value.of(ctime(ctx.command().now(ctx.database().clock()), zone(ctx)));
+    return Value.of(CTime.ctime(ctx.command().now(ctx.database().clock()), zone(ctx)));
   }
 
   /**
@@ -57,7 +54,8 @@ public final class TimeFunctions {
   @MushFunction(name = "convsecs")
   public static Value convsecs(ExecutionContext ctx, Value secs) {
     try {
-      return Value.of(ctime(Instant.ofEpochSecond(CNumbers.strtol(secs.asString())), zone(ctx)));
+      return Value.of(
+          CTime.ctime(Instant.ofEpochSecond(CNumbers.strtol(secs.asString())), zone(ctx)));
     } catch (DateTimeException e) {
       return Value.of("");
     }
@@ -82,7 +80,7 @@ public final class TimeFunctions {
   };
 
   // C's SBUF_SIZE - 1: do_convtime works on a 63-character copy
-  private static final int SBUF_LIMIT = 63;
+  private static final int SBUF_LIMIT = Lbuf.SBUF_SIZE - 1;
 
   /** A cursor over the copy, with C's {@code get_substr}: cut at a space and skip the run. */
   private static final class Cursor {
@@ -200,7 +198,7 @@ public final class TimeFunctions {
   }
 
   private static boolean startsWithZero(String text) {
-    int i = BuiltinSupport.skipSpace(text, 0);
+    int i = CLocale.skipSpace(text, 0);
     return i < text.length() && text.charAt(i) == '0';
   }
 
@@ -217,13 +215,13 @@ public final class TimeFunctions {
   /** {@code starttime()}: when the server started, as {@code ctime()} text. */
   @MushFunction(name = "starttime")
   public static Value starttime(ExecutionContext ctx) {
-    return Value.of(ctime(ctx.database().startTime(), zone(ctx)));
+    return Value.of(CTime.ctime(ctx.database().startTime(), zone(ctx)));
   }
 
   /** {@code restarttime()}: when the server last restarted, as {@code ctime()} text. */
   @MushFunction(name = "restarttime")
   public static Value restarttime(ExecutionContext ctx) {
-    return Value.of(ctime(ctx.database().restartTime(), zone(ctx)));
+    return Value.of(CTime.ctime(ctx.database().restartTime(), zone(ctx)));
   }
 
   /** {@code restarts()}: how many times the server has restarted. */

@@ -1,8 +1,8 @@
 package com.github.unchuckable.jmush.mushcode.functions;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.config.ProductionPatch;
-import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;

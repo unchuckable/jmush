@@ -6,8 +6,8 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
 
-import com.github.unchuckable.jmush.model.CLocale;
-import com.github.unchuckable.jmush.model.CNumbers;
+import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.model.ObjectStructures;
 import com.github.unchuckable.jmush.model.ObjectStructures.Component;
 import com.github.unchuckable.jmush.model.ObjectStructures.Structure;

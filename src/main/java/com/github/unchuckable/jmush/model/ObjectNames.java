@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.model;
 
+import com.github.unchuckable.jmush.clib.CLocale;
+
 /**
  * {@code predicates.c}'s name and password rules: {@code ok_name}, {@code ok_player_name} and
  * {@code ok_password}.
@@ -50,16 +52,15 @@ public final class ObjectNames {
    * made of letters, digits and {@code `$_-.,'} (and spaces with {@code player_name_spaces}).
    */
   public static boolean okPlayerName(TextRules text, String name, boolean nameSpaces) {
-    if (name.isEmpty() || CLocale.isSpace(name.charAt(0))) {
-      return false;
-    }
+    // C also tests for a leading space first, which okName repeats (and okName refuses "")
     if (!okName(text, name) || name.length() >= PLAYER_NAME_LIMIT) {
       return false;
     }
     String good = nameSpaces ? " `$_-.,'" : "`$_-.,'";
     for (int i = 0; i < name.length(); i++) {
       char c = name.charAt(i);
-      if (!CLocale.isAlnum(c) && (good.indexOf(c) < 0 || c == ESC)) {
+      // C also refuses ESC here, which no good character is
+      if (!CLocale.isAlnum(c) && good.indexOf(c) < 0) {
         return false;
       }
     }
@@ -93,7 +94,9 @@ public final class ObjectNames {
 
   /**
    * Whether {@code strip_ansi(name)} is empty: {@code log.c}'s {@code strip_ansi} drops each ESC
-   * and everything up to and including the next ASCII letter (C-locale {@code isalpha}).
+   * and everything up to and including the next ASCII letter (C-locale {@code isalpha}). That's
+   * {@code mushcode.Ansi.strip}'s rule, restated here because {@code model} doesn't depend on
+   * {@code mushcode}.
    */
   private static boolean ansiOnly(String name) {
     int i = 0;

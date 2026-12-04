@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.model;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import java.time.Instant;
 import java.util.function.Consumer;
 import org.apache.commons.codec.digest.UnixCrypt;
@@ -51,7 +52,7 @@ public final class Players {
    */
   public static MushObject create(
       Database db, String name, String password, boolean guest, Consumer<String> complaints) {
-    String pass = trimSpaces(password);
+    String pass = CLocale.compressSpaces(password); // C's trim_spaces
     if (!guest) {
       String problem = ObjectNames.passwordProblem(pass);
       if (problem != null) {
@@ -59,7 +60,7 @@ public final class Players {
         return null;
       }
     }
-    String clean = ObjectMatching.mungeSpace(name);
+    String clean = CLocale.compressSpaces(name);
     // as C: an empty name skips ok_player_name (and an empty name matches no player)
     if (!clean.isEmpty()
         && !ObjectNames.okPlayerName(db.text(), clean, db.config().playerNameSpaces())) {
@@ -116,27 +117,5 @@ public final class Players {
     god.setNext(DbRef.NOTHING);
     limbo.setContents(god.getDbRef());
     god.setLink(limbo.getDbRef());
-  }
-
-  /** {@code trim_spaces}: no leading or trailing whitespace, inner runs one space. */
-  static String trimSpaces(String s) {
-    StringBuilder out = new StringBuilder(s.length());
-    int p = 0;
-    int n = s.length();
-    while (p < n && CLocale.isSpace(s.charAt(p))) {
-      p++;
-    }
-    while (p < n) {
-      while (p < n && !CLocale.isSpace(s.charAt(p))) {
-        out.append(s.charAt(p++));
-      }
-      while (p < n && CLocale.isSpace(s.charAt(p))) {
-        p++;
-      }
-      if (p < n) {
-        out.append(' ');
-      }
-    }
-    return out.toString();
   }
 }

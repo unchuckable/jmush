@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.model;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;

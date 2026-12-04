@@ -1,16 +1,17 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
-import com.github.unchuckable.jmush.model.CLocale;
-import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -77,6 +78,9 @@ public final class Notify {
   public static final int F_CONTENTS = INV;
   public static final int F_UP = NBR_A | LOC_A;
   public static final int F_DOWN = INV_L;
+
+  /** {@code add_prefix}'s default for a message heard through an audible exit. */
+  private static final String DISTANCE_PREFIX = "From a distance,";
 
   private Notify() {
     // static helpers, do not instantiate
@@ -149,6 +153,11 @@ public final class Notify {
     }
   }
 
+  /**
+   * {@code notify_check}'s deliveries, in C's order: the target itself (and a puppet's owner), its
+   * forward list, its audible exits, its location's audible exits, its contents, its neighbors and
+   * its location.
+   */
   private static void deliver(
       ExecutionContext ctx,
       Database db,
@@ -165,12 +174,7 @@ public final class Notify {
     boolean checkListens = !target.hasFlag(Flag.HALTED);
     if (type == ObjectType.PLAYER) {
       if ((key & ME) != 0) {
-        if ((key & HTML) == 0) {
-          rawNotify(state, target, target.hasFlag(Flag.HTML) ? htmlEscape(msgNs) : msgNs);
-        } else if (target.hasFlag(Flag.HTML) && !msgNs.isEmpty()) {
-          // raw_notify_html: no HTML at a non-HTML player, and no line ending
-          state.notifyHtml(target.getDbRef(), msgNs);
-        }
+        toPlayer(state, target, msgNs, key);
       }
       if (!db.config().playerListen()) {
         checkListens = false;
@@ -181,77 +185,25 @@ public final class Notify {
     MushObject targetLoc = db.get(targetLocRef);
     boolean isAudible = target.hasFlag(Flag.AUDIBLE);
 
-    MushObject owner = db.get(target.getOwner());
-    if ((key & ME) != 0
-        && target.hasFlag(Flag.PUPPET)
-        && owner != target
-        && ((key & PUP_ALWAYS) != 0
-            || (owner != null
-                && !targetLocRef.equals(owner.getLocation())
-                && !targetLocRef.equals(owner.getDbRef())))) {
-      if (owner != null) {
-        rawNotify(state, owner, target.getName() + "> " + msgNs);
-      }
+    if ((key & ME) != 0) {
+      toPuppetOwner(db, state, target, targetLocRef, msgNs, key);
     }
 
-    boolean passListen = false;
-    if (checkListens && (key & (ME | INV_L)) != 0) {
-      String listen = AttributeAccess.get(target, BuiltinAttributes.LISTEN).text();
-      if (!listen.isEmpty() && WildcardMatcher.matches(listen, msg)) {
-        passListen = true;
-      }
-    }
+    boolean passListen =
+        checkListens
+            && (key & (ME | INV_L)) != 0
+            && matchesListen(AttributeAccess.get(target, BuiltinAttributes.LISTEN).text(), msg);
     // the USE lock decides whether @ahear and ^-listens fire -- not modeled yet (no queue), and
     // evaluating it has no other effect, so it's skipped
 
-    if ((key & FWDLIST) != 0
-        && isAudible
-        && hasForwardList(target)
-        && checkFilter(ctx, target, sender, BuiltinAttributes.FILTER, msg)) {
-      String buff =
-          addPrefix(
-              ctx, target, sender, BuiltinAttributes.PREFIX, msg, fromMessage(sender, target));
-      for (MushObject recipient : forwardList(db, target)) {
-        if (MushObject.isGood(recipient) && recipient != target) {
-          notifyCheck(ctx, recipient, sender, buff, ME | F_UP | F_CONTENTS | S_INSIDE);
-        }
-      }
+    if ((key & FWDLIST) != 0 && isAudible) {
+      toForwardList(ctx, db, target, sender, msg);
     }
-
     if ((key & INV_EXITS) != 0) {
-      for (MushObject exit : Locations.exits(db, target)) {
-        MushObject recipient = db.get(exit.getLocation());
-        if (exit.hasFlag(Flag.AUDIBLE)
-            && recipient != target
-            && checkFilter(ctx, exit, sender, BuiltinAttributes.FILTER, msg)) {
-          String buff =
-              addPrefix(ctx, exit, target, BuiltinAttributes.PREFIX, msg, "From a distance,");
-          notifyCheck(ctx, recipient, sender, buff, ME | F_UP | F_CONTENTS | S_INSIDE);
-        }
-      }
+      toOwnExits(ctx, db, target, sender, msg);
     }
-
     if (hasNeighbors && ((key & NBR_EXITS) != 0 || ((key & NBR_EXITS_A) != 0 && isAudible))) {
-      String buff =
-          (key & S_INSIDE) != 0
-              ? addPrefix(
-                  ctx, target, sender, BuiltinAttributes.PREFIX, msg, fromMessage(sender, target))
-              : msg;
-      MushObject location = db.get(target.getLocation());
-      if (MushObject.isGood(location)) {
-        for (MushObject exit : Locations.exits(db, location)) {
-          MushObject recipient = db.get(exit.getLocation());
-          if (MushObject.isGood(recipient)
-              && exit.hasFlag(Flag.AUDIBLE)
-              && recipient != targetLoc
-              && recipient != target
-              && checkFilter(ctx, exit, sender, BuiltinAttributes.FILTER, msg)) {
-            String tbuff =
-                addPrefix(ctx, exit, target, BuiltinAttributes.PREFIX, buff, "From a distance,");
-            notifyCheck(ctx, recipient, sender, tbuff, ME | F_UP | F_CONTENTS | S_INSIDE);
-          }
-        }
-      }
+      toLocationExits(ctx, db, target, targetLoc, sender, msg, key);
     }
 
     if (target.hasFlag(Flag.BOUNCE)) {
@@ -262,47 +214,160 @@ public final class Notify {
         || ((key & INV_L) != 0
             && passListen
             && checkFilter(ctx, target, sender, BuiltinAttributes.INFILTER, msg))) {
-      String buff =
-          (key & S_OUTSIDE) != 0
-              ? addPrefix(ctx, target, sender, BuiltinAttributes.INPREFIX, msg, "")
-              : msg;
-      for (MushObject obj : Locations.contents(db, target)) {
-        if (obj != target) {
-          notifyCheck(ctx, obj, sender, buff, ME | F_DOWN | S_OUTSIDE | (key & HTML));
-        }
-      }
+      toContents(ctx, db, target, sender, msg, key);
     }
-
     if (hasNeighbors
         && ((key & NBR) != 0
             || ((key & NBR_A) != 0
                 && isAudible
                 && checkFilter(ctx, target, sender, BuiltinAttributes.FILTER, msg)))) {
-      // C builds the "From <name>," default here but passes "" (kept)
-      String buff =
-          (key & S_INSIDE) != 0
-              ? addPrefix(ctx, target, sender, BuiltinAttributes.PREFIX, msg, "")
-              : msg;
-      if (MushObject.isGood(targetLoc)) {
-        for (MushObject obj : Locations.contents(db, targetLoc)) {
-          if (obj != target && obj != targetLoc) {
-            notifyCheck(ctx, obj, sender, buff, ME | F_DOWN | S_OUTSIDE);
-          }
-        }
-      }
+      toNeighbors(ctx, db, target, targetLoc, sender, msg, key);
     }
-
     if (hasNeighbors
         && ((key & LOC) != 0
             || ((key & LOC_A) != 0
                 && isAudible
                 && checkFilter(ctx, target, sender, BuiltinAttributes.FILTER, msg)))) {
-      String buff =
-          (key & S_INSIDE) != 0
-              ? addPrefix(
-                  ctx, target, sender, BuiltinAttributes.PREFIX, msg, fromMessage(sender, target))
-              : msg;
+      String buff = (key & S_INSIDE) != 0 ? prefixFrom(ctx, target, sender, msg) : msg;
       notifyCheck(ctx, targetLoc, sender, buff, ME | F_UP | S_INSIDE);
+    }
+  }
+
+  /** {@code raw_notify}, or {@code raw_notify_html} for an HTML message, to a player. */
+  private static void toPlayer(CommandState state, MushObject target, String msgNs, int key) {
+    if ((key & HTML) == 0) {
+      rawNotify(state, target, target.hasFlag(Flag.HTML) ? Html.escape(msgNs) : msgNs);
+    } else if (target.hasFlag(Flag.HTML) && !msgNs.isEmpty()) {
+      // raw_notify_html: no HTML at a non-HTML player, and no line ending
+      state.notifyHtml(target.getDbRef(), msgNs);
+    }
+  }
+
+  /** A PUPPET's owner hears it too: always with {@link #PUP_ALWAYS}, else if it's elsewhere. */
+  private static void toPuppetOwner(
+      Database db,
+      CommandState state,
+      MushObject target,
+      DbRef targetLocRef,
+      String msgNs,
+      int key) {
+    if (!target.hasFlag(Flag.PUPPET)) {
+      return;
+    }
+    MushObject owner = db.get(target.getOwner());
+    if (owner != null
+        && owner != target
+        && ((key & PUP_ALWAYS) != 0
+            || (!targetLocRef.equals(owner.getLocation())
+                && !targetLocRef.equals(owner.getDbRef())))) {
+      rawNotify(state, owner, target.getName() + "> " + msgNs);
+    }
+  }
+
+  private static boolean matchesListen(String listen, String msg) {
+    return !listen.isEmpty() && WildcardMatcher.matches(listen, msg);
+  }
+
+  /**
+   * On to the objects {@code @forwardlist} names ({@code H_Fwdlist}: C sets HAS_FWDLIST when the
+   * attribute is set; jmush looks at it), if the message passes the target's {@code @filter}.
+   */
+  private static void toForwardList(
+      ExecutionContext ctx, Database db, MushObject target, MushObject sender, String msg) {
+    String list = AttributeAccess.get(target, BuiltinAttributes.FORWARDLIST).text();
+    if (list.isEmpty() || !checkFilter(ctx, target, sender, BuiltinAttributes.FILTER, msg)) {
+      return;
+    }
+    String buff = prefixFrom(ctx, target, sender, msg);
+    for (MushObject recipient : forwardList(db, list)) {
+      if (MushObject.isGood(recipient) && recipient != target) {
+        notifyCheck(ctx, recipient, sender, buff, ME | F_UP | F_CONTENTS | S_INSIDE);
+      }
+    }
+  }
+
+  /** Through the target's own audible exits, to where they lead. */
+  private static void toOwnExits(
+      ExecutionContext ctx, Database db, MushObject target, MushObject sender, String msg) {
+    for (MushObject exit : Locations.exits(db, target)) {
+      MushObject recipient = db.get(exit.getLocation());
+      if (exit.hasFlag(Flag.AUDIBLE)
+          && recipient != target
+          && checkFilter(ctx, exit, sender, BuiltinAttributes.FILTER, msg)) {
+        String buff = addPrefix(ctx, exit, target, BuiltinAttributes.PREFIX, msg, DISTANCE_PREFIX);
+        notifyCheck(ctx, recipient, sender, buff, ME | F_UP | F_CONTENTS | S_INSIDE);
+      }
+    }
+  }
+
+  /** Through the audible exits of the target's location, to where they lead. */
+  private static void toLocationExits(
+      ExecutionContext ctx,
+      Database db,
+      MushObject target,
+      MushObject targetLoc,
+      MushObject sender,
+      String msg,
+      int key) {
+    String buff = (key & S_INSIDE) != 0 ? prefixFrom(ctx, target, sender, msg) : msg;
+    MushObject location = db.get(target.getLocation());
+    if (!MushObject.isGood(location)) {
+      return;
+    }
+    for (MushObject exit : Locations.exits(db, location)) {
+      MushObject recipient = db.get(exit.getLocation());
+      if (MushObject.isGood(recipient)
+          && exit.hasFlag(Flag.AUDIBLE)
+          && recipient != targetLoc
+          && recipient != target
+          && checkFilter(ctx, exit, sender, BuiltinAttributes.FILTER, msg)) {
+        String tbuff =
+            addPrefix(ctx, exit, target, BuiltinAttributes.PREFIX, buff, DISTANCE_PREFIX);
+        notifyCheck(ctx, recipient, sender, tbuff, ME | F_UP | F_CONTENTS | S_INSIDE);
+      }
+    }
+  }
+
+  /** On to the target's contents, with its {@code @inprefix} if the sender is outside. */
+  private static void toContents(
+      ExecutionContext ctx,
+      Database db,
+      MushObject target,
+      MushObject sender,
+      String msg,
+      int key) {
+    String buff =
+        (key & S_OUTSIDE) != 0
+            ? addPrefix(ctx, target, sender, BuiltinAttributes.INPREFIX, msg, "")
+            : msg;
+    for (MushObject obj : Locations.contents(db, target)) {
+      if (obj != target) {
+        notifyCheck(ctx, obj, sender, buff, ME | F_DOWN | S_OUTSIDE | (key & HTML));
+      }
+    }
+  }
+
+  /** On to the target's neighbors, with its {@code @prefix} if the sender is inside. */
+  private static void toNeighbors(
+      ExecutionContext ctx,
+      Database db,
+      MushObject target,
+      MushObject targetLoc,
+      MushObject sender,
+      String msg,
+      int key) {
+    // C builds the "From <name>," default here but passes "" (kept)
+    String buff =
+        (key & S_INSIDE) != 0
+            ? addPrefix(ctx, target, sender, BuiltinAttributes.PREFIX, msg, "")
+            : msg;
+    if (!MushObject.isGood(targetLoc)) {
+      return;
+    }
+    for (MushObject obj : Locations.contents(db, targetLoc)) {
+      if (obj != target && obj != targetLoc) {
+        notifyCheck(ctx, obj, sender, buff, ME | F_DOWN | S_OUTSIDE);
+      }
     }
   }
 
@@ -356,8 +421,31 @@ public final class Notify {
       AttributeDefinition prefix,
       String msg,
       String dflt) {
+    String head = evaluatedPrefix(ctx, object, player, prefix);
+    return withHead(head != null ? head : dflt, msg);
+  }
+
+  /**
+   * {@link #addPrefix} with {@code target}'s {@code @prefix} and {@code dflt_from_msg}'s default,
+   * built only when the attribute is empty.
+   */
+  private static String prefixFrom(
+      ExecutionContext ctx, MushObject target, MushObject sender, String msg) {
+    String head = evaluatedPrefix(ctx, target, sender, BuiltinAttributes.PREFIX);
+    return withHead(head != null ? head : fromMessage(sender, target), msg);
+  }
+
+  /**
+   * {@code object}'s {@code prefix} attribute evaluated as {@link #addPrefix} does; null if empty.
+   */
+  private static String evaluatedPrefix(
+      ExecutionContext ctx, MushObject object, MushObject player, AttributeDefinition prefix) {
     String text = AttributeAccess.getInherited(ctx.database(), object, prefix).text();
-    String head = text.isEmpty() ? dflt : evaluate(ctx, object, player, text);
+    return text.isEmpty() ? null : evaluate(ctx, object, player, text);
+  }
+
+  /** {@code head}, a space if it's non-empty, then {@code msg} (cut at an LBUF). */
+  private static String withHead(String head, String msg) {
     StringBuilder out = new StringBuilder(head.length() + 1 + msg.length());
     out.append(head);
     if (!head.isEmpty()) {
@@ -404,29 +492,17 @@ public final class Notify {
     }
   }
 
-  /** {@code H_Fwdlist}: C sets HAS_FWDLIST when the attribute is set; jmush looks at it. */
-  private static boolean hasForwardList(MushObject target) {
-    return !AttributeAccess.get(target, BuiltinAttributes.FORWARDLIST).text().isEmpty();
-  }
-
   /**
-   * {@code fwdlist_get}: the objects {@code @forwardlist} names, as {@code #n} words. C parses the
-   * list when it's set (refusing objects the setter may not forward to) and keeps the result; jmush
-   * parses it here and takes the good objects.
+   * {@code fwdlist_get}: the objects the {@code @forwardlist} text {@code list} names, as {@code
+   * #n} words. C parses the list when it's set (refusing objects the setter may not forward to) and
+   * keeps the result; jmush parses it here and takes the good objects.
    */
-  private static List<MushObject> forwardList(Database db, MushObject target) {
-    String list = AttributeAccess.get(target, BuiltinAttributes.FORWARDLIST).text();
-    java.util.ArrayList<MushObject> result = new java.util.ArrayList<>();
-    int i = 0;
-    int n = list.length();
-    while (i < n) {
-      while (i < n && CLocale.isSpace(list.charAt(i))) {
-        i++;
-      }
+  private static List<MushObject> forwardList(Database db, String list) {
+    List<MushObject> result = new ArrayList<>();
+    int i = CLocale.skipSpace(list, 0);
+    while (i < list.length()) {
       int start = i;
-      while (i < n && !CLocale.isSpace(list.charAt(i))) {
-        i++;
-      }
+      i = CLocale.skipNonSpace(list, start);
       if (start + 1 < i && list.charAt(start) == '#') {
         int number = CNumbers.parseDbref(list, start + 1, i);
         MushObject object = number < 0 ? null : db.get(number);
@@ -434,23 +510,8 @@ public final class Notify {
           result.add(object);
         }
       }
+      i = CLocale.skipSpace(list, i);
     }
     return result;
-  }
-
-  /** {@code html_escape}: for a player with the HTML flag. */
-  private static String htmlEscape(String msg) {
-    StringBuilder out = new StringBuilder(msg.length());
-    for (int i = 0; i < msg.length(); i++) {
-      char c = msg.charAt(i);
-      switch (c) {
-        case '<' -> out.append("&lt;");
-        case '>' -> out.append("&gt;");
-        case '&' -> out.append("&amp;");
-        case '"' -> out.append("&quot;");
-        default -> out.append(c);
-      }
-    }
-    return out.toString();
   }
 }

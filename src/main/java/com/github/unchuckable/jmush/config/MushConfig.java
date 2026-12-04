@@ -1,14 +1,19 @@
 package com.github.unchuckable.jmush.config;
 
+import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -218,18 +223,18 @@ public final class MushConfig {
     }
   }
 
-  // cf_bool's words, in C's order: the first one the value is a prefix of wins
-  private static final List<Map.Entry<String, Boolean>> BOOL_WORDS =
-      List.of(
-          Map.entry("true", true),
-          Map.entry("false", false),
-          Map.entry("yes", true),
-          Map.entry("no", false),
-          Map.entry("1", true),
-          Map.entry("0", false));
+  /** One of {@code cf_bool}'s words and the value it stands for (C's 0/1). */
+  private record BoolWord(String word, int value) {}
 
-  /** {@link #boolWord}'s "not a boolean word" ({@code search_nametab}'s {@code -1}). */
-  private static final int NO_WORD = -1;
+  // cf_bool's words, in C's order: the first one the value is a prefix of wins
+  private static final List<BoolWord> BOOL_WORDS =
+      List.of(
+          new BoolWord("true", 1),
+          new BoolWord("false", 0),
+          new BoolWord("yes", 1),
+          new BoolWord("no", 0),
+          new BoolWord("1", 1),
+          new BoolWord("0", 0));
 
   private static final Pattern ALIAS_SEPARATORS = Pattern.compile("[ \\t=,]+");
 
@@ -241,8 +246,8 @@ public final class MushConfig {
 
   private TextMode textMode = TextMode.COMPATIBLE;
 
-  /** The production-patch switches, by {@link ProductionPatch} ordinal; all off by default. */
-  private final boolean[] patches = new boolean[ProductionPatch.values().length];
+  /** The production patches switched on; none by default. */
+  private final Set<ProductionPatch> patches = EnumSet.noneOf(ProductionPatch.class);
 
   private final Map<String, String> flagAliases = new LinkedHashMap<>();
   private final Map<String, String> attributeAliases = new LinkedHashMap<>();
@@ -255,6 +260,9 @@ public final class MushConfig {
   private final Map<String, String> unhonoredDisplay = new HashMap<>();
 
   private final List<Diagnostic> diagnostics = new ArrayList<>();
+
+  /** {@link #diagnostics}' distinct entries, for {@link #report(Diagnostic)}'s check. */
+  private final Set<Diagnostic> reported = new HashSet<>();
 
   MushConfig() {
     for (Setting setting : Setting.values()) {
@@ -555,7 +563,7 @@ public final class MushConfig {
    * Default off, as vanilla TinyMUSH.
    */
   public boolean patchEnabled(ProductionPatch patch) {
-    return patches[patch.ordinal()];
+    return patches.contains(patch);
   }
 
   /**
@@ -574,15 +582,13 @@ public final class MushConfig {
    * it honors the directive, else what the file set (read by C's handler rules), else C's default.
    */
   public ConfigValue display(String name) {
-    String key = CText.toLower(name);
+    String key = CLocale.toLower(name);
     ConfigDirective directive = ConfigDirectives.byName(key).orElse(null);
     if (directive == null) {
       return displayJmushOnly(key);
     }
-    String handler = directive.handler();
-    boolean numeric =
-        handler.equals("cf_int") || handler.equals("cf_bool") || handler.equals("cf_const");
-    if (!numeric && !handler.equals("cf_string")) {
+    boolean numeric = directive.handler().numeric();
+    if (!numeric && directive.handler() != ConfigDirective.Handler.STRING) {
       return new ConfigValue(directive, null);
     }
     Setting setting = Setting.BY_NAME.get(directive.name());
@@ -613,7 +619,7 @@ public final class MushConfig {
       ConfigDirective directive =
           ConfigDirective.builder()
               .name(patch.directive())
-              .handler("cf_bool")
+              .handler(ConfigDirective.Handler.BOOL)
               .cDefault("0")
               .description(patch.description())
               .readAccess("CA_PUBLIC")
@@ -631,7 +637,7 @@ public final class MushConfig {
           ? text.substring(1, text.length() - 1)
           : text;
     }
-    return Integer.toString(CText.atoi(text));
+    return Integer.toString(CNumbers.atoi(text));
   }
 
   /**
@@ -681,7 +687,7 @@ public final class MushConfig {
    * the list as one resolution would.
    */
   public void report(Diagnostic diagnostic) {
-    if (!diagnostics.contains(diagnostic)) {
+    if (reported.add(diagnostic)) {
       diagnostics.add(diagnostic);
     }
   }
@@ -751,7 +757,7 @@ public final class MushConfig {
       case BOOL -> bool(setting) ? "true" : "false";
       case INT -> Integer.toString(integer(setting));
       case STRING -> strings[setting.ordinal()];
-      case TEXT_MODE -> CText.toLower(textMode.name());
+      case TEXT_MODE -> CLocale.toLower(textMode.name());
     };
   }
 
@@ -763,19 +769,17 @@ public final class MushConfig {
   void set(String name, String value, Source source) {
     ProductionPatch patch = ProductionPatch.byDirective(name);
     if (patch != null) {
-      patches[patch.ordinal()] = cfBool(name, value, source) != 0;
+      if (cfBool(name, value, source) != 0) {
+        patches.add(patch);
+      } else {
+        patches.remove(patch);
+      }
       sources.put(name, source);
       return;
     }
     Setting setting = Setting.BY_NAME.get(name);
-    if (setting != null && setting.jmushDescription != null) {
-      // jmush's own directives: not in C's catalog
-      if (setting.kind == Kind.TEXT_MODE) {
-        setTextMode(name, value, source);
-      } else {
-        ints[setting.ordinal()] = cfBool(name, value, source);
-        sources.put(name, source);
-      }
+    if (setting != null) {
+      apply(setting, value, source);
       return;
     }
     Optional<ConfigDirective> found = ConfigDirectives.byName(name);
@@ -784,17 +788,6 @@ public final class MushConfig {
       return;
     }
     ConfigDirective directive = found.get();
-    if (setting != null) {
-      int i = setting.ordinal();
-      switch (setting.kind) {
-        case BOOL -> ints[i] = cfBool(name, value, source);
-        case INT -> ints[i] = cfInt(directive, value, source).orElse(ints[i]);
-        case STRING -> strings[i] = cfString(directive, value, source);
-        case TEXT_MODE -> throw new IllegalStateException("handled above");
-      }
-      sources.put(name, source);
-      return;
-    }
     switch (name) {
       case "flag_alias" -> alias(flagAliases, name, value, source, false);
       case "attr_alias" -> alias(attributeAliases, name, value, source, true);
@@ -813,19 +806,43 @@ public final class MushConfig {
     }
   }
 
+  /**
+   * Applies an honored directive by its row's kind. Every row but jmush's own ({@code text_mode})
+   * is in C's catalog, which holds the limits {@code cf_int} and {@code cf_string} check.
+   */
+  private void apply(Setting setting, String value, Source source) {
+    String name = setting.directive;
+    int i = setting.ordinal();
+    switch (setting.kind) {
+      case BOOL -> ints[i] = cfBool(name, value, source);
+      case INT -> ints[i] = cfInt(catalogEntry(name), value, source).orElse(ints[i]);
+      case STRING -> strings[i] = cfString(catalogEntry(name), value, source);
+      case TEXT_MODE -> {
+        setTextMode(name, value, source); // records its source only if accepted
+        return;
+      }
+    }
+    sources.put(name, source);
+  }
+
+  private static ConfigDirective catalogEntry(String name) {
+    return ConfigDirectives.byName(name)
+        .orElseThrow(() -> new IllegalStateException(name + " is not in C's catalog"));
+  }
+
   /** What {@code config()} would show after C's handler took {@code value}. */
   private void recordUnhonoredDisplay(ConfigDirective directive, String value, Source source) {
     String name = directive.name();
     switch (directive.handler()) {
-      case "cf_bool" -> unhonoredDisplay.put(name, Integer.toString(cfBool(name, value, source)));
-      case "cf_int" -> {
+      case BOOL -> unhonoredDisplay.put(name, Integer.toString(cfBool(name, value, source)));
+      case INT -> {
         OptionalInt read = cfInt(directive, value, source);
         if (read.isPresent()) {
           unhonoredDisplay.put(name, Integer.toString(read.getAsInt()));
         }
       }
-      case "cf_string" -> unhonoredDisplay.put(name, cfString(directive, value, source));
-      default -> {
+      case STRING -> unhonoredDisplay.put(name, cfString(directive, value, source));
+      case CONST, OTHER -> {
         // cf_const refuses any change; other kinds aren't displayed
       }
     }
@@ -843,26 +860,9 @@ public final class MushConfig {
         source);
   }
 
-  /**
-   * {@code cf_bool}'s {@code search_nametab}: 1 or 0 for the first of {@link #BOOL_WORDS} {@code
-   * value} (lowercased, non-empty) is a prefix of, else {@link #NO_WORD}.
-   */
-  private static int boolWord(String value) {
-    String v = CText.toLower(value);
-    if (v.isEmpty()) {
-      return NO_WORD;
-    }
-    for (Map.Entry<String, Boolean> word : BOOL_WORDS) {
-      if (word.getKey().startsWith(v)) {
-        return word.getValue() ? 1 : 0;
-      }
-    }
-    return NO_WORD;
-  }
-
   /** A {@code text_mode} line (jmush's own directive). */
   private void setTextMode(String name, String value, Source source) {
-    String v = CText.toLower(value);
+    String v = CLocale.toLower(value);
     if (!v.equals("compatible")) {
       report(
           Diagnostic.Kind.INVALID_VALUE,
@@ -883,21 +883,25 @@ public final class MushConfig {
    * false (reported as invalid).
    */
   private int cfBool(String name, String value, Source source) {
-    int word = boolWord(value);
-    if (word != NO_WORD) {
-      return word;
+    String v = CLocale.toLower(value);
+    if (!v.isEmpty()) {
+      for (BoolWord word : BOOL_WORDS) {
+        if (word.word().startsWith(v)) {
+          return word.value();
+        }
+      }
     }
     report(Diagnostic.Kind.INVALID_VALUE, name, value + " (read as false)", source);
     return 0;
   }
 
   /**
-   * {@code cf_int}: refused if the catalog's cap ({@code extra}, when positive) is below {@code
-   * atoi(value)}; else {@code sscanf("%d")} (see {@link CText#scanInt}). Empty: the value stays.
+   * {@code cf_int}: refused if the catalog's cap ({@code limit}, when positive) is below {@code
+   * atoi(value)}; else {@code sscanf("%d")} (see {@link CNumbers#scanInt}). Empty: the value stays.
    */
   private OptionalInt cfInt(ConfigDirective directive, String value, Source source) {
-    int cap = directive.numericExtra();
-    if (cap > 0 && CText.atoi(value) > cap) {
+    int cap = directive.limit();
+    if (cap > 0 && CNumbers.atoi(value) > cap) {
       report(
           Diagnostic.Kind.INVALID_VALUE,
           directive.name(),
@@ -905,16 +909,16 @@ public final class MushConfig {
           source);
       return OptionalInt.empty();
     }
-    OptionalInt read = CText.scanInt(value);
+    OptionalInt read = CNumbers.scanInt(value);
     if (read.isEmpty()) {
       report(Diagnostic.Kind.INVALID_VALUE, directive.name(), value + " (ignored)", source);
     }
     return read;
   }
 
-  /** {@code cf_string}: cut to one less than the buffer size ({@code extra}), if that is set. */
+  /** {@code cf_string}: cut to one less than the buffer size ({@code limit}), if that is set. */
   private String cfString(ConfigDirective directive, String value, Source source) {
-    int size = directive.numericExtra();
+    int size = directive.limit();
     if (size > 0 && value.length() >= size) {
       report(
           Diagnostic.Kind.INVALID_VALUE,
@@ -927,8 +931,10 @@ public final class MushConfig {
   }
 
   private void report(Diagnostic.Kind kind, String directive, String detail, Source source) {
-    diagnostics.add(
-        Diagnostic.builder().kind(kind).directive(directive).detail(detail).source(source).build());
+    Diagnostic diagnostic =
+        Diagnostic.builder().kind(kind).directive(directive).detail(detail).source(source).build();
+    diagnostics.add(diagnostic);
+    reported.add(diagnostic);
   }
 
   /**
@@ -938,15 +944,12 @@ public final class MushConfig {
    */
   private void alias(
       Map<String, String> table, String name, String value, Source source, boolean upper) {
-    // C's strtok on " \t=,": runs of those characters separate, empty tokens don't exist
-    String[] parts =
-        ALIAS_SEPARATORS.splitAsStream(value).filter(p -> !p.isEmpty()).toArray(String[]::new);
-    if (parts.length < 2) {
-      report(Diagnostic.Kind.INVALID_VALUE, name, "invalid original for alias " + value, source);
+    String[] parts = aliasParts(name, value, source);
+    if (parts == null) {
       return;
     }
-    String alias = upper ? CText.toUpper(parts[0]) : CText.toLower(parts[0]);
-    String original = upper ? CText.toUpper(parts[1]) : CText.toLower(parts[1]);
+    String alias = upper ? CLocale.toUpper(parts[0]) : CLocale.toLower(parts[0]);
+    String original = upper ? CLocale.toUpper(parts[1]) : CLocale.toLower(parts[1]);
     if (table.putIfAbsent(alias, original) == null) {
       sources.put(name + " " + alias, source);
     } else {
@@ -956,10 +959,8 @@ public final class MushConfig {
 
   /** {@code cf_cmd_alias}'s parsing; resolving against the command table is the table's job. */
   private void commandAlias(String name, String value, Source source) {
-    String[] parts =
-        ALIAS_SEPARATORS.splitAsStream(value).filter(p -> !p.isEmpty()).toArray(String[]::new);
-    if (parts.length < 2) {
-      report(Diagnostic.Kind.INVALID_VALUE, name, "invalid original for alias " + value, source);
+    String[] parts = aliasParts(name, value, source);
+    if (parts == null) {
       return;
     }
     if (parts[0].startsWith("__")) {
@@ -973,6 +974,21 @@ public final class MushConfig {
     if (commandAliases.putIfAbsent(parts[0], parts[1]) == null) {
       sources.put(name + " " + parts[0], source);
     }
+  }
+
+  /**
+   * An alias line's words, split like C's {@code strtok} on {@code " \t=,"} (runs of those
+   * characters separate, empty tokens don't exist); {@code null}, reported, if there are fewer than
+   * two.
+   */
+  private String[] aliasParts(String name, String value, Source source) {
+    String[] parts =
+        ALIAS_SEPARATORS.splitAsStream(value).filter(p -> !p.isEmpty()).toArray(String[]::new);
+    if (parts.length < 2) {
+      report(Diagnostic.Kind.INVALID_VALUE, name, "invalid original for alias " + value, source);
+      return null;
+    }
+    return parts;
   }
 
   /** The honored directives' names and C defaults, for tests checking them against the catalog. */

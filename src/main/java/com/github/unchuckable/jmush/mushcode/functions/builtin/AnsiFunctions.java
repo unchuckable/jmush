@@ -14,6 +14,12 @@ import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 public final class AnsiFunctions {
 
   /**
+   * Where {@code ansi()}'s codes and text stop ({@code LBUF_SIZE - 5}), so the closing reset always
+   * fits.
+   */
+  private static final int ANSI_LIMIT = Lbuf.SIZE - 5;
+
+  /**
    * {@code ansi(codes, text)}: {@code text} in the colors {@code codes} names, one letter each
    * (letters without a code are skipped, see {@link Ansi}), followed by a reset. With {@code
    * ansi_colors} off or no {@code codes}, just {@code text}; with only unknown letters, {@code
@@ -37,30 +43,29 @@ public final class AnsiFunctions {
     if (!ctx.database().config().ansiColors() || letters.isEmpty()) {
       return text;
     }
-    int max = Lbuf.SIZE - 5;
     StringBuilder out = new StringBuilder();
     for (int i = 0; i < letters.length(); i++) {
       String number = Ansi.number(letters.charAt(i));
       if (number != null) {
         if (out.length() > 0) {
-          if (out.length() < max) {
+          if (out.length() < ANSI_LIMIT) {
             out.append(';');
           }
         } else {
-          copyAnywhere(out, "\033[", max);
+          Lbuf.appendTruncating(out, Ansi.CSI, 0, Ansi.CSI.length(), ANSI_LIMIT);
         }
-        copySafe(out, number, max);
+        Lbuf.appendSafeStr(out, number, ANSI_LIMIT);
       }
     }
-    if (out.length() > 0 && out.length() < max) {
+    if (out.length() > 0 && out.length() < ANSI_LIMIT) {
       out.append('m');
     }
     String body = text.asString();
     if (out.length() > 0 && ctx.database().config().fixAnsi()) {
       body = restartAfterResets(body, out);
     }
-    copySafe(out, body, max);
-    copyAnywhere(out, Ansi.NORMAL, Lbuf.MAX_LENGTH);
+    Lbuf.appendSafeStr(out, body, ANSI_LIMIT);
+    Lbuf.appendTruncating(out, Ansi.NORMAL);
     return Value.of(out.toString());
   }
 
@@ -92,26 +97,6 @@ public final class AnsiFunctions {
     String s = text.asString();
     String stripped = Ansi.strip(s);
     return stripped == s ? text : Value.of(stripped);
-  }
-
-  /**
-   * {@code safe_copy_str} with a limit: whole if it fits, else cut only past 7 characters' room.
-   */
-  private static void copySafe(StringBuilder out, String s, int max) {
-    int room = max - out.length();
-    if (s.length() <= room) {
-      out.append(s);
-    } else if (room > 7) {
-      out.append(s, 0, room);
-    }
-  }
-
-  /** {@code safe_copy_known_str} of a short string ({@code safe_copy_chr} too): cut anywhere. */
-  private static void copyAnywhere(StringBuilder out, String s, int max) {
-    int room = max - out.length();
-    if (room > 0) {
-      out.append(s, 0, Math.min(s.length(), room));
-    }
   }
 
   private AnsiFunctions() {

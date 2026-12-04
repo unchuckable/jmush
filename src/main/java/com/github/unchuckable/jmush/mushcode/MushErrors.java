@@ -43,6 +43,24 @@ public final class MushErrors {
    */
   public static final String STRING_TOO_LONG = "#-1 STRING TOO LONG";
 
+  /**
+   * Oracle-verified, directly observed literal: an object argument that matches nothing (e.g.
+   * {@code pfind()}, {@code lattr()}, {@code config()}'s unknown directive).
+   */
+  public static final String NO_MATCH = "#-1 NO MATCH";
+
+  /**
+   * Oracle-verified, directly observed literal: an object-inspecting function whose executor may
+   * not look at its argument (e.g. {@code lparent()}, {@code haspower()}, {@code locate()}).
+   */
+  public static final String PERMISSION_DENIED = "#-1 PERMISSION DENIED";
+
+  /**
+   * Oracle-verified, directly observed literal: {@code type()}/{@code hasflag()}/{@code
+   * haspower()}/{@code lock()} on something that matches nothing.
+   */
+  public static final String NOT_FOUND = "#-1 NOT FOUND";
+
   private MushErrors() {
     // static holder, do not instantiate
   }

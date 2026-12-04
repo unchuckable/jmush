@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.model;
 
+import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
@@ -66,7 +68,7 @@ public final class ObjectMatching {
     this.pv = pv;
     this.db = pv.database();
     this.player = player;
-    this.string = mungeSpace(name);
+    this.string = CLocale.compressSpaces(name);
     this.preferredType = preferredType;
     this.absoluteForm = absolute(this.db, string);
   }
@@ -105,9 +107,7 @@ public final class ObjectMatching {
    * munge_space_for_match} can change for the two forms decided here (neither has inner spaces).
    */
   public static MushObject shortcut(Database db, MushObject player, String name, int from, int to) {
-    while (from < to && CLocale.isSpace(name.charAt(from))) {
-      from++;
-    }
+    from = CLocale.skipSpace(name, from, to);
     while (to > from && CLocale.isSpace(name.charAt(to - 1))) {
       to--;
     }
@@ -134,14 +134,16 @@ public final class ObjectMatching {
     ObjectMatching md = new ObjectMatching(pv, player, name, null);
     md.matchEverything(EXIT_PARENTS);
     MushObject found = md.result();
-    return md.good(found) ? found : null;
+    return MushObject.isGood(found) ? found : null;
   }
 
   private void promote(MushObject what, int conf) {
-    if (preferredType != null && good(what) && what.getType() == preferredType) {
+    if (preferredType != null && MushObject.isGood(what) && what.getType() == preferredType) {
       conf |= CON_TYPE;
     }
-    if (checkKeys && good(what) && pv.couldDoit(player, what, BuiltinAttributes.LOCK)) {
+    if (checkKeys
+        && MushObject.isGood(what)
+        && pv.couldDoit(player, what, BuiltinAttributes.LOCK)) {
       conf |= CON_LOCK;
     }
     offer(what, false, conf);
@@ -161,10 +163,6 @@ public final class ObjectMatching {
     matchIsHome = home;
   }
 
-  private static boolean good(MushObject x) {
-    return MushObject.isGood(x);
-  }
-
   /** {@code match_player}: a player by absolute dbref, or {@code *name}. */
   public void matchPlayer() {
     if (confidence >= CON_DBREF) {
@@ -175,12 +173,9 @@ public final class ObjectMatching {
       return;
     }
     if (!string.isEmpty() && string.charAt(0) == '*') {
-      int p = 1;
-      while (p < string.length() && CLocale.isSpace(string.charAt(p))) {
-        p++;
-      }
+      int p = CLocale.skipSpace(string, 1);
       MushObject found = lookupPlayer(string.substring(p));
-      if (good(found)) {
+      if (MushObject.isGood(found)) {
         promote(found, CON_TOKEN);
       }
     }
@@ -236,9 +231,9 @@ public final class ObjectMatching {
     if (confidence >= CON_DBREF) {
       return;
     }
-    if (good(player) && player.getType().hasLocation()) {
+    if (MushObject.isGood(player) && player.getType().hasLocation()) {
       MushObject loc = db.get(player.getLocation());
-      if (good(loc)) {
+      if (MushObject.isGood(loc)) {
         if (loc == absoluteForm) {
           promote(loc, CON_DBREF | CON_LOCAL);
         } else if (NameMatching.stringCompare(db.text(), string, "here")) {
@@ -281,7 +276,7 @@ public final class ObjectMatching {
     if (confidence >= CON_DBREF) {
       return;
     }
-    if (good(player) && player.getType().hasContents()) {
+    if (MushObject.isGood(player) && player.getType().hasContents()) {
       matchList(player.getContents(), CON_LOCAL);
     }
   }
@@ -291,9 +286,9 @@ public final class ObjectMatching {
     if (confidence >= CON_DBREF) {
       return;
     }
-    if (good(player) && player.getType().hasLocation()) {
+    if (MushObject.isGood(player) && player.getType().hasLocation()) {
       MushObject loc = db.get(player.getLocation());
-      if (good(loc)) {
+      if (MushObject.isGood(loc)) {
         matchList(loc.getContents(), CON_LOCAL);
       }
     }
@@ -305,7 +300,7 @@ public final class ObjectMatching {
    * or {@code loc} can't have exits, which also ends a parent walk.
    */
   private boolean matchExitInternal(MushObject loc, MushObject baseloc, int local) {
-    if (!good(loc) || !loc.getType().hasExits()) {
+    if (!MushObject.isGood(loc) || !loc.getType().hasExits()) {
       return true;
     }
     boolean result = false;
@@ -336,7 +331,7 @@ public final class ObjectMatching {
     if (confidence >= CON_DBREF) {
       return;
     }
-    if (good(player) && player.getType().hasLocation()) {
+    if (MushObject.isGood(player) && player.getType().hasLocation()) {
       MushObject loc = db.get(player.getLocation());
       matchExitInternal(loc, loc, CON_LOCAL);
     }
@@ -347,7 +342,7 @@ public final class ObjectMatching {
     if (confidence >= CON_DBREF) {
       return;
     }
-    if (good(player) && player.getType().hasLocation()) {
+    if (MushObject.isGood(player) && player.getType().hasLocation()) {
       MushObject loc = db.get(player.getLocation());
       walkParentExits(loc);
     }
@@ -358,7 +353,7 @@ public final class ObjectMatching {
     if (confidence >= CON_DBREF) {
       return;
     }
-    if (good(player) && player.getType().hasExits()) {
+    if (MushObject.isGood(player) && player.getType().hasExits()) {
       matchExitInternal(player, player, CON_LOCAL);
     }
   }
@@ -368,7 +363,8 @@ public final class ObjectMatching {
     if (confidence >= CON_DBREF) {
       return;
     }
-    if (good(player) && (player.getType().hasExits() || player.getType() == ObjectType.ROOM)) {
+    if (MushObject.isGood(player)
+        && (player.getType().hasExits() || player.getType() == ObjectType.ROOM)) {
       walkParentExits(player);
     }
   }
@@ -377,7 +373,7 @@ public final class ObjectMatching {
   private void walkParentExits(MushObject base) {
     MushObject parent = base;
     for (int level = 0;
-        good(parent) && level < db.config().parentRecursionLimit();
+        MushObject.isGood(parent) && level < db.config().parentRecursionLimit();
         level++, parent = db.get(parent.getParent())) {
       if (matchExitInternal(parent, base, CON_LOCAL)) {
         break;
@@ -459,7 +455,7 @@ public final class ObjectMatching {
     }
     int number = CNumbers.parseDbref(string, from, to);
     MushObject object = number < 0 ? null : db.get(number);
-    return good(object) ? object : null;
+    return MushObject.isGood(object) ? object : null;
   }
 
   /**
@@ -499,7 +495,7 @@ public final class ObjectMatching {
         return null;
       }
       MushObject object = db.get(CNumbers.atoi(name, 1, name.length()));
-      if (!good(object)) {
+      if (!MushObject.isGood(object)) {
         return null;
       }
       return object.getType() == ObjectType.PLAYER || (doer != null && AttributeAccess.isGod(doer))
@@ -508,7 +504,7 @@ public final class ObjectMatching {
     }
     MushObject named = db.playerByName(name);
     if (named != null) {
-      return good(named) ? named : null;
+      return MushObject.isGood(named) ? named : null;
     }
     if (!checkWho) {
       return null;
@@ -530,44 +526,5 @@ public final class ObjectMatching {
       return null;
     }
     return connected;
-  }
-
-  /**
-   * {@code munge_space_for_match}: trims C-locale whitespace ({@code isspace}) and collapses inner
-   * runs of it to single spaces. Runs on every object lookup ({@code u()}, {@code get()}, ...), so
-   * it's a scan that returns {@code name} itself when there's nothing to change -- the usual case.
-   */
-  static String mungeSpace(String name) {
-    int start = 0;
-    int end = name.length();
-    while (start < end && CLocale.isSpace(name.charAt(start))) {
-      start++;
-    }
-    while (end > start && CLocale.isSpace(name.charAt(end - 1))) {
-      end--;
-    }
-    boolean clean = start == 0 && end == name.length();
-    for (int i = start; clean && i < end; i++) {
-      char c = name.charAt(i);
-      if (CLocale.isSpace(c) && (c != ' ' || CLocale.isSpace(name.charAt(i + 1)))) {
-        clean = false;
-      }
-    }
-    if (clean) {
-      return name;
-    }
-    StringBuilder result = new StringBuilder(end - start);
-    for (int i = start; i < end; i++) {
-      char c = name.charAt(i);
-      if (CLocale.isSpace(c)) {
-        while (i + 1 < end && CLocale.isSpace(name.charAt(i + 1))) {
-          i++;
-        }
-        result.append(' ');
-      } else {
-        result.append(c);
-      }
-    }
-    return result.toString();
   }
 }

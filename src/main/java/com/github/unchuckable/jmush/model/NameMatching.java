@@ -1,5 +1,8 @@
 package com.github.unchuckable.jmush.model;
 
+import static com.github.unchuckable.jmush.clib.CLocale.isSpace;
+import static com.github.unchuckable.jmush.clib.CLocale.skipSpace;
+
 /**
  * {@code stringutil.c}'s name comparisons, as object matching uses them: {@code string_compare}
  * (with {@code space_compress} on, the default), {@code string_prefix}, {@code string_match} and
@@ -110,9 +113,7 @@ public final class NameMatching {
         p++;
       }
       if (s == str.length()) {
-        while (p < n && isSpace(pattern.charAt(p))) {
-          p++;
-        }
+        p = skipSpace(pattern, p, n);
         if (p == n || pattern.charAt(p) == EXIT_DELIMITER) {
           return true;
         }
@@ -121,21 +122,8 @@ public final class NameMatching {
       while (p < n && pattern.charAt(p++) != EXIT_DELIMITER) {
         // skip
       }
-      while (p < n && isSpace(pattern.charAt(p))) {
-        p++;
-      }
+      p = skipSpace(pattern, p, n);
     }
     return false;
-  }
-
-  private static boolean isSpace(char c) {
-    return CLocale.isSpace(c);
-  }
-
-  private static int skipSpace(String s, int i) {
-    while (i < s.length() && isSpace(s.charAt(i))) {
-      i++;
-    }
-    return i;
   }
 }

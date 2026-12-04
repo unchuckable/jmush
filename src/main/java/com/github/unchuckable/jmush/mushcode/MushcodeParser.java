@@ -1,9 +1,9 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
-import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.mushcode.expressions.AnsiExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.ArgumentExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.AttributeExpression;
@@ -19,7 +19,6 @@ import com.github.unchuckable.jmush.mushcode.expressions.UppercaseFirstExpressio
 import com.github.unchuckable.jmush.mushcode.expressions.VariableExpression;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -125,12 +124,8 @@ public class MushcodeParser {
       if (put(text, parsed) == null) {
         chars += text.length();
       }
-      if (chars > CACHE_CHARS) {
-        var eldest = entrySet().iterator();
-        while (chars > CACHE_CHARS && eldest.hasNext()) {
-          chars -= eldest.next().getKey().length();
-          eldest.remove();
-        }
+      while (chars > CACHE_CHARS) {
+        chars -= pollFirstEntry().getKey().length();
       }
     }
 
@@ -203,17 +198,43 @@ public class MushcodeParser {
   }
 
   /**
-   * A function call's whole argument text {@code text} parsed as its arguments: comma-split like
-   * {@link #getParameters}, or as one argument when {@code catenate}, each wrapped in a {@link
-   * RawArgument} when {@code raw}; {@code depth} is the nesting depth of the call (see {@link
+   * A function call's whole argument text {@code text} parsed as the arguments of {@code entry}'s
+   * function (see {@link #arguments}); {@code depth} is the nesting depth of the call (see {@link
    * #MAX_NESTING_DEPTH}). For {@link DynamicFunctionExpression}, which learns at evaluation time
-   * which form the resolved function needs.
+   * which function -- and so which form -- a call needs.
    */
   public List<Expression> parseArguments(
-      String text, EvalFlags flags, boolean catenate, boolean raw, int depth) {
-    return catenate
-        ? List.of(argument(text, 0, text.length(), flags, raw, depth))
-        : getParameters(text, 0, text.length(), flags, raw, depth);
+      String text, FunctionRegistry.FunctionEntry entry, EvalFlags flags, int depth) {
+    return arguments(text, 0, text.length(), entry, flags, depth);
+  }
+
+  /**
+   * A call's argument span parsed in the form {@code entry}'s function takes it.
+   *
+   * <p>FN_NO_EVAL (lazy, e.g. switch()/ifelse()/iter()) functions don't inherit EV_FMAND into their
+   * own arguments -- oracle-verified [switch(1,1,badname(1),2)] literal-falls-back to "badname(1)"
+   * even directly inside [...], it never hard-errors -- unlike an ordinary eager function's
+   * arguments (see MandatoryMatchException's javadoc). These functions decide for themselves, per
+   * call, whether/when to evaluate each argument, so there's no single point to *localize* a
+   * failure the way parseArgument does for eager functions -- fmand must just be off for them
+   * entirely.
+   *
+   * <p>catenateArgs functions (functions.c's negative-nargs, e.g. lcstr()/strlen()) don't
+   * comma-split their sole argument at all -- the whole span is one expression, commas included as
+   * literal text. See @MushFunction#catenateArgs's javadoc. rawArgs functions get each argument as
+   * a {@link RawArgument}.
+   */
+  private List<Expression> arguments(
+      String string,
+      int startIndex,
+      int endIndex,
+      FunctionRegistry.FunctionEntry entry,
+      EvalFlags flags,
+      int depth) {
+    EvalFlags argumentFlags = entry.lazy() ? flags.withFmand(false) : flags;
+    return entry.catenateArgs()
+        ? List.of(argument(string, startIndex, endIndex, argumentFlags, entry.rawArgs(), depth))
+        : getParameters(string, startIndex, endIndex, argumentFlags, entry.rawArgs(), depth);
   }
 
   private List<Expression> getParameters(
@@ -596,22 +617,7 @@ public class MushcodeParser {
           functionCheckAvailable = false;
           return;
         }
-        // FN_NO_EVAL (lazy, e.g. switch()/ifelse()/iter()) functions don't inherit EV_FMAND into
-        // their own arguments -- oracle-verified [switch(1,1,badname(1),2)] literal-falls-back to
-        // "badname(1)" even directly inside [...], it never hard-errors -- unlike an ordinary eager
-        // function's arguments (see MandatoryMatchException's javadoc). These functions decide for
-        // themselves, per call, whether/when to evaluate each argument, so there's no single point
-        // here to *localize* a failure the way parseArgument does for eager functions -- fmand must
-        // just be off for them entirely.
-        EvalFlags argumentFlags = entry.lazy() ? flags.withFmand(false) : flags;
-        // catenateArgs functions (functions.c's negative-nargs, e.g. lcstr()/strlen()) don't
-        // comma-split their sole argument at all -- the whole span is one expression, commas
-        // included as literal text. See @MushFunction#catenateArgs's javadoc.
-        List<Expression> parameters =
-            entry.catenateArgs()
-                ? Collections.singletonList(
-                    argument(string, index + 1, endIndex, argumentFlags, entry.rawArgs(), depth))
-                : getParameters(string, index + 1, endIndex, argumentFlags, entry.rawArgs(), depth);
+        List<Expression> parameters = arguments(string, index + 1, endIndex, entry, flags, depth);
         // The call's result replaces its name text (C writes it at oldp), including pieces that
         // came from a [...] or {...} group: [ad]d(1,2) is 3.
         finishedExpressions.subList(nameBoundary, finishedExpressions.size()).clear();

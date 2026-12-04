@@ -27,6 +27,12 @@ public final class Lbuf {
    */
   public static final int NESTED_EXEC_THRESHOLD = SIZE - SBUF_SIZE;
 
+  /**
+   * {@code safe_str}'s threshold: a string that doesn't fit is cut only while more than this many
+   * characters of room remain, else dropped whole.
+   */
+  private static final int SAFE_STR_MIN_CUT_ROOM = 7;
+
   private Lbuf() {}
 
   /** {@code value} cut to {@link #MAX_LENGTH} characters; {@code value} itself if it fits. */
@@ -51,7 +57,16 @@ public final class Lbuf {
 
   /** {@link #appendTruncating(StringBuilder, CharSequence)} on {@code s[from, to)}. */
   public static void appendTruncating(StringBuilder buf, CharSequence s, int from, int to) {
-    int room = MAX_LENGTH - buf.length();
+    appendTruncating(buf, s, from, to, MAX_LENGTH);
+  }
+
+  /**
+   * {@link #appendTruncating(StringBuilder, CharSequence, int, int)} into a buffer that ends at
+   * {@code maxLength} instead of {@link #MAX_LENGTH}.
+   */
+  public static void appendTruncating(
+      StringBuilder buf, CharSequence s, int from, int to, int maxLength) {
+    int room = maxLength - buf.length();
     if (room > 0) {
       buf.append(s, from, Math.min(to, from + room));
     }
@@ -71,12 +86,20 @@ public final class Lbuf {
    *     e.g. {@code lnum()} uses to stop generating)
    */
   public static boolean appendSafeStr(StringBuilder buf, String s) {
-    int room = MAX_LENGTH - buf.length();
+    return appendSafeStr(buf, s, MAX_LENGTH);
+  }
+
+  /**
+   * {@link #appendSafeStr(StringBuilder, String)} into a buffer that ends at {@code maxLength}
+   * instead of {@link #MAX_LENGTH}.
+   */
+  public static boolean appendSafeStr(StringBuilder buf, String s, int maxLength) {
+    int room = maxLength - buf.length();
     if (s.length() <= room) {
       buf.append(s);
       return false;
     }
-    if (room > 7) {
+    if (room > SAFE_STR_MIN_CUT_ROOM) {
       buf.append(s, 0, room);
     }
     return true;

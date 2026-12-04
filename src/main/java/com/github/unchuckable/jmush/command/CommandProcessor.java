@@ -1,6 +1,6 @@
 package com.github.unchuckable.jmush.command;
 
-import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
@@ -44,8 +44,8 @@ public final class CommandProcessor {
   /** {@code MAX_ARG}: how many arguments a list-style command takes. */
   static final int MAX_ARG = 100;
 
-  /** jmush's bit for C's {@code EV_EVAL} in an interpretation mask of {@link ParseTo} bits. */
-  private static final int EVAL = 0x1000;
+  /** {@code EV_EVAL | EV_FCHECK | EV_TOP | EV_STRIP}: how command arguments are evaluated. */
+  private static final EvalFlags ARGUMENT_FLAGS = EvalFlags.DEFAULT.withStrip(true);
 
   private final CommandTable table;
   private final MushcodeParser parser;
@@ -127,13 +127,9 @@ public final class CommandProcessor {
     if (player.hasFlag(Flag.VERBOSE)) {
       Notify.notify(ctx, owner, player.getName() + "] " + command);
     }
-    int start = 0;
-    while (start < command.length() && CLocale.isSpace(command.charAt(start))) {
-      start++;
-    }
-    String preserved = command.substring(start);
+    String preserved = CLocale.stripLeading(command);
     ctx.command().setCurrentCommand(preserved);
-    String line = db.config().spaceCompress() ? compress(preserved) : preserved;
+    String line = db.config().spaceCompress() ? CLocale.compressSpaces(preserved) : preserved;
 
     if (!line.isEmpty()) {
       CommandEntry leadin = table.prefix(line.charAt(0));
@@ -143,15 +139,9 @@ public final class CommandProcessor {
       }
     }
 
-    int p = 0;
-    while (p < line.length() && !CLocale.isSpace(line.charAt(p))) {
-      p++;
-    }
-    String word = CLocale.toLower(line.substring(0, p));
-    while (p < line.length() && CLocale.isSpace(line.charAt(p))) {
-      p++;
-    }
-    String arg = line.substring(p);
+    int wordEnd = CLocale.skipNonSpace(line, 0);
+    String word = CLocale.toLower(line.substring(0, wordEnd));
+    String arg = line.substring(CLocale.skipSpace(line, wordEnd));
     String switches = null;
     int slash = word.indexOf('/');
     if (slash >= 0) {
@@ -163,10 +153,7 @@ public final class CommandProcessor {
       String unparsed = line;
       if (db.config().spaceCompress() && entry.has(CallSequence.NOSQUISH)) {
         unparsed = preserved;
-        int a = 0;
-        while (a < preserved.length() && !CLocale.isSpace(preserved.charAt(a))) {
-          a++;
-        }
+        int a = CLocale.skipNonSpace(preserved, 0);
         arg = a < preserved.length() ? preserved.substring(a + 1) : "";
       }
       processCmdent(ctx, entry, switches, interactive, arg, unparsed);
@@ -174,27 +161,8 @@ public final class CommandProcessor {
     }
 
     // C evaluates the line here, for the $-command matching to come; its side effects stand
-    evaluate(ctx, line, true);
+    evaluateStripped(ctx, line);
     Notify.notify(ctx, player, HUH_MESSAGE);
-  }
-
-  /** {@code process_command}'s space compression: runs of whitespace become one space. */
-  private static String compress(String command) {
-    StringBuilder out = new StringBuilder(command.length());
-    int p = 0;
-    int n = command.length();
-    while (p < n) {
-      while (p < n && !CLocale.isSpace(command.charAt(p))) {
-        out.append(command.charAt(p++));
-      }
-      while (p < n && CLocale.isSpace(command.charAt(p))) {
-        p++;
-      }
-      if (p < n) {
-        out.append(' ');
-      }
-    }
-    return out.toString();
   }
 
   /** {@code process_cmdent}: see the class description. */
@@ -227,7 +195,7 @@ public final class CommandProcessor {
         int slash = rest.indexOf('/');
         String name = slash < 0 ? rest : rest.substring(0, slash);
         rest = slash < 0 ? null : rest.substring(slash + 1);
-        Switch sw = findSwitch(entry, name);
+        Switch sw = entry.findSwitch(name);
         if (sw == null) {
           Notify.notify(
               ctx,
@@ -239,30 +207,30 @@ public final class CommandProcessor {
           Notify.notify(ctx, player, NOPERM_MESSAGE);
           return;
         }
-        int xkey = sw.key();
-        if ((xkey & Switch.MULTIPLE) == 0) {
+        if (!sw.isMultiple()) {
           if (unique) {
             Notify.notify(ctx, player, "Illegal combination of switches.");
             return;
           }
           unique = true;
-        } else {
-          xkey &= ~Switch.MULTIPLE;
         }
-        key |= xkey;
+        key |= sw.bits();
       }
     } else if (switches != null) {
       Notify.notify(ctx, player, "Command " + entry.name() + " does not take switches.");
       return;
     }
 
+    // C's interp: EV_EVAL (evaluate, always with EV_STRIP) or a ParseTo mask for unevaluated text
+    boolean eval = false;
     int interp;
     if (entry.has(CallSequence.INTERP) && (key & Switch.NOEVAL) != 0) {
       interp = ParseTo.STRIP;
       key &= ~Switch.NOEVAL;
     } else if (entry.has(CallSequence.INTERP)
         || !(interactive || entry.has(CallSequence.NOINTERP))) {
-      interp = EVAL | ParseTo.STRIP;
+      eval = true;
+      interp = ParseTo.STRIP;
     } else if (entry.has(CallSequence.STRIP)) {
       interp = ParseTo.STRIP;
     } else if (entry.has(CallSequence.STRIP_AROUND)) {
@@ -281,23 +249,22 @@ public final class CommandProcessor {
           return;
         }
         String buf1 =
-            (interp & EVAL) != 0
-                ? evaluate(ctx, arg, (interp & ParseTo.STRIP) != 0)
-                : new ParseTo(arg, compress).next('\0', interp & ~EVAL);
+            eval ? evaluateStripped(ctx, arg) : new ParseTo(arg, compress).next('\0', interp);
         entry.handler().handle(call(ctx, key, buf1, "", List.of(), unparsed));
       }
       default -> {
         ParseTo cursor = new ParseTo(arg, compress);
         String raw1 = cursor.next('=', ParseTo.STRIP_TS);
         String rest = cursor.done() ? "" : cursor.rest();
-        String buf1 = evaluate(ctx, raw1, true);
+        String buf1 = evaluateStripped(ctx, raw1);
         if (entry.has(CallSequence.ARGV)) {
-          List<String> args = parseArglist(ctx, rest, interp | ParseTo.STRIP_LS | ParseTo.STRIP_TS);
+          List<String> args =
+              parseArglist(ctx, rest, eval, interp | ParseTo.STRIP_LS | ParseTo.STRIP_TS);
           entry.handler().handle(call(ctx, key, buf1, "", args, unparsed));
         } else {
           String buf2;
-          if ((interp & EVAL) != 0) {
-            buf2 = evaluate(ctx, rest, (interp & ParseTo.STRIP) != 0);
+          if (eval) {
+            buf2 = evaluateStripped(ctx, rest);
           } else if (entry.has(CallSequence.UNPARSE)) {
             buf2 = new ParseTo(rest, compress).next('\0', interp | ParseTo.NO_COMPRESS);
           } else {
@@ -311,44 +278,42 @@ public final class CommandProcessor {
     }
   }
 
-  private static Switch findSwitch(CommandEntry entry, String typed) {
-    for (Switch sw : entry.switches()) {
-      if (sw.matches(typed)) {
-        return sw;
-      }
-    }
-    return null;
-  }
-
   private static CommandCall call(
       ExecutionContext ctx, int key, String arg1, String arg2, List<String> args, String unparsed) {
-    return new CommandCall(
-        ctx, ctx.getExecutor(), ctx.getEnactor(), key, arg1, arg2, args, unparsed);
+    return new CommandCall(ctx, key, arg1, arg2, args, unparsed);
   }
 
   /**
    * {@code parse_arglist(..., '\\0', eval, ...)}: the text split at top-level commas into at most
-   * {@link #MAX_ARG} arguments (the last takes the rest), each evaluated if {@code eval} says so.
+   * {@link #MAX_ARG} arguments (the last takes the rest), each cut with the {@link ParseTo} mask
+   * {@code interp}, then evaluated if {@code eval}.
    */
-  private List<String> parseArglist(ExecutionContext ctx, String text, int eval) {
+  private List<String> parseArglist(ExecutionContext ctx, String text, boolean eval, int interp) {
     List<String> args = new ArrayList<>();
     boolean compress = db.config().spaceCompress();
     String whole = new ParseTo(text, compress).next('\0', 0);
-    int peval = eval & ~EVAL;
     ParseTo cursor = new ParseTo(whole, compress);
     while (args.size() < MAX_ARG && !cursor.done()) {
-      String piece = args.size() < MAX_ARG - 1 ? cursor.next(',', peval) : cursor.next('\0', peval);
-      args.add((eval & EVAL) != 0 ? evaluate(ctx, piece, (eval & ParseTo.STRIP) != 0) : piece);
+      String piece =
+          args.size() < MAX_ARG - 1 ? cursor.next(',', interp) : cursor.next('\0', interp);
+      args.add(eval ? evaluateStripped(ctx, piece) : piece);
     }
     return args;
   }
 
   /**
-   * {@code exec(..., EV_EVAL | EV_FCHECK | EV_TOP [| EV_STRIP], ...)} in the command's context, its
+   * {@code exec(..., EV_EVAL | EV_FCHECK | EV_TOP | EV_STRIP, ...)} in the command's context, its
    * arguments included.
    */
-  String evaluate(ExecutionContext ctx, String text, boolean strip) {
-    EvalFlags flags = strip ? EvalFlags.DEFAULT.withStrip(true) : EvalFlags.DEFAULT;
-    return parser.parse(text, flags).evaluateExpression(ctx).asString();
+  private static String evaluateStripped(ExecutionContext ctx, String text) {
+    return evaluate(ctx, text, ARGUMENT_FLAGS);
+  }
+
+  /**
+   * {@code text} evaluated in {@code ctx} with {@code flags}: a command line or argument, parsed
+   * afresh each time (not through the parse cache).
+   */
+  static String evaluate(ExecutionContext ctx, String text, EvalFlags flags) {
+    return ctx.parser().parse(text, flags).evaluateExpression(ctx).asString();
   }
 }

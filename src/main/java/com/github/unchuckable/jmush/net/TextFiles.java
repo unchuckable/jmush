@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.net;
 import com.github.unchuckable.jmush.config.MushConfig;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumMap;
@@ -24,6 +25,8 @@ public final class TextFiles {
     QUIT,
     HTMLCONN
   }
+
+  private static final byte[] NOTHING = new byte[0];
 
   private final Map<Kind, byte[]> files = new EnumMap<>(Kind.class);
 
@@ -48,7 +51,7 @@ public final class TextFiles {
 
   /** Sets a file's text directly (tests), converted as if read from disk. */
   public TextFiles with(Kind kind, String text) {
-    files.put(kind, convert(text.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)));
+    files.put(kind, convert(text.getBytes(StandardCharsets.ISO_8859_1)));
     return this;
   }
 
@@ -80,6 +83,6 @@ public final class TextFiles {
 
   /** {@code fcache_dump}: the file's bytes, or none. */
   byte[] get(Kind kind) {
-    return files.getOrDefault(kind, new byte[0]);
+    return files.getOrDefault(kind, NOTHING);
   }
 }

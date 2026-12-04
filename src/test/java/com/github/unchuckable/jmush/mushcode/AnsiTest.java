@@ -37,6 +37,36 @@ class AnsiTest {
   }
 
   @Test
+  void letterForInvertsTheSgrNumbers() {
+    assertEquals('n', Ansi.letterFor(0));
+    assertEquals('h', Ansi.letterFor(1));
+    assertEquals('x', Ansi.letterFor(30));
+    assertEquals('W', Ansi.letterFor(47));
+    assertEquals(0, Ansi.letterFor(2));
+    assertEquals(0, Ansi.letterFor(-1));
+    assertEquals(0, Ansi.letterFor(48));
+    assertEquals(Ansi.CSI + "31m", Ansi.sequence('r'));
+  }
+
+  @Test
+  void truncateCountsPlainRunsAcrossCodes() {
+    assertEquals("ab\033[31mc\033[0m", Ansi.truncate("ab\033[31mcdef", 3));
+    assertEquals("a\033[31m\033[32mbc\033[0m", Ansi.truncate("a\033[31m\033[32mbcd", 3));
+    assertEquals("", Ansi.truncate("abc\033[31m", 0));
+  }
+
+  @Test
+  void writerClosesAnOpenColorOnly() {
+    AnsiWriter open = new AnsiWriter(16);
+    open.appendCoded("a\033[31mb");
+    assertFalse(open.lastCodeWasReset());
+    assertEquals("a\033[31mb" + Ansi.NORMAL, open.finish());
+    AnsiWriter closed = new AnsiWriter(16);
+    closed.appendCoded("\033[31mb" + Ansi.NORMAL);
+    assertEquals("\033[31mb" + Ansi.NORMAL, closed.finish());
+  }
+
+  @Test
   void textWithoutEscapesIsReturnedAsIs() {
     String plain = "plain text";
     assertSame(plain, Ansi.strip(plain));

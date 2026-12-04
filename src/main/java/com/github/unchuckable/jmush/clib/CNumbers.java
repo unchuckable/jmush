@@ -1,6 +1,7 @@
-package com.github.unchuckable.jmush.model;
+package com.github.unchuckable.jmush.clib;
 
 import java.util.HexFormat;
+import java.util.OptionalInt;
 
 /**
  * C's number reading, the one copy everything shares: {@code strtol}/{@code atoi} (glibc, LP64),
@@ -20,10 +21,7 @@ public final class CNumbers {
    * Long#MAX_VALUE}/{@link Long#MIN_VALUE}, as glibc does.
    */
   public static long strtol(CharSequence s, int from, int to) {
-    int i = from;
-    while (i < to && CLocale.isSpace(s.charAt(i))) {
-      i++;
-    }
+    int i = CLocale.skipSpace(s, from, to);
     boolean negative = false;
     if (i < to && (s.charAt(i) == '+' || s.charAt(i) == '-')) {
       negative = s.charAt(i) == '-';
@@ -41,6 +39,20 @@ public final class CNumbers {
       return parsed;
     }
     return parsed == Long.MIN_VALUE ? Long.MAX_VALUE : -parsed;
+  }
+
+  /**
+   * {@code sscanf(s, "%d", &i)} on 64-bit glibc: {@link #atoi}, but empty when {@code s} holds no
+   * number at all (C then leaves the target alone).
+   */
+  public static OptionalInt scanInt(CharSequence s) {
+    int i = CLocale.skipSpace(s, 0);
+    if (i < s.length() && (s.charAt(i) == '+' || s.charAt(i) == '-')) {
+      i++;
+    }
+    return i < s.length() && CLocale.isDigit(s.charAt(i))
+        ? OptionalInt.of(atoi(s))
+        : OptionalInt.empty();
   }
 
   /** {@link #strtol(CharSequence, int, int)} on all of {@code s}. */
@@ -63,7 +75,7 @@ public final class CNumbers {
 
   /** {@code is_integer}: optional spaces, an optional sign, at least one digit, spaces. */
   public static boolean isInteger(CharSequence s, int from, int to) {
-    int i = skipSpace(s, from, to);
+    int i = CLocale.skipSpace(s, from, to);
     if (i < to && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
       i++;
       if (i == to) {
@@ -76,7 +88,7 @@ public final class CNumbers {
     while (i < to && CLocale.isDigit(s.charAt(i))) {
       i++;
     }
-    return skipSpace(s, i, to) == to;
+    return CLocale.skipSpace(s, i, to) == to;
   }
 
   /** {@link #isInteger(CharSequence, int, int)} on all of {@code s}. */
@@ -86,7 +98,7 @@ public final class CNumbers {
 
   /** {@code is_number}: like {@link #isInteger} plus an optional fraction; a digit somewhere. */
   public static boolean isNumber(CharSequence s, int from, int to) {
-    int i = skipSpace(s, from, to);
+    int i = CLocale.skipSpace(s, from, to);
     if (i < to && (s.charAt(i) == '-' || s.charAt(i) == '+')) {
       i++;
       if (i == to) {
@@ -106,7 +118,7 @@ public final class CNumbers {
     while (i < to && CLocale.isDigit(s.charAt(i))) {
       i++;
     }
-    return gotOne && skipSpace(s, i, to) == to;
+    return gotOne && CLocale.skipSpace(s, i, to) == to;
   }
 
   /** {@link #isNumber(CharSequence, int, int)} on all of {@code s}. */
@@ -129,13 +141,6 @@ public final class CNumbers {
     return x >= 0 ? x : -1;
   }
 
-  private static int skipSpace(CharSequence s, int i, int to) {
-    while (i < to && CLocale.isSpace(s.charAt(i))) {
-      i++;
-    }
-    return i;
-  }
-
   /**
    * C's {@code atof}/{@code strtod} as {@code functions.c}'s {@code aton()} uses it: the longest
    * leading numeric prefix (after C-locale whitespace and a sign: {@code NaN}, {@code Inf[inity]},
@@ -151,7 +156,7 @@ public final class CNumbers {
     // A hand-written scanner for strtod's leading forms (whitespace, sign, then NaN, Inf[inity],
     // 0x hex float or decimal); no regex, and no allocation on the common plain-integer path.
     int n = s.length();
-    int i = skipSpaces(s, 0);
+    int i = CLocale.skipSpace(s, 0);
     boolean negative = false;
     if (i < n && (s.charAt(i) == '+' || s.charAt(i) == '-')) {
       negative = s.charAt(i) == '-';
@@ -254,12 +259,5 @@ public final class CNumbers {
       exponent = negativeExponent ? -exponent : exponent;
     }
     return Double.parseDouble("0x" + s.substring(start, mantissaEnd) + "p" + exponent);
-  }
-
-  private static int skipSpaces(String s, int i) {
-    while (i < s.length() && CLocale.isSpace(s.charAt(i))) {
-      i++;
-    }
-    return i;
   }
 }

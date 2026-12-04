@@ -1,11 +1,11 @@
 package com.github.unchuckable.jmush.net;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.command.CommandProcessor;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
-import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.CTime;
 import com.github.unchuckable.jmush.model.Connections;
 import com.github.unchuckable.jmush.model.Database;
@@ -30,10 +30,12 @@ import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * The game's network loop: {@code bsd.c}'s {@code shovechars} with {@code netcommon.c}'s command
@@ -85,15 +87,8 @@ public final class GameServer implements Connections {
 
   /** {@code logout_cmdtable}: what a connection that isn't logged in may type (exact case). */
   private static final Map<String, LoggedOutCommand> LOGGED_OUT =
-      Map.of(
-          "DOING", LoggedOutCommand.DOING,
-          "LOGOUT", LoggedOutCommand.LOGOUT,
-          "OUTPUTPREFIX", LoggedOutCommand.OUTPUTPREFIX,
-          "OUTPUTSUFFIX", LoggedOutCommand.OUTPUTSUFFIX,
-          "PUEBLOCLIENT", LoggedOutCommand.PUEBLOCLIENT,
-          "QUIT", LoggedOutCommand.QUIT,
-          "SESSION", LoggedOutCommand.SESSION,
-          "WHO", LoggedOutCommand.WHO);
+      Arrays.stream(LoggedOutCommand.values())
+          .collect(Collectors.toUnmodifiableMap(Enum::name, Function.identity()));
 
   /** {@code MBUF_SIZE}: a longer connect line is no connect at all. */
   private static final int MBUF_SIZE = 400;
@@ -169,12 +164,11 @@ public final class GameServer implements Connections {
         }
         boolean pendingInput = false;
         for (Descriptor d : descriptors) {
-          SelectionKey key = d.channel.keyFor(selector);
           int ops = (d.input.isEmpty() ? SelectionKey.OP_READ : 0);
           if (d.hasOutput()) {
             ops |= SelectionKey.OP_WRITE;
           }
-          key.interestOps(ops);
+          d.key.interestOps(ops);
           pendingInput |= !d.input.isEmpty();
         }
         // C waits for que_next() (the command queue, not ported yet); jmush wakes for the next
@@ -186,14 +180,14 @@ public final class GameServer implements Connections {
                     (lastSlice + config.timeslice() * 1_000_000L - System.nanoTime()) / 1_000_000L)
                 : 1000;
         selector.select(timeout);
-        Set<SelectionKey> ready = new HashSet<>(selector.selectedKeys());
-        selector.selectedKeys().clear();
+        Set<SelectionKey> ready = selector.selectedKeys();
         if (ready.contains(listenerKey) && listenerKey.isAcceptable()) {
           accept();
         }
+        // in descriptor-list order, as C; a copy, since a failed socket leaves the list
         for (Descriptor d : List.copyOf(descriptors)) {
-          SelectionKey key = d.channel.keyFor(selector);
-          if (key == null || !ready.contains(key) || d.closed) {
+          SelectionKey key = d.key;
+          if (!ready.contains(key) || d.closed) {
             continue;
           }
           if (key.isReadable() && !read(d)) {
@@ -204,6 +198,7 @@ public final class GameServer implements Connections {
             shutdownSocket(d, Reason.SOCKDIED);
           }
         }
+        ready.clear();
       }
     } finally {
       for (Descriptor d : List.copyOf(descriptors)) {
@@ -257,10 +252,8 @@ public final class GameServer implements Connections {
             : String.valueOf(channel.getRemoteAddress());
     Descriptor d = new Descriptor(channel, address, nextNumber++, config.outputLimit());
     // initializesock
-    d.connectedAt = now();
-    d.retriesLeft = config.retryLimit();
-    d.quota = config.commandQuotaMax();
-    channel.register(selector, SelectionKey.OP_READ, d);
+    d.startLogin(now(), config.retryLimit(), config.commandQuotaMax());
+    d.key = channel.register(selector, SelectionKey.OP_READ, d);
     descriptors.add(0, d);
     welcome(d);
   }
@@ -296,41 +289,27 @@ public final class GameServer implements Connections {
 
   /** {@code do_command}: a line from {@code d}. */
   void doCommand(Descriptor d, String command) {
-    int space = 0;
-    while (space < command.length() && !CLocale.isSpace(command.charAt(space))) {
-      space++;
-    }
-    String name = command.substring(0, space);
-    String arg = space < command.length() ? command.substring(space + 1) : "";
-    LoggedOutCommand loggedOut = d.connected ? null : LOGGED_OUT.get(name);
-    if (loggedOut == null) {
-      if (d.connected) {
-        d.commandCount++;
-        if (d.outputPrefix != null) {
-          queueString(d, d.outputPrefix);
-          d.queueRaw("\r\n");
-        }
-        processor.typed(d.player, command);
-        if (!d.closed && d.outputSuffix != null) {
-          queueString(d, d.outputSuffix);
-          d.queueRaw("\r\n");
-        }
-      } else {
-        checkConnect(d, command);
-      }
+    int space = CLocale.skipNonSpace(command, 0);
+    LoggedOutCommand loggedOut =
+        d.isConnected() ? null : LOGGED_OUT.get(command.substring(0, space));
+    if (loggedOut == null && !d.isConnected()) {
+      checkConnect(d, command);
       return;
     }
     d.commandCount++;
+    // OUTPUTPREFIX and OUTPUTSUFFIX themselves aren't wrapped
     boolean fix =
         loggedOut != LoggedOutCommand.OUTPUTPREFIX && loggedOut != LoggedOutCommand.OUTPUTSUFFIX;
     if (fix && d.outputPrefix != null) {
-      queueString(d, d.outputPrefix);
-      d.queueRaw("\r\n");
+      queueLine(d, d.outputPrefix);
     }
-    perform(d, loggedOut, arg);
+    if (loggedOut == null) {
+      processor.typed(d.player, command);
+    } else {
+      perform(d, loggedOut, space < command.length() ? command.substring(space + 1) : "");
+    }
     if (fix && !d.closed && d.outputSuffix != null) {
-      queueString(d, d.outputSuffix);
-      d.queueRaw("\r\n");
+      queueLine(d, d.outputSuffix);
     }
   }
 
@@ -339,7 +318,7 @@ public final class GameServer implements Connections {
   public void loggedOut(MushObject player, LoggedOutCommand command, String argument) {
     long now = now();
     for (Descriptor d : List.copyOf(descriptors)) {
-      if (d.connected && d.player == player && now - d.lastTime == 0) {
+      if (d.player == player && d.lastTime == now) {
         perform(d, command, argument);
         return;
       }
@@ -358,8 +337,7 @@ public final class GameServer implements Connections {
         if (d.player != null) {
           d.player.addFlag(Flag.HTML);
         }
-        queueString(d, config.puebloMessage());
-        d.queueRaw("\r\n");
+        queueLine(d, config.puebloMessage());
         d.queueWrite(files.get(TextFiles.Kind.HTMLCONN));
       }
     }
@@ -367,11 +345,8 @@ public final class GameServer implements Connections {
 
   /** {@code set_userstring}: leading whitespace cut; nothing left clears it. */
   private static String userString(String text) {
-    int i = 0;
-    while (i < text.length() && CLocale.isSpace(text.charAt(i))) {
-      i++;
-    }
-    return i == text.length() ? null : text.substring(i);
+    String value = CLocale.stripLeading(text);
+    return value.isEmpty() ? null : value;
   }
 
   // --- logging in ------------------------------------------------------------------------------
@@ -387,114 +362,108 @@ public final class GameServer implements Connections {
   /** {@code check_connect}: a line from a connection not logged in. */
   private void checkConnect(Descriptor d, String msg) {
     d.inputTotal -= msg.length() + 1;
-    String[] parsed = parseConnect(msg);
-    String command = parsed[0];
-    String user = parsed[1];
-    String password = parsed[2];
+    ConnectLine line = parseConnect(msg);
+    String command = line.command();
+    // max_players: negative means no limit; C's two tests differ -- connecting is refused at the
+    // maximum (nplayers < max), creating only past it (nplayers > max)
+    int max = config.maxPlayers();
     if (command.startsWith("co") || command.startsWith("cd")) {
-      int max = config.maxPlayers();
-      int nplayers = max < 0 ? max - 1 : connectedCount();
-      MushObject player = connectPlayer(user, password);
+      boolean full = max >= 0 && connectedCount() >= max;
+      MushObject player = connectPlayer(line.user(), line.password());
       if (player == null) {
         d.queueRaw(CONNECT_FAIL);
         if (--d.retriesLeft <= 0) {
           shutdownSocket(d, Reason.BADLOGIN);
         }
-      } else if (nplayers < max
+      } else if (!full
           || AttributeAccess.isWizard(db, player)
           || AttributeAccess.isRoyalty(player)
           || AttributeAccess.isGod(player)) {
         if (command.startsWith("cd") && AttributeAccess.isWizard(db, player)) {
           player.addFlag(Flag.DARK);
         }
-        d.connected = true;
-        d.connectedAt = now();
-        d.player = player;
         AttributeValue last = player.getAttribute(BuiltinAttributes.LAST);
         boolean newUser = last == null || last.text().isEmpty();
-        d.queueWrite(files.get(newUser ? TextFiles.Kind.NEWUSER : TextFiles.Kind.MOTD));
+        TextFiles.Kind motd = newUser ? TextFiles.Kind.NEWUSER : TextFiles.Kind.MOTD;
         if (AttributeAccess.isWizard(db, player)) {
-          d.queueWrite(files.get(TextFiles.Kind.WIZMOTD));
+          logIn(d, player, motd, TextFiles.Kind.WIZMOTD);
+        } else {
+          logIn(d, player, motd);
         }
-        announceConnect(player, d);
       } else {
         shutdownSocket(d, Reason.GAMEFULL);
       }
     } else if (command.startsWith("cr")) {
-      int max = config.maxPlayers();
-      int nplayers = max < 0 ? max : connectedCount();
-      if (nplayers > max) {
+      if (max >= 0 && connectedCount() > max) {
         shutdownSocket(d, Reason.GAMEFULL);
         return;
       }
-      MushObject player = Players.create(db, user, password, false, message -> {});
+      MushObject player = Players.create(db, line.user(), line.password(), false, message -> {});
       if (player == null) {
         d.queueRaw(CREATE_FAIL);
       } else {
         Locations.move(db, player, Players.startRoom(db));
-        d.connected = true;
-        d.connectedAt = now();
-        d.player = player;
-        d.queueWrite(files.get(TextFiles.Kind.NEWUSER));
-        announceConnect(player, d);
+        logIn(d, player, TextFiles.Kind.NEWUSER);
       }
     } else {
       welcome(d);
     }
   }
 
+  /** {@code player} logs in on {@code d}: the given screens, then {@code announce_connect}. */
+  private void logIn(Descriptor d, MushObject player, TextFiles.Kind... screens) {
+    d.logIn(player, now());
+    for (TextFiles.Kind screen : screens) {
+      d.queueWrite(files.get(screen));
+    }
+    announceConnect(player, d);
+  }
+
+  /** {@code parse_connect}'s three words; all empty for a line that isn't one. */
+  record ConnectLine(String command, String user, String password) {
+    static final ConnectLine EMPTY = new ConnectLine("", "", "");
+  }
+
   /** {@code parse_connect}: command, user (in quotes with player_name_spaces), password. */
-  String[] parseConnect(String msg) {
+  ConnectLine parseConnect(String msg) {
     if (msg.length() > MBUF_SIZE) {
-      return new String[] {"", "", ""};
+      return ConnectLine.EMPTY;
     }
-    int p = 0;
     int n = msg.length();
-    p = skipSpace(msg, p);
-    int start = p;
-    while (p < n && !CLocale.isSpace(msg.charAt(p))) {
-      p++;
-    }
+    int start = CLocale.skipSpace(msg, 0);
+    int p = CLocale.skipNonSpace(msg, start);
     String command = msg.substring(start, p);
-    p = skipSpace(msg, p);
-    StringBuilder user = new StringBuilder();
+    p = CLocale.skipSpace(msg, p);
+    String user;
     if (config.playerNameSpaces() && p < n && msg.charAt(p) == '"') {
+      StringBuilder quoted = new StringBuilder();
       while (p < n && (msg.charAt(p) == '"' || CLocale.isSpace(msg.charAt(p)))) {
         p++;
       }
       while (p < n && msg.charAt(p) != '"') {
         while (p < n && !CLocale.isSpace(msg.charAt(p)) && msg.charAt(p) != '"') {
-          user.append(msg.charAt(p++));
+          quoted.append(msg.charAt(p++));
         }
         if (p < n && msg.charAt(p) == '"') {
           break;
         }
-        p = skipSpace(msg, p);
+        p = CLocale.skipSpace(msg, p);
         if (p < n && msg.charAt(p) != '"') {
-          user.append(' ');
+          quoted.append(' ');
         }
       }
       while (p < n && msg.charAt(p) == '"') {
         p++;
       }
+      user = quoted.toString();
     } else {
-      while (p < n && !CLocale.isSpace(msg.charAt(p))) {
-        user.append(msg.charAt(p++));
-      }
+      start = p;
+      p = CLocale.skipNonSpace(msg, p);
+      user = msg.substring(start, p);
     }
-    p = skipSpace(msg, p);
-    start = p;
-    while (p < n && !CLocale.isSpace(msg.charAt(p))) {
-      p++;
-    }
-    return new String[] {command, user.toString(), msg.substring(start, p)};
-  }
-
-  private static int skipSpace(String s, int p) {
-    while (p < s.length() && CLocale.isSpace(s.charAt(p))) {
-      p++;
-    }
-    return p;
+    start = CLocale.skipSpace(msg, p);
+    p = CLocale.skipNonSpace(msg, start);
+    return new ConnectLine(command, user, msg.substring(start, p));
   }
 
   /** {@code connect_player}: the player, if the password fits; its {@code Last} becomes now. */
@@ -511,7 +480,7 @@ public final class GameServer implements Connections {
   private int connectedCount() {
     int count = 0;
     for (Descriptor d : descriptors) {
-      if (d.connected) {
+      if (d.isConnected()) {
         count++;
       }
     }
@@ -521,7 +490,7 @@ public final class GameServer implements Connections {
   private int connectionsOf(MushObject player) {
     int count = 0;
     for (Descriptor d : descriptors) {
-      if (d.connected && d.player == player) {
+      if (d.player == player) {
         count++;
       }
     }
@@ -607,9 +576,8 @@ public final class GameServer implements Connections {
   /** {@code raw_broadcast}: to every logged-in connection whose player has {@code flag}. */
   private void broadcast(Flag flag, String message) {
     for (Descriptor d : List.copyOf(descriptors)) {
-      if (d.connected && d.player.hasFlag(flag)) {
-        queueString(d, message);
-        d.queueRaw("\r\n");
+      if (d.isConnected() && d.player.hasFlag(flag)) {
+        queueLine(d, message);
         d.flush();
       }
     }
@@ -622,7 +590,7 @@ public final class GameServer implements Connections {
     if (d.closed) {
       return;
     }
-    if (d.connected) {
+    if (d.isConnected()) {
       if (reason != Reason.LOGOUT && reason != Reason.SOCKDIED) {
         d.queueWrite(files.get(TextFiles.Kind.QUIT));
       }
@@ -631,19 +599,8 @@ public final class GameServer implements Connections {
       reason = Reason.QUIT;
     }
     d.flush();
-    d.outputPrefix = null;
-    d.outputSuffix = null;
     if (reason == Reason.LOGOUT) {
-      d.connected = false;
-      d.connectedAt = now();
-      d.retriesLeft = config.retryLimit();
-      d.commandCount = 0;
-      d.player = null;
-      d.doing = "";
-      d.quota = config.commandQuotaMax();
-      d.lastTime = 0;
-      d.inputTotal = d.inputSize;
-      d.outputTotal = 0;
+      d.startLogin(now(), config.retryLimit(), config.commandQuotaMax());
       welcome(d);
       return;
     }
@@ -677,7 +634,7 @@ public final class GameServer implements Connections {
       return;
     }
     for (Descriptor d : descriptors) {
-      if (d.connected && d.player == player) {
+      if (d.player == player) {
         queueString(d, message);
       }
     }
@@ -688,9 +645,8 @@ public final class GameServer implements Connections {
       return;
     }
     for (Descriptor d : descriptors) {
-      if (d.connected && d.player == player) {
-        queueString(d, message);
-        d.queueRaw("\r\n");
+      if (d.player == player) {
+        queueLine(d, message);
       }
     }
   }
@@ -700,6 +656,12 @@ public final class GameServer implements Connections {
    * codes stripped (a connection not logged in reads player #0, never ANSI). Not yet: NOBLEED's
    * {@code normal_to_white}.
    */
+  /** {@link #queueString} and a CRLF. */
+  void queueLine(Descriptor d, String text) {
+    queueString(d, text);
+    d.queueRaw("\r\n");
+  }
+
   void queueString(Descriptor d, String text) {
     String out = text;
     if (config.ansiColors()

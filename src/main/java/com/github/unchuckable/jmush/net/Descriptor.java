@@ -1,9 +1,10 @@
 package com.github.unchuckable.jmush.net;
 
 import com.github.unchuckable.jmush.model.MushObject;
-import com.github.unchuckable.jmush.mushcode.Lbuf;
+import com.github.unchuckable.jmush.model.TextRules;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.channels.SelectionKey;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
@@ -17,13 +18,10 @@ import java.util.Deque;
  */
 final class Descriptor {
 
-  /**
-   * The longest command line: an LBUF less C's {@code CBLKHDR} (a pointer) and the terminator --
-   * longer input is cut there, the rest counted as lost.
-   */
-  static final int MAX_LINE = Lbuf.SIZE - 8 - 1;
-
   final SocketChannel channel;
+
+  /** The channel's key with the server's selector; set when it's registered. */
+  SelectionKey key;
 
   /** {@code d->addr}: the remote address, as text. */
   final String address;
@@ -31,8 +29,9 @@ final class Descriptor {
   /** C's descriptor number: what SESSION's Port column shows. */
   final int number;
 
-  boolean connected;
+  /** {@code d->player}: the logged-in player ({@code DS_CONNECTED}), or null. */
   MushObject player;
+
   long connectedAt;
   long lastTime;
   int quota;
@@ -47,7 +46,7 @@ final class Descriptor {
   boolean puebloClient;
 
   // input: the line being typed, and complete lines waiting for process_commands
-  private final byte[] raw = new byte[MAX_LINE];
+  private final byte[] raw = new byte[TextRules.MAX_INPUT_LINE];
   private int rawLength;
   final Deque<String> input = new ArrayDeque<>();
   int inputSize;
@@ -70,11 +69,40 @@ final class Descriptor {
     this.outputLimit = outputLimit;
   }
 
+  /** {@code DS_CONNECTED}: a player is logged in on this connection. */
+  boolean isConnected() {
+    return player != null;
+  }
+
+  /**
+   * Back at the connect screen, not logged in: {@code initializesock}'s setup for a new connection,
+   * and what LOGOUT resets.
+   */
+  void startLogin(long now, int retryLimit, int quotaMax) {
+    player = null;
+    connectedAt = now;
+    lastTime = 0;
+    retriesLeft = retryLimit;
+    quota = quotaMax;
+    commandCount = 0;
+    doing = "";
+    outputPrefix = null;
+    outputSuffix = null;
+    inputTotal = inputSize;
+    outputTotal = 0;
+  }
+
+  /** {@code player} logs in on this connection ({@code DS_CONNECTED}). */
+  void logIn(MushObject player, long now) {
+    this.player = player;
+    connectedAt = now;
+  }
+
   /**
    * {@code process_input}: {@code n} bytes read. A newline ends a line (an empty one is dropped);
    * backspace and DEL take back a character and are echoed as C does; anything else not printable
    * ASCII is dropped (so CR, telnet negotiation and 8-bit bytes vanish, as on 3.0); past {@link
-   * #MAX_LINE} characters are lost.
+   * TextRules#MAX_INPUT_LINE} characters are lost.
    */
   void receive(byte[] buffer, int n) {
     int in = n;
@@ -94,11 +122,11 @@ final class Descriptor {
         if (rawLength > 0) {
           rawLength--;
         }
-      } else if (rawLength < MAX_LINE && c >= ' ' && c <= '~') {
+      } else if (rawLength < TextRules.MAX_INPUT_LINE && c >= ' ' && c <= '~') {
         raw[rawLength++] = (byte) c;
       } else {
         in--;
-        if (rawLength >= MAX_LINE) {
+        if (rawLength >= TextRules.MAX_INPUT_LINE) {
           lost++;
         }
       }

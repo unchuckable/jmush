@@ -1,6 +1,6 @@
 package com.github.unchuckable.jmush.mushcode;
 
-import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.clib.CLocale;
 
 /**
  * ANSI color codes, as TinyMUSH 3.0 makes and measures them: the letter tables behind {@code
@@ -26,12 +26,18 @@ public final class Ansi {
    */
   public static final String NORMAL = "\033[0m";
 
-  /** The letters and their SGR numbers ({@code ansi.h}'s {@code N_ANSI_*}). */
-  private static final String[][] CODES = {
-    {"x", "30"}, {"r", "31"}, {"g", "32"}, {"y", "33"}, {"b", "34"}, {"m", "35"}, {"c", "36"},
-    {"w", "37"}, {"X", "40"}, {"R", "41"}, {"G", "42"}, {"Y", "43"}, {"B", "44"}, {"M", "45"},
-    {"C", "46"}, {"W", "47"}, {"h", "1"}, {"i", "7"}, {"f", "5"}, {"u", "4"}, {"n", "0"}
+  /** {@code ANSI_CSI}: what every code starts with. */
+  public static final String CSI = ESC + "[";
+
+  /** The letters with a code; {@link #SGR} holds each one's SGR number ({@code N_ANSI_*}). */
+  private static final String LETTERS = "xrgybmcwXRGYBMCWhifun";
+
+  private static final int[] SGR = {
+    30, 31, 32, 33, 34, 35, 36, 37, 40, 41, 42, 43, 44, 45, 46, 47, 1, 7, 5, 4, 0
   };
+
+  /** The inverse of {@link #SGR} ({@code stringutil.c}'s {@code ansi_numtab}); 0 where none. */
+  private static final char[] LETTER_BY_SGR = new char[48];
 
   /** {@code ansi_nchartab}, by character (ASCII only: the rest of C's table is empty). */
   private static final String[] NUMBERS = new String[128];
@@ -40,10 +46,11 @@ public final class Ansi {
   private static final String[] SEQUENCES = new String[128];
 
   static {
-    for (String[] code : CODES) {
-      char letter = code[0].charAt(0);
-      NUMBERS[letter] = code[1];
-      SEQUENCES[letter] = ESC + "[" + code[1] + "m";
+    for (int i = 0; i < LETTERS.length(); i++) {
+      char letter = LETTERS.charAt(i);
+      NUMBERS[letter] = Integer.toString(SGR[i]);
+      SEQUENCES[letter] = CSI + SGR[i] + "m";
+      LETTER_BY_SGR[SGR[i]] = letter;
     }
   }
 
@@ -57,6 +64,14 @@ public final class Ansi {
   /** The SGR number {@code ansi()} emits for {@code c} ({@code ansi_nchartab}), or {@code null}. */
   public static String number(char c) {
     return c < NUMBERS.length ? NUMBERS[c] : null;
+  }
+
+  /**
+   * The letter whose code has SGR number {@code sgr} ({@code translate()}'s {@code ansi_numtab}),
+   * or 0 if none.
+   */
+  public static char letterFor(int sgr) {
+    return sgr >= 0 && sgr < LETTER_BY_SGR.length ? LETTER_BY_SGR[sgr] : 0;
   }
 
   /**
@@ -75,7 +90,7 @@ public final class Ansi {
     while (i < n) {
       char c = s.charAt(i);
       if (c == ESC) {
-        i = skipSequence(s, i);
+        i = sequenceEnd(s, i);
       } else {
         out.append(c);
         i++;
@@ -95,7 +110,7 @@ public final class Ansi {
     int n = s.length();
     while (i < n) {
       if (s.charAt(i) == ESC) {
-        i = skipSequence(s, i);
+        i = sequenceEnd(s, i);
       } else {
         length++;
         i++;
@@ -110,7 +125,12 @@ public final class Ansi {
    * by this rule too; compare {@link #codeEnd}.
    */
   public static int sequenceEnd(String s, int esc) {
-    return skipSequence(s, esc);
+    int i = esc;
+    int n = s.length();
+    while (i < n && !CLocale.isAlpha(s.charAt(i))) {
+      i++;
+    }
+    return i < n ? i + 1 : n;
   }
 
   /**
@@ -140,30 +160,23 @@ public final class Ansi {
    * safe_ansi_normal}, at LBUF). Codes after the last counted character aren't reached.
    */
   public static String copyVisible(String s, int limit, int from, int to, boolean keepInside) {
-    StringBuilder out = new StringBuilder(s.length() + NORMAL.length());
-    boolean haveNormal = true;
+    AnsiWriter out = new AnsiWriter(s.length() + NORMAL.length());
     int count = 0;
     int i = 0;
     int n = s.length();
     while (i < n && count < limit) {
       char c = s.charAt(i);
       if (c == ESC) {
-        int end = codeEnd(s, i);
-        Lbuf.appendTruncating(out, s, i, end);
-        haveNormal = isNormalAt(s, i);
-        i = end;
+        i = out.appendCode(s, i);
       } else {
-        if ((count >= from && count < to) == keepInside && out.length() < Lbuf.MAX_LENGTH) {
-          out.append(c);
+        if ((count >= from && count < to) == keepInside) {
+          out.appendChar(c);
         }
         i++;
         count++;
       }
     }
-    if (!haveNormal) {
-      Lbuf.appendTruncating(out, NORMAL);
-    }
-    return out.toString();
+    return out.finish();
   }
 
   /**
@@ -180,28 +193,20 @@ public final class Ansi {
     while (i < n && count != number) {
       if (s.charAt(i) == ESC) {
         coded = true;
-        int end = skipSequence(s, i);
+        int end = sequenceEnd(s, i);
         out.append(s, i, end);
         i = end;
       } else {
-        out.append(s.charAt(i));
-        i++;
-        count++;
+        int next = s.indexOf(ESC, i);
+        int end = Math.min(next < 0 ? n : next, i + (number - count));
+        out.append(s, i, end);
+        count += end - i;
+        i = end;
       }
     }
     if (coded) {
       Lbuf.appendTruncating(out, NORMAL);
     }
     return out.toString();
-  }
-
-  /** The index after the escape sequence starting at {@code s[esc]}. */
-  private static int skipSequence(String s, int esc) {
-    int i = esc;
-    int n = s.length();
-    while (i < n && !CLocale.isAlpha(s.charAt(i))) {
-      i++;
-    }
-    return i < n ? i + 1 : n;
   }
 }

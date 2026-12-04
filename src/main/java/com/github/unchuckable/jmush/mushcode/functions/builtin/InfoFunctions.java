@@ -5,6 +5,7 @@ import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 
@@ -43,10 +44,10 @@ public final class InfoFunctions {
   public static Value config(ExecutionContext ctx, Value name) {
     MushConfig.ConfigValue value = ctx.database().config().display(name.asString());
     if (value == null) {
-      return Value.of("#-1 NO MATCH");
+      return Value.of(MushErrors.NO_MATCH);
     }
     if (!mayRead(ctx, value.directive().readLevel()) || value.value() == null) {
-      return Value.of("#-1 PERMISSION DENIED");
+      return Value.of(MushErrors.PERMISSION_DENIED);
     }
     return Value.of(value.value());
   }

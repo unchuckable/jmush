@@ -23,19 +23,17 @@ import java.util.Map;
  * invocation/recursion counters ({@code mudstate.func_invk_ctr}/{@code func_nest_lev}), which C
  * resets once per command in {@code process_command}.
  *
- * <p>Notifications are held per target up to {@code output_limit} bytes, as C's connection output
- * queue holds them ({@code netcommon.c}'s {@code queue_write}): past that, the oldest are dropped.
- * There is no connection layer yet, so everything a command notifies is still queued when it ends
- * -- what a C client sees when it reads nothing while the command runs. A fast C client reads along
- * and loses nothing; this is listed as a divergence in DESIGN.md until output streams to a real
- * connection.
+ * <p>With a {@link Sink} (a running server), notifications go straight to it. Without one (tests,
+ * the oracle harness) they are held here per target up to {@code output_limit} bytes, as C's
+ * connection output queue holds them ({@code netcommon.c}'s {@code queue_write}): past that, the
+ * oldest are dropped -- what a C client sees when it reads nothing while the command runs.
  */
 public final class CommandState {
 
   /**
    * {@code mudconf.func_invk_lim}/{@code func_nest_lim}: the most function calls one command may
-   * make, and the deepest function-body nesting. Defaults are {@code conf.c}'s (oracle-verified);
-   * configurable once the {@code netmush.conf} layer exists.
+   * make, and the deepest function-body nesting. {@link #DEFAULT} is {@code conf.c}'s
+   * (oracle-verified); a command takes them from its config ({@link ExecutionContext.Builder}).
    */
   public record Limits(int invocations, int nesting) {
     public static final Limits DEFAULT = new Limits(2500, 50);
@@ -162,14 +160,14 @@ public final class CommandState {
 
   /**
    * Records a message for {@code target}, as C's {@code notify()} would send it -- e.g. {@code
-   * match_thing}'s "I don't see that here." to the executor. There's no connection layer yet;
-   * whoever runs the command decides what to do with them (the oracle harness shows the viewer's
-   * before the result, as {@code think} does).
+   * match_thing}'s "I don't see that here." to the executor: to the {@link Sink} if there is one,
+   * else held here for whoever runs the command (the oracle harness shows the viewer's before the
+   * result, as {@code think} does).
    *
-   * <p>Like C's {@code queue_write}, each target's queue holds at most {@code output_limit} bytes
-   * (a message counts with its CRLF): when a new message would pass that, the oldest of that
-   * target's messages are dropped until it fits, and counted in {@link #outputLost}. The newest
-   * message is always kept, as C always queues the text it's given.
+   * <p>Held here, like C's {@code queue_write}, each target's queue holds at most {@code
+   * output_limit} bytes (a message counts with its CRLF): when a new message would pass that, the
+   * oldest of that target's messages are dropped until it fits, and counted in {@link #outputLost}.
+   * The newest message is always kept, as C always queues the text it's given.
    */
   public void notify(DbRef target, String message) {
     if (sink != null) {
@@ -179,12 +177,9 @@ public final class CommandState {
     if (output == null) {
       output = new HashMap<>();
     }
-    OutputQueue queue = output.get(target);
-    if (queue == null) {
-      queue = new OutputQueue();
-      output.put(target, queue);
-    }
-    queue.add(new Queued(notificationCount++, new Notification(target, message)), outputLimit);
+    output
+        .computeIfAbsent(target, t -> new OutputQueue())
+        .add(new Queued(notificationCount++, new Notification(target, message)), outputLimit);
   }
 
   /**
@@ -267,11 +262,7 @@ public final class CommandState {
       all.addAll(queue.items);
     }
     all.sort(Comparator.comparingLong(Queued::sequence));
-    List<Notification> result = new ArrayList<>(all.size());
-    for (Queued queued : all) {
-      result.add(queued.notification());
-    }
-    return List.copyOf(result);
+    return all.stream().map(Queued::notification).toList();
   }
 
   /**

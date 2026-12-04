@@ -1,6 +1,6 @@
 package com.github.unchuckable.jmush.mushcode;
 
-import com.github.unchuckable.jmush.model.CNumbers;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import java.math.BigDecimal;
@@ -162,7 +162,11 @@ public class Value implements Expression {
    * bools_oldstyle} isn't honored; C's default rule applies.)
    */
   public boolean isTruthy() {
-    String s = value;
+    return isTruthy(value);
+  }
+
+  /** {@link #isTruthy()} on plain text, for callers holding list elements rather than values. */
+  public static boolean isTruthy(String s) {
     int n = s.length();
     if (n > 0 && s.charAt(0) == '#') {
       if (CNumbers.isInteger(s, 1, n)) {

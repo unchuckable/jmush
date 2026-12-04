@@ -38,6 +38,16 @@ public final class CommandAccess {
   /** {@code CF_DARK}: not listed (only {@code @list} shows it). */
   public static final int DARK = 0x80000000;
 
+  /** The ten {@code CA_MARKER*} bits, {@link #MARKER0} up. */
+  private static final int MARKERS_MASK = 0x3ff * MARKER0;
+
+  /**
+   * The bits {@code check_access} counts as requirements: with any of them set, the player must
+   * meet at least one ({@link #GOD} never, as God has passed already).
+   */
+  private static final int REQUIREMENTS =
+      GOD | WIZARD | ADMIN | BUILDER | STAFF | HEAD | IMMORTAL | SQL_OK | MARKERS_MASK;
+
   private static final Flag[] MARKERS = {
     Flag.MARKER0, Flag.MARKER1, Flag.MARKER2, Flag.MARKER3, Flag.MARKER4,
     Flag.MARKER5, Flag.MARKER6, Flag.MARKER7, Flag.MARKER8, Flag.MARKER9
@@ -55,75 +65,8 @@ public final class CommandAccess {
     if (AttributeAccess.isGod(player)) {
       return true;
     }
-    int succ = 0;
-    int fail = 0;
-    if ((mask & GOD) != 0) {
-      fail++;
-    }
     boolean wizard = AttributeAccess.isWizard(db, player);
-    if ((mask & WIZARD) != 0) {
-      if (wizard) {
-        succ++;
-      } else {
-        fail++;
-      }
-    }
-    boolean wizRoy = wizard || AttributeAccess.isRoyalty(player);
-    if (succ == 0 && (mask & ADMIN) != 0) {
-      if (wizRoy) {
-        succ++;
-      } else {
-        fail++;
-      }
-    }
-    if (succ == 0 && (mask & BUILDER) != 0) {
-      if (player.hasPower(Power.BUILDER) || wizRoy) {
-        succ++;
-      } else {
-        fail++;
-      }
-    }
-    if (succ == 0 && (mask & STAFF) != 0) {
-      if (player.hasFlag(Flag.STAFF)) {
-        succ++;
-      } else {
-        fail++;
-      }
-    }
-    if (succ == 0 && (mask & HEAD) != 0) {
-      if (player.hasFlag(Flag.HEAD)) {
-        succ++;
-      } else {
-        fail++;
-      }
-    }
-    if (succ == 0 && (mask & IMMORTAL) != 0) {
-      if (immortal(db, player)) {
-        succ++;
-      } else {
-        fail++;
-      }
-    }
-    if ((mask & SQL_OK) != 0) {
-      if (player.hasPower(Power.USE_SQL)) {
-        succ++;
-      } else {
-        fail++;
-      }
-    }
-    for (int i = 0; i < MARKERS.length; i++) {
-      if (succ == 0 && (mask & (MARKER0 << i)) != 0) {
-        if (player.hasFlag(MARKERS[i])) {
-          succ++;
-        } else {
-          fail++;
-        }
-      }
-    }
-    if (succ > 0) {
-      fail = 0;
-    }
-    if (fail > 0) {
+    if ((mask & REQUIREMENTS) != 0 && !meetsAny(db, player, mask, wizard)) {
       return false;
     }
     if (!wizard) {
@@ -140,6 +83,35 @@ public final class CommandAccess {
       }
     }
     return true;
+  }
+
+  /**
+   * Whether {@code player} meets at least one of the requirement bits in {@code mask} -- what C's
+   * {@code succ}/{@code fail} counters decide.
+   */
+  private static boolean meetsAny(Database db, MushObject player, int mask, boolean wizard) {
+    if ((mask & WIZARD) != 0 && wizard) {
+      return true;
+    }
+    if ((mask & (ADMIN | BUILDER)) != 0) {
+      boolean wizRoy = wizard || AttributeAccess.isRoyalty(player);
+      if (((mask & ADMIN) != 0 && wizRoy)
+          || ((mask & BUILDER) != 0 && (wizRoy || player.hasPower(Power.BUILDER)))) {
+        return true;
+      }
+    }
+    if (((mask & STAFF) != 0 && player.hasFlag(Flag.STAFF))
+        || ((mask & HEAD) != 0 && player.hasFlag(Flag.HEAD))
+        || ((mask & IMMORTAL) != 0 && immortal(db, player))
+        || ((mask & SQL_OK) != 0 && player.hasPower(Power.USE_SQL))) {
+      return true;
+    }
+    for (int i = 0; i < MARKERS.length; i++) {
+      if ((mask & (MARKER0 << i)) != 0 && player.hasFlag(MARKERS[i])) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** {@code Immortal(x)}: IMMORTAL, or an owner's IMMORTAL that {@code x} inherits. */

@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.config;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -53,7 +54,7 @@ public enum ProductionPatch {
   private final String description;
 
   ProductionPatch(String description) {
-    this.directive = CText.toLower(name());
+    this.directive = CLocale.toLower(name());
     this.description = "jmush only, " + description;
   }
 

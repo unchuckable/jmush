@@ -57,12 +57,12 @@ public final class ConfigDirectives {
             parts[0],
             ConfigDirective.builder()
                 .name(parts[0])
-                .handler(parts[1])
+                .handler(ConfigDirective.Handler.of(parts[1]))
                 .field(parts[2])
                 .cDefault(parts[3])
                 .description(parts[4])
                 .readAccess(parts[5])
-                .extra(parts[6])
+                .limit(ConfigDirective.limitOf(parts[6]))
                 .build());
       }
     } catch (IOException e) {

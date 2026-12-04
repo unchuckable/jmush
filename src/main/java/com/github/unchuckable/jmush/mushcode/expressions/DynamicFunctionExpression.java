@@ -133,10 +133,7 @@ public class DynamicFunctionExpression implements Expression {
     }
     List<Expression> parsed = (List<Expression>) forms[form];
     if (parsed == null) {
-      EvalFlags argumentFlags = entry.lazy() ? flags.withFmand(false) : flags;
-      parsed =
-          parser.parseArguments(
-              rawArguments, argumentFlags, entry.catenateArgs(), entry.rawArgs(), depth);
+      parsed = parser.parseArguments(rawArguments, entry, flags, depth);
       forms[form] = parsed;
     }
     return parsed;

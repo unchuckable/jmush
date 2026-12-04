@@ -3,7 +3,6 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.Lbuf.appendTruncating;
 
-import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
@@ -226,22 +225,11 @@ final class BuiltinSupport {
   }
 
   /**
-   * Appends an output separator the way C's {@code print_sep} does: character by character, each
-   * only while there's room left in LBUF ({@code safe_chr}); an empty separator ({@code @@}) adds
-   * nothing.
+   * Appends an output separator the way C's {@code print_sep} does: character by character with
+   * {@code safe_chr}, so it's cut wherever LBUF ends; an empty separator ({@code @@}) adds nothing.
    */
   static void appendSafeSep(StringBuilder buf, String sep) {
-    for (int c = 0; c < sep.length() && buf.length() < Lbuf.MAX_LENGTH; c++) {
-      buf.append(sep.charAt(c));
-    }
-  }
-
-  /** Index of the first non-{@link CLocale#isSpace} character at or after {@code i}. */
-  static int skipSpace(String s, int i) {
-    while (i < s.length() && CLocale.isSpace(s.charAt(i))) {
-      i++;
-    }
-    return i;
+    Lbuf.appendTruncating(buf, sep);
   }
 
   /** C {@code safe_chr}: appends {@code c} only while there's room left in LBUF. */

@@ -14,6 +14,7 @@ import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Locks;
+import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 
@@ -27,7 +28,7 @@ public final class LockFunctions {
     // static provider class, do not instantiate
   }
 
-  private static final Value NOT_FOUND = Value.of("#-1 NOT FOUND");
+  private static final Value NOT_FOUND = Value.of(MushErrors.NOT_FOUND);
   private static final Value LOCK_NOT_FOUND = Value.of("#-1 LOCK NOT FOUND");
 
   /**

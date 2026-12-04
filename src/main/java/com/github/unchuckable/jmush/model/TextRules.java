@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.model;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 

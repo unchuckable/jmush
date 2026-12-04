@@ -1,6 +1,6 @@
 package com.github.unchuckable.jmush.command;
 
-import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.clib.CLocale;
 
 /**
  * One entry of a command's switch table, C's {@code NAMETAB}: a switch name, how much of it must be
@@ -23,19 +23,23 @@ public record Switch(String name, int minLength, int perms, int key) {
     return new Switch(name, minLength, CommandAccess.PUBLIC, key);
   }
 
-  /** {@code minmatch(typed, name, minlen)}: {@code typed} is a long enough prefix of the name. */
+  /** Whether it may be combined with other switches ({@link #MULTIPLE}). */
+  boolean isMultiple() {
+    return (key & MULTIPLE) != 0;
+  }
+
+  /** The bits it ORs into the handler's key: {@link #key} without {@link #MULTIPLE}. */
+  int bits() {
+    return key & ~MULTIPLE;
+  }
+
+  /**
+   * {@code minmatch(typed, name, minlen)}: {@code typed} is a prefix of the name (ASCII case
+   * ignored), at least {@code minLength} long unless it's the whole name.
+   */
   boolean matches(String typed) {
-    int i = 0;
-    int min = minLength;
-    while (i < typed.length()
-        && i < name.length()
-        && CLocale.toLower(typed.charAt(i)) == CLocale.toLower(name.charAt(i))) {
-      i++;
-      min--;
-    }
-    if (i < typed.length()) {
-      return false;
-    }
-    return i == name.length() || min <= 0;
+    int n = typed.length();
+    return CLocale.regionMatchesIgnoreCase(typed, 0, name, 0, n)
+        && (n >= minLength || n == name.length());
   }
 }

@@ -1,8 +1,12 @@
 package com.github.unchuckable.jmush.model;
 
+import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BinaryOperator;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * {@code boolexp.c}'s recursive-descent parser over one key, behind {@link Boolexp#parse}; {@code
@@ -35,9 +39,7 @@ final class BoolexpParser {
   }
 
   private void skipWhitespace() {
-    while (pos < text.length() && CLocale.isSpace(text.charAt(pos))) {
-      pos++;
-    }
+    pos = CLocale.skipSpace(text, pos);
   }
 
   /** The key, or {@code null}. */
@@ -47,56 +49,41 @@ final class BoolexpParser {
 
   /** E -> T | T '|' E, as a loop: any term failing fails the whole. */
   private Boolexp parseE() {
-    Boolexp b = parseT();
-    if (b == null) {
-      return null;
-    }
-    skipWhitespace();
-    if (peek() != '|') {
-      return b;
-    }
-    List<Boolexp> terms = new ArrayList<>();
-    terms.add(b);
-    while (peek() == '|') {
-      pos++;
-      Boolexp next = parseT();
-      if (next == null) {
-        return null;
-      }
-      terms.add(next);
-      skipWhitespace();
-    }
-    Boolexp result = terms.get(terms.size() - 1);
-    for (int i = terms.size() - 2; i >= 0; i--) {
-      result = new Boolexp.Or(terms.get(i), result);
-    }
-    return result;
+    return parseChain('|', this::parseT, Boolexp.Or::new);
   }
 
   /** T -> F | F '&' T, as a loop like {@link #parseE}. */
   private Boolexp parseT() {
-    Boolexp b = parseF();
+    return parseChain('&', this::parseF, Boolexp.And::new);
+  }
+
+  /**
+   * A chain of {@code operand}s joined by {@code op}, combined right-associatively as C's right
+   * recursion builds it; {@code null} if any operand fails.
+   */
+  private Boolexp parseChain(char op, Supplier<Boolexp> operand, BinaryOperator<Boolexp> combine) {
+    Boolexp b = operand.get();
     if (b == null) {
       return null;
     }
     skipWhitespace();
-    if (peek() != '&') {
+    if (peek() != op) {
       return b;
     }
-    List<Boolexp> factors = new ArrayList<>();
-    factors.add(b);
-    while (peek() == '&') {
+    List<Boolexp> operands = new ArrayList<>();
+    operands.add(b);
+    while (peek() == op) {
       pos++;
-      Boolexp next = parseF();
+      Boolexp next = operand.get();
       if (next == null) {
         return null;
       }
-      factors.add(next);
+      operands.add(next);
       skipWhitespace();
     }
-    Boolexp result = factors.get(factors.size() - 1);
-    for (int i = factors.size() - 2; i >= 0; i--) {
-      result = new Boolexp.And(factors.get(i), result);
+    Boolexp result = operands.get(operands.size() - 1);
+    for (int i = operands.size() - 2; i >= 0; i--) {
+      result = combine.apply(operands.get(i), result);
     }
     return result;
   }

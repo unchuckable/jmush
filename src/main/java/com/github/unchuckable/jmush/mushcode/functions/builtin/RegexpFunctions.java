@@ -2,7 +2,7 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 
-import com.github.unchuckable.jmush.model.CNumbers;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Regexp;

@@ -14,7 +14,7 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
-import com.github.unchuckable.jmush.model.CNumbers;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -420,44 +420,27 @@ public final class ListFunctions {
       }
     }
 
+    return switch (op) {
+      case DELETE -> joinPieces(sep, before, after);
+      case REPLACE -> joinPieces(sep, before, word, after);
+      case INSERT -> joinPieces(sep, before, word, target, after);
+    };
+  }
+
+  /**
+   * The non-{@code null} {@code pieces} joined by {@code sep}, each written as C does ({@code
+   * safe_str} for a piece, {@code safe_chr} for a separator).
+   */
+  private static String joinPieces(char sep, String... pieces) {
     StringBuilder out = new StringBuilder();
-    switch (op) {
-      case DELETE -> {
-        if (before != null) {
-          appendSafeStr(out, before);
-          if (after != null) {
-            appendSafeChar(out, sep);
-          }
-        }
-        if (after != null) {
-          appendSafeStr(out, after);
-        }
-      }
-      case REPLACE -> {
-        if (before != null) {
-          appendSafeStr(out, before);
+    boolean first = true;
+    for (String piece : pieces) {
+      if (piece != null) {
+        if (!first) {
           appendSafeChar(out, sep);
         }
-        appendSafeStr(out, word);
-        if (after != null) {
-          appendSafeChar(out, sep);
-          appendSafeStr(out, after);
-        }
-      }
-      case INSERT -> {
-        if (before != null) {
-          appendSafeStr(out, before);
-          appendSafeChar(out, sep);
-        }
-        appendSafeStr(out, word);
-        if (target != null) {
-          appendSafeChar(out, sep);
-          appendSafeStr(out, target);
-        }
-        if (after != null) {
-          appendSafeChar(out, sep);
-          appendSafeStr(out, after);
-        }
+        appendSafeStr(out, piece);
+        first = false;
       }
     }
     return out.toString();
@@ -776,7 +759,7 @@ public final class ListFunctions {
   public static Value landbool(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     for (String element : list2arr(args.get(0).asString(), sep)) {
-      if (!Value.of(element).isTruthy()) {
+      if (!Value.isTruthy(element)) {
         return Value.ofInt(0);
       }
     }
@@ -788,7 +771,7 @@ public final class ListFunctions {
   public static Value lorbool(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     for (String element : list2arr(args.get(0).asString(), sep)) {
-      if (Value.of(element).isTruthy()) {
+      if (Value.isTruthy(element)) {
         return Value.ofInt(1);
       }
     }

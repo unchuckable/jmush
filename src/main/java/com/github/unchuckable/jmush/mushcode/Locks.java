@@ -1,12 +1,12 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.Boolexp;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
-import com.github.unchuckable.jmush.model.CLocale;
-import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
@@ -276,7 +276,7 @@ public final class Locks {
     String text;
     boolean visible;
     if (attribute == BuiltinAttributes.NAME) {
-      text = nameOf(player);
+      text = player.getName();
       visible = true;
     } else {
       Resolved resolved = AttributeAccess.getInherited(ctx.database(), player, attribute);
@@ -305,11 +305,11 @@ public final class Locks {
     AttributeDefinition attribute = attr.attribute();
     MushObject source = from;
     Resolved resolved = AttributeAccess.getInherited(db, from, attribute);
-    String text = attribute == BuiltinAttributes.NAME ? nameOf(from) : resolved.text();
+    String text = attribute == BuiltinAttributes.NAME ? from.getName() : resolved.text();
     if (text.isEmpty() && thing != null) {
       source = thing;
       resolved = AttributeAccess.getInherited(db, thing, attribute);
-      text = attribute == BuiltinAttributes.NAME ? nameOf(thing) : resolved.text();
+      text = attribute == BuiltinAttributes.NAME ? thing.getName() : resolved.text();
     }
     boolean readable =
         attribute == BuiltinAttributes.NAME
@@ -332,10 +332,6 @@ public final class Locks {
       state.restoreRegisters(saved);
     }
     return NameMatching.stringCompare(db.text(), result, attr.key());
-  }
-
-  private static String nameOf(MushObject x) {
-    return x.getName();
   }
 
   /**

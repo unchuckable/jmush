@@ -34,6 +34,9 @@ final class SpeechCommands {
   static final int SAY_ROOM = 128;
   static final int SAY_HTML = 256;
 
+  /** The {@code @emit} switch bits {@code do_say} takes off its key. */
+  private static final int SAY_FLAGS = SAY_NOTAG | SAY_HERE | SAY_ROOM | SAY_HTML;
+
   // do_pemit's keys
   static final int PEMIT_PEMIT = 1;
   static final int PEMIT_OEMIT = 2;
@@ -43,6 +46,20 @@ final class SpeechCommands {
   static final int PEMIT_ROOM = 32;
   static final int PEMIT_LIST = 64;
   static final int PEMIT_HTML = 128;
+
+  /** The switch bits {@code do_pemit} takes off its key. */
+  private static final int PEMIT_FLAGS = PEMIT_HERE | PEMIT_ROOM | PEMIT_HTML;
+
+  /** How many containers {@code @emit/room} walks out through to find a room. */
+  private static final int ROOM_WALK_LIMIT = 20;
+
+  /** {@code do_pemit}'s reach check: {@link #reach}. */
+  private enum Reach {
+    REACHED,
+    OUT_OF_REACH,
+    /** {@code page_check} refused (and said so). */
+    REFUSED
+  }
 
   private static final List<Switch> EMIT_SWITCHES =
       List.of(
@@ -145,9 +162,8 @@ final class SpeechCommands {
   static void think(CommandCall call) {
     ExecutionContext ctx = call.ctx();
     ExecutionContext frame = ctx.withFrame(call.player(), call.cause(), List.of());
-    String out =
-        ctx.parser().parse(call.arg1(), EvalFlags.DEFAULT).evaluateExpression(frame).asString();
-    Notify.notify(ctx, call.player(), out);
+    Notify.notify(
+        ctx, call.player(), CommandProcessor.evaluate(frame, call.arg1(), EvalFlags.DEFAULT));
   }
 
   /** {@code sp_ok}: may the player speak where it is? */
@@ -181,8 +197,8 @@ final class SpeechCommands {
     MushObject player = call.player();
     int key = call.key();
     String message = call.arg1();
-    int sayFlags = key & (SAY_NOTAG | SAY_HERE | SAY_ROOM | SAY_HTML);
-    key &= ~(SAY_NOTAG | SAY_HERE | SAY_ROOM | SAY_HTML);
+    int sayFlags = key & SAY_FLAGS;
+    key &= ~SAY_FLAGS;
     if (key == SAY_PREFIX) {
       char lead = message.isEmpty() ? '\0' : message.charAt(0);
       message = message.isEmpty() ? message : message.substring(1);
@@ -255,11 +271,14 @@ final class SpeechCommands {
     Notify.notifyCheck(ctx, loc, player, message, key);
   }
 
-  /** The 20-level walk out to a room both {@code @emit/room} and {@code @femit/room} make. */
+  /**
+   * The {@link #ROOM_WALK_LIMIT}-level walk out to a room both {@code @emit/room} and
+   * {@code @femit/room} make.
+   */
   private static MushObject containingRoom(Database db, MushObject loc) {
     MushObject current = loc;
     int depth = 0;
-    while (current.getType() != ObjectType.ROOM && depth++ < 20) {
+    while (current.getType() != ObjectType.ROOM && depth++ < ROOM_WALK_LIMIT) {
       MushObject next = db.get(current.getLocation());
       if (next == null || next.getDbRef().equals(next.getLocation())) {
         return null;
@@ -283,8 +302,8 @@ final class SpeechCommands {
       pemitList(ctx, player, recipient, message, doContents);
       return;
     }
-    int pemitFlags = key & (PEMIT_HERE | PEMIT_ROOM | PEMIT_HTML);
-    key &= ~(PEMIT_HERE | PEMIT_ROOM | PEMIT_HTML);
+    int pemitFlags = key & PEMIT_FLAGS;
+    key &= ~PEMIT_FLAGS;
 
     ObjectMatching md = ObjectMatching.init(ctx, player, recipient, ObjectType.PLAYER);
     md.matchEverything(EnumSet.noneOf(ObjectMatching.Option.class));
@@ -306,20 +325,11 @@ final class SpeechCommands {
       return;
     }
     // target null here means C's HOME: no object, so only the permission messages can happen
-    boolean ok =
-        (target != null && Locations.nearby(player, target))
-            || AttributeAccess.longFingers(db, player)
-            || (target != null && AttributeAccess.controls(ctx, player, target));
-    if (!ok
-        && key == PEMIT_PEMIT
-        && target != null
-        && target.getType() == ObjectType.PLAYER
-        && db.config().pemitFarPlayers()) {
-      if (!pageCheck(ctx, player, target)) {
-        return;
-      }
-      ok = true;
+    Reach reach = reach(ctx, player, target, key == PEMIT_PEMIT);
+    if (reach == Reach.REFUSED) {
+      return;
     }
+    boolean ok = reach == Reach.REACHED;
     boolean pemitAny = db.config().pemitAnyObject();
     if (!ok && (!pemitAny || key != PEMIT_PEMIT)) {
       Notify.notify(ctx, player, "You are too far away to do that.");
@@ -410,6 +420,28 @@ final class SpeechCommands {
     return true;
   }
 
+  /**
+   * Whether {@code player} may send to {@code target} ({@code null}: C's HOME, no object): nearby,
+   * Long_Fingers or control; else, for a player when {@code farPlayers} and {@code
+   * pemit_far_players} allow it, whatever {@link #pageCheck} says.
+   */
+  private static Reach reach(
+      ExecutionContext ctx, MushObject player, MushObject target, boolean farPlayers) {
+    Database db = ctx.database();
+    if ((target != null && Locations.nearby(player, target))
+        || AttributeAccess.longFingers(db, player)
+        || (target != null && AttributeAccess.controls(ctx, player, target))) {
+      return Reach.REACHED;
+    }
+    if (farPlayers
+        && target != null
+        && target.getType() == ObjectType.PLAYER
+        && db.config().pemitFarPlayers()) {
+      return pageCheck(ctx, player, target) ? Reach.REACHED : Reach.REFUSED;
+    }
+    return Reach.OUT_OF_REACH;
+  }
+
   /** {@code whisper_pose}. */
   private static void whisperPose(
       ExecutionContext ctx, MushObject player, MushObject target, String message) {
@@ -423,7 +455,6 @@ final class SpeechCommands {
     if (message.isEmpty() || list.isEmpty()) {
       return;
     }
-    Database db = ctx.database();
     for (String name : list.split(" ")) {
       if (name.isEmpty()) {
         continue;
@@ -431,23 +462,14 @@ final class SpeechCommands {
       ObjectMatching md = ObjectMatching.init(ctx, player, name, ObjectType.PLAYER);
       md.matchEverything(EnumSet.noneOf(ObjectMatching.Option.class));
       MushObject who = md.result();
-      boolean ok =
-          AttributeAccess.longFingers(db, player)
-              || (who != null && Locations.nearby(player, who))
-              || (who != null && AttributeAccess.controls(ctx, player, who));
-      if (!ok
-          && who != null
-          && who.getType() == ObjectType.PLAYER
-          && db.config().pemitFarPlayers()) {
-        if (!pageCheck(ctx, player, who)) {
-          continue;
-        }
-        ok = true;
+      Reach reach = reach(ctx, player, who, true);
+      if (reach == Reach.REFUSED) {
+        continue;
       }
       if (who == null && !md.matchedHome()) {
         Notify.notify(
             ctx, player, md.isAmbiguous() ? "I don't know who you mean!" : "Emit to whom?");
-      } else if (!ok) {
+      } else if (reach != Reach.REACHED) {
         Notify.notify(ctx, player, "You cannot do that.");
       } else if (who != null) {
         if (doContents && who.getType().hasContents()) {

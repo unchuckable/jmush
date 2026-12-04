@@ -1,5 +1,8 @@
 package com.github.unchuckable.jmush.model;
 
+import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.CNumbers;
+
 /** An object reference number ({@code dbref} in the C reference, a plain {@code int}). */
 public record DbRef(int number) {
 

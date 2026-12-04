@@ -1,7 +1,7 @@
 package com.github.unchuckable.jmush.net;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.model.AttributeAccess;
-import com.github.unchuckable.jmush.model.CLocale;
 import com.github.unchuckable.jmush.model.Connections.LoggedOutCommand;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
@@ -28,13 +28,12 @@ final class WhoList {
    */
   void dump(Descriptor e, String match, LoggedOutCommand key) {
     Database db = server.database();
-    int start = 0;
-    while (start < match.length() && CLocale.isSpace(match.charAt(start))) {
-      start++;
+    String prefix = CLocale.stripLeading(match);
+    if (prefix.isEmpty()) {
+      prefix = null;
     }
-    String prefix = start < match.length() ? match.substring(start) : null;
     // a connection not logged in reads player #0 (C's d->player), never a wizard
-    MushObject viewer = e.connected ? e.player : db.get(0);
+    MushObject viewer = e.isConnected() ? e.player : db.get(0);
     boolean wizardWho = viewer != null && wizardWho(db, viewer);
     boolean seeHidden = viewer != null && AttributeAccess.seeHidden(db, viewer);
     boolean html = e.puebloClient && viewer != null && viewer.hasFlag(Flag.HTML);
@@ -48,7 +47,7 @@ final class WhoList {
     e.queueRaw("Player Name        On For Idle ");
     if (key == LoggedOutCommand.SESSION) {
       e.queueRaw("Port Pend  Lost     Total  Pend  Lost     Total\r\n");
-    } else if (e.connected && wizardWho && key == LoggedOutCommand.WHO) {
+    } else if (e.isConnected() && wizardWho && key == LoggedOutCommand.WHO) {
       e.queueRaw("  Room    Cmds   Host\r\n");
     } else {
       server.queueString(e, wizardWho || seeHidden ? "  " : " ");
@@ -58,24 +57,23 @@ final class WhoList {
     long now = server.now();
     int count = 0;
     for (Descriptor d : server.descriptors()) {
-      if (!d.connected) {
+      if (!d.isConnected()) {
         continue;
       }
       MushObject p = d.player;
       boolean hidden = p.hasFlag(Flag.DARK);
-      if (hidden && !(e.connected && (wizardWho || seeHidden))) {
+      if (hidden && !(e.isConnected() && (wizardWho || seeHidden))) {
         continue;
       }
       count++;
       if (prefix != null && !NameMatching.stringPrefix(db.text(), p.getName(), 0, prefix)) {
         continue;
       }
-      if (key == LoggedOutCommand.SESSION && !(wizardWho && e.connected) && p != e.player) {
+      if (key == LoggedOutCommand.SESSION && !(wizardWho && e.isConnected()) && p != e.player) {
         continue;
       }
       StringBuilder flags = new StringBuilder();
-      StringBuilder siteFlags = new StringBuilder();
-      if (e.connected && wizardWho) {
+      if (e.isConnected() && wizardWho) {
         if (hidden) {
           flags.append('D');
         }
@@ -90,14 +88,14 @@ final class WhoList {
         if (p.hasFlag(Flag.SUSPECT)) {
           flags.append('+');
         }
-      } else if (e.connected && seeHidden && hidden) {
+      } else if (e.isConnected() && seeHidden && hidden) {
         flags.append('D');
       }
       String name = p.getName().length() <= 16 ? p.getName() : p.getName().substring(0, 16);
       String on = onFor(now - d.connectedAt);
       String idle = idle(now - d.lastTime);
       String line;
-      if (e.connected && wizardWho && key == LoggedOutCommand.WHO) {
+      if (e.isConnected() && wizardWho && key == LoggedOutCommand.WHO) {
         line =
             String.format(
                 Locale.ROOT,
@@ -108,7 +106,7 @@ final class WhoList {
                 flags,
                 p.getLocation().number(),
                 d.commandCount,
-                siteFlags,
+                "", // site flags: no site lists yet
                 site(d.address));
       } else if (key == LoggedOutCommand.SESSION) {
         line =

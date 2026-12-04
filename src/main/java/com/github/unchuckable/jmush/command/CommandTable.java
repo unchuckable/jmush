@@ -58,13 +58,12 @@ public final class CommandTable {
         problem = "command not implemented in jmush (yet)";
       } else if (slash >= 0) {
         String switchName = original.substring(slash + 1);
-        Switch sw =
-            target.switches().stream().filter(s -> s.matches(switchName)).findFirst().orElse(null);
+        Switch sw = target.findSwitch(switchName);
         if (sw == null) {
           problem = "no switch " + switchName;
         } else {
-          int key = (target.key() | sw.key()) & ~Switch.MULTIPLE;
-          if ((sw.key() & Switch.MULTIPLE) == 0) {
+          int key = (target.key() | sw.bits()) & ~Switch.MULTIPLE;
+          if (!sw.isMultiple()) {
             key |= Switch.GOT_UNIQUE;
           }
           added =

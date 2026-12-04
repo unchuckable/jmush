@@ -1,6 +1,6 @@
 package com.github.unchuckable.jmush.mushcode;
 
-import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.clib.CLocale;
 
 /**
  * {@code eval.c}'s {@code parse_to} as commands use it: splits a line at a delimiter, obeying

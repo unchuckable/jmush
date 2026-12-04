@@ -10,13 +10,15 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
+import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.model.AttributeAccess;
-import com.github.unchuckable.jmush.model.CLocale;
-import com.github.unchuckable.jmush.model.CNumbers;
 import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.mushcode.Ansi;
+import com.github.unchuckable.jmush.mushcode.AnsiWriter;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Html;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
@@ -197,11 +199,7 @@ public final class StringFunctions {
       appendSafeStr(out, to);
       return Value.of(out.toString());
     }
-    if (from.length() == 2
-        && (from.charAt(0) == '\\' || from.charAt(0) == '%')
-        && (from.charAt(1) == '$' || from.charAt(1) == '^')) {
-      from = from.substring(1);
-    }
+    from = unescapeAnchor(from);
     if (from.isEmpty()) {
       appendSafeStr(out, src);
       return Value.of(out.toString());
@@ -233,42 +231,38 @@ public final class StringFunctions {
     if (to.endsWith(Ansi.NORMAL)) {
       to = to.substring(0, to.length() - Ansi.NORMAL.length());
     }
-    StringBuilder out = new StringBuilder();
+    AnsiWriter out = new AnsiWriter(src.length() + to.length());
     boolean prepend = from.equals("^");
     if (prepend || from.equals("$")) {
       String first = prepend ? to : src;
       String second = prepend ? src : to;
       if (to.indexOf(Ansi.ESC) < 0) {
-        appendSafeStr(out, first);
-        appendSafeStr(out, second);
+        appendSafeStr(out.buffer(), first);
+        appendSafeStr(out.buffer(), second);
       } else {
-        boolean haveNormal = copyCoded(out, first, true);
-        haveNormal = copyCoded(out, second, haveNormal);
-        if (!haveNormal) {
-          appendSafeStr(out, Ansi.NORMAL);
+        out.appendCoded(first);
+        out.appendCoded(second);
+        if (!out.lastCodeWasReset()) {
+          appendSafeStr(out.buffer(), Ansi.NORMAL);
         }
       }
       return out.toString();
     }
-    if (from.length() == 2
-        && (from.charAt(0) == '\\' || from.charAt(0) == '%')
-        && (from.charAt(1) == '$' || from.charAt(1) == '^')) {
-      from = from.substring(1);
+    from = unescapeAnchor(from);
+    if (from.isEmpty()) {
+      out.appendCoded(src);
+      return out.finish();
     }
     boolean codedTo = to.indexOf(Ansi.ESC) >= 0;
-    char first = from.isEmpty() ? 0 : from.charAt(0);
-    boolean haveNormal = true;
+    char first = from.charAt(0);
     int i = 0;
     int n = src.length();
     while (i < n) {
       while (i < n && src.charAt(i) != first) {
         if (src.charAt(i) == Ansi.ESC) {
-          int end = Ansi.codeEnd(src, i);
-          appendTruncating(out, src, i, end);
-          haveNormal = Ansi.isNormalAt(src, i);
-          i = end;
+          i = out.appendCode(src, i);
         } else {
-          appendSafeChar(out, src.charAt(i++));
+          out.appendChar(src.charAt(i++));
         }
       }
       if (i >= n) {
@@ -276,43 +270,31 @@ public final class StringFunctions {
       }
       if (src.startsWith(from, i)) {
         if (codedTo) {
-          haveNormal = copyCoded(out, to, haveNormal);
+          out.appendCoded(to);
         } else {
-          appendSafeStr(out, to);
+          appendSafeStr(out.buffer(), to);
         }
         i += from.length();
       } else if (first == Ansi.ESC) {
-        int end = Ansi.codeEnd(src, i);
-        appendTruncating(out, src, i, end);
-        haveNormal = Ansi.isNormalAt(src, i);
-        i = end;
+        i = out.appendCode(src, i);
       } else {
-        appendSafeChar(out, src.charAt(i++));
+        out.appendChar(src.charAt(i++));
       }
     }
-    if (!haveNormal) {
-      appendTruncating(out, Ansi.NORMAL);
-    }
-    return out.toString();
+    return out.finish();
   }
 
   /**
-   * {@code set.c}'s {@code COPY_ANSI_STR}: {@code s} character by character, each code whole;
-   * returns whether the last code was a reset ({@code haveNormal} if there was none).
+   * {@code edit()}'s escaped anchors: {@code \^}, {@code \$}, {@code %^} and {@code %$} stand for a
+   * literal {@code ^}/{@code $}; anything else is {@code from} itself.
    */
-  private static boolean copyCoded(StringBuilder out, String s, boolean haveNormal) {
-    int i = 0;
-    while (i < s.length()) {
-      if (s.charAt(i) == Ansi.ESC) {
-        int end = Ansi.codeEnd(s, i);
-        appendTruncating(out, s, i, end);
-        haveNormal = Ansi.isNormalAt(s, i);
-        i = end;
-      } else {
-        appendSafeChar(out, s.charAt(i++));
-      }
+  private static String unescapeAnchor(String from) {
+    if (from.length() == 2
+        && (from.charAt(0) == '\\' || from.charAt(0) == '%')
+        && (from.charAt(1) == '$' || from.charAt(1) == '^')) {
+      return from.substring(1);
     }
-    return haveNormal;
+    return from;
   }
 
   /** {@code strcat(a, ...)}: concatenates its arguments with no separator. */
@@ -461,49 +443,14 @@ public final class StringFunctions {
   }
 
   /**
-   * {@code stringutil.c}'s {@code translate_string}'s {@code %x} numbers ({@code ansi_numtab}), by
-   * SGR number; {@code null} where C has none.
-   */
-  private static final String[] ANSI_NUMTAB = new String[48];
-
-  static {
-    String[][] numbers = {
-      {"0", "%xn"},
-      {"1", "%xh"},
-      {"4", "%xu"},
-      {"5", "%xf"},
-      {"7", "%xi"},
-      {"30", "%xx"},
-      {"31", "%xr"},
-      {"32", "%xg"},
-      {"33", "%xy"},
-      {"34", "%xb"},
-      {"35", "%xm"},
-      {"36", "%xc"},
-      {"37", "%xw"},
-      {"40", "%xX"},
-      {"41", "%xR"},
-      {"42", "%xG"},
-      {"43", "%xY"},
-      {"44", "%xB"},
-      {"45", "%xM"},
-      {"46", "%xC"},
-      {"47", "%xW"}
-    };
-    for (String[] number : numbers) {
-      ANSI_NUMTAB[Integer.parseInt(number[0])] = number[1];
-    }
-  }
-
-  /**
    * {@code translate_string} on text with an escape character, ported literally: C works on a
    * NUL-terminated copy it writes into. An {@code ESC} takes everything up to the next {@code m}
    * anywhere after it (no {@code m}: the {@code ESC} is copied): type {@code s} drops it, type
    * {@code p} reads the characters from two after the {@code ESC} as {@code ;}-separated numbers
-   * ({@code atoi}) and writes each one's {@code %x} substitution ({@link #ANSI_NUMTAB}; others are
-   * dropped, an empty list reads as {@code 0}). C ends each number by writing a NUL over its {@code
-   * ;}, and with the {@code m} right after the {@code ESC} that read starts past the {@code m}, so
-   * such a NUL can end the whole translation early -- the copy reproduces that too.
+   * ({@code atoi}) and writes each one's {@code %x} substitution ({@link Ansi#letterFor}; others
+   * are dropped, an empty list reads as {@code 0}). C ends each number by writing a NUL over its
+   * {@code ;}, and with the {@code m} right after the {@code ESC} that read starts past the {@code
+   * m}, so such a NUL can end the whole translation early -- the copy reproduces that too.
    */
   private static String translateCoded(String s, boolean percent) {
     char[] old = new char[s.length() + 1];
@@ -533,8 +480,10 @@ public final class StringFunctions {
           old[p++] = 0;
         }
         int number = CNumbers.atoi(chars, k, indexOf(old, k, (char) 0));
-        if (number >= 0 && number < ANSI_NUMTAB.length && ANSI_NUMTAB[number] != null) {
-          appendTruncating(out, ANSI_NUMTAB[number]);
+        char letter = Ansi.letterFor(number);
+        if (letter != 0) {
+          appendTruncating(out, "%x");
+          appendSafeChar(out, letter);
         }
         k = p;
       } while (p >= 0 && old[p] != 0);
@@ -604,29 +553,8 @@ public final class StringFunctions {
   @MushFunction(name = "html_escape", catenateArgs = true)
   public static Value htmlEscape(ExecutionContext ctx, Value str) {
     String s = str.asString();
-    StringBuilder escaped = new StringBuilder(s.length());
-    for (int i = 0; i < s.length(); i++) {
-      char c = s.charAt(i);
-      switch (c) {
-        case '<':
-          escaped.append("&lt;");
-          break;
-        case '>':
-          escaped.append("&gt;");
-          break;
-        case '&':
-          escaped.append("&amp;");
-          break;
-        case '"':
-          escaped.append("&quot;");
-          break;
-        default:
-          escaped.append(c);
-      }
-    }
-    StringBuilder out = new StringBuilder();
-    appendSafeStr(out, escaped.toString());
-    return Value.of(out.toString());
+    String escaped = Lbuf.cap(Html.escape(s));
+    return escaped == s ? str : Value.of(escaped);
   }
 
   /**
@@ -1081,6 +1009,9 @@ public final class StringFunctions {
     return pad(s, sep, leadChars, trailChars);
   }
 
+  /** The screen width {@code columns()} fills (C's literal 78). */
+  private static final int COLUMNS_LINE_WIDTH = 78;
+
   /** {@code EV_STRIP | EV_FCHECK | EV_EVAL}: how {@code columns()} evaluates its list again. */
   private static final EvalFlags COLUMNS_LIST_FLAGS = EvalFlags.DEFAULT.withStrip(true);
 
@@ -1114,10 +1045,10 @@ public final class StringFunctions {
     }
     long number = Integer.toUnsignedLong(args.get(1).atoi());
     long indent = args.size() > 3 ? Integer.toUnsignedLong(args.get(3).atoi()) : 0;
-    if (indent > 77) {
+    if (indent > COLUMNS_LINE_WIDTH - 1) {
       indent = 1;
     }
-    if (number < 1 || number > 77 || number + indent > 78) {
+    if (number < 1 || number > COLUMNS_LINE_WIDTH - 1 || number + indent > COLUMNS_LINE_WIDTH) {
       throw new MushValueException(MushErrors.OUT_OF_RANGE);
     }
     String list =
@@ -1130,7 +1061,7 @@ public final class StringFunctions {
       return Value.of("");
     }
     int width = (int) number;
-    int perLine = (int) ((78 - indent) / number);
+    int perLine = (int) ((COLUMNS_LINE_WIDTH - indent) / number);
     StringBuilder out = new StringBuilder();
     appendSpaces(out, indent);
     boolean lineEnded = false;
@@ -1183,22 +1114,23 @@ public final class StringFunctions {
       char c = s.charAt(i);
       if (c != '&') {
         out.append(c);
-      } else if (s.startsWith("&quot;", i)) {
-        out.append('"');
-        i += 5;
-      } else if (s.startsWith("&lt;", i)) {
-        out.append('<');
-        i += 3;
-      } else if (s.startsWith("&gt;", i)) {
-        out.append('>');
-        i += 3;
-      } else if (s.startsWith("&amp;", i)) {
-        out.append('&');
-        i += 4;
+        continue;
+      }
+      for (int e = 0; e < HTML_ENTITIES.length; e++) {
+        if (s.startsWith(HTML_ENTITIES[e], i)) {
+          out.append(HTML_ENTITY_CHARS.charAt(e));
+          i += HTML_ENTITIES[e].length() - 1;
+          break;
+        }
       }
     }
     return Value.of(out.toString());
   }
+
+  /** The entities {@link #htmlUnescape} reads, in C's order of checks, and their characters. */
+  private static final String[] HTML_ENTITIES = {"&quot;", "&lt;", "&gt;", "&amp;"};
+
+  private static final String HTML_ENTITY_CHARS = "\"<>&";
 
   /** {@code crypt_code}'s printable range: space to tilde, 95 characters. */
   private static final int CRYPT_LO = 32;
@@ -1246,8 +1178,7 @@ public final class StringFunctions {
         i++;
         q = q + 1 == code.length() ? 0 : q + 1;
       } else if (c == Ansi.ESC) {
-        int end = text.indexOf('m', i);
-        end = end < 0 ? text.length() : end + 1;
+        int end = Ansi.codeEnd(text, i);
         out.append(text, i, end);
         i = end;
       } else {
@@ -1268,8 +1199,7 @@ public final class StringFunctions {
         out.append(c);
         i++;
       } else if (c == Ansi.ESC) {
-        int end = code.indexOf('m', i);
-        i = end < 0 ? code.length() : end + 1;
+        i = Ansi.codeEnd(code, i);
       } else {
         i++;
       }
@@ -1284,7 +1214,7 @@ public final class StringFunctions {
   @MushFunction(name = "beep")
   public static Value beep(ExecutionContext ctx) {
     if (!AttributeAccess.isWizard(ctx.database(), ctx.getExecutor())) {
-      return Value.of("#-1 PERMISSION DENIED");
+      return Value.of(MushErrors.PERMISSION_DENIED);
     }
     return BEL;
   }

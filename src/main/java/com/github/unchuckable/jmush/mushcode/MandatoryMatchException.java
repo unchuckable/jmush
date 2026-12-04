@@ -1,6 +1,6 @@
 package com.github.unchuckable.jmush.mushcode;
 
-import com.github.unchuckable.jmush.model.CLocale;
+import com.github.unchuckable.jmush.clib.CLocale;
 
 /**
  * Signals eval.c's {@code EV_FMAND} failure: a function-name candidate inside {@code [...]}
