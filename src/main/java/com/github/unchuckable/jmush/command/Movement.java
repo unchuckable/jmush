@@ -10,12 +10,12 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.CommandState;
-import com.github.unchuckable.jmush.mushcode.DidIt;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Hearing;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Notify;
+import com.github.unchuckable.jmush.mushcode.Verbs;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -23,9 +23,8 @@ import java.util.List;
 /**
  * {@code move.c}'s movement: {@code move_object} (the move and the look around), {@code
  * move_via_generic}/{@code _exit}/{@code _teleport} with their leave/enter messages, {@code
- * move_exit}, droptos and {@code divest_object}. A {@code null} cause is C's NOTHING. The action
- * attributes' queueing is still missing (see {@link DidIt}); {@code find_money_chance} (default 0)
- * isn't modeled.
+ * move_exit}, droptos and {@code divest_object}. A {@code null} cause is C's NOTHING. Messages and
+ * actions go through {@link Verbs}; {@code find_money_chance} (default 0) isn't modeled.
  */
 final class Movement {
 
@@ -87,7 +86,7 @@ final class Movement {
       Looking.notifyHtml(ctx, thing, "<xch_page clear=links>");
     }
     boolean quiet = unseen(db, thing, loc, canHear) || (hush & HUSH_LEAVE) != 0;
-    DidIt.didIt(
+    Verbs.perform(
         ctx,
         thing,
         loc,
@@ -102,7 +101,7 @@ final class Movement {
             : null);
     MushObject destination = db.get(target);
     if (!target.equals(DbRef.NOTHING) && !quiet && destination != null) {
-      DidIt.didIt(ctx, thing, destination, null, null, BuiltinAttributes.OXENTER, null, null);
+      Verbs.perform(ctx, thing, destination, null, null, BuiltinAttributes.OXENTER, null, null);
     }
     if (!quiet && !thing.hasFlag(Flag.BLIND) && !loc.hasFlag(Flag.BLIND)) {
       if ((!AttributeAccess.isDark(db, thing) && !AttributeAccess.isDark(db, loc))
@@ -131,7 +130,7 @@ final class Movement {
     }
     Looking.showVrmlUrl(ctx, thing, loc);
     boolean quiet = unseen(db, thing, loc, canHear) || (hush & HUSH_ENTER) != 0;
-    DidIt.didIt(
+    Verbs.perform(
         ctx,
         thing,
         loc,
@@ -146,7 +145,7 @@ final class Movement {
             : null);
     MushObject source = db.get(src);
     if (!src.equals(DbRef.NOTHING) && !quiet && source != null) {
-      DidIt.didIt(ctx, thing, source, null, null, BuiltinAttributes.OXLEAVE, null, null);
+      Verbs.perform(ctx, thing, source, null, null, BuiltinAttributes.OXLEAVE, null, null);
     }
     if (!quiet
         && canHear
@@ -172,7 +171,7 @@ final class Movement {
     boolean canHear = Hearing.isHearer(thing);
     leaveLocation(ctx, thing, target, cause, canHear, hush);
     moveObject(ctx, thing, target);
-    DidIt.didIt(
+    Verbs.perform(
         ctx,
         thing,
         thing,
@@ -199,7 +198,7 @@ final class Movement {
     boolean quiet = darkWizard(db, thing) || (hush & HUSH_EXIT) != 0;
     boolean action = !quiet || (db.config().darkActions() && (hush & HUSH_EXIT) == 0);
     boolean terse = !db.config().terseShowsMoveMessages() && thing.hasFlag(Flag.TERSE);
-    DidIt.didIt(
+    Verbs.perform(
         ctx,
         thing,
         exit,
@@ -210,7 +209,7 @@ final class Movement {
         action ? BuiltinAttributes.ASUCC : null);
     leaveLocation(ctx, thing, target, cause, canHear, hush);
     moveObject(ctx, thing, target);
-    DidIt.didIt(
+    Verbs.perform(
         ctx,
         thing,
         exit,
@@ -219,7 +218,7 @@ final class Movement {
         quiet ? null : BuiltinAttributes.ODROP,
         null,
         action ? BuiltinAttributes.ADROP : null);
-    DidIt.didIt(
+    Verbs.perform(
         ctx,
         thing,
         thing,
@@ -253,7 +252,7 @@ final class Movement {
             failure = "You can't be teleported out!";
             Notify.notifyQuiet(ctx, cause, "You can't teleport that out!");
           }
-          DidIt.didIt(
+          Verbs.perform(
               ctx,
               thing,
               source,
@@ -276,12 +275,12 @@ final class Movement {
     DbRef target = resolve(thing, dest);
     boolean canHear = Hearing.isHearer(thing);
     if ((hush & HUSH_LEAVE) == 0) {
-      DidIt.didIt(ctx, thing, thing, null, null, BuiltinAttributes.OXTPORT, null, null);
+      Verbs.perform(ctx, thing, thing, null, null, BuiltinAttributes.OXTPORT, null, null);
     }
     leaveLocation(ctx, thing, target, null, canHear, hush);
     moveObject(ctx, thing, target);
     if ((hush & HUSH_ENTER) == 0) {
-      DidIt.didIt(
+      Verbs.perform(
           ctx,
           thing,
           thing,
@@ -291,7 +290,7 @@ final class Movement {
           null,
           BuiltinAttributes.ATPORT);
     }
-    DidIt.didIt(
+    Verbs.perform(
         ctx,
         thing,
         thing,
@@ -377,7 +376,7 @@ final class Movement {
     } else {
       boolean dark = AttributeAccess.isDark(db, player);
       boolean hushed = (hush & HUSH_EXIT) != 0;
-      DidIt.didIt(
+      Verbs.perform(
           ctx,
           player,
           exit,

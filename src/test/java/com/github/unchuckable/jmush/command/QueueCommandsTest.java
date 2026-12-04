@@ -137,6 +137,17 @@ class QueueCommandsTest {
   }
 
   @Test
+  void waitsDueTogetherRunInArrivalOrder() throws IOException {
+    start("");
+    type("@wait 5=think a");
+    type("@wait 3=think soon");
+    type("@wait 5=think b");
+    type("@wait 5=think c");
+    db.queue().second(db, 1_000_005);
+    assertEquals(List.of("soon", "a", "b", "c"), told(runAll()));
+  }
+
+  @Test
   void queuedCommandsDepositTheWaitCostUntilTheyRun() throws IOException {
     start("machine_command_cost 0\n");
     processor.typed(player, "@wait 0=think hi");

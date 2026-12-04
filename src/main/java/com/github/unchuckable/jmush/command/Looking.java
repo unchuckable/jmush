@@ -14,11 +14,11 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.Ansi;
-import com.github.unchuckable.jmush.mushcode.DidIt;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Hearing;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Notify;
+import com.github.unchuckable.jmush.mushcode.Verbs;
 import java.util.Map;
 
 /**
@@ -145,7 +145,7 @@ final class Looking {
     if (loc.getType() == ObjectType.ROOM) {
       boolean passes = Locks.couldDoit(ctx, player, loc, BuiltinAttributes.LOCK);
       AttributeDefinition pattr = passes ? BuiltinAttributes.SUCC : BuiltinAttributes.FAIL;
-      DidIt.didIt(
+      Verbs.perform(
           ctx,
           player,
           loc,
@@ -176,7 +176,7 @@ final class Looking {
       Notify.notify(ctx, player, unparseObject(ctx, player, thing.getDbRef(), true));
     }
     if (obeyTerse && player.hasFlag(Flag.TERSE)) {
-      DidIt.didIt(
+      Verbs.perform(
           ctx,
           player,
           thing,
@@ -197,14 +197,14 @@ final class Looking {
   /** {@code show_desc}: a location's description ({@code Idesc} from inside a non-room). */
   private static void showDesc(ExecutionContext ctx, MushObject player, MushObject loc, int key) {
     if ((key & OBEY_TERSE) != 0 && player.hasFlag(Flag.TERSE)) {
-      DidIt.didIt(
+      Verbs.perform(
           ctx, player, loc, null, null, BuiltinAttributes.ODESC, null, BuiltinAttributes.ADESC);
     } else if (loc.getType() != ObjectType.ROOM
         && (key & INNER_DESC) != 0
         && !AttributeAccess.getInherited(ctx.database(), loc, BuiltinAttributes.IDESC)
             .text()
             .isEmpty()) {
-      DidIt.didIt(
+      Verbs.perform(
           ctx,
           player,
           loc,
@@ -228,7 +228,7 @@ final class Looking {
             .isEmpty()) {
       desc = BuiltinAttributes.HTDESC;
     }
-    DidIt.didIt(
+    Verbs.perform(
         ctx, player, loc, desc, def, BuiltinAttributes.ODESC, null, BuiltinAttributes.ADESC);
   }
 
@@ -245,7 +245,7 @@ final class Looking {
     Database db = ctx.database();
     if (db.config().formatContents()
         && !AttributeAccess.getInherited(db, loc, BuiltinAttributes.LCON_FMT).text().isEmpty()) {
-      DidIt.didIt(ctx, player, loc, BuiltinAttributes.LCON_FMT, null, null, null, null);
+      Verbs.perform(ctx, player, loc, BuiltinAttributes.LCON_FMT, null, null, null, null);
       return;
     }
     boolean canSeeLocation =
@@ -299,7 +299,7 @@ final class Looking {
     }
     if (db.config().formatExits()
         && !AttributeAccess.getInherited(db, loc, BuiltinAttributes.LEXITS_FMT).text().isEmpty()) {
-      DidIt.didIt(ctx, player, loc, BuiltinAttributes.LEXITS_FMT, null, null, null, null);
+      Verbs.perform(ctx, player, loc, BuiltinAttributes.LEXITS_FMT, null, null, null, null);
       return;
     }
     boolean dark = AttributeAccess.isDark(db, loc);

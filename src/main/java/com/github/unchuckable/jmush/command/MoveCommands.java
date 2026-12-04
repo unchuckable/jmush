@@ -11,11 +11,11 @@ import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
-import com.github.unchuckable.jmush.mushcode.DidIt;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
+import com.github.unchuckable.jmush.mushcode.Verbs;
 import java.util.List;
 import java.util.Set;
 
@@ -490,7 +490,7 @@ final class MoveCommands {
         if (player != victim) {
           Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
         }
-        DidIt.didIt(
+        Verbs.perform(
             ctx,
             victim,
             destination,

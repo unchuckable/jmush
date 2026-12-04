@@ -1033,7 +1033,7 @@ handful of commands needed for a minimal experience, not the full command table.
       `<<newN>>`, destroying them afterwards. Not yet: `@create`'s `did_it` on the creator
       (`@enter`/`@oenter`/`@aenter`, with movement), `@name`'s `[Suspect]` broadcast,
       quotas, `thing_flags`/`thing_parent`, the free list (new objects always go at the top).
-      **Movement built 2026-12-04:** `mushcode.DidIt` (`did_it` messages; the action
+      **Movement built 2026-12-04:** `mushcode.Verbs` (named `DidIt` until the queue; `did_it` messages; the action
       attribute is a listed gap until the queue, `Charges`/`Runout` bookkeeping done),
       `command.Movement` (`move_object`, `move_via_generic`/`_exit`/`_teleport`, leave/enter
       messages, `move_exit`, divesting, sticky droptos), `MoveCommands` (`goto`/`home`, `look`

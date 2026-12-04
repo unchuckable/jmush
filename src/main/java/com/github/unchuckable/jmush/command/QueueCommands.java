@@ -12,12 +12,12 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
-import com.github.unchuckable.jmush.mushcode.DidIt;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.ParseTo;
 import com.github.unchuckable.jmush.mushcode.Queue;
+import com.github.unchuckable.jmush.mushcode.Verbs;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -91,7 +91,7 @@ final class QueueCommands {
       Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
       return;
     }
-    DidIt.didIt(
+    Verbs.perform(
         ctx, player, target.thing(), null, null, null, null, target.attribute(), call.args());
     if ((call.key() & TRIG_QUIET) == 0 && !player.hasFlag(Flag.QUIET)) {
       Notify.notifyQuiet(ctx, player, "Triggered.");

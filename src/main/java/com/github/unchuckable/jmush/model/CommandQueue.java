@@ -4,10 +4,12 @@ import com.github.unchuckable.jmush.clib.CNumbers;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
 
 /**
  * {@code cque.c}'s queues: the player queue (entries a player caused), the object queue (entries an
@@ -32,6 +34,10 @@ public final class CommandQueue {
     private DbRef semaphore = DbRef.NOTHING;
     private AttributeDefinition attribute;
     private long waitUntil;
+
+    /** Arrival order in the wait queue: entries due at the same second run first-come first. */
+    private long sequence;
+
     private final String command;
     private final List<String> args;
     private final String[] registers;
@@ -96,7 +102,14 @@ public final class CommandQueue {
 
   private final ArrayDeque<Entry> playerQueue = new ArrayDeque<>();
   private final ArrayDeque<Entry> objectQueue = new ArrayDeque<>();
-  private final List<Entry> waitQueue = new ArrayList<>();
+
+  /** Soonest due first; entries due at the same second in arrival order, as C inserts them. */
+  private static final Comparator<Entry> BY_DUE_TIME =
+      Comparator.comparingLong((Entry e) -> e.waitUntil).thenComparingLong(e -> e.sequence);
+
+  private final PriorityQueue<Entry> waitQueue = new PriorityQueue<>(BY_DUE_TIME);
+  private long nextSequence;
+
   private final List<Entry> semaphoreQueue = new ArrayList<>();
   private final Map<DbRef, Integer> counts = new HashMap<>();
   private final String[] registers = emptyRegisters();
@@ -128,11 +141,8 @@ public final class CommandQueue {
       if (wait <= 0) {
         give(db, entry);
       } else {
-        int at = 0;
-        while (at < waitQueue.size() && waitQueue.get(at).waitUntil <= entry.waitUntil) {
-          at++;
-        }
-        waitQueue.add(at, entry);
+        entry.sequence = nextSequence++;
+        waitQueue.add(entry);
       }
     } else {
       semaphoreQueue.add(entry);
@@ -162,7 +172,7 @@ public final class CommandQueue {
   public long nextDue() {
     long due = Long.MAX_VALUE;
     if (!waitQueue.isEmpty()) {
-      due = waitQueue.get(0).waitUntil;
+      due = waitQueue.peek().waitUntil;
     }
     for (Entry entry : semaphoreQueue) {
       if (entry.waitUntil != 0) {
@@ -194,8 +204,8 @@ public final class CommandQueue {
   public void second(Database db, long now) {
     playerQueue.addAll(objectQueue);
     objectQueue.clear();
-    while (!waitQueue.isEmpty() && waitQueue.get(0).waitUntil <= now) {
-      give(db, waitQueue.remove(0));
+    while (!waitQueue.isEmpty() && waitQueue.peek().waitUntil <= now) {
+      give(db, waitQueue.poll());
     }
     for (Iterator<Entry> it = semaphoreQueue.iterator(); it.hasNext(); ) {
       Entry entry = it.next();
@@ -229,8 +239,8 @@ public final class CommandQueue {
       return 1;
     }
     long min = 1000;
-    for (Entry entry : waitQueue) {
-      long left = entry.waitUntil - now;
+    if (!waitQueue.isEmpty()) {
+      long left = waitQueue.peek().waitUntil - now; // the soonest decides
       if (left <= 2) {
         return 1;
       }
@@ -412,7 +422,9 @@ public final class CommandQueue {
 
   /** The wait queue, soonest first. */
   public List<Entry> waitQueue() {
-    return Collections.unmodifiableList(new ArrayList<>(waitQueue));
+    List<Entry> entries = new ArrayList<>(waitQueue); // heap order
+    entries.sort(BY_DUE_TIME);
+    return Collections.unmodifiableList(entries);
   }
 
   /** The semaphore queue, in arrival order. */

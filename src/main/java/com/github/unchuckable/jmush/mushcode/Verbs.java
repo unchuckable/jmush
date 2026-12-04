@@ -13,7 +13,9 @@ import com.github.unchuckable.jmush.model.MushObject;
 import java.util.List;
 
 /**
- * {@code did_it}: what {@code player} doing something to {@code thing} shows and starts -- {@code
+ * Verbs -- an object's message, other-message and action attribute triples ({@code Succ}/{@code
+ * Osucc}/{@code Asucc}, {@code Drop}/{@code Odrop}/{@code Adrop}, ...), as C's {@code did_it}
+ * performs them: what {@code player} doing something to {@code thing} shows and starts -- {@code
  * thing}'s message attribute to {@code player}, its other-message to everyone else in {@code
  * player}'s location (after {@code player}'s name), and its action attribute.
  *
@@ -21,9 +23,9 @@ import java.util.List;
  * the registers as they are once the messages' are restored; {@code Charges}, once used up, make
  * {@code Runout} the action.
  */
-public final class DidIt {
+public final class Verbs {
 
-  private DidIt() {
+  private Verbs() {
     // static helpers, do not instantiate
   }
 
@@ -31,7 +33,7 @@ public final class DidIt {
    * {@code did_it(player, thing, what, def, owhat, odef, awhat, args)}: a {@code null} attribute is
    * C's {@code A_NULL} (nothing, not even the default); a {@code null} default means none.
    */
-  public static void didIt(
+  public static void perform(
       ExecutionContext ctx,
       MushObject player,
       MushObject thing,
@@ -86,7 +88,7 @@ public final class DidIt {
   }
 
   /** {@code did_it} with no arguments ({@code (char **)NULL, 0}). */
-  public static void didIt(
+  public static void perform(
       ExecutionContext ctx,
       MushObject player,
       MushObject thing,
@@ -95,7 +97,7 @@ public final class DidIt {
       AttributeDefinition owhat,
       String odef,
       AttributeDefinition awhat) {
-    didIt(ctx, player, thing, what, def, owhat, odef, awhat, List.of());
+    perform(ctx, player, thing, what, def, owhat, odef, awhat, List.of());
   }
 
   /**
