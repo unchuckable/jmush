@@ -179,6 +179,9 @@ public final class Notify {
       if (!db.config().playerListen()) {
         checkListens = false;
       }
+    } else if (msgNs != null && state.pipesFor(target.getDbRef())) {
+      // in a pipe a piping thing gets raw_notify too (anything else isn't connected)
+      rawNotify(state, target, msgNs);
     }
     boolean hasNeighbors = type.hasLocation();
     DbRef targetLocRef = Locations.whereIs(target);

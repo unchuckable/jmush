@@ -170,6 +170,14 @@ public final class CommandState {
    * The newest message is always kept, as C always queues the text it's given.
    */
   public void notify(DbRef target, String message) {
+    if (pipeOutput != null && target.equals(pipeObject)) {
+      // raw_notify in a pipe: the piping object's output is captured, each line with its CRLF
+      if (!message.isEmpty()) {
+        Lbuf.appendSafeStr(pipeOutput, message);
+        Lbuf.appendTruncating(pipeOutput, "\r\n");
+      }
+      return;
+    }
     if (sink != null) {
       sink.notify(target, message);
       return;
@@ -204,11 +212,54 @@ public final class CommandState {
    * here like any other notification when there's no {@link Sink}.
    */
   public void notifyHtml(DbRef target, String message) {
+    if (pipeOutput != null && target.equals(pipeObject)) {
+      if (!message.isEmpty()) {
+        Lbuf.appendSafeStr(pipeOutput, message);
+      }
+      return;
+    }
     if (sink != null) {
       sink.notifyHtml(target, message);
     } else {
       notify(target, message);
     }
+  }
+
+  /** The object whose output a piped command captures ({@code mudstate.poutobj}). */
+  private DbRef pipeObject;
+
+  /** The captured output ({@code mudstate.poutnew}); {@code null} outside a piped command. */
+  private StringBuilder pipeOutput;
+
+  /** {@code %|}: the previous piped command's output ({@code mudstate.pout}). */
+  private String pipeInput = "";
+
+  /**
+   * Makes this a piped command ({@code mudstate.inpipe}): what {@code object} is told is captured
+   * instead of delivered, for {@link #pipeOutput}.
+   */
+  public void startPipe(DbRef object) {
+    pipeObject = object;
+    pipeOutput = new StringBuilder();
+  }
+
+  /** Whether this is a piped command, capturing {@code object}'s output. */
+  public boolean pipesFor(DbRef object) {
+    return pipeOutput != null && object.equals(pipeObject);
+  }
+
+  /** What a piped command captured; {@code ""} for one that isn't. */
+  public String pipeOutput() {
+    return pipeOutput == null ? "" : pipeOutput.toString();
+  }
+
+  /** {@code %|}. */
+  public String pipeInput() {
+    return pipeInput;
+  }
+
+  public void setPipeInput(String text) {
+    pipeInput = text;
   }
 
   /** Sets {@link #currentPlayer} and {@link #currentEnactor}. */

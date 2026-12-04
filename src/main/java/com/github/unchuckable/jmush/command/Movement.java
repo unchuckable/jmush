@@ -168,7 +168,7 @@ final class Movement {
       ExecutionContext ctx, MushObject thing, DbRef dest, MushObject cause, int hush) {
     DbRef target = resolve(thing, dest);
     DbRef src = thing.getLocation();
-    boolean canHear = Hearing.isHearer(thing);
+    boolean canHear = Hearing.isHearer(ctx, thing);
     leaveLocation(ctx, thing, target, cause, canHear, hush);
     moveObject(ctx, thing, target);
     Verbs.perform(
@@ -194,7 +194,7 @@ final class Movement {
     Database db = ctx.database();
     DbRef target = resolve(thing, dest);
     DbRef src = thing.getLocation();
-    boolean canHear = Hearing.isHearer(thing);
+    boolean canHear = Hearing.isHearer(ctx, thing);
     boolean quiet = darkWizard(db, thing) || (hush & HUSH_EXIT) != 0;
     boolean action = !quiet || (db.config().darkActions() && (hush & HUSH_EXIT) == 0);
     boolean terse = !db.config().terseShowsMoveMessages() && thing.hasFlag(Flag.TERSE);
@@ -273,7 +273,7 @@ final class Movement {
       }
     }
     DbRef target = resolve(thing, dest);
-    boolean canHear = Hearing.isHearer(thing);
+    boolean canHear = Hearing.isHearer(ctx, thing);
     if ((hush & HUSH_LEAVE) == 0) {
       Verbs.perform(ctx, thing, thing, null, null, BuiltinAttributes.OXTPORT, null, null);
     }
@@ -415,7 +415,7 @@ final class Movement {
     }
     List<MushObject> contents = Locations.contents(db, loc);
     for (MushObject thing : contents) {
-      if (isDropper(db, thing)) {
+      if (isDropper(ctx, thing)) {
         return;
       }
     }
@@ -434,12 +434,12 @@ final class Movement {
   }
 
   /** {@code Dropper}: a hearer whose owner is a connected player. */
-  private static boolean isDropper(Database db, MushObject thing) {
-    MushObject owner = db.get(thing.getOwner());
+  private static boolean isDropper(ExecutionContext ctx, MushObject thing) {
+    MushObject owner = ctx.database().get(thing.getOwner());
     return owner != null
         && owner.getType() == ObjectType.PLAYER
         && owner.hasFlag(Flag.CONNECTED)
-        && Hearing.isHearer(thing);
+        && Hearing.isHearer(ctx, thing);
   }
 
   /** {@code send_dropto}: through its location's dropto, or home if STICKY; then divest. */

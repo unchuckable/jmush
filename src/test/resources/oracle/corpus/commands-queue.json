@@ -1,5 +1,5 @@
 {
-  "notes": "The queue (step 1): @trigger, @wait (time and semaphores), @notify, @drain, @halt, @ps, did_it actions with Charges/Runout. bell/rock/pbell are owned by mortal/stranger/pauper and, like every world thing not God's, start HALTED: cases un-halt the bell first. Commands' queued output is collected once the queue has settled.",
+  "notes": "The queue (step 1): @trigger, @wait (time and semaphores), @notify, @drain, pipes (cmd;|cmd and %|), @halt, @ps, did_it actions with Charges/Runout. bell/rock/pbell are owned by mortal/stranger/pauper and, like every world thing not God's, start HALTED: cases un-halt the bell first. Commands' queued output is collected once the queue has settled.",
   "world": {
     "players": {
       "mortal": {
@@ -56,6 +56,10 @@
           {
             "name": "SELF",
             "text": "say I am %! for %#"
+          },
+          {
+            "name": "PIPE",
+            "text": "look;|@pemit %#=Bell saw: %|"
           }
         ]
       },
@@ -610,6 +614,91 @@
         "@notify me"
       ],
       "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @wait 0=think hello;|think got <%|>\nmortal| got <hello\nmortal| >",
+      "as": "mortal",
+      "commands": [
+        "@wait 0=think hello;|think got <%|>"
+      ]
+    },
+    {
+      "expected": "> @wait 0=think a;|think [strlen(%|)]:%|;|think final [strlen(%|)]\nmortal| final 7",
+      "as": "mortal",
+      "commands": [
+        "@wait 0=think a;|think [strlen(%|)]:%|;|think final [strlen(%|)]"
+      ]
+    },
+    {
+      "expected": "> think <%|>\nmortal| <>",
+      "as": "mortal",
+      "commands": [
+        "think <%|>"
+      ]
+    },
+    {
+      "expected": "> think a;|think b\nmortal| a;|think b",
+      "as": "mortal",
+      "commands": [
+        "think a;|think b"
+      ]
+    },
+    {
+      "expected": "> @wait 0=look;|think [words(%|)] words\nmortal| 2 words",
+      "as": "mortal",
+      "commands": [
+        "@wait 0=look;|think [words(%|)] words"
+      ]
+    },
+    {
+      "expected": "> @set <<bell>>=!halted\nmortal| Cleared.\n> @trigger <<bell>>/pipe\nmortal| Triggered.\nmortal| Bell saw: Hall\nmortal| Contents:\nmortal| Pbell\nmortal| Rock\nmortal| JmushPauper\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| JmushMortal(<<mortal>>Pc)\nmortal| Obvious exits:\nmortal| North\nmortal| ",
+      "as": "mortal",
+      "commands": [
+        "@set <<bell>>=!halted",
+        "@trigger <<bell>>/pipe"
+      ]
+    },
+    {
+      "expected": "> @wait 0=think x;|\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "@wait 0=think x;|"
+      ]
+    },
+    {
+      "expected": "> @wait 0=@pemit <<stranger>>=hi;|think <%|>\nmortal| <>\nstranger| hi",
+      "as": "mortal",
+      "commands": [
+        "@wait 0=@pemit <<stranger>>=hi;|think <%|>"
+      ]
+    },
+    {
+      "expected": "> @wait 0=say hi;|think <%|>\nmortal| <You say \"hi\"\nmortal| >\nstranger| JmushMortal says \"hi\"\nwiz| JmushMortal says \"hi\"\npauper| JmushMortal says \"hi\"",
+      "as": "mortal",
+      "commands": [
+        "@wait 0=say hi;|think <%|>"
+      ]
+    },
+    {
+      "expected": "> @wait 0=think [setq(0,x)]a;|think %q0 <%|>\nmortal| x <a\nmortal| >",
+      "as": "mortal",
+      "commands": [
+        "@wait 0=think [setq(0,x)]a;|think %q0 <%|>"
+      ]
+    },
+    {
+      "expected": "> @wait 0=think one;think two;|think <%|>\nmortal| one\nmortal| <two\nmortal| >",
+      "as": "mortal",
+      "commands": [
+        "@wait 0=think one;think two;|think <%|>"
+      ]
+    },
+    {
+      "expected": "> @wait 0=think <%|>;|think <%|>\nmortal| <<>\nmortal| >",
+      "as": "mortal",
+      "commands": [
+        "@wait 0=think <%|>;|think <%|>"
+      ]
     }
   ]
 }

@@ -116,7 +116,7 @@ final class Looking {
   static void lookIn(ExecutionContext ctx, MushObject player, DbRef ref, int key) {
     Database db = ctx.database();
     boolean terse = (key & OBEY_TERSE) != 0 && player.hasFlag(Flag.TERSE);
-    if (!Hearing.isHearer(player)) {
+    if (!Hearing.isHearer(ctx, player)) {
       return;
     }
     MushObject loc = db.get(ref);
@@ -169,7 +169,7 @@ final class Looking {
   /** {@code look_simple}: an object's name (if examinable), description and attributes. */
   static void lookSimple(
       ExecutionContext ctx, MushObject player, MushObject thing, boolean obeyTerse) {
-    if (!Hearing.isHearer(player)) {
+    if (!Hearing.isHearer(ctx, player)) {
       return;
     }
     if (AttributeAccess.examinable(ctx, player, thing)) {

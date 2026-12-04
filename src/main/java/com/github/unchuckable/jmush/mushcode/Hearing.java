@@ -23,9 +23,12 @@ public final class Hearing {
   /**
    * {@code Hearer(thing)}: connected or a puppet, has its own {@code Listen}, or is MONITOR with an
    * own {@code ^}-attribute that may run (C means to require a {@code :} in it too, but its test is
-   * always true, so any {@code ^} text counts).
+   * always true, so any {@code ^} text counts). In a piped command, the piping object hears.
    */
-  public static boolean isHearer(MushObject thing) {
+  public static boolean isHearer(ExecutionContext ctx, MushObject thing) {
+    if (ctx.command().pipesFor(thing.getDbRef())) {
+      return true;
+    }
     if (thing.hasFlag(Flag.CONNECTED) || thing.hasFlag(Flag.PUPPET)) {
       return true;
     }
@@ -51,7 +54,7 @@ public final class Hearing {
    * name, a plural one "{@code are}").
    */
   public static void handleEars(ExecutionContext ctx, MushObject thing, boolean couldHear) {
-    boolean canHear = isHearer(thing);
+    boolean canHear = isHearer(ctx, thing);
     if (couldHear == canHear) {
       return;
     }

@@ -727,6 +727,9 @@ public class MushcodeParser {
         case 'l':
           substitution = ContextExpressions.ENACTOR_LOCATION;
           break;
+        case '|':
+          substitution = ContextExpressions.PIPE_OUTPUT;
+          break;
         case 'c':
           // vanilla: the current command; production's ANSI_SUBST_FIX makes it a color
           if (ansiSubstFix) {

@@ -191,7 +191,7 @@ final class SetCommands {
     } else {
       flags.add(value);
     }
-    boolean couldHear = Hearing.isHearer(thing);
+    boolean couldHear = Hearing.isHearer(ctx, thing);
     setFlags(thing, attribute, flags);
     Hearing.handleEars(ctx, thing, couldHear);
     if (!quiet(call, thing)) {
@@ -262,7 +262,7 @@ final class SetCommands {
     if (attribute == BuiltinAttributes.FORWARDLIST) {
       value = checkForwardList(ctx, player, text);
     }
-    boolean couldHear = Hearing.isHearer(thing);
+    boolean couldHear = Hearing.isHearer(ctx, thing);
     thing.setAttribute(
         attribute,
         AttributeValue.builder()
@@ -401,7 +401,7 @@ final class SetCommands {
         return god && any(ctx, target, player, flag, reset);
       }
       case HEARING -> {
-        boolean couldHear = Hearing.isHearer(target);
+        boolean couldHear = Hearing.isHearer(ctx, target);
         any(ctx, target, player, flag, reset);
         Hearing.handleEars(ctx, target, couldHear);
         return true;
@@ -482,7 +482,7 @@ final class SetCommands {
       Notify.notifyQuiet(ctx, player, "No match.");
       return;
     }
-    boolean couldHear = Hearing.isHearer(thing);
+    boolean couldHear = Hearing.isHearer(ctx, thing);
     boolean gotOne = false;
     for (AttributeDefinition attribute : Matching.wildAttributes(ctx, thing, pattern)) {
       AttributeValue own = thing.getAttribute(attribute);

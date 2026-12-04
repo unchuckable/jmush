@@ -94,6 +94,22 @@ public final class CommandProcessor {
    */
   public ExecutionContext process(
       MushObject player, MushObject cause, boolean interactive, String command, List<Value> args) {
+    return process(player, cause, interactive, command, args, "", false);
+  }
+
+  /**
+   * {@link #process} as part of a pipe ({@code cmd;|cmd}): {@code pipeInput} is {@code %|}, and
+   * with {@code capture} what {@code player} is told is captured, for {@code
+   * ctx.command().pipeOutput()}, instead of delivered.
+   */
+  public ExecutionContext process(
+      MushObject player,
+      MushObject cause,
+      boolean interactive,
+      String command,
+      List<Value> args,
+      String pipeInput,
+      boolean capture) {
     ExecutionContext ctx =
         ExecutionContext.builder()
             .parser(parser)
@@ -103,6 +119,10 @@ public final class CommandProcessor {
             .arguments(args)
             .sink(sink)
             .build();
+    ctx.command().setPipeInput(pipeInput);
+    if (capture) {
+      ctx.command().startPipe(player.getDbRef());
+    }
     // C's registers are global: a command starts with what the last one left, until the queue
     // runs (isolated_registers: typed commands start empty and leave nothing)
     boolean shared = !(interactive && db.config().isolatedRegisters());

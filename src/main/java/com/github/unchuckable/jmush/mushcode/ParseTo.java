@@ -57,6 +57,15 @@ public final class ParseTo {
     return done;
   }
 
+  /** Consumes {@code c} if the rest of the line starts with it (C's {@code *dstr == c; dstr++}). */
+  public boolean skip(char c) {
+    if (done || pos >= line.length() || line.charAt(pos) != c) {
+      return false;
+    }
+    pos++;
+    return true;
+  }
+
   /** The rest of the line, unconsumed; {@code null} once {@link #done}. */
   public String rest() {
     return done ? null : line.substring(pos);

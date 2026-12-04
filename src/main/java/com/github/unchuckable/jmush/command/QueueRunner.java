@@ -56,12 +56,35 @@ public final class QueueRunner {
           // C stops when the queue's head changes under it (a nested do_top)
           while (!cursor.done() && queue.top() == entry) {
             String command = cursor.next(';', 0);
-            if (command != null && !command.isEmpty()) {
+            if (command == null || command.isEmpty()) {
+              continue;
+            }
+            MushObject enactor = cause == null ? player : cause;
+            // cmd;|cmd: each piped command's output is the next one's %|
+            String piped = "";
+            int pipes = 0;
+            while (queue.top() == entry
+                && pipes < db.config().notifyRecursionLimit()
+                && cursor.skip('|')) {
+              pipes++;
               ExecutionContext ctx =
-                  processor.process(player, cause == null ? player : cause, false, command, args);
+                  processor.process(player, enactor, false, command, args, piped, true);
               if (ran != null) {
                 ran.add(ctx);
               }
+              piped = ctx.command().pipeOutput();
+              command = cursor.next(';', 0);
+            }
+            if (queue.top() != entry) {
+              break;
+            }
+            if (command == null) {
+              continue; // C hands process_command a NULL, which does nothing
+            }
+            ExecutionContext ctx =
+                processor.process(player, enactor, false, command, args, piped, false);
+            if (ran != null) {
+              ran.add(ctx);
             }
           }
         }

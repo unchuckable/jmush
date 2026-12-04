@@ -34,6 +34,14 @@ public enum ContextExpressions implements Expression {
     }
   },
 
+  /** {@code %|}: the output a piped command ({@code cmd;|cmd}) left for this one, else empty. */
+  PIPE_OUTPUT {
+    @Override
+    public Value evaluateExpression(ExecutionContext context) {
+      return Value.of(context.command().pipeInput());
+    }
+  },
+
   /** {@code %l}: where the enactor is ({@code where_is}). */
   ENACTOR_LOCATION {
     @Override
