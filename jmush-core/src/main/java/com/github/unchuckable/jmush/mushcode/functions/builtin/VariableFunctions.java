@@ -319,7 +319,7 @@ public final class VariableFunctions {
   }
 
   private static String evaluate(ExecutionContext ctx, String text) {
-    return ctx.parser().parseCached(text, LET_FLAGS).evaluateExpression(ctx).asString();
+    return ctx.parser().evaluate(ctx, text, LET_FLAGS).asString();
   }
 
   /** {@code lvars()}: the executor's variable names, in no particular order (C's hash order). */

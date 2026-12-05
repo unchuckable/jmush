@@ -212,7 +212,7 @@ public final class AttributeFunctions {
 
   private static Value evaluate(
       ExecutionContext ctx, String text, EvalFlags flags, ExecutionContext frame) {
-    return ctx.parser().parseCached(text, flags).evaluateExpression(frame);
+    return ctx.parser().evaluate(frame, text, flags);
   }
 
   /**

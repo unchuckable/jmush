@@ -121,7 +121,9 @@ public final class ZoneFunctions {
       return Value.of("#-1 NO PERMISSION TO GET ATTRIBUTE");
     }
     return ctx.parser()
-        .parseCached(resolved.text(), EvalFlags.DEFAULT)
-        .evaluateExpression(ctx.withFrame(zone, player, args.subList(1, args.size())));
+        .evaluate(
+            ctx.withFrame(zone, player, args.subList(1, args.size())),
+            resolved.text(),
+            EvalFlags.DEFAULT);
   }
 }

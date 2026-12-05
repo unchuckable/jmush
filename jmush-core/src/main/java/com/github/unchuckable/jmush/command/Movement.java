@@ -321,8 +321,7 @@ final class Movement {
     try {
       result =
           ctx.parser()
-              .parseCached(text, EvalFlags.FIGNORE)
-              .evaluateExpression(ctx.withFrame(exit, player, List.of()))
+              .evaluate(ctx.withFrame(exit, player, List.of()), text, EvalFlags.FIGNORE)
               .asString();
     } finally {
       ctx.command().restoreRegisters(saved);

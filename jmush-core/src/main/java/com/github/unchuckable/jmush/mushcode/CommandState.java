@@ -96,6 +96,20 @@ public final class CommandState {
    */
   private final Deque<Value> switchStack = new ArrayDeque<>();
 
+  /** {@code eval.c}'s trace cache; created by the first traced scan, so a command pays nothing. */
+  private TraceCache trace;
+
+  private static final class TraceCache {
+    /** No traced scan is running ({@code tcache_top}). */
+    boolean top = true;
+
+    /** Lines recorded since the outermost traced scan began, kept or not ({@code tcache_count}). */
+    int count;
+
+    /** The kept lines, {@code {text, result}}, newest first ({@code tcache_head}). */
+    final Deque<String[]> lines = new ArrayDeque<>();
+  }
+
   /**
    * C's {@code mudstate.curr_player}/{@code curr_enactor}: who runs this command and who caused it
    * -- what {@code notify_check}'s NOSPOOF tag compares against.
@@ -493,5 +507,46 @@ public final class CommandState {
   /** How many switches are active ({@code in_switch}). */
   public int switchDepth() {
     return switchStack.size();
+  }
+
+  /**
+   * {@code tcache_empty}: a traced scan begins; true if it's the outermost one (which then resets
+   * the count).
+   */
+  public boolean traceBegin() {
+    if (trace == null) {
+      trace = new TraceCache();
+    }
+    if (trace.top) {
+      trace.top = false;
+      trace.count = 0;
+      return true;
+    }
+    return false;
+  }
+
+  /** {@code tcache_add}: a finished scan's line, if its result differs from its text. */
+  public void traceAdd(String text, String result, int limit) {
+    if (text.equals(result)) {
+      return;
+    }
+    trace.count++;
+    if (trace.count <= limit) {
+      trace.lines.push(new String[] {text, result});
+    }
+  }
+
+  /** Lines recorded since the outermost traced scan began, dropped ones included. */
+  public int traceCount() {
+    return trace.count;
+  }
+
+  /** {@code tcache_finish}: the kept lines, newest first, and the cache reset. */
+  public List<String[]> traceFinish() {
+    List<String[]> lines = List.copyOf(trace.lines);
+    trace.lines.clear();
+    trace.top = true;
+    trace.count = 0;
+    return lines;
   }
 }

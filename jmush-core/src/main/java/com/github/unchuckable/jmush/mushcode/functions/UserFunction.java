@@ -101,7 +101,7 @@ public record UserFunction(String name, DbRef object, AttributeDefinition attrib
    */
   private static Value evaluate(ExecutionContext frame, String text, EvalFlags flags) {
     try {
-      return frame.parser().parseCached(text, flags).evaluateExpression(frame);
+      return frame.parser().evaluate(frame, text, flags);
     } catch (MandatoryMatchException e) {
       return Value.of(e.getMessage());
     }

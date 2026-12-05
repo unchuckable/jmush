@@ -175,6 +175,6 @@ public final class Verbs {
   private static String evaluate(
       ExecutionContext ctx, MushObject thing, MushObject player, String text, List<String> args) {
     ExecutionContext frame = ctx.withFrame(thing, player, args.stream().map(Value::of).toList());
-    return ctx.parser().parseCached(text, EvalFlags.FIGNORE).evaluateExpression(frame).asString();
+    return ctx.parser().evaluate(frame, text, EvalFlags.FIGNORE).asString();
   }
 }

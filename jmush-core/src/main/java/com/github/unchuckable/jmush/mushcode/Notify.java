@@ -524,7 +524,7 @@ public final class Notify {
     CommandState.RegisterSnapshot saved = ctx.command().saveRegisters();
     try {
       ExecutionContext frame = ctx.withFrame(object, player, List.of());
-      return ctx.parser().parseCached(text, EvalFlags.FIGNORE).evaluateExpression(frame).asString();
+      return ctx.parser().evaluate(frame, text, EvalFlags.FIGNORE).asString();
     } finally {
       ctx.command().restoreRegisters(saved);
     }

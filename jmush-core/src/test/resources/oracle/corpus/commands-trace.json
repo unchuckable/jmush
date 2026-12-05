@@ -1,0 +1,155 @@
+{
+  "notes": "TRACE: a traced object's evaluations reported to its owner as 'Name(#n)} 'text' -> 'result'' (trace_topdown, the oracle's setting: outermost first, after the whole evaluation). jmush quotes each scan's raw source rather than C's parse_to copy, so cases avoid escapes and space runs.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "hall"
+      }
+    },
+    "things": {
+      "tracer": {
+        "owner": "mortal",
+        "flags": [
+          "TRACE",
+          "COMMANDS"
+        ],
+        "location": "hall",
+        "name": "Tracer",
+        "attributes": [
+          {
+            "name": "Va",
+            "text": "[add(1,[mul(2,3)])] %0",
+            "flags": [
+              "VISUAL"
+            ]
+          },
+          {
+            "name": "Vb",
+            "text": "[u(me/va,x)]-[strlen(abc)]"
+          },
+          {
+            "name": "Vc",
+            "text": "$dotrace:@pemit %#=[add(2,2)] [ucstr(%n)]"
+          },
+          {
+            "name": "Vd",
+            "text": "[iter(a b,[ucstr(##)])]"
+          },
+          {
+            "name": "Ve",
+            "text": "{%0} [switch(%0,a,[add(1,1)],b)]"
+          },
+          {
+            "name": "Vf",
+            "text": "nothing changes here"
+          },
+          {
+            "name": "Vg",
+            "text": "@pemit <<mortal>>=[add(5,5)];@pemit <<mortal>>=done"
+          }
+        ]
+      },
+      "plain": {
+        "owner": "stranger",
+        "location": "hall",
+        "name": "Plain",
+        "attributes": [
+          {
+            "name": "Va",
+            "text": "[u(<<tracer>>/va,y)]"
+          }
+        ]
+      }
+    },
+    "rooms": {
+      "hall": {
+        "name": "Hall"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @set tracer=!halted\nmortal| Cleared.\n> think u(tracer/va,z)\nmortal| Tracer(<<tracer>>)} '[add(1,[mul(2,3)])] %0' -> '7 z'\nmortal| Tracer(<<tracer>>)} 'add(1,[mul(2,3)])' -> '7'\nmortal| Tracer(<<tracer>>)} '[mul(2,3)]' -> '6'\nmortal| Tracer(<<tracer>>)} 'mul(2,3)' -> '6'\nmortal| 7 z",
+      "as": "mortal",
+      "commands": [
+        "@set tracer=!halted",
+        "think u(tracer/va,z)"
+      ]
+    },
+    {
+      "expected": "> @set tracer=!halted\nmortal| Cleared.\n> think u(tracer/vb)\nmortal| Tracer(<<tracer>>)} '[u(me/va,x)]-[strlen(abc)]' -> '7 x-3'\nmortal| Tracer(<<tracer>>)} 'strlen(abc)' -> '3'\nmortal| Tracer(<<tracer>>)} 'u(me/va,x)' -> '7 x'\nmortal| Tracer(<<tracer>>)} '[add(1,[mul(2,3)])] %0' -> '7 x'\nmortal| Tracer(<<tracer>>)} 'add(1,[mul(2,3)])' -> '7'\nmortal| Tracer(<<tracer>>)} '[mul(2,3)]' -> '6'\nmortal| Tracer(<<tracer>>)} 'mul(2,3)' -> '6'\nmortal| 7 x-3",
+      "as": "mortal",
+      "commands": [
+        "@set tracer=!halted",
+        "think u(tracer/vb)"
+      ]
+    },
+    {
+      "expected": "> @set tracer=!halted\nmortal| Cleared.\n> dotrace\nmortal| Tracer(<<tracer>>)} '%#' -> '<<mortal>>'\nmortal| Tracer(<<tracer>>)} '[add(2,2)] [ucstr(%n)]' -> '4 JMUSHMORTAL'\nmortal| Tracer(<<tracer>>)} 'ucstr(%n)' -> 'JMUSHMORTAL'\nmortal| Tracer(<<tracer>>)} '%n' -> 'JmushMortal'\nmortal| Tracer(<<tracer>>)} 'add(2,2)' -> '4'\nmortal| 4 JMUSHMORTAL",
+      "as": "mortal",
+      "commands": [
+        "@set tracer=!halted",
+        "dotrace"
+      ]
+    },
+    {
+      "expected": "> @set tracer=!halted\nmortal| Cleared.\n> think u(tracer/vd)\nmortal| Tracer(<<tracer>>)} '[iter(a b,[ucstr(##)])]' -> 'A B'\nmortal| Tracer(<<tracer>>)} 'iter(a b,[ucstr(##)])' -> 'A B'\nmortal| Tracer(<<tracer>>)} '[ucstr(##)]' -> 'B'\nmortal| Tracer(<<tracer>>)} 'ucstr(##)' -> 'B'\nmortal| Tracer(<<tracer>>)} '##' -> 'b'\nmortal| Tracer(<<tracer>>)} '[ucstr(##)]' -> 'A'\nmortal| Tracer(<<tracer>>)} 'ucstr(##)' -> 'A'\nmortal| Tracer(<<tracer>>)} '##' -> 'a'\nmortal| A B",
+      "as": "mortal",
+      "commands": [
+        "@set tracer=!halted",
+        "think u(tracer/vd)"
+      ]
+    },
+    {
+      "expected": "> @set tracer=!halted\nmortal| Cleared.\n> think u(tracer/ve,a)\nmortal| Tracer(<<tracer>>)} '{%0} [switch(%0,a,[add(1,1)],b)]' -> '{a} 2'\nmortal| Tracer(<<tracer>>)} 'switch(%0,a,[add(1,1)],b)' -> '2'\nmortal| Tracer(<<tracer>>)} '[add(1,1)]' -> '2'\nmortal| Tracer(<<tracer>>)} 'add(1,1)' -> '2'\nmortal| Tracer(<<tracer>>)} '%0' -> 'a'\nmortal| Tracer(<<tracer>>)} '%0' -> 'a'\nmortal| {a} 2",
+      "as": "mortal",
+      "commands": [
+        "@set tracer=!halted",
+        "think u(tracer/ve,a)"
+      ]
+    },
+    {
+      "expected": "> @set tracer=!halted\nmortal| Cleared.\n> think u(tracer/vf)\nmortal| nothing changes here",
+      "as": "mortal",
+      "commands": [
+        "@set tracer=!halted",
+        "think u(tracer/vf)"
+      ]
+    },
+    {
+      "expected": "> think u(plain/va)\nstranger| 7 y\nmortal| Tracer(<<tracer>>)} '[add(1,[mul(2,3)])] %0' -> '7 y'\nmortal| Tracer(<<tracer>>)} 'add(1,[mul(2,3)])' -> '7'\nmortal| Tracer(<<tracer>>)} '[mul(2,3)]' -> '6'\nmortal| Tracer(<<tracer>>)} 'mul(2,3)' -> '6'",
+      "as": "stranger",
+      "commands": [
+        "think u(plain/va)"
+      ]
+    },
+    {
+      "expected": "> @set tracer=!halted\nmortal| Cleared.\n> @trigger tracer/vg\nmortal| Triggered.\nmortal| Tracer(<<tracer>>)} '[add(5,5)]' -> '10'\nmortal| Tracer(<<tracer>>)} 'add(5,5)' -> '10'\nmortal| 10\nmortal| done",
+      "as": "mortal",
+      "commands": [
+        "@set tracer=!halted",
+        "@trigger tracer/vg"
+      ]
+    },
+    {
+      "expected": "> @set tracer=!halted\nmortal| Cleared.\n> @set tracer=!trace\nmortal| Cleared.\n> think u(tracer/va,z)\nmortal| 7 z",
+      "as": "mortal",
+      "commands": [
+        "@set tracer=!halted",
+        "@set tracer=!trace",
+        "think u(tracer/va,z)"
+      ]
+    },
+    {
+      "expected": "> @set tracer=!halted\nmortal| Cleared.\n> @force tracer=@pemit <<mortal>>=[mul(3,3)]\nmortal| 9",
+      "as": "mortal",
+      "commands": [
+        "@set tracer=!halted",
+        "@force tracer=@pemit <<mortal>>=[mul(3,3)]"
+      ]
+    }
+  ]
+}

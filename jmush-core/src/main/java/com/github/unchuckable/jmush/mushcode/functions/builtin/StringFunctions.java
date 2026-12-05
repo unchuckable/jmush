@@ -1035,9 +1035,7 @@ public final class StringFunctions {
     if (args.size() >= 3) {
       String raw = args.get(2).asString();
       String text =
-          raw.length() <= 1
-              ? raw
-              : ctx.parser().parseCached(raw, EvalFlags.DEFAULT).evaluateExpression(ctx).asString();
+          raw.length() <= 1 ? raw : ctx.parser().evaluate(ctx, raw, EvalFlags.DEFAULT).asString();
       if (text.length() > 1) {
         throw new MushValueException(MushErrors.SEPARATOR_MUST_BE_ONE_CHARACTER);
       }
@@ -1051,11 +1049,7 @@ public final class StringFunctions {
     if (number < 1 || number > COLUMNS_LINE_WIDTH - 1 || number + indent > COLUMNS_LINE_WIDTH) {
       throw new MushValueException(MushErrors.OUT_OF_RANGE);
     }
-    String list =
-        ctx.parser()
-            .parseCached(args.get(0).asString(), COLUMNS_LIST_FLAGS)
-            .evaluateExpression(ctx)
-            .asString();
+    String list = ctx.parser().evaluate(ctx, args.get(0).asString(), COLUMNS_LIST_FLAGS).asString();
     String trimmed = trimSpaceSep(list, sep);
     if (trimmed.isEmpty()) {
       return Value.of("");

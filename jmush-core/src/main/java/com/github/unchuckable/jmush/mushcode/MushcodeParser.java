@@ -4,6 +4,7 @@ import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
+import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.mushcode.expressions.AnsiExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.ArgumentExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.AttributeExpression;
@@ -15,6 +16,7 @@ import com.github.unchuckable.jmush.mushcode.expressions.LoopExpressions;
 import com.github.unchuckable.jmush.mushcode.expressions.MandatoryMatchExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.RawArgument;
 import com.github.unchuckable.jmush.mushcode.expressions.RegisterExpression;
+import com.github.unchuckable.jmush.mushcode.expressions.TraceExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.UppercaseFirstExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.VariableExpression;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
@@ -80,7 +82,26 @@ public class MushcodeParser {
   }
 
   private Expression parse(String string, EvalFlags flags, int depth) {
-    return new ParseRun(string, flags, depth).run();
+    Expression parsed = new ParseRun(string, flags, depth).run();
+    return flags.trace() ? new TraceExpression(string, parsed) : parsed;
+  }
+
+  /**
+   * {@code text} evaluated in {@code frame} with {@code flags}, through {@link #parseCached} -- C's
+   * {@code exec(..., frame's executor, ...)} on a text. For a {@code TRACE} executor, the traced
+   * parse ({@link EvalFlags#trace}); otherwise the ordinary one, with no trace nodes.
+   */
+  public Value evaluate(ExecutionContext frame, String text, EvalFlags flags) {
+    return parseCached(text, traced(frame, flags)).evaluateExpression(frame);
+  }
+
+  /** {@link #evaluate}, parsed afresh: for one-off texts such as a typed command line. */
+  public Value evaluateUncached(ExecutionContext frame, String text, EvalFlags flags) {
+    return parse(text, traced(frame, flags)).evaluateExpression(frame);
+  }
+
+  private static EvalFlags traced(ExecutionContext frame, EvalFlags flags) {
+    return frame.getExecutor().hasFlag(Flag.TRACE) ? flags.withTrace(true) : flags;
   }
 
   /**

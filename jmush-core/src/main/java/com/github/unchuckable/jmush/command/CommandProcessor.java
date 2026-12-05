@@ -377,6 +377,6 @@ public final class CommandProcessor {
    * afresh each time (not through the parse cache).
    */
   static String evaluate(ExecutionContext ctx, String text, EvalFlags flags) {
-    return ctx.parser().parse(text, flags).evaluateExpression(ctx).asString();
+    return ctx.parser().evaluateUncached(ctx, text, flags).asString();
   }
 }

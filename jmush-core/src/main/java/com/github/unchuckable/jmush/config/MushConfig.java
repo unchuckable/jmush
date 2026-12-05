@@ -163,6 +163,8 @@ public final class MushConfig {
     SEE_OWNED_DARK("see_owned_dark", Kind.BOOL, "1"),
     HAVE_ZONES("have_zones", Kind.BOOL, "1"),
     EXAMINE_FLAGS("examine_flags", Kind.BOOL, "1"),
+    TRACE_TOPDOWN("trace_topdown", Kind.BOOL, "1"),
+    TRACE_OUTPUT_LIMIT("trace_output_limit", Kind.INT, "200"),
     USE_GLOBAL_ACONN("use_global_aconn", Kind.BOOL, "1"),
     REQUIRE_CMDS_FLAG("require_cmds_flag", Kind.BOOL, "1"),
     MATCH_OWN_COMMANDS("match_own_commands", Kind.BOOL, "0"),
@@ -674,6 +676,16 @@ public final class MushConfig {
   /** {@code have_zones}: zones (and control through them) exist at all. Default on. */
   public boolean haveZones() {
     return bool(Setting.HAVE_ZONES);
+  }
+
+  /** {@code trace_topdown}: TRACE output comes outermost scan first, after the whole evaluation. */
+  public boolean traceTopdown() {
+    return bool(Setting.TRACE_TOPDOWN);
+  }
+
+  /** {@code trace_output_limit}: the most TRACE lines one evaluation shows. */
+  public int traceOutputLimit() {
+    return integer(Setting.TRACE_OUTPUT_LIMIT);
   }
 
   /** {@code examine_flags}: {@code examine} lists the flags by name. */

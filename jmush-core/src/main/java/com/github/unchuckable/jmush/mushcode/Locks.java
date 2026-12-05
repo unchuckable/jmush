@@ -330,8 +330,7 @@ public final class Locks {
     try {
       result =
           ctx.parser()
-              .parseCached(text, EvalFlags.FIGNORE)
-              .evaluateExpression(ctx.withFrame(source, player, List.of()))
+              .evaluate(ctx.withFrame(source, player, List.of()), text, EvalFlags.FIGNORE)
               .asString();
     } finally {
       state.restoreRegisters(saved);

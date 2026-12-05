@@ -392,6 +392,11 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   can't happen) and without the `@away`/`@reject` messages -- until money and attribute
   messages exist.
 - **NaN in `sort()`** sorts last; C's comparator calls NaN equal to everything.
+- **TRACE quotes each scan's raw source.** C's trace lines show the text `exec()` was handed,
+  after `parse_to` stripped escapes, braces and space runs; jmush shows the source as written
+  (`TraceExpression`), so lines with escapes or extra spaces can read differently. Cosmetic by
+  maintainer decision (2026-12-05): untraced evaluation stays untouched, as TRACE uses a parse
+  of its own (`EvalFlags.trace`).
 - **The zone-control depth** (`check_zone`) is counted per check, not in C's
   `mudstate.zone_nest_num`, which some failing paths don't reset. And the walk stops once the
   depth reaches *or passes* `zone_recursion_limit` (C: `==`), so a limit of 0 or less grants

@@ -272,8 +272,7 @@ public final class ControlFunctions {
               "#@",
               Integer.toString(i + 1),
               StringUtils.replaceString("##", elements.get(i), body));
-      String result =
-          context.parser().parse(text, LOOP_BODY_FLAGS).evaluateExpression(context).asString();
+      String result = context.parser().evaluateUncached(context, text, LOOP_BODY_FLAGS).asString();
       if (notify) {
         context.command().notify(context.getEnactor().getDbRef(), result);
       } else {
@@ -362,10 +361,7 @@ public final class ControlFunctions {
    */
   @MushFunction(name = "s", catenateArgs = true)
   public static Value s(ExecutionContext context, Value text) {
-    return context
-        .parser()
-        .parseCached(text.asString(), EvalFlags.FIGNORE)
-        .evaluateExpression(context);
+    return context.parser().evaluate(context, text.asString(), EvalFlags.FIGNORE);
   }
 
   /**
@@ -377,9 +373,10 @@ public final class ControlFunctions {
   public static Value subeval(ExecutionContext context, Value text) {
     return context
         .parser()
-        .parseCached(
-            text.asString(), EvalFlags.FIGNORE.withSpaceCompression(false).withBracketEval(false))
-        .evaluateExpression(context);
+        .evaluate(
+            context,
+            text.asString(),
+            EvalFlags.FIGNORE.withSpaceCompression(false).withBracketEval(false));
   }
 
   /** {@code null(expr)}: nothing -- {@code expr} is evaluated for its side effects only. */
