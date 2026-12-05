@@ -1,0 +1,834 @@
+{
+  "notes": "Carrying and entering: get/take, drop, give (things and money), inventory, score, enter, leave and the enter/leave aliases (EnterAlias on a neighbor, LeaveAlias on the location), checked after the built-in table. World things not God's start HALTED: cases about action attributes un-halt them first.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      },
+      "pauper": {
+        "money": 5,
+        "location": "hall"
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "flags": [
+          "ENTER_OK"
+        ],
+        "location": "hall",
+        "name": "Box",
+        "attributes": [
+          {
+            "name": "Ealias",
+            "text": "inbox;ib"
+          },
+          {
+            "name": "Lalias",
+            "text": "outbox;ob"
+          },
+          {
+            "name": "Enter",
+            "text": "You climb into the box."
+          },
+          {
+            "name": "Oenter",
+            "text": "climbs in."
+          },
+          {
+            "name": "Oxenter",
+            "text": "climbs into the box."
+          },
+          {
+            "name": "Leave",
+            "text": "You climb out."
+          },
+          {
+            "name": "Oleave",
+            "text": "climbs out."
+          },
+          {
+            "name": "Oxleave",
+            "text": "climbs out of the box."
+          },
+          {
+            "name": "Succ",
+            "text": "You lift the box."
+          },
+          {
+            "name": "Osucc",
+            "text": "lifts the box."
+          },
+          {
+            "name": "Drop",
+            "text": "You put the box down."
+          },
+          {
+            "name": "Odrop",
+            "text": "puts the box down."
+          }
+        ]
+      },
+      "crate": {
+        "owner": "stranger",
+        "location": "hall",
+        "name": "Crate",
+        "locks": {
+          "default": "<<stranger>>"
+        },
+        "attributes": [
+          {
+            "name": "Fail",
+            "text": "The crate is too heavy."
+          },
+          {
+            "name": "Ofail",
+            "text": "strains at the crate."
+          },
+          {
+            "name": "Efail",
+            "text": "The crate is closed."
+          },
+          {
+            "name": "Oefail",
+            "text": "pokes the crate."
+          }
+        ]
+      },
+      "cage": {
+        "owner": "wiz",
+        "flags": [
+          "ENTER_OK"
+        ],
+        "location": "hall",
+        "name": "Cage",
+        "locks": {
+          "enterlock": "<<wiz>>"
+        }
+      },
+      "cell": {
+        "owner": "stranger",
+        "flags": [
+          "ENTER_OK"
+        ],
+        "location": "hall",
+        "name": "Cell",
+        "locks": {
+          "leavelock": "<<stranger>>"
+        },
+        "attributes": [
+          {
+            "name": "Lfail",
+            "text": "The door is stuck."
+          },
+          {
+            "name": "Olfail",
+            "text": "rattles the cell door."
+          }
+        ]
+      },
+      "shy": {
+        "owner": "stranger",
+        "flags": [
+          "ENTER_OK"
+        ],
+        "location": "hall",
+        "name": "Shy",
+        "locks": {
+          "receivelock": "<<stranger>>"
+        },
+        "attributes": [
+          {
+            "name": "Rfail",
+            "text": "Shy backs away."
+          },
+          {
+            "name": "Orfail",
+            "text": "offers Shy something."
+          }
+        ]
+      },
+      "jar": {
+        "owner": "mortal",
+        "location": "hall",
+        "name": "Jar",
+        "attributes": [
+          {
+            "name": "Cost",
+            "text": "10"
+          },
+          {
+            "name": "Pay",
+            "text": "Thanks!"
+          },
+          {
+            "name": "Opay",
+            "text": "pays the jar."
+          }
+        ]
+      },
+      "ball": {
+        "owner": "mortal",
+        "location": "mortal",
+        "name": "Ball",
+        "attributes": [
+          {
+            "name": "Drop",
+            "text": "Bounce."
+          },
+          {
+            "name": "Odrop",
+            "text": "drops a ball."
+          }
+        ]
+      },
+      "lead": {
+        "owner": "mortal",
+        "location": "mortal",
+        "name": "Lead",
+        "locks": {
+          "droplock": "<<stranger>>"
+        },
+        "attributes": [
+          {
+            "name": "Dfail",
+            "text": "It sticks to your hand."
+          },
+          {
+            "name": "Odfail",
+            "text": "shakes a hand."
+          }
+        ]
+      },
+      "token": {
+        "owner": "mortal",
+        "location": "mortal",
+        "name": "Token",
+        "locks": {
+          "givelock": "<<stranger>>"
+        },
+        "attributes": [
+          {
+            "name": "Gfail",
+            "text": "You can't part with it."
+          }
+        ]
+      },
+      "burr": {
+        "owner": "mortal",
+        "flags": [
+          "STICKY"
+        ],
+        "location": "mortal",
+        "name": "Burr"
+      },
+      "pebble": {
+        "owner": "stranger",
+        "location": "box",
+        "name": "Pebble"
+      },
+      "gem": {
+        "location": "stranger",
+        "name": "Gem"
+      }
+    },
+    "rooms": {
+      "hall": {
+        "name": "Hall"
+      },
+      "den": {
+        "owner": "mortal",
+        "name": "Den"
+      },
+      "pit": {
+        "owner": "mortal",
+        "home": "den",
+        "name": "Pit"
+      }
+    },
+    "exits": {
+      "north": {
+        "owner": "mortal",
+        "name": "North;n",
+        "source": "hall",
+        "destination": "den"
+      },
+      "west": {
+        "name": "West;w",
+        "source": "hall",
+        "destination": "den"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> get JmushStranger's gem\nstranger| You already have that!\n> inventory\nstranger| You are carrying:\nstranger| Gem\nstranger| You have 150 Pennies.",
+      "as": "stranger",
+      "commands": [
+        "get JmushStranger's gem",
+        "inventory"
+      ]
+    },
+    {
+      "expected": "> inventory\nstranger| You are carrying:\nstranger| Gem\nstranger| You have 150 Pennies.",
+      "as": "stranger",
+      "commands": [
+        "inventory"
+      ]
+    },
+    {
+      "expected": "> i\nstranger| You are carrying:\nstranger| Gem\nstranger| You have 150 Pennies.",
+      "as": "stranger",
+      "commands": [
+        "i"
+      ]
+    },
+    {
+      "expected": "> score\npauper| You have 5 Pennies.",
+      "as": "pauper",
+      "commands": [
+        "score"
+      ]
+    },
+    {
+      "expected": "> sc\npauper| You have 5 Pennies.",
+      "as": "pauper",
+      "commands": [
+        "sc"
+      ]
+    },
+    {
+      "expected": "> get box\nstranger| You lift the box.\nmortal| Box has left.\nmortal| JmushStranger lifts the box.\nwiz| Box has left.\nwiz| JmushStranger lifts the box.\npauper| Box has left.\npauper| JmushStranger lifts the box.\n> get north\nstranger| Permission denied.\n> inventory\nstranger| You are carrying:\nstranger| Box\nstranger| Gem\nstranger| You have 150 Pennies.",
+      "as": "stranger",
+      "commands": [
+        "get box",
+        "get north",
+        "inventory"
+      ]
+    },
+    {
+      "expected": "> get box\nmortal| You lift the box.\nstranger| Box has left.\nstranger| JmushMortal lifts the box.\nwiz| Box has left.\nwiz| JmushMortal lifts the box.\npauper| Box has left.\npauper| JmushMortal lifts the box.\n= <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "get box"
+      ],
+      "check": "loc(<<box>>)"
+    },
+    {
+      "expected": "> take crate\nmortal| The crate is too heavy.\nstranger| JmushMortal strains at the crate.\nwiz| JmushMortal strains at the crate.\npauper| JmushMortal strains at the crate.",
+      "as": "mortal",
+      "commands": [
+        "take crate"
+      ]
+    },
+    {
+      "expected": "> get nosuch\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "get nosuch"
+      ]
+    },
+    {
+      "expected": "> get me\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "get me"
+      ]
+    },
+    {
+      "expected": "> get ball\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "get ball"
+      ]
+    },
+    {
+      "expected": "> get box's pebble\nmortal| Pebble climbs out of the box.\nmortal| Taken.\n= <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "get box's pebble"
+      ],
+      "check": "loc(<<pebble>>)"
+    },
+    {
+      "expected": "> get box pebble\nmortal| I don't see that here.\n= <<box>>",
+      "as": "mortal",
+      "commands": [
+        "get box pebble"
+      ],
+      "check": "loc(<<pebble>>)"
+    },
+    {
+      "expected": "> get stranger's gem\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "get stranger's gem"
+      ]
+    },
+    {
+      "expected": "> get JmushStranger's gem\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "get JmushStranger's gem"
+      ]
+    },
+    {
+      "expected": "> get JmushStranger's gem\nwiz| Taken.\nstranger| Gem was taken from you.\nstranger| Gem has left.\n= <<wiz>>",
+      "as": "wiz",
+      "commands": [
+        "get JmushStranger's gem"
+      ],
+      "check": "loc(<<gem>>)"
+    },
+    {
+      "expected": "> get north\nmortal| Exit taken.\n= <<north>>|<<west>>",
+      "as": "mortal",
+      "commands": [
+        "get north"
+      ],
+      "check": "lexits(<<mortal>>)|[lexits(<<hall>>)]"
+    },
+    {
+      "expected": "> get west\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "get west"
+      ]
+    },
+    {
+      "expected": "> get/quiet box\nmortal| You lift the box.\nstranger| Box has left.\nwiz| Box has left.\npauper| Box has left.",
+      "as": "mortal",
+      "commands": [
+        "get/quiet box"
+      ]
+    },
+    {
+      "expected": "> get box\nstranger| You lift the box.\nmortal| Box has left.\nmortal| JmushStranger lifts the box.\nwiz| Box has left.\nwiz| JmushStranger lifts the box.\npauper| Box has left.\npauper| JmushStranger lifts the box.",
+      "as": "stranger",
+      "commands": [
+        "get box"
+      ]
+    },
+    {
+      "expected": "> get <<gem>>\nwiz| Taken.\nstranger| Gem was taken from you.\nstranger| Gem has left.",
+      "as": "wiz",
+      "commands": [
+        "get <<gem>>"
+      ]
+    },
+    {
+      "expected": "> get <<gem>>\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "get <<gem>>"
+      ]
+    },
+    {
+      "expected": "> enter box\nmortal| Box(<<box>>eh)\nmortal| Contents:\nmortal| Pebble\nmortal| You climb into the box.\nstranger| JmushMortal climbs into the box.\nstranger| JmushMortal has left.\nwiz| JmushMortal climbs into the box.\nwiz| JmushMortal has left.\npauper| JmushMortal climbs into the box.\npauper| JmushMortal has left.\n> get pebble\nmortal| Pebble climbs out.\nmortal| Pebble climbs out of the box.\nmortal| Taken.\n= <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "enter box",
+        "get pebble"
+      ],
+      "check": "loc(<<pebble>>)"
+    },
+    {
+      "expected": "> get cage\nmortal| Taken.\nstranger| Cage has left.\nwiz| Cage has left.\npauper| Cage has left.",
+      "as": "mortal",
+      "commands": [
+        "get cage"
+      ]
+    },
+    {
+      "expected": "> drop ball\nmortal| Bounce.\nstranger| JmushMortal drops a ball.\nwiz| JmushMortal drops a ball.\npauper| JmushMortal drops a ball.\n= <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "drop ball"
+      ],
+      "check": "loc(<<ball>>)"
+    },
+    {
+      "expected": "> drop box\nmortal| You don't have that!",
+      "as": "mortal",
+      "commands": [
+        "drop box"
+      ]
+    },
+    {
+      "expected": "> drop lead\nmortal| It sticks to your hand.\nstranger| JmushMortal shakes a hand.\nwiz| JmushMortal shakes a hand.\npauper| JmushMortal shakes a hand.",
+      "as": "mortal",
+      "commands": [
+        "drop lead"
+      ]
+    },
+    {
+      "expected": "> drop burr\nmortal| Dropped.\nstranger| JmushMortal dropped Burr.\nstranger| Burr has left.\nwiz| JmushMortal dropped Burr.\nwiz| Burr has left.\npauper| JmushMortal dropped Burr.\npauper| Burr has left.\n= #0",
+      "as": "mortal",
+      "commands": [
+        "drop burr"
+      ],
+      "check": "loc(<<burr>>)"
+    },
+    {
+      "expected": "> drop/quiet ball\nmortal| Bounce.",
+      "as": "mortal",
+      "commands": [
+        "drop/quiet ball"
+      ]
+    },
+    {
+      "expected": "> throw ball\nmortal| Bounce.\nstranger| JmushMortal drops a ball.\nwiz| JmushMortal drops a ball.\npauper| JmushMortal drops a ball.",
+      "as": "mortal",
+      "commands": [
+        "throw ball"
+      ]
+    },
+    {
+      "expected": "> drop nosuch\nmortal| You don't have that!",
+      "as": "mortal",
+      "commands": [
+        "drop nosuch"
+      ]
+    },
+    {
+      "expected": "> get north\nmortal| Exit taken.\n> drop north\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "get north",
+        "drop north"
+      ]
+    },
+    {
+      "expected": "> get north\nmortal| Exit taken.\n> @tel me=<<den>>\nmortal| Den(<<den>>Rh)\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\npauper| JmushMortal has left.\n> drop north\nmortal| Exit dropped.\n= <<north>>",
+      "as": "mortal",
+      "commands": [
+        "get north",
+        "@tel me=<<den>>",
+        "drop north"
+      ],
+      "check": "lexits(<<den>>)"
+    },
+    {
+      "expected": "> @tel me=<<pit>>\nmortal| Pit(<<pit>>Rh)\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\npauper| JmushMortal has left.\n> drop ball\nmortal| Bounce.\n= <<den>>",
+      "as": "mortal",
+      "commands": [
+        "@tel me=<<pit>>",
+        "drop ball"
+      ],
+      "check": "loc(<<ball>>)"
+    },
+    {
+      "expected": "> give stranger=ball\nmortal| Give to whom?",
+      "as": "mortal",
+      "commands": [
+        "give stranger=ball"
+      ]
+    },
+    {
+      "expected": "> give JmushStranger=ball\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "give JmushStranger=ball"
+      ]
+    },
+    {
+      "expected": "> give box=ball\nmortal| Ball climbs into the box.\nmortal| Given.\nmortal| Bounce.\nstranger| JmushMortal drops a ball.\nwiz| JmushMortal drops a ball.\npauper| JmushMortal drops a ball.\n= <<box>>",
+      "as": "mortal",
+      "commands": [
+        "give box=ball"
+      ],
+      "check": "loc(<<ball>>)"
+    },
+    {
+      "expected": "> give JmushStranger=10\nmortal| You give 10 Pennies to JmushStranger.\nstranger| JmushMortal gives you 10 Pennies.\n= 140 160",
+      "as": "mortal",
+      "commands": [
+        "give JmushStranger=10"
+      ],
+      "check": "[money(<<mortal>>)] [money(<<stranger>>)]"
+    },
+    {
+      "expected": "> give JmushStranger=1\nmortal| You give a Penny to JmushStranger.\nstranger| JmushMortal gives you a Penny.",
+      "as": "mortal",
+      "commands": [
+        "give JmushStranger=1"
+      ]
+    },
+    {
+      "expected": "> give JmushStranger=0\nmortal| You must specify a positive number of Pennies.",
+      "as": "mortal",
+      "commands": [
+        "give JmushStranger=0"
+      ]
+    },
+    {
+      "expected": "> give JmushStranger=-5\nmortal| You look through your pockets. Nope, no negative Pennies.",
+      "as": "mortal",
+      "commands": [
+        "give JmushStranger=-5"
+      ]
+    },
+    {
+      "expected": "> give JmushStranger=-5\nwiz| You give -5 Pennies to JmushStranger.\nstranger| JmushWiz gives you -5 Pennies.\n= 145",
+      "as": "wiz",
+      "commands": [
+        "give JmushStranger=-5"
+      ],
+      "check": "money(<<stranger>>)"
+    },
+    {
+      "expected": "> give JmushStranger=10\npauper| You don't have that many Pennies to give!",
+      "as": "pauper",
+      "commands": [
+        "give JmushStranger=10"
+      ]
+    },
+    {
+      "expected": "> @set <<jar>>=!halted\nmortal| Cleared.\n> give jar=15\nmortal| You give 15 Pennies to Jar.\nmortal| You get 5 Pennies in change.\nmortal| Thanks!\nstranger| JmushMortal pays the jar.\nwiz| JmushMortal pays the jar.\npauper| JmushMortal pays the jar.\n= 150 1",
+      "as": "mortal",
+      "commands": [
+        "@set <<jar>>=!halted",
+        "give jar=15"
+      ],
+      "check": "[money(<<mortal>>)] [money(<<jar>>)]"
+    },
+    {
+      "expected": "> @set <<jar>>=!halted\nmortal| Cleared.\n> give jar=5\nmortal| Feeling poor today?\n= 150",
+      "as": "mortal",
+      "commands": [
+        "@set <<jar>>=!halted",
+        "give jar=5"
+      ],
+      "check": "money(<<mortal>>)"
+    },
+    {
+      "expected": "> @set <<jar>>=!halted\nmortal| Cleared.\n> give jar=11\nmortal| You give 11 Pennies to Jar.\nmortal| You get 1 Penny in change.\nmortal| Thanks!\nstranger| JmushMortal pays the jar.\nwiz| JmushMortal pays the jar.\npauper| JmushMortal pays the jar.\n= 150",
+      "as": "mortal",
+      "commands": [
+        "@set <<jar>>=!halted",
+        "give jar=11"
+      ],
+      "check": "money(<<mortal>>)"
+    },
+    {
+      "expected": "> give nosuch=ball\nmortal| Give to whom?",
+      "as": "mortal",
+      "commands": [
+        "give nosuch=ball"
+      ]
+    },
+    {
+      "expected": "> give north=ball\nmortal| Give to whom?",
+      "as": "mortal",
+      "commands": [
+        "give north=ball"
+      ]
+    },
+    {
+      "expected": "> give box=token\nmortal| You can't part with it.",
+      "as": "mortal",
+      "commands": [
+        "give box=token"
+      ]
+    },
+    {
+      "expected": "> give shy=ball\nmortal| Shy backs away.\nstranger| JmushMortal offers Shy something.\nwiz| JmushMortal offers Shy something.\npauper| JmushMortal offers Shy something.",
+      "as": "mortal",
+      "commands": [
+        "give shy=ball"
+      ]
+    },
+    {
+      "expected": "> give box=nosuch\nmortal| You don't have that!",
+      "as": "mortal",
+      "commands": [
+        "give box=nosuch"
+      ]
+    },
+    {
+      "expected": "> give box=me\nmortal| You can't give yourself away!",
+      "as": "mortal",
+      "commands": [
+        "give box=me"
+      ]
+    },
+    {
+      "expected": "> give me=ball\nmortal| JmushMortal gave you Ball.\nmortal| Given.\nmortal| Bounce.\nstranger| JmushMortal drops a ball.\nwiz| JmushMortal drops a ball.\npauper| JmushMortal drops a ball.\n= <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "give me=ball"
+      ],
+      "check": "loc(<<ball>>)"
+    },
+    {
+      "expected": "> give/quiet JmushMortal=5\n= 155",
+      "as": "wiz",
+      "commands": [
+        "give/quiet JmushMortal=5"
+      ],
+      "check": "money(<<mortal>>)"
+    },
+    {
+      "expected": "> give/quiet JmushStranger=5\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "give/quiet JmushStranger=5"
+      ]
+    },
+    {
+      "expected": "> give JmushMortal=10000\nstranger| That player doesn't need that many Pennies!",
+      "as": "stranger",
+      "commands": [
+        "give JmushMortal=10000"
+      ]
+    },
+    {
+      "expected": "> enter box\nmortal| Box(<<box>>eh)\nmortal| Contents:\nmortal| Pebble\nmortal| You climb into the box.\nstranger| JmushMortal climbs into the box.\nstranger| JmushMortal has left.\nwiz| JmushMortal climbs into the box.\nwiz| JmushMortal has left.\npauper| JmushMortal climbs into the box.\npauper| JmushMortal has left.\n= <<box>>",
+      "as": "mortal",
+      "commands": [
+        "enter box"
+      ],
+      "check": "loc(<<mortal>>)"
+    },
+    {
+      "expected": "> enter crate\nmortal| The crate is closed.\nstranger| JmushMortal pokes the crate.\nwiz| JmushMortal pokes the crate.\npauper| JmushMortal pokes the crate.",
+      "as": "mortal",
+      "commands": [
+        "enter crate"
+      ]
+    },
+    {
+      "expected": "> enter me\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "enter me"
+      ]
+    },
+    {
+      "expected": "> enter north\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "enter north"
+      ]
+    },
+    {
+      "expected": "> enter cage\nmortal| You can't enter that.",
+      "as": "mortal",
+      "commands": [
+        "enter cage"
+      ]
+    },
+    {
+      "expected": "> enter cage\nwiz| Cage(<<cage>>eh)\nmortal| JmushWiz has left.\nstranger| JmushWiz has left.\npauper| JmushWiz has left.",
+      "as": "wiz",
+      "commands": [
+        "enter cage"
+      ]
+    },
+    {
+      "expected": "> enter box\nmortal| Box(<<box>>eh)\nmortal| Contents:\nmortal| Pebble\nmortal| You climb into the box.\nstranger| JmushMortal climbs into the box.\nstranger| JmushMortal has left.\nwiz| JmushMortal climbs into the box.\nwiz| JmushMortal has left.\npauper| JmushMortal climbs into the box.\npauper| JmushMortal has left.\n> leave\nmortal| You climb out.\nmortal| Hall\nmortal| Contents:\nmortal| Jar(<<jar>>h)\nmortal| Shy\nmortal| Cell\nmortal| Cage\nmortal| Crate\nmortal| Box(<<box>>eh)\nmortal| JmushPauper\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| West  North\nstranger| JmushMortal climbs out of the box.\nstranger| JmushMortal has arrived.\nwiz| JmushMortal climbs out of the box.\nwiz| JmushMortal has arrived.\npauper| JmushMortal climbs out of the box.\npauper| JmushMortal has arrived.\n= <<hall>>",
+      "as": "mortal",
+      "commands": [
+        "enter box",
+        "leave"
+      ],
+      "check": "loc(<<mortal>>)"
+    },
+    {
+      "expected": "> leave\nmortal| You can't leave.",
+      "as": "mortal",
+      "commands": [
+        "leave"
+      ]
+    },
+    {
+      "expected": "> inbox\nmortal| Box(<<box>>eh)\nmortal| Contents:\nmortal| Pebble\nmortal| You climb into the box.\nstranger| JmushMortal climbs into the box.\nstranger| JmushMortal has left.\nwiz| JmushMortal climbs into the box.\nwiz| JmushMortal has left.\npauper| JmushMortal climbs into the box.\npauper| JmushMortal has left.\n> outbox\nmortal| You climb out.\nmortal| Hall\nmortal| Contents:\nmortal| Jar(<<jar>>h)\nmortal| Shy\nmortal| Cell\nmortal| Cage\nmortal| Crate\nmortal| Box(<<box>>eh)\nmortal| JmushPauper\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| West  North\nstranger| JmushMortal climbs out of the box.\nstranger| JmushMortal has arrived.\nwiz| JmushMortal climbs out of the box.\nwiz| JmushMortal has arrived.\npauper| JmushMortal climbs out of the box.\npauper| JmushMortal has arrived.",
+      "as": "mortal",
+      "commands": [
+        "inbox",
+        "outbox"
+      ]
+    },
+    {
+      "expected": "> ib\nmortal| Box(<<box>>eh)\nmortal| Contents:\nmortal| Pebble\nmortal| You climb into the box.\nstranger| JmushMortal climbs into the box.\nstranger| JmushMortal has left.\nwiz| JmushMortal climbs into the box.\nwiz| JmushMortal has left.\npauper| JmushMortal climbs into the box.\npauper| JmushMortal has left.\n> ob\nmortal| You climb out.\nmortal| Hall\nmortal| Contents:\nmortal| Jar(<<jar>>h)\nmortal| Shy\nmortal| Cell\nmortal| Cage\nmortal| Crate\nmortal| Box(<<box>>eh)\nmortal| JmushPauper\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| West  North\nstranger| JmushMortal climbs out of the box.\nstranger| JmushMortal has arrived.\nwiz| JmushMortal climbs out of the box.\nwiz| JmushMortal has arrived.\npauper| JmushMortal climbs out of the box.\npauper| JmushMortal has arrived.",
+      "as": "mortal",
+      "commands": [
+        "ib",
+        "ob"
+      ]
+    },
+    {
+      "expected": "> IB\nmortal| Box(<<box>>eh)\nmortal| Contents:\nmortal| Pebble\nmortal| You climb into the box.\nstranger| JmushMortal climbs into the box.\nstranger| JmushMortal has left.\nwiz| JmushMortal climbs into the box.\nwiz| JmushMortal has left.\npauper| JmushMortal climbs into the box.\npauper| JmushMortal has left.",
+      "as": "mortal",
+      "commands": [
+        "IB"
+      ]
+    },
+    {
+      "expected": "> outbox\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "outbox"
+      ]
+    },
+    {
+      "expected": "> enter/quiet box\nmortal| Box(<<box>>eh)\nmortal| Contents:\nmortal| Pebble\nmortal| You climb into the box.\nstranger| JmushMortal climbs into the box.\nstranger| JmushMortal has left.\nwiz| JmushMortal climbs into the box.\nwiz| JmushMortal has left.\npauper| JmushMortal climbs into the box.\npauper| JmushMortal has left.\n> leave/quiet\nmortal| You climb out.\nmortal| Hall\nmortal| Contents:\nmortal| Jar(<<jar>>h)\nmortal| Shy\nmortal| Cell\nmortal| Cage\nmortal| Crate\nmortal| Box(<<box>>eh)\nmortal| JmushPauper\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| West  North\nstranger| JmushMortal climbs out of the box.\nstranger| JmushMortal has arrived.\nwiz| JmushMortal climbs out of the box.\nwiz| JmushMortal has arrived.\npauper| JmushMortal climbs out of the box.\npauper| JmushMortal has arrived.",
+      "as": "mortal",
+      "commands": [
+        "enter/quiet box",
+        "leave/quiet"
+      ]
+    },
+    {
+      "expected": "> enter box\nstranger| Box\nstranger| Contents:\nstranger| Pebble(<<pebble>>h)\nstranger| You climb into the box.\nmortal| JmushStranger climbs into the box.\nmortal| JmushStranger has left.\nwiz| JmushStranger climbs into the box.\nwiz| JmushStranger has left.\npauper| JmushStranger climbs into the box.\npauper| JmushStranger has left.",
+      "as": "stranger",
+      "commands": [
+        "enter box"
+      ]
+    },
+    {
+      "expected": "> en box\nmortal| Box(<<box>>eh)\nmortal| Contents:\nmortal| Pebble\nmortal| You climb into the box.\nstranger| JmushMortal climbs into the box.\nstranger| JmushMortal has left.\nwiz| JmushMortal climbs into the box.\nwiz| JmushMortal has left.\npauper| JmushMortal climbs into the box.\npauper| JmushMortal has left.\n> lea\nmortal| You climb out.\nmortal| Hall\nmortal| Contents:\nmortal| Jar(<<jar>>h)\nmortal| Shy\nmortal| Cell\nmortal| Cage\nmortal| Crate\nmortal| Box(<<box>>eh)\nmortal| JmushPauper\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| West  North\nstranger| JmushMortal climbs out of the box.\nstranger| JmushMortal has arrived.\nwiz| JmushMortal climbs out of the box.\nwiz| JmushMortal has arrived.\npauper| JmushMortal climbs out of the box.\npauper| JmushMortal has arrived.",
+      "as": "mortal",
+      "commands": [
+        "en box",
+        "lea"
+      ]
+    },
+    {
+      "expected": "> enter cell\nmortal| Cell\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\npauper| JmushMortal has left.\n> leave\nmortal| The door is stuck.\n= <<cell>>",
+      "as": "mortal",
+      "commands": [
+        "enter cell",
+        "leave"
+      ],
+      "check": "loc(<<mortal>>)"
+    },
+    {
+      "expected": "> enter box\nmortal| Box(<<box>>eh)\nmortal| Contents:\nmortal| Pebble\nmortal| You climb into the box.\nstranger| JmushMortal climbs into the box.\nstranger| JmushMortal has left.\nwiz| JmushMortal climbs into the box.\nwiz| JmushMortal has left.\npauper| JmushMortal climbs into the box.\npauper| JmushMortal has left.\n> drop ball\nmortal| Ball climbs into the box.\nmortal| Ball climbs in.\nmortal| Bounce.\n> look\nmortal| Box(<<box>>eh)\nmortal| Contents:\nmortal| Ball(<<ball>>h)\nmortal| Pebble",
+      "as": "mortal",
+      "commands": [
+        "enter box",
+        "drop ball",
+        "look"
+      ]
+    },
+    {
+      "expected": "> @set <<jar>>=!halted\nmortal| Cleared.\n> @apay <<jar>>=@pemit %#=apay ran\nmortal| Set.\n> give jar=10\nmortal| You give 10 Pennies to Jar.\nmortal| Thanks!\nmortal| apay ran\nstranger| JmushMortal pays the jar.\nwiz| JmushMortal pays the jar.\npauper| JmushMortal pays the jar.",
+      "as": "mortal",
+      "commands": [
+        "@set <<jar>>=!halted",
+        "@apay <<jar>>=@pemit %#=apay ran",
+        "give jar=10"
+      ]
+    }
+  ]
+}

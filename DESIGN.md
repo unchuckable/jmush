@@ -1123,7 +1123,16 @@ handful of commands needed for a minimal experience, not the full command table.
       `/privileged`, `/preserve`): user functions in the parser's `FunctionRegistry`, resolved
       after built-ins, the body evaluated with the call site's eval flags; a definition clears the
       parse cache. `commands-control.json` (85 cases; its `@function` names start with `jmctl_`,
-      since the oracle can't undefine them), `ControlCommandsTest`. Next: enter/leave aliases.
+      since the oracle can't undefine them), `ControlCommandsTest`.
+      **Objects step 1 built 2026-12-05:** `get`/`take` (exits too), `drop` (droptos), `give` (things
+      and money: `Cost`, change, `earn_limit`), `inventory`, `score`, `enter`/`leave` and
+      `process_command`'s enter/leave aliases (now in C's place, between the table and
+      `$`-commands). `commands-objects.json` (74 cases), `ItemCommandsTest`. The corpus runner now seeds
+      each case's random generator (`OracleWorld.RANDOM_SEED`): money checks after queued commands
+      were flaky, as C charges a `machine_command_cost` penny one time in 64. The oracle's
+      persistent world players carry objects other corpus files left behind (`Safe`s, `Widget`s,
+      a `Vault`): only `stranger`'s inventory is clean, so inventory cases run as `stranger`.
+      Next: `@dig`/`@open`/`@clone`.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone

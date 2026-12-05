@@ -25,9 +25,9 @@ import java.util.List;
  * space_compress}), then tried in C's order: a single-character lead-in ({@code "}, {@code :},
  * {@code ;}, {@code \\}, {@code &}, ...); the built-in table (the first word, lowercased, with
  * {@code /switches}); else the line is evaluated (its side effects happen, as in C), {@code
- * $}-commands are searched for with it ({@link UserCommands}), and {@code Huh?} answers if none
- * matched. {@code home} and exits come before the table. Not yet: comsys channel aliases and
- * enter/leave aliases.
+ * $}-commands are searched for with it ({@link UserCommands}) after enter/leave aliases, and {@code
+ * Huh?} answers if none matched. {@code home} and exits come before the table; modules' line
+ * handlers (the comsys's channel aliases) after the lead-ins.
  *
  * <p>For a matched command, {@code process_cmdent} checks the invoker's type and permissions,
  * collects the switches (a unique switch at most once, unknown ones refused), and prepares the
@@ -216,9 +216,12 @@ public final class CommandProcessor {
       return;
     }
 
-    // the evaluated line is what $-commands match (its side effects stand); NOPARSE ones get it
-    // as typed. Not yet: enter/leave aliases, which come first in C
+    // the evaluated line is what enter/leave aliases and $-commands match (its side effects
+    // stand); NOPARSE $-commands get it as typed
     String evaluated = evaluateStripped(ctx, line);
+    if (MoveCommands.typedAlias(ctx, evaluated, table.lookup("enter"), table.lookup("leave"))) {
+      return;
+    }
     if (UserCommands.search(ctx, player, evaluated, preserved, line)) {
       return;
     }

@@ -20,8 +20,9 @@ import java.util.Set;
 
 /**
  * The movement and looking commands: {@code goto} ({@code do_move}, also {@code home}), {@code
- * look} ({@code do_look}) and {@code @teleport} ({@code do_teleport}), plus {@code
- * process_command}'s own {@code home} and exit-name steps.
+ * enter} and {@code leave} ({@code do_enter}/{@code do_leave}), {@code look} ({@code do_look}) and
+ * {@code @teleport} ({@code do_teleport}), plus {@code process_command}'s own {@code home},
+ * exit-name and enter/leave-alias steps.
  */
 final class MoveCommands {
 
@@ -180,6 +181,131 @@ final class MoveCommands {
     Movement.moveExit(ctx, player, exit, false, Movement.NOGO_MESSAGE, quiet);
   }
 
+  // --- enter, leave ---
+
+  /** {@code do_enter}: into a neighbor (or, with long fingers, anything by dbref). */
+  @MushCommand(
+      name = "enter",
+      perms = CommandAccess.LOCATION,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP,
+      switches = @CommandSwitch(name = "quiet", minLength = 1, key = MOVE_QUIET))
+  static void enter(ExecutionContext ctx, MushObject player, Database db, int key, String what) {
+    ObjectMatching md = ObjectMatching.init(ctx, player, what, ObjectType.THING);
+    md.matchNeighbor();
+    if (AttributeAccess.longFingers(db, player)) {
+      md.matchAbsolute();
+    }
+    MushObject thing = md.result();
+    if (thing == null) {
+      Notify.notify(
+          ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
+      return;
+    }
+    if (thing.getType() == ObjectType.PLAYER || thing.getType() == ObjectType.THING) {
+      boolean quiet = (key & MOVE_QUIET) != 0 && AttributeAccess.controls(ctx, player, thing);
+      enterInternal(ctx, player, thing, quiet);
+    } else {
+      Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
+    }
+  }
+
+  /**
+   * {@code do_enter_internal}: {@code thing} must be ENTER_OK or controlled, and its EnterLock
+   * passed; else its {@code Efail} messages.
+   */
+  static void enterInternal(
+      ExecutionContext ctx, MushObject player, MushObject thing, boolean quiet) {
+    Database db = ctx.database();
+    if (!isEnterOk(thing) && !AttributeAccess.controls(ctx, player, thing)) {
+      Verbs.perform(
+          ctx,
+          player,
+          thing,
+          BuiltinAttributes.EFAIL,
+          Matching.NOPERM_MESSAGE,
+          quiet ? null : BuiltinAttributes.OEFAIL,
+          null,
+          quiet ? null : BuiltinAttributes.AEFAIL);
+    } else if (player == thing) {
+      Notify.notify(ctx, player, "You can't enter yourself!");
+    } else if (Locks.couldDoit(ctx, player, thing, BuiltinAttributes.LENTER)) {
+      MushObject loc = db.get(player.getLocation());
+      Movement.viaGeneric(ctx, player, thing.getDbRef(), null, quiet ? Movement.HUSH_ENTER : 0);
+      Movement.divest(ctx, player);
+      Movement.stickyDropto(ctx, loc, player);
+    } else {
+      Verbs.perform(
+          ctx,
+          player,
+          thing,
+          BuiltinAttributes.EFAIL,
+          "You can't enter that.",
+          quiet ? null : BuiltinAttributes.OEFAIL,
+          null,
+          quiet ? null : BuiltinAttributes.AEFAIL);
+    }
+  }
+
+  /** {@code do_leave}: out of the thing or player one is in, past its LeaveLock. */
+  @MushCommand(
+      name = "leave",
+      perms = CommandAccess.LOCATION,
+      callSequence = CallSequence.NO_ARGS | CallSequence.INTERP,
+      switches = @CommandSwitch(name = "quiet", minLength = 1, key = MOVE_QUIET))
+  static void leave(ExecutionContext ctx, MushObject player, Database db, int key) {
+    MushObject loc = db.get(player.getLocation());
+    if (!MushObject.isGood(loc) || loc.getType() == ObjectType.ROOM || loc.hasFlag(Flag.GOING)) {
+      Notify.notify(ctx, player, "You can't leave.");
+      return;
+    }
+    boolean quiet = (key & MOVE_QUIET) != 0 && AttributeAccess.controls(ctx, player, loc);
+    if (Locks.couldDoit(ctx, player, loc, BuiltinAttributes.LLEAVE)) {
+      Movement.viaGeneric(ctx, player, loc.getLocation(), null, quiet ? Movement.HUSH_LEAVE : 0);
+    } else {
+      Verbs.perform(
+          ctx,
+          player,
+          loc,
+          BuiltinAttributes.LFAIL,
+          "You can't leave.",
+          quiet ? null : BuiltinAttributes.OLFAIL,
+          null,
+          quiet ? null : BuiltinAttributes.ALFAIL);
+    }
+  }
+
+  /**
+   * {@code process_command}'s enter/leave aliases, tried with the evaluated line after the table:
+   * the location's {@code LeaveAlias} runs {@code leave}, a neighbor's {@code EnterAlias} enters it
+   * -- each only for those allowed the command. True if one matched (and ran).
+   */
+  static boolean typedAlias(
+      ExecutionContext ctx, String line, CommandEntry enterEntry, CommandEntry leaveEntry) {
+    MushObject player = ctx.getExecutor();
+    Database db = ctx.database();
+    MushObject loc = db.get(player.getLocation());
+    if (!player.getType().hasLocation() || !MushObject.isGood(loc)) {
+      return false;
+    }
+    if (leaveEntry != null && CommandAccess.check(db, player, leaveEntry.perms())) {
+      String aliases = AttributeAccess.getInherited(db, loc, BuiltinAttributes.LALIAS).text();
+      if (!aliases.isEmpty() && NameMatching.matchesExitFromList(db.text(), line, aliases)) {
+        leave(ctx, player, db, 0);
+        return true;
+      }
+    }
+    if (enterEntry != null && CommandAccess.check(db, player, enterEntry.perms())) {
+      for (MushObject thing : Locations.contents(db, loc)) {
+        String aliases = AttributeAccess.getInherited(db, thing, BuiltinAttributes.EALIAS).text();
+        if (!aliases.isEmpty() && NameMatching.matchesExitFromList(db.text(), line, aliases)) {
+          enterInternal(ctx, player, thing, false);
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /** {@code Fixed(player) || Fixed(Owner(player))}. */
   private static boolean isFixed(Database db, MushObject player) {
     MushObject owner = db.get(player.getOwner());
@@ -277,7 +403,7 @@ final class MoveCommands {
   }
 
   /** {@code match_result()} as a dbref: the match, AMBIGUOUS or NOTHING. */
-  private static DbRef status(ObjectMatching md) {
+  static DbRef status(ObjectMatching md) {
     MushObject found = md.result();
     if (found != null) {
       return found.getDbRef();
@@ -286,7 +412,7 @@ final class MoveCommands {
   }
 
   /** {@code match_status}: the failure message for a status dbref (then NOTHING). */
-  private static DbRef matchStatus(ExecutionContext ctx, MushObject player, DbRef match) {
+  static DbRef matchStatus(ExecutionContext ctx, MushObject player, DbRef match) {
     String message;
     if (match.equals(DbRef.NOTHING)) {
       message = Matching.NOMATCH_MESSAGE;
@@ -321,7 +447,7 @@ final class MoveCommands {
    * box} found among the neighbors and possessions (only possessions when looking inside
    * something). Dark or opaque containers need control, and with {@code checkEnter} ENTER_OK.
    */
-  private static DbRef matchPossessed(
+  static DbRef matchPossessed(
       ExecutionContext ctx,
       MushObject player,
       MushObject thing,
@@ -394,7 +520,7 @@ final class MoveCommands {
   }
 
   /** {@code Enter_ok}: ENTER_OK on something with a location and contents. */
-  private static boolean isEnterOk(MushObject x) {
+  static boolean isEnterOk(MushObject x) {
     return x.hasFlag(Flag.ENTER_OK) && x.getType().hasLocation() && x.getType().hasContents();
   }
 

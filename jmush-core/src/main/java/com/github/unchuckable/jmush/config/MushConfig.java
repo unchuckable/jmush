@@ -207,6 +207,7 @@ public final class MushConfig {
     SACRIFICE_FACTOR("sacrifice_factor", Kind.INT, "5"),
     SACRIFICE_ADJUST("sacrifice_adjust", Kind.INT, "-1"),
     LINK_COST("link_cost", Kind.INT, "1"),
+    EARN_LIMIT("earn_limit", Kind.INT, "10000"),
     OPEN_COST("open_cost", Kind.INT, "1"),
     DIG_COST("dig_cost", Kind.INT, "10"),
     INSTANT_RECYCLE("instant_recycle", Kind.BOOL, "1"),
@@ -437,6 +438,11 @@ public final class MushConfig {
   /** {@code robot_cost}: what a robot costs (and is refunded on destroying it). Default 1000. */
   public int robotCost() {
     return integer(Setting.ROBOT_COST);
+  }
+
+  /** {@code earn_limit} ({@code paylimit}): no one is given more money than this. 10000. */
+  public int earnLimit() {
+    return integer(Setting.EARN_LIMIT);
   }
 
   /** {@code money_name_plural} ({@code many_coins}). Default {@code pennies}. */

@@ -146,6 +146,18 @@ public final class Locations {
    * Adds {@code exit} first to {@code source}'s exits list and makes it the exit's source -- what
    * {@code @open} does to the lists.
    */
+  /**
+   * Carries {@code exit} over to {@code source}'s exit list ({@code get}/{@code drop} of an exit):
+   * off its old source's list, onto the front of the new one's.
+   */
+  public static void moveExit(Database db, MushObject exit, MushObject source) {
+    MushObject old = db.get(exit.getExits());
+    if (old != null) {
+      old.setExits(removeFirst(db, old.getExits(), exit));
+    }
+    addExit(source, exit);
+  }
+
   public static void addExit(MushObject source, MushObject exit) {
     source.setExits(insertFirst(source.getExits(), exit));
     exit.setExits(source.getDbRef());

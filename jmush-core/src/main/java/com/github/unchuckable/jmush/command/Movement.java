@@ -433,6 +433,25 @@ final class Movement {
     }
   }
 
+  /**
+   * {@code process_dropped_dropto}: a dropped STICKY thing goes home; else through the room's
+   * dropto, unless the room is STICKY (it waits for the room to empty).
+   */
+  static void droppedDropto(ExecutionContext ctx, MushObject thing, MushObject player) {
+    if (thing.hasFlag(Flag.STICKY)) {
+      viaGeneric(ctx, thing, DbRef.HOME, player, 0);
+      divest(ctx, thing);
+      return;
+    }
+    MushObject loc = ctx.database().get(thing.getLocation());
+    if (loc != null
+        && loc.getType().hasDropto()
+        && !Locations.dropto(loc).equals(DbRef.NOTHING)
+        && !loc.hasFlag(Flag.STICKY)) {
+      sendDropto(ctx, thing, player);
+    }
+  }
+
   /** {@code Dropper}: a hearer whose owner is a connected player. */
   private static boolean isDropper(ExecutionContext ctx, MushObject thing) {
     MushObject owner = ctx.database().get(thing.getOwner());

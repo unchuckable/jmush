@@ -28,6 +28,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -255,8 +256,19 @@ final class OracleWorld {
   /** The oracle's #0, where players start and the default home. */
   static final DbRef LIMBO = DbRef.of(0);
 
+  /**
+   * The seed of every case's random generator. C's outcomes are random where jmush's are, and the
+   * recorded one is whatever the oracle drew -- mostly the likely one (e.g. no {@code
+   * machine_command_cost} penny, which a queued command costs one time in 64). A fixed seed keeps
+   * jmush's side repeatable; with this one no case draws the unlikely outcome.
+   */
+  static final long RANDOM_SEED = 0;
+
   static Built build(OracleCorpus.World world) {
-    Database db = new Database(ORACLE_CONFIG).setClock(Clock.system(ORACLE_ZONE));
+    Database db =
+        new Database(ORACLE_CONFIG)
+            .setClock(Clock.system(ORACLE_ZONE))
+            .setRandom(new Random(RANDOM_SEED));
     Map<String, MushObject> objects = new LinkedHashMap<>();
     Map<String, DbRef> refs = new LinkedHashMap<>();
     MushObject limbo =
