@@ -293,7 +293,9 @@ class PatchFunctionsTest {
 
   @Test
   void itersqHasNoOutputSeparator() {
-    assertEquals("[a][b][c]", eval("itersq(a b c,\\[##\\])"));
+    assertEquals("<a><b><c>", eval("itersq(a b c,<##>)"));
+    // a lazy function's escapes go before it evaluates its arguments, as iter()'s do
+    assertEquals("abc", eval("itersq(a b c,\\[##\\])"));
     assertEquals("12", eval("itersq(x|y,#@,|)"));
   }
 

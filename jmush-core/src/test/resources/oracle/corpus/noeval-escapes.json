@@ -1,0 +1,97 @@
+{
+  "notes": "FN_NO_EVAL functions (switch, ifelse, iter, ...) get their arguments as parse_to's EV_STRIP_ESC copy, so a backslash-escaped bracket or % in them is evaluated when the function evaluates the argument; eager functions keep the escape.",
+  "cases": [
+    {
+      "input": "switch(a,a,\\[ucstr(x)\\])",
+      "expected": "X"
+    },
+    {
+      "input": "[switch(a,a,\\[ucstr(x)\\])]",
+      "expected": "X"
+    },
+    {
+      "input": "switch(\\[a\\],\\[a\\],yes,no)",
+      "expected": "yes"
+    },
+    {
+      "input": "switch(a,b,no,\\[ucstr(d)\\])",
+      "expected": "D"
+    },
+    {
+      "input": "ifelse(1,\\[ucstr(x)\\],no)",
+      "expected": "X"
+    },
+    {
+      "input": "ifelse(0,no,\\%n)",
+      "expected": "Wizard"
+    },
+    {
+      "input": "iter(a b,\\[ucstr(##)\\])",
+      "expected": "A B"
+    },
+    {
+      "input": "iter(a\\ b,##,%b,|)",
+      "expected": "a|b"
+    },
+    {
+      "input": "switch(a,a,{\\[ucstr(x)\\]})",
+      "expected": "X"
+    },
+    {
+      "input": "[switch(a,a,{\\[ucstr(x)\\]})]",
+      "expected": "X"
+    },
+    {
+      "input": "switch(a,a,\\\\[ucstr(x)\\\\])",
+      "expected": "[ucstr(x)]"
+    },
+    {
+      "input": "switch(a,a,x\\,y)",
+      "expected": "x,y"
+    },
+    {
+      "input": "switch(a,a,{a\\}b})",
+      "expected": "ab}"
+    },
+    {
+      "input": "case(a,a,\\[add(1,2)\\])",
+      "expected": "3"
+    },
+    {
+      "input": "list(a,\\[ucstr(##)\\])",
+      "expected": "A"
+    },
+    {
+      "input": "localize(\\[add(1,1)\\])",
+      "expected": "2"
+    },
+    {
+      "input": "cat(\\[ucstr(x)\\])",
+      "expected": "[ucstr(x)]"
+    },
+    {
+      "input": "lit(\\[x\\])",
+      "expected": "[x]"
+    },
+    {
+      "input": "parse(a b,\\[ucstr(##)\\])",
+      "expected": "A B"
+    },
+    {
+      "input": "loop(a,\\[ucstr(##)\\])",
+      "expected": "A"
+    },
+    {
+      "input": "switchall(a,a,\\[ucstr(y)\\],*,\\[ucstr(z)\\])",
+      "expected": "YZ"
+    },
+    {
+      "input": "u(me/doesnotexist)\\[x\\]",
+      "expected": "[x]"
+    },
+    {
+      "input": "ifelse(1,%\\[x%\\],no)",
+      "expected": "\\x\\"
+    }
+  ]
+}

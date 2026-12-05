@@ -266,31 +266,71 @@ public class MushcodeParser {
       EvalFlags flags,
       int depth) {
     EvalFlags argumentFlags = entry.lazy() ? flags.withFmand(false) : flags;
+    boolean lazy = entry.lazy();
     return entry.catenateArgs()
-        ? List.of(argument(string, startIndex, endIndex, argumentFlags, entry.rawArgs(), depth))
-        : getParameters(string, startIndex, endIndex, argumentFlags, entry.rawArgs(), depth);
+        ? List.of(
+            argument(string, startIndex, endIndex, argumentFlags, entry.rawArgs(), lazy, depth))
+        : getParameters(string, startIndex, endIndex, argumentFlags, entry.rawArgs(), lazy, depth);
   }
 
   private List<Expression> getParameters(
       String string, int startIndex, int endIndex, EvalFlags flags, boolean raw, int depth) {
+    return getParameters(string, startIndex, endIndex, flags, raw, false, depth);
+  }
+
+  /**
+   * What every {@code FN_NO_EVAL} function evaluates its arguments with: {@code EV_STRIP |
+   * EV_FCHECK | EV_EVAL}.
+   */
+  private static final EvalFlags LAZY_ARGUMENT_FLAGS = EvalFlags.DEFAULT.withStrip(true);
+
+  private static final EvalFlags LAZY_ARGUMENT_FLAGS_TRACED = LAZY_ARGUMENT_FLAGS.withTrace(true);
+
+  private List<Expression> getParameters(
+      String string,
+      int startIndex,
+      int endIndex,
+      EvalFlags flags,
+      boolean raw,
+      boolean lazy,
+      int depth) {
     List<Expression> parameters = new ArrayList<>();
     int currentIndex = startIndex;
     int nextIndex = StringUtils.parseTo(',', string, currentIndex, endIndex);
     while (nextIndex != -1 && parameters.size() < MAX_FUNCTION_ARGS - 1) {
-      parameters.add(argument(string, currentIndex, nextIndex, flags, raw, depth));
+      parameters.add(argument(string, currentIndex, nextIndex, flags, raw, lazy, depth));
       currentIndex = nextIndex + 1;
       nextIndex = StringUtils.parseTo(',', string, currentIndex, endIndex);
     }
-    parameters.add(argument(string, currentIndex, endIndex, flags, raw, depth));
+    parameters.add(argument(string, currentIndex, endIndex, flags, raw, lazy, depth));
     return parameters;
   }
 
+  /**
+   * One argument. A lazy ({@code FN_NO_EVAL}) function's is parsed as C evaluates it: {@code
+   * parse_arglist} hands the function {@link #noEvalText} (escapes gone, braces too where the
+   * caller strips), and every such function evaluates that with {@code EV_STRIP | EV_FCHECK |
+   * EV_EVAL} ({@link #LAZY_ARGUMENT_FLAGS}) -- so an escaped {@code \[ucstr(x)\]} and a braced
+   * {@code {[ucstr(x)]}} switch() branch are both {@code X} (oracle-verified, {@code
+   * noeval-escapes.json}).
+   */
   private Expression argument(
-      String string, int startIndex, int endIndex, EvalFlags flags, boolean raw, int depth) {
-    Expression parsed = parseArgument(string, startIndex, endIndex, flags, depth);
-    return raw
-        ? new RawArgument(noEvalText(string.substring(startIndex, endIndex), flags), parsed)
-        : parsed;
+      String string,
+      int startIndex,
+      int endIndex,
+      EvalFlags flags,
+      boolean raw,
+      boolean lazy,
+      int depth) {
+    String text = string.substring(startIndex, endIndex);
+    if (!lazy) {
+      return parseArgument(text, flags, depth);
+    }
+    String noEval = noEvalText(text, flags);
+    Expression parsed =
+        parseArgument(
+            noEval, flags.trace() ? LAZY_ARGUMENT_FLAGS_TRACED : LAZY_ARGUMENT_FLAGS, depth);
+    return raw ? new RawArgument(noEval, parsed) : parsed;
   }
 
   /**
@@ -302,6 +342,9 @@ public class MushcodeParser {
   public static String noEvalText(String s, EvalFlags flags) {
     boolean strip = flags.strip();
     boolean compress = flags.compressSpaces();
+    if (unchangedByNoEval(s, strip, compress)) {
+      return s;
+    }
     StringBuilder out = new StringBuilder(s.length());
     int c = 0;
     int n = s.length();
@@ -377,6 +420,27 @@ public class MushcodeParser {
   }
 
   /**
+   * Whether {@link #noEvalText} would return {@code s} as it is: no backslash, no brace group to
+   * strip and, with compression, no leading, trailing or doubled space -- the usual argument, which
+   * then costs no copy.
+   */
+  private static boolean unchangedByNoEval(String s, boolean strip, boolean compress) {
+    int n = s.length();
+    if (compress && n > 0 && (CLocale.isSpace(s.charAt(0)) || s.charAt(n - 1) == ' ')) {
+      return false;
+    }
+    char previous = 0;
+    for (int i = 0; i < n; i++) {
+      char c = s.charAt(i);
+      if (c == '\\' || (strip && c == '{') || (compress && c == ' ' && previous == ' ')) {
+        return false;
+      }
+      previous = c;
+    }
+    return true;
+  }
+
+  /**
    * The function name {@code exec()} looks up for the text before a {@code (}: under {@code
    * EV_FMAND} (inside {@code [...]}) with {@code space_compress} (always on in jmush) trailing
    * {@code isspace} characters go -- oracle-verified {@code [add (1,2)]} and {@code [add%t(1,2)]}
@@ -403,10 +467,9 @@ public class MushcodeParser {
    * com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry}'s argument evaluation is the
    * eval-time half (for dynamically-resolved names, which can only fail at evaluation time).
    */
-  private Expression parseArgument(
-      String string, int startIndex, int endIndex, EvalFlags flags, int depth) {
+  private Expression parseArgument(String text, EvalFlags flags, int depth) {
     try {
-      return parse(string.substring(startIndex, endIndex), flags, depth);
+      return parse(text, flags, depth);
     } catch (MandatoryMatchException e) {
       return Value.of(e.getMessage());
     }
