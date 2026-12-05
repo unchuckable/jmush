@@ -3,13 +3,17 @@ package com.github.unchuckable.jmush.mushcode;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
+import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Matching as functions and commands do it from an evaluation: {@code match_thing}/{@code
@@ -109,17 +113,85 @@ public final class Matching {
    */
   public static List<AttributeDefinition> wildAttributes(
       ExecutionContext ctx, MushObject thing, String pattern) {
+    List<AttributeDefinition> found = new ArrayList<>();
+    findWildAttributes(ctx, thing, pattern, false, null, false, found);
+    return found;
+  }
+
+  /** What {@link #parseAttribWild} found: the object and the matching attributes. */
+  public record WildTarget(MushObject thing, List<AttributeDefinition> attributes) {}
+
+  /**
+   * {@code parse_attrib_wild}: {@code obj/pattern}, the object matched quietly ({@code
+   * parse_thing_slash}); without a {@code /} only with {@code defaultStar} (the whole text names
+   * the object, every attribute matches). With {@code parents}, the parent chain's attributes too,
+   * each name once, a parent's PRIVATE ones left out; {@code locks} reads lock attributes as well
+   * ({@code Read_attr} instead of {@code See_attr}). {@code null} if no object matches.
+   */
+  public static WildTarget parseAttribWild(
+      ExecutionContext ctx, String spec, boolean parents, boolean locks, boolean defaultStar) {
+    MushObject player = ctx.getExecutor();
+    int slash = spec.indexOf('/');
+    String pattern;
+    MushObject thing;
+    if (slash >= 0) {
+      thing = ObjectMatching.match(ctx, player, spec.substring(0, slash));
+      pattern = spec.substring(slash + 1);
+    } else if (defaultStar) {
+      thing = ObjectMatching.match(ctx, player, spec);
+      pattern = "*";
+    } else {
+      return null;
+    }
+    if (!MushObject.isGood(thing)) {
+      return null;
+    }
+    List<AttributeDefinition> found = new ArrayList<>();
+    if (parents) {
+      Set<AttributeDefinition> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+      Database db = ctx.database();
+      boolean exclude = false;
+      MushObject level = thing;
+      for (int lev = 0;
+          MushObject.isGood(level) && lev < db.config().parentRecursionLimit();
+          lev++) {
+        findWildAttributes(ctx, level, pattern, exclude, seen, locks, found);
+        exclude = true;
+        level = db.get(level.getParent());
+      }
+    } else {
+      findWildAttributes(ctx, thing, pattern, false, null, locks, found);
+    }
+    return new WildTarget(thing, found);
+  }
+
+  private static void findWildAttributes(
+      ExecutionContext ctx,
+      MushObject thing,
+      String pattern,
+      boolean exclude,
+      Set<AttributeDefinition> seen,
+      boolean locks,
+      List<AttributeDefinition> found) {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
-    List<AttributeDefinition> found = new ArrayList<>();
     for (AttributeDefinition attribute : thing.getAttributes().keySet()) {
       if (db.attributes().lookup(attribute.name()) != attribute) {
         continue; // a deleted definition: atr_num finds nothing
       }
+      if (exclude && (attribute.hasFlag(AttributeFlag.PRIVATE) || seen.contains(attribute))) {
+        continue;
+      }
       Resolved resolved = AttributeAccess.get(thing, attribute);
+      if (exclude && resolved.flags().contains(AttributeFlag.PRIVATE)) {
+        continue;
+      }
       boolean ok =
-          AttributeAccess.seeAttr(
-              ctx, player, thing, attribute, resolved.owner(), resolved.flags());
+          locks
+              ? AttributeAccess.readAttr(
+                  ctx, player, thing, attribute, resolved.owner(), resolved.flags())
+              : AttributeAccess.seeAttr(
+                  ctx, player, thing, attribute, resolved.owner(), resolved.flags());
       if (ok
           && attribute == BuiltinAttributes.DESC
           && !db.config().readRemoteDesc()
@@ -129,8 +201,10 @@ public final class Matching {
       }
       if (ok && WildcardMatcher.matches(pattern, attribute.name())) {
         found.add(attribute);
+        if (seen != null) {
+          seen.add(attribute);
+        }
       }
     }
-    return found;
   }
 }

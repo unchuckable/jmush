@@ -19,7 +19,11 @@ import com.github.unchuckable.jmush.mushcode.Hearing;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Matching.Target;
+import com.github.unchuckable.jmush.mushcode.Matching.WildTarget;
 import com.github.unchuckable.jmush.mushcode.Notify;
+import com.github.unchuckable.jmush.mushcode.ParseTo;
+import com.github.unchuckable.jmush.mushcode.Value;
+import com.github.unchuckable.jmush.mushcode.functions.builtin.StringFunctions;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -28,9 +32,9 @@ import java.util.Set;
 
 /**
  * {@code set.c}'s setting commands: {@code @set} (flags, attribute flags, {@code attr:value}),
- * {@code @wipe}, {@code @lock}/{@code @unlock}, {@code &attr} and the {@code @<attribute>} commands
- * {@code init_cmdtab} makes for every built-in attribute without {@code AF_NOCMD}. Not yet: the
- * other attribute commands ({@code @cpattr}, {@code @mvattr}, {@code @edit}) and {@code @power}.
+ * {@code @wipe}, {@code @lock}/{@code @unlock}, {@code &attr}, the {@code @<attribute>} commands
+ * {@code init_cmdtab} makes for every built-in attribute without {@code AF_NOCMD}, and {@code
+ * @edit}, {@code @cpattr} and {@code @mvattr}. Not yet: {@code @power}.
  */
 final class SetCommands {
 
@@ -41,7 +45,7 @@ final class SetCommands {
    * {@code indiv_attraccess_nametab}: what {@code @set obj/attr=flag} may set; the key is the
    * {@link AttributeFlag}'s ordinal.
    */
-  private static final List<Switch> ATTRIBUTE_FLAG_NAMES =
+  static final List<Switch> ATTRIBUTE_FLAG_NAMES =
       List.of(
           new Switch("hidden", 1, CommandAccess.WIZARD, AttributeFlag.MDARK.ordinal()),
           new Switch("wizard", 1, CommandAccess.WIZARD, AttributeFlag.WIZARD.ordinal()),
@@ -595,5 +599,188 @@ final class SetCommands {
     return (key & SET_QUIET) != 0
         || ctx.getExecutor().hasFlag(Flag.QUIET)
         || thing.hasFlag(Flag.QUIET);
+  }
+
+  // --- @edit, @cpattr, @mvattr ---
+
+  /**
+   * {@code do_edit}: {@code obj/pattern=from,to} replaces {@code from} with {@code to} (as {@code
+   * edit()} does) in every matching attribute one may set, showing each result with the
+   * replacements highlighted.
+   */
+  @MushCommand(
+      name = "@edit",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
+      callSequence = CallSequence.TWO_ARG | CallSequence.ARGV | CallSequence.STRIP_AROUND)
+  private static void edit(
+      ExecutionContext ctx, MushObject player, Database db, String it, List<String> args) {
+    if (args.isEmpty() || args.get(0).isEmpty()) {
+      Notify.notifyQuiet(ctx, player, "Nothing to do.");
+      return;
+    }
+    String from = args.get(0);
+    String to = args.size() >= 2 ? args.get(1) : "";
+    WildTarget wild = it.isEmpty() ? null : Matching.parseAttribWild(ctx, it, false, false, false);
+    if (wild == null) {
+      Notify.notifyQuiet(ctx, player, "No match.");
+      return;
+    }
+    MushObject thing = wild.thing();
+    boolean any = false;
+    boolean couldHear = Hearing.isHearer(ctx, thing);
+    for (AttributeDefinition attribute : wild.attributes()) {
+      Resolved current = AttributeAccess.get(thing, attribute);
+      if (!AttributeAccess.setAttr(ctx, player, thing, attribute, current.flags())) {
+        Notify.notifyQuiet(ctx, player, attribute.name() + ": Permission denied.");
+        continue;
+      }
+      any = true;
+      String result = editString(ctx, current.text(), from, to);
+      String shown =
+          db.config().ansiColors()
+              ? editString(
+                  ctx,
+                  current.text(),
+                  from,
+                  AttributeView.ANSI_HILITE
+                      + to
+                      + AttributeView.ANSI_NORMAL
+                      + AttributeView.ANSI_NORMAL)
+              : result;
+      if (attribute == BuiltinAttributes.FORWARDLIST) {
+        result = checkForwardList(ctx, player, result);
+      }
+      thing.setAttribute(
+          attribute,
+          AttributeValue.builder()
+              .text(result)
+              .flags(current.flags())
+              .setterOwner(player.getOwner())
+              .objectOwner(thing.getOwner())
+              .build());
+      if (!player.hasFlag(Flag.QUIET)) {
+        Notify.notifyQuiet(ctx, player, "Set - " + attribute.name() + ": " + shown);
+      }
+    }
+    if (!any) {
+      Notify.notifyQuiet(ctx, player, "No matching attributes.");
+    } else {
+      Hearing.handleEars(ctx, thing, couldHear);
+    }
+  }
+
+  private static String editString(ExecutionContext ctx, String text, String from, String to) {
+    return StringFunctions.edit(ctx, Value.of(text), Value.of(from), Value.of(to)).asString();
+  }
+
+  /**
+   * {@code do_cpattr}: {@code @set}s each {@code obj[/attr]} target to {@code attr:_obj/attr} -- a
+   * source without {@code /} is an attribute of one's own, a target without one gets the same
+   * attribute name.
+   */
+  @MushCommand(
+      name = "@cpattr",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST | CommandAccess.GBL_BUILD,
+      callSequence = CallSequence.TWO_ARG | CallSequence.ARGV)
+  private static void cpattr(
+      ExecutionContext ctx, MushObject player, Database db, String oldPair, List<String> newPairs) {
+    if (oldPair.isEmpty() || newPairs.isEmpty() || newPairs.get(0).isEmpty()) {
+      return;
+    }
+    boolean compress = db.config().spaceCompress();
+    ParseTo old = new ParseTo(oldPair, compress);
+    String oldThing = old.next('/', ParseTo.STRIP);
+    String oldAttr = old.rest();
+    for (String newPair : newPairs) {
+      ParseTo target = new ParseTo(newPair, compress);
+      String newThing = target.next('/', ParseTo.STRIP);
+      String newAttr = target.rest();
+      String value =
+          oldAttr == null
+              ? (newAttr == null ? oldThing : newAttr) + ":_me/" + oldThing
+              : (newAttr == null ? oldAttr : newAttr) + ":_" + oldThing + "/" + oldAttr;
+      set(ctx, player, 0, newThing, value);
+    }
+  }
+
+  /**
+   * {@code do_mvattr}: copies an attribute of something one controls to the other names given, then
+   * clears it (unless it was one of the targets or wasn't copied anywhere).
+   */
+  @MushCommand(
+      name = "@mvattr",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST | CommandAccess.GBL_BUILD,
+      callSequence = CallSequence.TWO_ARG | CallSequence.ARGV)
+  private static void mvattr(
+      ExecutionContext ctx, MushObject player, Database db, String what, List<String> args) {
+    if (args.size() < 2) {
+      Notify.notifyQuiet(ctx, player, "Nothing to do.");
+      return;
+    }
+    MushObject thing = Matching.matchControlled(ctx, what);
+    if (thing == null) {
+      return;
+    }
+    AttributeDefinition source = db.attributes().lookup(args.get(0));
+    String text = "";
+    Set<AttributeFlag> flags = Set.of();
+    boolean readable = false;
+    if (source != null) {
+      Resolved value = AttributeAccess.get(thing, source);
+      flags = value.flags();
+      if (AttributeAccess.seeAttr(ctx, player, thing, source, value.owner(), value.flags())) {
+        text = value.text();
+        readable = true;
+      }
+    }
+    boolean noDelete = false;
+    int copied = 0;
+    for (String name : args.subList(1, args.size())) {
+      Optional<AttributeDefinition> created = db.attributes().getOrCreate(name);
+      if (created.isEmpty()) {
+        Notify.notifyQuiet(ctx, player, name + ": That's not a good name for an attribute.");
+        continue;
+      }
+      AttributeDefinition target = created.get();
+      if (readable && target == source) {
+        noDelete = true;
+        continue;
+      }
+      Resolved existing = AttributeAccess.get(thing, target);
+      if (!AttributeAccess.setAttr(ctx, player, thing, target, existing.flags())) {
+        Notify.notifyQuiet(ctx, player, name + ": Permission denied.");
+        continue;
+      }
+      thing.setAttribute(
+          target,
+          AttributeValue.builder()
+              .text(text)
+              .flags(flags)
+              .setterOwner(player.getOwner())
+              .objectOwner(thing.getOwner())
+              .build());
+      copied++;
+      if (!player.hasFlag(Flag.QUIET)) {
+        Notify.notifyQuiet(ctx, player, target.name() + ": Set.");
+      }
+    }
+    if (copied < 1) {
+      Notify.notifyQuiet(
+          ctx,
+          player,
+          source != null
+              ? source.name() + ": Not copied anywhere. Not cleared."
+              : "Not copied anywhere. Non-existent attribute.");
+    } else if (readable && !noDelete) {
+      if (AttributeAccess.setAttr(ctx, player, thing, source, flags)) {
+        thing.setAttribute(source, "");
+        if (!player.hasFlag(Flag.QUIET)) {
+          Notify.notifyQuiet(ctx, player, source.name() + ": Cleared.");
+        }
+      } else {
+        Notify.notifyQuiet(
+            ctx, player, source.name() + ": Could not remove old attribute.  Permission denied.");
+      }
+    }
   }
 }

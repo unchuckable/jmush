@@ -3,9 +3,7 @@ package com.github.unchuckable.jmush.command;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
-import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.AttributeValue;
-import com.github.unchuckable.jmush.model.Boolexp;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
@@ -43,7 +41,6 @@ public final class Looking {
     REMOTE
   }
 
-  private static final String ANSI_HILITE = "\u001b[1m";
   private static final String ANSI_NORMAL = "\u001b[0m";
 
   private Looking() {
@@ -195,7 +192,7 @@ public final class Looking {
   }
 
   /** {@code show_desc}: a location's description ({@code Idesc} from inside a non-room). */
-  private static void showDesc(ExecutionContext ctx, MushObject player, MushObject loc, int key) {
+  static void showDesc(ExecutionContext ctx, MushObject player, MushObject loc, int key) {
     if ((key & OBEY_TERSE) != 0 && player.hasFlag(Flag.TERSE)) {
       Verbs.perform(
           ctx, player, loc, null, null, BuiltinAttributes.ODESC, null, BuiltinAttributes.ADESC);
@@ -417,55 +414,17 @@ public final class Looking {
       }
       Resolved value = AttributeAccess.get(thing, attribute);
       if (AttributeAccess.readAttr(ctx, player, thing, attribute, value.owner(), value.flags())) {
-        viewAttribute(ctx, player, thing, attribute, value);
+        AttributeView.view(
+            ctx,
+            player,
+            thing,
+            attribute,
+            value.text(),
+            value.owner(),
+            value.flags(),
+            false,
+            AttributeView.PLAIN);
       }
-    }
-  }
-
-  /** {@code view_atr(..., skip_tag 0, is_special 0)}: {@code NAME [#owner flags]: text}. */
-  private static void viewAttribute(
-      ExecutionContext ctx,
-      MushObject player,
-      MushObject thing,
-      AttributeDefinition attribute,
-      Resolved value) {
-    String text = value.text();
-    if (attribute.hasFlag(AttributeFlag.IS_LOCK)) {
-      text =
-          Boolexp.unparseStored(
-              ctx.database(), Boolexp.parse(ctx, player, text, true, message -> {}));
-    }
-    if (!AttributeAccess.controls(ctx, player, thing) && !player.getOwner().equals(value.owner())) {
-      Notify.notify(ctx, player, ANSI_HILITE + attribute.name() + ":" + ANSI_NORMAL + " " + text);
-      return;
-    }
-    StringBuilder flags = new StringBuilder();
-    appendFlag(flags, value, AttributeFlag.LOCK, '+');
-    appendFlag(flags, value, AttributeFlag.NOPROG, '$');
-    appendFlag(flags, value, AttributeFlag.HTML, 'H');
-    appendFlag(flags, value, AttributeFlag.PRIVATE, 'I');
-    appendFlag(flags, value, AttributeFlag.NOPARSE, 'P');
-    appendFlag(flags, value, AttributeFlag.REGEXP, 'R');
-    appendFlag(flags, value, AttributeFlag.VISUAL, 'V');
-    appendFlag(flags, value, AttributeFlag.DARK, 'd');
-    appendFlag(flags, value, AttributeFlag.GOD, 'g');
-    appendFlag(flags, value, AttributeFlag.MDARK, 'm');
-    appendFlag(flags, value, AttributeFlag.WIZARD, 'w');
-    String tag;
-    if (!value.owner().equals(thing.getOwner()) && !value.owner().equals(DbRef.NOTHING)) {
-      tag = attribute.name() + " [" + value.owner() + flags + "]:";
-    } else if (!flags.isEmpty()) {
-      tag = attribute.name() + " [" + flags + "]:";
-    } else {
-      tag = attribute.name() + ":";
-    }
-    Notify.notify(ctx, player, ANSI_HILITE + tag + ANSI_NORMAL + " " + text);
-  }
-
-  private static void appendFlag(
-      StringBuilder out, Resolved value, AttributeFlag flag, char letter) {
-    if (value.flags().contains(flag)) {
-      out.append(letter);
     }
   }
 

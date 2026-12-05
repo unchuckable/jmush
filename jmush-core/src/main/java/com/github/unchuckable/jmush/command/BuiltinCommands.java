@@ -24,6 +24,7 @@ public final class BuiltinCommands {
             ControlCommands.class,
             DestroyCommands.class,
             ItemCommands.class,
+            ExamineCommands.class,
             MoveCommands.class,
             QueueCommands.class,
             SpeechCommands.class));

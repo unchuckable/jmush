@@ -526,7 +526,7 @@ final class BuildCommands {
    * {@code Linkable}: a good object with contents that {@code player} controls, that is LINK_OK, or
    * that isn't God when {@code player} may link anywhere.
    */
-  private static boolean linkable(ExecutionContext ctx, MushObject player, MushObject x) {
+  static boolean linkable(ExecutionContext ctx, MushObject player, MushObject x) {
     return MushObject.isGood(x)
         && x.getType().hasContents()
         && (AttributeAccess.controls(ctx, player, x)

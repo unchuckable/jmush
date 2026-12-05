@@ -104,6 +104,29 @@ public sealed interface Boolexp {
     return out.toString();
   }
 
+  /**
+   * {@code unparse_boolexp_decompile}, C's {@code F_DECOMPILE} form: players as {@code *Name},
+   * things as {@code Name}, everything else as {@code #n}; nothing for no key.
+   */
+  public static String unparseDecompile(Database db, Boolexp b) {
+    StringBuilder out = new StringBuilder();
+    unparse(
+        db,
+        b,
+        null,
+        ref -> {
+          MushObject object = db.get(ref);
+          ObjectType type = object == null ? null : object.getType();
+          if (type == ObjectType.PLAYER) {
+            return "*" + object.getName();
+          }
+          return type == ObjectType.THING ? object.getName() : ref.toString();
+        },
+        out,
+        0);
+    return out.toString();
+  }
+
   /** {@code unparse_object_quiet}. */
   private static String quiet(int n) {
     return n == -1 ? "-1" : n == -3 ? "-3" : "(#" + n + ")";

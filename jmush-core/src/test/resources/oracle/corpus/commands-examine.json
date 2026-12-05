@@ -1,0 +1,838 @@
+{
+  "notes": "Inspecting and editing attributes: examine (with /brief, /owner, /full, /parent, /pretty, /pairs, /debug and obj/attr patterns), @decompile (/pretty, a name, obj/attr), @edit, @cpattr and @mvattr. The viewers have no ANSI flag, so highlights are stripped.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      },
+      "artist": {
+        "flags": [
+          "ANSI"
+        ],
+        "location": "hall"
+      }
+    },
+    "things": {
+      "base": {
+        "owner": "mortal",
+        "location": "mortal",
+        "name": "Base",
+        "attributes": [
+          {
+            "name": "Vp",
+            "text": "from the parent"
+          },
+          {
+            "name": "Vq",
+            "text": "private to the parent",
+            "flags": [
+              "PRIVATE"
+            ]
+          },
+          {
+            "name": "Va",
+            "text": "shadowed"
+          }
+        ]
+      },
+      "widget": {
+        "owner": "mortal",
+        "flags": [
+          "VISUAL",
+          "SAFE"
+        ],
+        "parent": "base",
+        "location": "hall",
+        "name": "Widget",
+        "locks": {
+          "default": "<<mortal>>|<<stranger>>",
+          "enterlock": "=<<wiz>>&!<<stranger>>"
+        },
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "A shiny widget."
+          },
+          {
+            "name": "Va",
+            "text": "$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+          },
+          {
+            "name": "Vb",
+            "text": "[add(1,2)] {x} (unbalanced"
+          },
+          {
+            "name": "Vc",
+            "text": "plain text",
+            "flags": [
+              "VISUAL",
+              "NOPROG"
+            ]
+          },
+          {
+            "name": "Vd",
+            "text": "set by the wizard",
+            "setBy": "wiz"
+          },
+          {
+            "name": "Ve",
+            "text": "#123 #456"
+          },
+          {
+            "name": "Vf",
+            "text": "a) closes too early"
+          },
+          {
+            "name": "Succ",
+            "text": "You use the widget."
+          },
+          {
+            "name": "Vg",
+            "text": "[first({a b}) (too [many"
+          },
+          {
+            "name": "Vh",
+            "text": "\\(escaped) [ok]"
+          },
+          {
+            "name": "Vi",
+            "text": "[a(b{c}[d(e)])] ok"
+          }
+        ]
+      },
+      "gadget": {
+        "owner": "stranger",
+        "flags": [
+          "VISUAL"
+        ],
+        "location": "hall",
+        "name": "Gadget",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "A gadget."
+          },
+          {
+            "name": "Va",
+            "text": "gadget text"
+          }
+        ]
+      },
+      "secret": {
+        "owner": "stranger",
+        "location": "hall",
+        "name": "Secret",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "Hidden things."
+          },
+          {
+            "name": "Va",
+            "text": "secret text"
+          },
+          {
+            "name": "Vv",
+            "text": "visible",
+            "flags": [
+              "VISUAL"
+            ]
+          }
+        ]
+      },
+      "remote": {
+        "owner": "stranger",
+        "flags": [
+          "VISUAL"
+        ],
+        "location": "far",
+        "name": "Remote",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "Far away."
+          }
+        ]
+      }
+    },
+    "rooms": {
+      "hall": {
+        "name": "Hall",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "A long hall."
+          }
+        ]
+      },
+      "far": {
+        "owner": "stranger",
+        "name": "Far"
+      }
+    },
+    "exits": {
+      "north": {
+        "owner": "mortal",
+        "name": "North;n",
+        "source": "hall",
+        "destination": "far"
+      },
+      "loose": {
+        "owner": "stranger",
+        "name": "Loose",
+        "source": "hall"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> examine widget\nmortal| Widget(<<widget>>Vhs)\nmortal| Type: THING Flags: VISUAL HALTED SAFE\nmortal| A shiny widget.\nmortal| Owner: JmushMortal  Key: JmushMortal(<<mortal>>Pc)|JmushStranger Pennies: 1\nmortal| Zone: *NOTHING*\nmortal| Parent: Base(<<base>>h)\nmortal| Powers:\nmortal| VA: $test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nmortal| VB: [add(1,2)] {x} (unbalanced\nmortal| VC [$V]: plain text\nmortal| VD [<<wiz>>]: set by the wizard\nmortal| VE: #123 #456\nmortal| VF: a) closes too early\nmortal| Succ: You use the widget.\nmortal| VG: [first({a b}) (too [many\nmortal| VH: \\(escaped) [ok]\nmortal| VI: [a(b{c}[d(e)])] ok\nmortal| EnterLock: =JmushWiz&!JmushStranger\nmortal| No exits.\nmortal| Home: Limbo\nmortal| Location: Hall",
+      "as": "mortal",
+      "commands": [
+        "examine widget"
+      ]
+    },
+    {
+      "expected": "> ex widget\nmortal| Widget(<<widget>>Vhs)\nmortal| Type: THING Flags: VISUAL HALTED SAFE\nmortal| A shiny widget.\nmortal| Owner: JmushMortal  Key: JmushMortal(<<mortal>>Pc)|JmushStranger Pennies: 1\nmortal| Zone: *NOTHING*\nmortal| Parent: Base(<<base>>h)\nmortal| Powers:\nmortal| VA: $test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nmortal| VB: [add(1,2)] {x} (unbalanced\nmortal| VC [$V]: plain text\nmortal| VD [<<wiz>>]: set by the wizard\nmortal| VE: #123 #456\nmortal| VF: a) closes too early\nmortal| Succ: You use the widget.\nmortal| VG: [first({a b}) (too [many\nmortal| VH: \\(escaped) [ok]\nmortal| VI: [a(b{c}[d(e)])] ok\nmortal| EnterLock: =JmushWiz&!JmushStranger\nmortal| No exits.\nmortal| Home: Limbo\nmortal| Location: Hall",
+      "as": "mortal",
+      "commands": [
+        "ex widget"
+      ]
+    },
+    {
+      "expected": "> examine/brief widget\nmortal| Widget(<<widget>>Vhs)\nmortal| Type: THING Flags: VISUAL HALTED SAFE\nmortal| A shiny widget.\nmortal| Owner: JmushMortal  Key: JmushMortal(<<mortal>>Pc)|JmushStranger Pennies: 1\nmortal| Zone: *NOTHING*\nmortal| Parent: Base(<<base>>h)\nmortal| Powers:\nmortal| No exits.\nmortal| Home: Limbo\nmortal| Location: Hall",
+      "as": "mortal",
+      "commands": [
+        "examine/brief widget"
+      ]
+    },
+    {
+      "expected": "> examine/owner widget\nmortal| Widget is owned by JmushMortal",
+      "as": "mortal",
+      "commands": [
+        "examine/owner widget"
+      ]
+    },
+    {
+      "expected": "> examine/full widget\nmortal| Widget(<<widget>>Vhs)\nmortal| Type: THING Flags: VISUAL HALTED SAFE\nmortal| A shiny widget.\nmortal| Owner: JmushMortal  Key: JmushMortal(<<mortal>>Pc)|JmushStranger Pennies: 1\nmortal| Zone: *NOTHING*\nmortal| Parent: Base(<<base>>h)\nmortal| Powers:\nmortal| VA: $test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nmortal| VB: [add(1,2)] {x} (unbalanced\nmortal| VC [$V]: plain text\nmortal| VD [<<wiz>>]: set by the wizard\nmortal| VE: #123 #456\nmortal| VF: a) closes too early\nmortal| Succ: You use the widget.\nmortal| VG: [first({a b}) (too [many\nmortal| VH: \\(escaped) [ok]\nmortal| VI: [a(b{c}[d(e)])] ok\nmortal| EnterLock: =JmushWiz&!JmushStranger\nmortal| No exits.\nmortal| Home: Limbo\nmortal| Location: Hall",
+      "as": "mortal",
+      "commands": [
+        "examine/full widget"
+      ]
+    },
+    {
+      "expected": "> examine/parent widget\nmortal| Widget(<<widget>>Vhs)\nmortal| Type: THING Flags: VISUAL HALTED SAFE\nmortal| A shiny widget.\nmortal| Owner: JmushMortal  Key: JmushMortal(<<mortal>>Pc)|JmushStranger Pennies: 1\nmortal| Zone: *NOTHING*\nmortal| Parent: Base(<<base>>h)\nmortal| Powers:\nmortal| VA: $test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nmortal| VB: [add(1,2)] {x} (unbalanced\nmortal| VC [$V]: plain text\nmortal| VD [<<wiz>>]: set by the wizard\nmortal| VE: #123 #456\nmortal| VF: a) closes too early\nmortal| Succ: You use the widget.\nmortal| VG: [first({a b}) (too [many\nmortal| VH: \\(escaped) [ok]\nmortal| VI: [a(b{c}[d(e)])] ok\nmortal| EnterLock: =JmushWiz&!JmushStranger\nmortal| VP: from the parent\nmortal| No exits.\nmortal| Home: Limbo\nmortal| Location: Hall",
+      "as": "mortal",
+      "commands": [
+        "examine/parent widget"
+      ]
+    },
+    {
+      "expected": "> examine/pretty widget\nmortal| Widget(<<widget>>Vhs)\nmortal| Type: THING Flags: VISUAL HALTED SAFE\nmortal| A shiny widget.\nmortal| -\nmortal| Owner: JmushMortal  Key: JmushMortal(<<mortal>>Pc)|JmushStranger Pennies: 1\nmortal| Zone: *NOTHING*\nmortal| Parent: Base(<<base>>h)\nmortal| Powers:\nmortal| VA:$test *:\nmortal| @pemit %#=hi %0;\nmortal| @switch %0=a,\nmortal| {\nmortal|   @pemit %#=A;\nmortal|   @pemit %#=B\nmortal| }\nmortal| ,\nmortal| {\nmortal|   @pemit %#=other\nmortal| }\nmortal| -\nmortal| VB:[add(1,2)] {x} (unbalanced\nmortal| -\nmortal| VC [$V]:plain text\nmortal| -\nmortal| VD [<<wiz>>]:set by the wizard\nmortal| -\nmortal| VE:#123 #456\nmortal| VF:a) closes too early\nmortal| -\nmortal| Succ:You use the widget.\nmortal| -\nmortal| VG:[first({a b}) (too [many\nmortal| -\nmortal| VH:\\(escaped) [ok]\nmortal| -\nmortal| VI:[a(b{c}[d(e)])] ok\nmortal| -\nmortal| EnterLock:=JmushWiz&!JmushStranger\nmortal| -\nmortal| No exits.\nmortal| Home: Limbo\nmortal| Location: Hall",
+      "as": "mortal",
+      "commands": [
+        "examine/pretty widget"
+      ]
+    },
+    {
+      "expected": "> examine/pairs widget\nmortal| Widget(<<widget>>Vhs)\nmortal| Type: THING Flags: VISUAL HALTED SAFE\nmortal| A shiny widget.\nmortal| Owner: JmushMortal  Key: JmushMortal(<<mortal>>Pc)|JmushStranger Pennies: 1\nmortal| Zone: *NOTHING*\nmortal| Parent: Base(<<base>>h)\nmortal| Powers:\nmortal| VA: $test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nmortal| VB: [add(1,2)] {x} (unbalanced\nmortal| VC [$V]: plain text\nmortal| VD [<<wiz>>]: set by the wizard\nmortal| VE: #123 #456\nmortal| VF: a) closes too early\nmortal| Succ: You use the widget.\nmortal| VG: [first({a b}) (too [many\nmortal| VH: \\(escaped) [ok]\nmortal| VI: [a(b{c}[d(e)])] ok\nmortal| EnterLock: =JmushWiz&!JmushStranger\nmortal| No exits.\nmortal| Home: Limbo\nmortal| Location: Hall",
+      "as": "mortal",
+      "commands": [
+        "examine/pairs widget"
+      ]
+    },
+    {
+      "expected": "> examine widget/v*\nmortal| VA: $test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nmortal| VB: [add(1,2)] {x} (unbalanced\nmortal| VC [$V]: plain text\nmortal| VD [<<wiz>>]: set by the wizard\nmortal| VE: #123 #456\nmortal| VF: a) closes too early\nmortal| VG: [first({a b}) (too [many\nmortal| VH: \\(escaped) [ok]\nmortal| VI: [a(b{c}[d(e)])] ok",
+      "as": "mortal",
+      "commands": [
+        "examine widget/v*"
+      ]
+    },
+    {
+      "expected": "> examine widget/va\nmortal| VA: $test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}",
+      "as": "mortal",
+      "commands": [
+        "examine widget/va"
+      ]
+    },
+    {
+      "expected": "> examine/parent widget/v*\nmortal| VA: $test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nmortal| VB: [add(1,2)] {x} (unbalanced\nmortal| VC [$V]: plain text\nmortal| VD [<<wiz>>]: set by the wizard\nmortal| VE: #123 #456\nmortal| VF: a) closes too early\nmortal| VG: [first({a b}) (too [many\nmortal| VH: \\(escaped) [ok]\nmortal| VI: [a(b{c}[d(e)])] ok\nmortal| VP: from the parent",
+      "as": "mortal",
+      "commands": [
+        "examine/parent widget/v*"
+      ]
+    },
+    {
+      "expected": "> examine widget/vp\nmortal| No matching attributes found.",
+      "as": "mortal",
+      "commands": [
+        "examine widget/vp"
+      ]
+    },
+    {
+      "expected": "> examine widget/nosuch\nmortal| No matching attributes found.",
+      "as": "mortal",
+      "commands": [
+        "examine widget/nosuch"
+      ]
+    },
+    {
+      "expected": "> examine widget/*lock\nmortal| DefaultLock: JmushMortal(<<mortal>>Pc)|JmushStranger\nmortal| EnterLock: =JmushWiz&!JmushStranger",
+      "as": "mortal",
+      "commands": [
+        "examine widget/*lock"
+      ]
+    },
+    {
+      "expected": "> examine/pretty widget/va\nmortal| VA:$test *:\nmortal| @pemit %#=hi %0;\nmortal| @switch %0=a,\nmortal| {\nmortal|   @pemit %#=A;\nmortal|   @pemit %#=B\nmortal| }\nmortal| ,\nmortal| {\nmortal|   @pemit %#=other\nmortal| }\nmortal| -",
+      "as": "mortal",
+      "commands": [
+        "examine/pretty widget/va"
+      ]
+    },
+    {
+      "expected": "> examine/pretty widget/ve\nmortal| VE:#123 #456",
+      "as": "mortal",
+      "commands": [
+        "examine/pretty widget/ve"
+      ]
+    },
+    {
+      "expected": "> examine/pairs widget/vb\nmortal| VB: [add(1,2)] {x} (unbalanced",
+      "as": "mortal",
+      "commands": [
+        "examine/pairs widget/vb"
+      ]
+    },
+    {
+      "expected": "> examine/pairs widget/vf\nmortal| VF: a) closes too early",
+      "as": "mortal",
+      "commands": [
+        "examine/pairs widget/vf"
+      ]
+    },
+    {
+      "expected": "> examine here\nmortal| A long hall.\nmortal| Contents:\nmortal| Secret\nmortal| Gadget(<<gadget>>Vh)\nmortal| Widget(<<widget>>Vhs)\nmortal| JmushArtist\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| Loose  North\nmortal| Hall is owned by Wizard",
+      "as": "mortal",
+      "commands": [
+        "examine here"
+      ]
+    },
+    {
+      "expected": "> examine\nmortal| A long hall.\nmortal| Contents:\nmortal| Secret\nmortal| Gadget(<<gadget>>Vh)\nmortal| Widget(<<widget>>Vhs)\nmortal| JmushArtist\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| Loose  North\nmortal| Hall is owned by Wizard",
+      "as": "mortal",
+      "commands": [
+        "examine"
+      ]
+    },
+    {
+      "expected": "> examine north\nmortal| North;n(<<north>>Eh)\nmortal| Type: EXIT Flags: HALTED\nmortal| Owner: JmushMortal  Key: *UNLOCKED* Pennies: 0\nmortal| Zone: *NOTHING*\nmortal| Powers:\nmortal| Source: Hall\nmortal| Destination: Far",
+      "as": "mortal",
+      "commands": [
+        "examine north"
+      ]
+    },
+    {
+      "expected": "> examine base\nmortal| Base(<<base>>h)\nmortal| Type: THING Flags: HALTED\nmortal| Owner: JmushMortal  Key: *UNLOCKED* Pennies: 1\nmortal| Zone: *NOTHING*\nmortal| Powers:\nmortal| VP: from the parent\nmortal| VQ [I]: private to the parent\nmortal| VA: shadowed\nmortal| No exits.\nmortal| Home: Limbo\nmortal| Location: JmushMortal(<<mortal>>Pc)",
+      "as": "mortal",
+      "commands": [
+        "examine base"
+      ]
+    },
+    {
+      "expected": "> examine gadget\nmortal| Gadget(<<gadget>>Vh)\nmortal| Type: THING Flags: VISUAL HALTED\nmortal| A gadget.\nmortal| A gadget.\nmortal| Owner: JmushStranger  Key: *UNLOCKED* Pennies: 1\nmortal| Zone: *NOTHING*\nmortal| Powers:\nmortal| VA: gadget text\nmortal| No exits.\nmortal| Home: Limbo\nmortal| Location: Hall",
+      "as": "mortal",
+      "commands": [
+        "examine gadget"
+      ]
+    },
+    {
+      "expected": "> examine secret\nmortal| Hidden things.\nmortal| VV: visible\nmortal| Secret is owned by JmushStranger",
+      "as": "mortal",
+      "commands": [
+        "examine secret"
+      ]
+    },
+    {
+      "expected": "> examine secret/v*\nmortal| VV: visible",
+      "as": "mortal",
+      "commands": [
+        "examine secret/v*"
+      ]
+    },
+    {
+      "expected": "> examine stranger\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "examine stranger"
+      ]
+    },
+    {
+      "expected": "> examine nosuch\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "examine nosuch"
+      ]
+    },
+    {
+      "expected": "> examine loose\nmortal| Loose\nmortal| Type: EXIT Flags: HALTED\nmortal| Owner: JmushStranger  Key: *UNLOCKED* Pennies: 0\nmortal| Zone: *NOTHING*\nmortal| Powers:\nmortal| Source: Hall\nmortal| Destination: *UNLINKED*",
+      "as": "mortal",
+      "commands": [
+        "examine loose"
+      ]
+    },
+    {
+      "expected": "> examine <<remote>>\nmortal| Remote(<<remote>>Vh)\nmortal| Type: THING Flags: VISUAL HALTED\nmortal| Far away.\nmortal| Far away.\nmortal| Owner: JmushStranger  Key: *UNLOCKED* Pennies: 1\nmortal| Zone: *NOTHING*\nmortal| Powers:\nmortal| No exits.\nmortal| Home: Limbo\nmortal| Location: Far",
+      "as": "mortal",
+      "commands": [
+        "examine <<remote>>"
+      ]
+    },
+    {
+      "expected": "> examine <<remote>>/desc\nmortal| Desc: Far away.",
+      "as": "mortal",
+      "commands": [
+        "examine <<remote>>/desc"
+      ]
+    },
+    {
+      "expected": "> examine/owner gadget\nmortal| Gadget is owned by JmushStranger",
+      "as": "mortal",
+      "commands": [
+        "examine/owner gadget"
+      ]
+    },
+    {
+      "expected": "> examine/brief secret\nmortal| Hidden things.\nmortal| Secret is owned by JmushStranger",
+      "as": "mortal",
+      "commands": [
+        "examine/brief secret"
+      ]
+    },
+    {
+      "expected": "> examine widget\nstranger| Widget(<<widget>>Vhs)\nstranger| Type: THING Flags: VISUAL HALTED SAFE\nstranger| A shiny widget.\nstranger| A shiny widget.\nstranger| Owner: JmushMortal  Key: JmushMortal|JmushStranger(<<stranger>>Pc) Pennies: 1\nstranger| Zone: *NOTHING*\nstranger| Parent: Base\nstranger| Powers:\nstranger| VA: $test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nstranger| VB: [add(1,2)] {x} (unbalanced\nstranger| VC: plain text\nstranger| VD: set by the wizard\nstranger| VE: #123 #456\nstranger| VF: a) closes too early\nstranger| Succ: You use the widget.\nstranger| VG: [first({a b}) (too [many\nstranger| VH: \\(escaped) [ok]\nstranger| VI: [a(b{c}[d(e)])] ok\nstranger| EnterLock: =JmushWiz&!JmushStranger(<<stranger>>Pc)\nstranger| No exits.\nstranger| Home: Limbo\nstranger| Location: Hall",
+      "as": "stranger",
+      "commands": [
+        "examine widget"
+      ]
+    },
+    {
+      "expected": "> examine widget/v*\nstranger| VA: $test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nstranger| VB: [add(1,2)] {x} (unbalanced\nstranger| VC: plain text\nstranger| VD: set by the wizard\nstranger| VE: #123 #456\nstranger| VF: a) closes too early\nstranger| VG: [first({a b}) (too [many\nstranger| VH: \\(escaped) [ok]\nstranger| VI: [a(b{c}[d(e)])] ok",
+      "as": "stranger",
+      "commands": [
+        "examine widget/v*"
+      ]
+    },
+    {
+      "expected": "> examine/brief me\nstranger| JmushStranger(<<stranger>>Pc)\nstranger| Type: PLAYER Flags: CONNECTED\nstranger| Owner: JmushStranger  Key: *UNLOCKED* Pennies: 150\nstranger| Zone: *NOTHING*\nstranger| Powers:\nstranger| No exits.\nstranger| Home: Limbo\nstranger| Location: Hall",
+      "as": "stranger",
+      "commands": [
+        "examine/brief me"
+      ]
+    },
+    {
+      "expected": "> examine widget\nwiz| Widget(<<widget>>Vhs)\nwiz| Type: THING Flags: VISUAL HALTED SAFE\nwiz| A shiny widget.\nwiz| Owner: JmushMortal  Key: JmushMortal(<<mortal>>Pc)|JmushStranger(<<stranger>>Pc) Pennies: 1\nwiz| Zone: *NOTHING*\nwiz| Parent: Base(<<base>>h)\nwiz| Powers:\nwiz| VA: $test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nwiz| VB: [add(1,2)] {x} (unbalanced\nwiz| VC [$V]: plain text\nwiz| VD [<<wiz>>]: set by the wizard\nwiz| VE: #123 #456\nwiz| VF: a) closes too early\nwiz| Succ: You use the widget.\nwiz| VG: [first({a b}) (too [many\nwiz| VH: \\(escaped) [ok]\nwiz| VI: [a(b{c}[d(e)])] ok\nwiz| EnterLock: =JmushWiz(<<wiz>>PWc)&!JmushStranger(<<stranger>>Pc)\nwiz| No exits.\nwiz| Home: Limbo(#0R)\nwiz| Location: Hall(<<hall>>R)",
+      "as": "wiz",
+      "commands": [
+        "examine widget"
+      ]
+    },
+    {
+      "expected": "> examine/debug <<gadget>>\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "examine/debug <<gadget>>"
+      ]
+    },
+    {
+      "expected": "> examine/debug widget\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "examine/debug widget"
+      ]
+    },
+    {
+      "expected": "> examine <<remote>>\nwiz| Remote(<<remote>>Vh)\nwiz| Type: THING Flags: VISUAL HALTED\nwiz| Far away.\nwiz| Owner: JmushStranger  Key: *UNLOCKED* Pennies: 1\nwiz| Zone: *NOTHING*\nwiz| Powers:\nwiz| No exits.\nwiz| Home: Limbo(#0R)\nwiz| Location: Far(<<far>>Rh)",
+      "as": "wiz",
+      "commands": [
+        "examine <<remote>>"
+      ]
+    },
+    {
+      "expected": "> @decompile widget\nmortal| @create Widget=10\nmortal| @lock Widget=*JmushMortal|*JmushStranger\nmortal| @Desc Widget=A shiny widget.\nmortal| @VA Widget=$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nmortal| @VB Widget=[add(1,2)] {x} (unbalanced\nmortal| @VC Widget=plain text\nmortal| @set Widget/VC = no_command\nmortal| @set Widget/VC = visual\nmortal| @VD Widget=set by the wizard\nmortal| @VE Widget=#123 #456\nmortal| @VF Widget=a) closes too early\nmortal| @Succ Widget=You use the widget.\nmortal| @VG Widget=[first({a b}) (too [many\nmortal| @VH Widget=\\(escaped) [ok]\nmortal| @VI Widget=[a(b{c}[d(e)])] ok\nmortal| @lock/EnterLock Widget==*JmushWiz&!*JmushStranger\nmortal| @set Widget=VISUAL\nmortal| @set Widget=HALTED\nmortal| @set Widget=SAFE\nmortal| @parent Widget=<<base>>",
+      "as": "mortal",
+      "commands": [
+        "@decompile widget"
+      ]
+    },
+    {
+      "expected": "> @decompile/pretty widget\nmortal| @create Widget=10\nmortal| @lock Widget=*JmushMortal|*JmushStranger\nmortal| @Desc Widget=A shiny widget.\nmortal| -\nmortal| @VA Widget=$test *:\nmortal| @pemit %#=hi %0;\nmortal| @switch %0=a,\nmortal| {\nmortal|   @pemit %#=A;\nmortal|   @pemit %#=B\nmortal| }\nmortal| ,\nmortal| {\nmortal|   @pemit %#=other\nmortal| }\nmortal| -\nmortal| @VB Widget=[add(1,2)] {x} (unbalanced\nmortal| -\nmortal| @VC Widget=plain text\nmortal| -\nmortal| @set Widget/VC = no_command\nmortal| @set Widget/VC = visual\nmortal| @VD Widget=set by the wizard\nmortal| -\nmortal| @VE Widget=#123 #456\nmortal| @VF Widget=a) closes too early\nmortal| -\nmortal| @Succ Widget=You use the widget.\nmortal| -\nmortal| @VG Widget=[first({a b}) (too [many\nmortal| -\nmortal| @VH Widget=\\(escaped) [ok]\nmortal| -\nmortal| @VI Widget=[a(b{c}[d(e)])] ok\nmortal| -\nmortal| @lock/EnterLock Widget==*JmushWiz&!*JmushStranger\nmortal| @set Widget=VISUAL\nmortal| @set Widget=HALTED\nmortal| @set Widget=SAFE\nmortal| @parent Widget=<<base>>",
+      "as": "mortal",
+      "commands": [
+        "@decompile/pretty widget"
+      ]
+    },
+    {
+      "expected": "> @decompile widget=Thing\nmortal| @lock Thing=*JmushMortal|*JmushStranger\nmortal| @Desc Thing=A shiny widget.\nmortal| @VA Thing=$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nmortal| @VB Thing=[add(1,2)] {x} (unbalanced\nmortal| @VC Thing=plain text\nmortal| @set Thing/VC = no_command\nmortal| @set Thing/VC = visual\nmortal| @VD Thing=set by the wizard\nmortal| @VE Thing=#123 #456\nmortal| @VF Thing=a) closes too early\nmortal| @Succ Thing=You use the widget.\nmortal| @VG Thing=[first({a b}) (too [many\nmortal| @VH Thing=\\(escaped) [ok]\nmortal| @VI Thing=[a(b{c}[d(e)])] ok\nmortal| @lock/EnterLock Thing==*JmushWiz&!*JmushStranger\nmortal| @set Thing=VISUAL\nmortal| @set Thing=HALTED\nmortal| @set Thing=SAFE\nmortal| @parent Thing=<<base>>",
+      "as": "mortal",
+      "commands": [
+        "@decompile widget=Thing"
+      ]
+    },
+    {
+      "expected": "> @decompile widget/v*\nmortal| @create Widget=10\nmortal| @VA Widget=$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nmortal| @VB Widget=[add(1,2)] {x} (unbalanced\nmortal| @VC Widget=plain text\nmortal| @set Widget/VC = no_command\nmortal| @set Widget/VC = visual\nmortal| @VD Widget=set by the wizard\nmortal| @VE Widget=#123 #456\nmortal| @VF Widget=a) closes too early\nmortal| @VG Widget=[first({a b}) (too [many\nmortal| @VH Widget=\\(escaped) [ok]\nmortal| @VI Widget=[a(b{c}[d(e)])] ok",
+      "as": "mortal",
+      "commands": [
+        "@decompile widget/v*"
+      ]
+    },
+    {
+      "expected": "> @decompile here\nmortal| You can only decompile things you can examine.",
+      "as": "mortal",
+      "commands": [
+        "@decompile here"
+      ]
+    },
+    {
+      "expected": "> @decompile north\nmortal| @open North;n\nmortal| @set North=HALTED",
+      "as": "mortal",
+      "commands": [
+        "@decompile north"
+      ]
+    },
+    {
+      "expected": "> @decompile me",
+      "as": "mortal",
+      "commands": [
+        "@decompile me"
+      ]
+    },
+    {
+      "expected": "> @decompile secret\nmortal| You can only decompile things you can examine.",
+      "as": "mortal",
+      "commands": [
+        "@decompile secret"
+      ]
+    },
+    {
+      "expected": "> @decompile nosuch\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@decompile nosuch"
+      ]
+    },
+    {
+      "expected": "> @decompile gadget\nmortal| @create Gadget=10\nmortal| @Desc Gadget=A gadget.\nmortal| @VA Gadget=gadget text\nmortal| @set Gadget=VISUAL\nmortal| @set Gadget=HALTED",
+      "as": "mortal",
+      "commands": [
+        "@decompile gadget"
+      ]
+    },
+    {
+      "expected": "> @decompile widget\nwiz| @create Widget=10\nwiz| @lock Widget=*JmushMortal|*JmushStranger\nwiz| @Desc Widget=A shiny widget.\nwiz| @VA Widget=$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nwiz| @VB Widget=[add(1,2)] {x} (unbalanced\nwiz| @VC Widget=plain text\nwiz| @set Widget/VC = no_command\nwiz| @set Widget/VC = visual\nwiz| @VD Widget=set by the wizard\nwiz| @VE Widget=#123 #456\nwiz| @VF Widget=a) closes too early\nwiz| @Succ Widget=You use the widget.\nwiz| @VG Widget=[first({a b}) (too [many\nwiz| @VH Widget=\\(escaped) [ok]\nwiz| @VI Widget=[a(b{c}[d(e)])] ok\nwiz| @lock/EnterLock Widget==*JmushWiz&!*JmushStranger\nwiz| @set Widget=VISUAL\nwiz| @set Widget=HALTED\nwiz| @set Widget=SAFE\nwiz| @parent Widget=<<base>>",
+      "as": "wiz",
+      "commands": [
+        "@decompile widget"
+      ]
+    },
+    {
+      "expected": "> @edit widget/vc=text,words\nmortal| Set - VC: plain words\n= I don't see that here.\n= plain words #-1",
+      "as": "mortal",
+      "commands": [
+        "@edit widget/vc=text,words"
+      ],
+      "check": "[get(<<widget>>/vc)] [flags(<<widget>>/vc)]"
+    },
+    {
+      "expected": "> @edit widget/v*=a,X\nmortal| Set - VA: $test *:@pemit %#=hi %0;@switch %0=X,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}\nmortal| Set - VB: [Xdd(1,2)] {x} (unbXlXnced\nmortal| Set - VC: plXin text\nmortal| Set - VD: set by the wizXrd\nmortal| Set - VE: #123 #456\nmortal| Set - VF: X) closes too eXrly\nmortal| Set - VG: [first({X b}) (too [mXny\nmortal| Set - VH: \\(escXped) [ok]\nmortal| Set - VI: [X(b{c}[d(e)])] ok\n= $test *:@pemit %#=hi %0;@switch %0=X,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}|plXin text",
+      "as": "mortal",
+      "commands": [
+        "@edit widget/v*=a,X"
+      ],
+      "check": "[get(<<widget>>/va)]|[get(<<widget>>/vc)]"
+    },
+    {
+      "expected": "> @edit widget/vc=^,START \nmortal| Set - VC: STARTplain text\n= STARTplain text",
+      "as": "mortal",
+      "commands": [
+        "@edit widget/vc=^,START "
+      ],
+      "check": "[get(<<widget>>/vc)]"
+    },
+    {
+      "expected": "> @edit widget/vc=$, END\nmortal| Set - VC: plain textEND\n= plain textEND",
+      "as": "mortal",
+      "commands": [
+        "@edit widget/vc=$, END"
+      ],
+      "check": "[get(<<widget>>/vc)]"
+    },
+    {
+      "expected": "> @edit widget/vc=plain\nmortal| Set - VC:  text\n=  text",
+      "as": "mortal",
+      "commands": [
+        "@edit widget/vc=plain"
+      ],
+      "check": "[get(<<widget>>/vc)]"
+    },
+    {
+      "expected": "> @edit widget/vc\nmortal| Nothing to do.",
+      "as": "mortal",
+      "commands": [
+        "@edit widget/vc"
+      ]
+    },
+    {
+      "expected": "> @edit widget/nosuch=a,b\nmortal| No matching attributes.",
+      "as": "mortal",
+      "commands": [
+        "@edit widget/nosuch=a,b"
+      ]
+    },
+    {
+      "expected": "> @edit nosuch/va=a,b\nmortal| No match.",
+      "as": "mortal",
+      "commands": [
+        "@edit nosuch/va=a,b"
+      ]
+    },
+    {
+      "expected": "> @edit widget=a,b\nmortal| No match.",
+      "as": "mortal",
+      "commands": [
+        "@edit widget=a,b"
+      ]
+    },
+    {
+      "expected": "> @edit gadget/va=gadget,thing\nmortal| VA: Permission denied.\nmortal| No matching attributes.\n= gadget text",
+      "as": "mortal",
+      "commands": [
+        "@edit gadget/va=gadget,thing"
+      ],
+      "check": "[get(<<gadget>>/va)]"
+    },
+    {
+      "expected": "> @edit widget/vd=wizard,mortal\nmortal| Set - VD: set by the mortal\n= set by the mortal",
+      "as": "mortal",
+      "commands": [
+        "@edit widget/vd=wizard,mortal"
+      ],
+      "check": "[get(<<widget>>/vd)]"
+    },
+    {
+      "expected": "> @edit widget/vc={x},[y]\nmortal| Set - VC: plain te[y]t\n= plain te[y]t",
+      "as": "mortal",
+      "commands": [
+        "@edit widget/vc={x},[y]"
+      ],
+      "check": "[get(<<widget>>/vc)]"
+    },
+    {
+      "expected": "> @set me=quiet\n> @edit widget/vc=plain,fancy\n= fancy text",
+      "as": "mortal",
+      "commands": [
+        "@set me=quiet",
+        "@edit widget/vc=plain,fancy"
+      ],
+      "check": "[get(<<widget>>/vc)]"
+    },
+    {
+      "expected": "> @cpattr widget/vc=widget/vz,base/vy\nmortal| Set.\nmortal| Set.\n= plain text|plain text|plain text",
+      "as": "mortal",
+      "commands": [
+        "@cpattr widget/vc=widget/vz,base/vy"
+      ],
+      "check": "[get(<<widget>>/vz)]|[get(<<base>>/vy)]|[get(<<widget>>/vc)]"
+    },
+    {
+      "expected": "> @cpattr widget/vc=widget\nmortal| Set.\n= plain text",
+      "as": "mortal",
+      "commands": [
+        "@cpattr widget/vc=widget"
+      ],
+      "check": "[get(<<widget>>/vc)]"
+    },
+    {
+      "expected": "> @cpattr widget/vc=gadget\nmortal| Permission denied.\n= ",
+      "as": "mortal",
+      "commands": [
+        "@cpattr widget/vc=gadget"
+      ],
+      "check": "[get(<<gadget>>/vc)]"
+    },
+    {
+      "expected": "> &vx me=mine\nmortal| Set.\n> @cpattr vx=widget\nmortal| Set.\n= mine",
+      "as": "mortal",
+      "commands": [
+        "&vx me=mine",
+        "@cpattr vx=widget"
+      ],
+      "check": "[get(<<widget>>/vx)]"
+    },
+    {
+      "expected": "> @cpattr widget/vc",
+      "as": "mortal",
+      "commands": [
+        "@cpattr widget/vc"
+      ]
+    },
+    {
+      "expected": "> @cpattr widget/nosuch=base\nmortal| Set.",
+      "as": "mortal",
+      "commands": [
+        "@cpattr widget/nosuch=base"
+      ]
+    },
+    {
+      "expected": "> @cpattr secret/va=base\nmortal| No match.",
+      "as": "mortal",
+      "commands": [
+        "@cpattr secret/va=base"
+      ]
+    },
+    {
+      "expected": "> @mvattr widget=vc,vz\nmortal| VZ: Set.\nmortal| VC: Cleared.\n= I don't see that here.\n= plain text||#-1",
+      "as": "mortal",
+      "commands": [
+        "@mvattr widget=vc,vz"
+      ],
+      "check": "[get(<<widget>>/vz)]|[get(<<widget>>/vc)]|[flags(<<widget>>/vz)]"
+    },
+    {
+      "expected": "> @mvattr widget=vc,vc,vz\nmortal| VZ: Set.\n= plain text|plain text",
+      "as": "mortal",
+      "commands": [
+        "@mvattr widget=vc,vc,vz"
+      ],
+      "check": "[get(<<widget>>/vz)]|[get(<<widget>>/vc)]"
+    },
+    {
+      "expected": "> @mvattr widget=vc,vy,vz\nmortal| VY: Set.\nmortal| VZ: Set.\nmortal| VC: Cleared.\n= plain text|plain text|",
+      "as": "mortal",
+      "commands": [
+        "@mvattr widget=vc,vy,vz"
+      ],
+      "check": "[get(<<widget>>/vy)]|[get(<<widget>>/vz)]|[get(<<widget>>/vc)]"
+    },
+    {
+      "expected": "> @mvattr widget=neverseen,vz\nmortal| VZ: Set.\n= 0",
+      "as": "mortal",
+      "commands": [
+        "@mvattr widget=neverseen,vz"
+      ],
+      "check": "[hasattr(<<widget>>,vz)]"
+    },
+    {
+      "expected": "> @mvattr widget=vc\nmortal| Nothing to do.",
+      "as": "mortal",
+      "commands": [
+        "@mvattr widget=vc"
+      ]
+    },
+    {
+      "expected": "> @mvattr gadget=va,vz\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@mvattr gadget=va,vz"
+      ]
+    },
+    {
+      "expected": "> @mvattr widget=vc,bad(name\nmortal| BAD(NAME: Set.\nmortal| VC: Cleared.",
+      "as": "mortal",
+      "commands": [
+        "@mvattr widget=vc,bad(name"
+      ]
+    },
+    {
+      "expected": "> @mvattr widget=desc,vz\nmortal| VZ: Set.\nmortal| Desc: Cleared.\n= A shiny widget.|",
+      "as": "mortal",
+      "commands": [
+        "@mvattr widget=desc,vz"
+      ],
+      "check": "[get(<<widget>>/vz)]|[get(<<widget>>/desc)]"
+    },
+    {
+      "expected": "> @mvattr widget=vd,vz\nmortal| VZ: Set.\nmortal| VD: Cleared.\n= set by the wizard|",
+      "as": "mortal",
+      "commands": [
+        "@mvattr widget=vd,vz"
+      ],
+      "check": "[get(<<widget>>/vz)]|[get(<<widget>>/vd)]"
+    },
+    {
+      "expected": "> examine/pairs <<widget>>/vb\nartist| \u001b[1mVB:\u001b[0m [add(1,2)] {x} \u001b[1m\u001b[31m(\u001b[0munbalanced",
+      "as": "artist",
+      "commands": [
+        "examine/pairs <<widget>>/vb"
+      ]
+    },
+    {
+      "expected": "> examine/pairs <<widget>>/vf\nartist| \u001b[1mVF:\u001b[0m a\u001b[1m\u001b[31m)\u001b[0m closes too early",
+      "as": "artist",
+      "commands": [
+        "examine/pairs <<widget>>/vf"
+      ]
+    },
+    {
+      "expected": "> examine/pairs <<widget>>/vg\nartist| \u001b[1mVG:\u001b[0m [first({a b}) (too \u001b[1m\u001b[31m[\u001b[0mmany",
+      "as": "artist",
+      "commands": [
+        "examine/pairs <<widget>>/vg"
+      ]
+    },
+    {
+      "expected": "> examine/pairs <<widget>>/vh\nartist| \u001b[1mVH:\u001b[0m \\(escaped\u001b[1m\u001b[31m)\u001b[0m [ok]",
+      "as": "artist",
+      "commands": [
+        "examine/pairs <<widget>>/vh"
+      ]
+    },
+    {
+      "expected": "> examine <<widget>>/vc\nartist| \u001b[1mVC:\u001b[0m plain text",
+      "as": "artist",
+      "commands": [
+        "examine <<widget>>/vc"
+      ]
+    },
+    {
+      "expected": "> &vx me=a cat and a hat\nartist| Set.\n> @edit me/vx=at,og\nartist| Set - VX: a c\u001b[1mog\u001b[0m and a h\u001b[1mog\u001b[0m\n= a cog and a hog",
+      "as": "artist",
+      "commands": [
+        "&vx me=a cat and a hat",
+        "@edit me/vx=at,og"
+      ],
+      "check": "[get(<<artist>>/vx)]"
+    },
+    {
+      "expected": "> &vx me=abc\nartist| Set.\n> @edit me/vx=^,>>\nartist| Set - VX: \u001b[1m>>\u001b[0mabc",
+      "as": "artist",
+      "commands": [
+        "&vx me=abc",
+        "@edit me/vx=^,>>"
+      ]
+    },
+    {
+      "expected": "> examine/pairs <<widget>>/vi\nartist| \u001b[1mVI:\u001b[0m \u001b[32m[\u001b[0ma\u001b[33m(\u001b[0mb\u001b[36m{\u001b[0mc\u001b[36m}\u001b[0m\u001b[36m[\u001b[0md\u001b[34m(\u001b[0me\u001b[34m)\u001b[0m\u001b[36m]\u001b[0m\u001b[33m)\u001b[0m\u001b[32m]\u001b[0m ok",
+      "as": "artist",
+      "commands": [
+        "examine/pairs <<widget>>/vi"
+      ]
+    },
+    {
+      "expected": "> examine/pretty widget/vh\nmortal| VH:\\(escaped) [ok]\nmortal| -",
+      "as": "mortal",
+      "commands": [
+        "examine/pretty widget/vh"
+      ]
+    }
+  ]
+}
