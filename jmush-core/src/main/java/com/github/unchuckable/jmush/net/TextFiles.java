@@ -23,6 +23,8 @@ public final class TextFiles {
     WIZMOTD,
     NEWUSER,
     QUIT,
+    DOWN,
+    FULL,
     HTMLCONN
   }
 
@@ -45,6 +47,8 @@ public final class TextFiles {
     result.read(Kind.WIZMOTD, gameDirectory.resolve(config.wizardMotdFile()));
     result.read(Kind.NEWUSER, gameDirectory.resolve(config.newuserFile()));
     result.read(Kind.QUIT, gameDirectory.resolve(config.quitFile()));
+    result.read(Kind.DOWN, gameDirectory.resolve(config.downFile()));
+    result.read(Kind.FULL, gameDirectory.resolve(config.fullFile()));
     result.read(Kind.HTMLCONN, gameDirectory.resolve(config.htmlConnectFile()));
     return result;
   }

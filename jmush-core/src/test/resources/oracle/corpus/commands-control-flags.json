@@ -1,0 +1,152 @@
+{
+  "notes": "Global control flags (@enable/@disable, C's control_flags) and the mark commands (@mark, @mark_all, @apply_marked). Every case that switches a flag off switches it back on, and godReset switches them all on around the file. Never disable logins or dequeueing here: the harness needs both (they are in unit tests). Marks are cleared at the start and end of every mark case; @mark_all and @dbck's marks span the oracle's whole database, so they are unit-tested too. @apply_marked's #@ is the player's dbref number (C reads an argument it never passed), which differs between the oracle and jmush worlds: SearchCommandsTest covers it.",
+  "world": {
+    "players": {
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "mortal": {}
+    },
+    "things": {
+      "box": {
+        "name": "Box"
+      },
+      "ball": {
+        "name": "Ball"
+      }
+    },
+    "godReset": [
+      "@enable building",
+      "@enable interpret",
+      "@enable cleaning",
+      "@enable dequeueing",
+      "@enable logins"
+    ]
+  },
+  "cases": [
+    {
+      "expected": "> @disable bogus\nwiz| I don't know about that flag.",
+      "as": "wiz",
+      "commands": [
+        "@disable bogus"
+      ]
+    },
+    {
+      "expected": "> @enable\nwiz| I don't know about that flag.",
+      "as": "wiz",
+      "commands": [
+        "@enable"
+      ]
+    },
+    {
+      "expected": "> @disable b\nwiz| Disabled.\n> @enable bu\nwiz| Enabled.",
+      "as": "wiz",
+      "commands": [
+        "@disable b",
+        "@enable bu"
+      ]
+    },
+    {
+      "expected": "> @enable building\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@enable building"
+      ]
+    },
+    {
+      "expected": "> @disable cleaning\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@disable cleaning"
+      ]
+    },
+    {
+      "expected": "> @disable building\nwiz| Disabled.\n> @force <<mortal>>=@create Thing\nmortal| Sorry, building is not allowed now.\n> @dig Wizroom\nwiz| Wizroom created with room number <<new1>>.\n> @destroy/instant Wizroom\nwiz| I don't see that here.\n> @enable building\nwiz| Enabled.",
+      "as": "wiz",
+      "commands": [
+        "@disable building",
+        "@force <<mortal>>=@create Thing",
+        "@dig Wizroom",
+        "@destroy/instant Wizroom",
+        "@enable building"
+      ]
+    },
+    {
+      "expected": "> @disable interpret\nwiz| Disabled.\n> @wait 0=think waited\nwiz| Sorry, queueing and triggering are not allowed now.\n> @force <<mortal>>=think forced\nwiz| Sorry, queueing and triggering are not allowed now.\n> @trigger <<box>>/va\nwiz| Sorry, queueing and triggering are not allowed now.\n> think still [add(1,2)]\nwiz| still 3\n> @enable interpret\nwiz| Enabled.",
+      "as": "wiz",
+      "commands": [
+        "@disable interpret",
+        "@wait 0=think waited",
+        "@force <<mortal>>=think forced",
+        "@trigger <<box>>/va",
+        "think still [add(1,2)]",
+        "@enable interpret"
+      ]
+    },
+    {
+      "expected": "> @mark type=things,<<box>>,<<box>>\nwiz| The mark commands are not allowed while DB cleaning is enabled.\nwiz| Use the '@disable cleaning' command to disable automatic cleaning.\nwiz| Remember to '@unmark_all' before re-enabling automatic cleaning.",
+      "as": "wiz",
+      "commands": [
+        "@mark type=things,<<box>>,<<box>>"
+      ]
+    },
+    {
+      "expected": "> @mark_all\nwiz| The mark commands are not allowed while DB cleaning is enabled.\nwiz| Use the '@disable cleaning' command to disable automatic cleaning.\nwiz| Remember to '@unmark_all' before re-enabling automatic cleaning.",
+      "as": "wiz",
+      "commands": [
+        "@mark_all"
+      ]
+    },
+    {
+      "expected": "> @apply_marked think ##\nwiz| The mark commands are not allowed while DB cleaning is enabled.\nwiz| Use the '@disable cleaning' command to disable automatic cleaning.\nwiz| Remember to '@unmark_all' before re-enabling automatic cleaning.",
+      "as": "wiz",
+      "commands": [
+        "@apply_marked think ##"
+      ]
+    },
+    {
+      "expected": "> @disable cleaning\nwiz| Disabled.\n> @mark_all/clear\nwiz| Done.\n> @mark type=things,<<box>>,<<box>>\nwiz| 1 objects marked\n> @mark type=things,<<box>>,<<box>>\nwiz| 0 objects marked\n> @mark type=things,<<ball>>,<<ball>>\nwiz| 1 objects marked\n> @apply_marked think ## [name(##)]\nwiz| Done.\nwiz| <<box>> Box\nwiz| <<ball>> Ball\n> @mark/clear type=things,<<box>>,<<box>>\nwiz| 1 objects unmarked\n> @mark/clear type=things,<<box>>,<<box>>\nwiz| 0 objects unmarked\n> @apply_marked think ## [name(##)]\nwiz| Done.\nwiz| <<ball>> Ball\n> @mark_all/clear\nwiz| Done.\n> @enable cleaning\nwiz| Enabled.",
+      "as": "wiz",
+      "commands": [
+        "@disable cleaning",
+        "@mark_all/clear",
+        "@mark type=things,<<box>>,<<box>>",
+        "@mark type=things,<<box>>,<<box>>",
+        "@mark type=things,<<ball>>,<<ball>>",
+        "@apply_marked think ## [name(##)]",
+        "@mark/clear type=things,<<box>>,<<box>>",
+        "@mark/clear type=things,<<box>>,<<box>>",
+        "@apply_marked think ## [name(##)]",
+        "@mark_all/clear",
+        "@enable cleaning"
+      ]
+    },
+    {
+      "expected": "> @disable cleaning\nwiz| Disabled.\n> @mark_all/clear\nwiz| Done.\n> @mark foo=bar\nwiz| foo: unknown class\n> @mark/set type=things,<<ball>>,<<ball>>\nwiz| 1 objects marked\n> @mark/s/c type=things,<<ball>>,<<ball>>\nwiz| Illegal combination of switches.\n> @apply_marked\nwiz| Done.\n> @mark_all/clear\nwiz| Done.\n> @enable cleaning\nwiz| Enabled.",
+      "as": "wiz",
+      "commands": [
+        "@disable cleaning",
+        "@mark_all/clear",
+        "@mark foo=bar",
+        "@mark/set type=things,<<ball>>,<<ball>>",
+        "@mark/s/c type=things,<<ball>>,<<ball>>",
+        "@apply_marked",
+        "@mark_all/clear",
+        "@enable cleaning"
+      ]
+    },
+    {
+      "expected": "> @set me=quiet\n> @disable cleaning\n> @mark_all/clear\n> @enable cleaning\n> @set me=!quiet\nwiz| Cleared.",
+      "as": "wiz",
+      "commands": [
+        "@set me=quiet",
+        "@disable cleaning",
+        "@mark_all/clear",
+        "@enable cleaning",
+        "@set me=!quiet"
+      ]
+    }
+  ]
+}

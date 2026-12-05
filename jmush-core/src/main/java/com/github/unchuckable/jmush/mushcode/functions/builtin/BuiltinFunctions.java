@@ -32,7 +32,8 @@ public final class BuiltinFunctions {
           TimeFunctions.class,
           RegisterFunctions.class,
           ControlFunctions.class,
-          PatchFunctions.class);
+          PatchFunctions.class,
+          SearchFunctions.class);
 
   private BuiltinFunctions() {
     // static holder class, do not instantiate

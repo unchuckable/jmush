@@ -535,7 +535,7 @@ public final class Notify {
    * #n} words. C parses the list when it's set (refusing objects the setter may not forward to) and
    * keeps the result; jmush parses it here and takes the good objects.
    */
-  private static List<MushObject> forwardList(Database db, String list) {
+  public static List<MushObject> forwardList(Database db, String list) {
     List<MushObject> result = new ArrayList<>();
     int i = CLocale.skipSpace(list, 0);
     while (i < list.length()) {

@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.model;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import java.time.Instant;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.apache.commons.codec.digest.UnixCrypt;
 
@@ -52,6 +53,24 @@ public final class Players {
    */
   public static MushObject create(
       Database db, String name, String password, boolean guest, Consumer<String> complaints) {
+    return create(db, name, password, guest, null, null, complaints);
+  }
+
+  /**
+   * {@code create_player(name, password, creator, isrobot, isguest)}: as {@link #create(Database,
+   * String, String, boolean, Consumer)}, or -- for a non-null {@code robotOwner} -- {@code
+   * create_obj}'s robot: owned by {@code robotOwner}, no pennies, the ROBOT flag, and {@code
+   * robotAllowed} asked after the name checks (C's {@code Inherits} and {@code canpayfees}/{@code
+   * payfees} for {@code robot_cost}; it tells why not itself).
+   */
+  public static MushObject create(
+      Database db,
+      String name,
+      String password,
+      boolean guest,
+      MushObject robotOwner,
+      BooleanSupplier robotAllowed,
+      Consumer<String> complaints) {
     String pass = CLocale.compressSpaces(password); // C's trim_spaces
     if (!guest) {
       String problem = ObjectNames.passwordProblem(pass);
@@ -64,17 +83,26 @@ public final class Players {
     // as C: an empty name skips ok_player_name (and an empty name matches no player)
     if (!clean.isEmpty()
         && !ObjectNames.okPlayerName(db.text(), clean, db.config().playerNameSpaces())) {
-      complaints.accept("That's a silly name for a player!");
+      complaints.accept(
+          "That's a silly name for " + (robotOwner == null ? "a player!" : "a robot!"));
       return null;
     }
     if (ObjectMatching.lookupPlayer(db, null, clean, false) != null) {
       complaints.accept("The name " + name + " is already taken.");
       return null;
     }
+    if (robotOwner != null && !robotAllowed.getAsBoolean()) {
+      return null;
+    }
     MushObject player =
         new MushObject().setDbRef(db.newObjectRef()).setType(ObjectType.PLAYER).setName(clean);
-    player.setOwner(player.getDbRef());
-    player.setPennies(db.config().startingMoney());
+    if (robotOwner == null) {
+      player.setOwner(player.getDbRef());
+      player.setPennies(db.config().startingMoney());
+    } else {
+      player.setOwner(robotOwner.getDbRef());
+      player.addFlag(Flag.ROBOT); // robot_flags' default
+    }
     db.add(player);
     Instant now = db.clock().instant();
     player.setAttribute(BuiltinAttributes.LAST, CTime.ctime(now, db.clock().getZone()));

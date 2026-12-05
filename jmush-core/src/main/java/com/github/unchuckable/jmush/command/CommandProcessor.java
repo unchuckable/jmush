@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.ControlFlag;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
@@ -247,6 +249,16 @@ public final class CommandProcessor {
     }
     if (!CommandAccess.check(db, player, perms)) {
       Notify.notify(ctx, player, NOPERM_MESSAGE);
+      return;
+    }
+    if (!AttributeAccess.isBuilder(db, player)
+        && (perms & CommandAccess.GBL_BUILD) != 0
+        && !db.isEnabled(ControlFlag.BUILDING)) {
+      Notify.notify(ctx, player, "Sorry, building is not allowed now.");
+      return;
+    }
+    if ((perms & CommandAccess.GBL_INTERP) != 0 && !db.isEnabled(ControlFlag.INTERPRET)) {
+      Notify.notify(ctx, player, "Sorry, queueing and triggering are not allowed now.");
       return;
     }
     int key = entry.key() & ~Switch.MULTIPLE;

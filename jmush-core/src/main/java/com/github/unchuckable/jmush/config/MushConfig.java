@@ -164,6 +164,7 @@ public final class MushConfig {
     HAVE_ZONES("have_zones", Kind.BOOL, "1"),
     EXAMINE_FLAGS("examine_flags", Kind.BOOL, "1"),
     TRACE_TOPDOWN("trace_topdown", Kind.BOOL, "1"),
+    SEARCH_COST("search_cost", Kind.INT, "100"),
     TRACE_OUTPUT_LIMIT("trace_output_limit", Kind.INT, "200"),
     USE_GLOBAL_ACONN("use_global_aconn", Kind.BOOL, "1"),
     REQUIRE_CMDS_FLAG("require_cmds_flag", Kind.BOOL, "1"),
@@ -200,6 +201,10 @@ public final class MushConfig {
     WIZARD_MOTD_FILE("wizard_motd_file", Kind.STRING, "text/wizmotd.txt"),
     NEWUSER_FILE("newuser_file", Kind.STRING, "text/newuser.txt"),
     QUIT_FILE("quit_file", Kind.STRING, "text/quit.txt"),
+    DOWN_FILE("down_file", Kind.STRING, "text/down.txt"),
+    FULL_FILE("full_file", Kind.STRING, "text/full.txt"),
+    DOWN_MOTD_MESSAGE("down_motd_message", Kind.STRING, ""),
+    FULL_MOTD_MESSAGE("full_motd_message", Kind.STRING, ""),
     MOTD_MESSAGE("motd_message", Kind.STRING, ""),
     HTML_CONNECT_FILE("html_connect_file", Kind.STRING, "text/htmlconn.txt"),
     PUEBLO_MESSAGE("pueblo_message", Kind.STRING, "</xch_mudtext><img xch_mode=html><tt>"),
@@ -319,6 +324,7 @@ public final class MushConfig {
   private final Map<String, String> attributeAliases = new LinkedHashMap<>();
   private final Map<String, String> functionAliases = new LinkedHashMap<>();
   private final Map<String, String> commandAliases = new LinkedHashMap<>();
+  private final List<AccessLine> commandAccess = new ArrayList<>();
   private final Map<String, Source> sources = new LinkedHashMap<>();
   private final Map<String, String> unhonoredValues = new LinkedHashMap<>();
 
@@ -678,6 +684,14 @@ public final class MushConfig {
     return bool(Setting.HAVE_ZONES);
   }
 
+  /**
+   * {@code search_cost}: what {@code @search}, {@code @find}, {@code @stats}, {@code @entrances},
+   * {@code search()} and {@code stats()} cost.
+   */
+  public int searchCost() {
+    return integer(Setting.SEARCH_COST);
+  }
+
   /** {@code trace_topdown}: TRACE output comes outermost scan first, after the whole evaluation. */
   public boolean traceTopdown() {
     return bool(Setting.TRACE_TOPDOWN);
@@ -838,6 +852,54 @@ public final class MushConfig {
   /** {@code quit_file}: shown on QUIT. */
   public String quitFile() {
     return strings[Setting.QUIT_FILE.ordinal()];
+  }
+
+  /** {@code GBUF_SIZE - 1}: how much of a message {@code @motd} keeps ({@code strncpy}). */
+  private static final int MOTD_MAX = 1023;
+
+  /**
+   * {@code @motd}: replaces one of the four messages at runtime -- {@code motd_message}, {@code
+   * wizard_motd_message}, {@code down_motd_message} or {@code full_motd_message} -- cut to C's
+   * buffer.
+   */
+  public void setMotd(MotdKind kind, String message) {
+    Setting setting =
+        switch (kind) {
+          case CONNECT -> Setting.MOTD_MESSAGE;
+          case WIZARD -> Setting.WIZARD_MOTD_MESSAGE;
+          case DOWN -> Setting.DOWN_MOTD_MESSAGE;
+          case FULL -> Setting.FULL_MOTD_MESSAGE;
+        };
+    strings[setting.ordinal()] =
+        message.length() > MOTD_MAX ? message.substring(0, MOTD_MAX) : message;
+  }
+
+  /** The messages {@link #setMotd} replaces. */
+  public enum MotdKind {
+    CONNECT,
+    WIZARD,
+    DOWN,
+    FULL
+  }
+
+  /** {@code down_file}: shown to a login refused while logins are disabled. */
+  public String downFile() {
+    return strings[Setting.DOWN_FILE.ordinal()];
+  }
+
+  /** {@code full_file}: shown to a login refused because the game is full. */
+  public String fullFile() {
+    return strings[Setting.FULL_FILE.ordinal()];
+  }
+
+  /** {@code down_motd_message}: the line after {@code down_file}. Default empty. */
+  public String downMotdMessage() {
+    return strings[Setting.DOWN_MOTD_MESSAGE.ordinal()];
+  }
+
+  /** {@code full_motd_message}: the line after {@code full_file}. Default empty. */
+  public String fullMotdMessage() {
+    return strings[Setting.FULL_MOTD_MESSAGE.ordinal()];
   }
 
   /** {@code html_connect_file}: the connect screen a Pueblo client gets. */
@@ -1020,6 +1082,18 @@ public final class MushConfig {
    */
   public Map<String, String> commandAliases() {
     return Collections.unmodifiableMap(commandAliases);
+  }
+
+  /**
+   * An {@code access} line ({@code cf_access}): {@code <command> <bits>} or {@code
+   * <command>/<switch> <bits>}, the bits names from C's {@code access_nametab}, each maybe negated
+   * with {@code !}.
+   */
+  public record AccessLine(String value, Source source) {}
+
+  /** The {@code access} lines, in order: each applies to the command table as it stands. */
+  public List<AccessLine> commandAccess() {
+    return Collections.unmodifiableList(commandAccess);
   }
 
   /** Where a directive (or, for aliases, {@code "flag_alias <alias>"}) was last set. */
@@ -1227,6 +1301,7 @@ public final class MushConfig {
       case "attr_alias" -> alias(attributeAliases, name, value, source, true);
       case "function_alias" -> alias(functionAliases, name, value, source, false);
       case "alias" -> commandAlias(name, value, source);
+      case "access" -> commandAccess.add(new AccessLine(value, source));
       default -> {
         unhonoredValues.put(name, value);
         report(

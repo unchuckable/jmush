@@ -14,6 +14,7 @@ import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Perspective;
+import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.model.TextRules;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import java.io.IOException;
@@ -330,6 +331,7 @@ final class OracleWorld {
               // logged in while the recorder evaluates, as on the oracle
               .addFlag(Flag.CONNECTED);
       db.add(player);
+      Players.setPassword(player, PLAYER_PASSWORD);
       // the oracle side teleports each world player to Limbo, in order, so they head its contents
       Locations.move(db, player, LIMBO);
       objects.put(key, player);

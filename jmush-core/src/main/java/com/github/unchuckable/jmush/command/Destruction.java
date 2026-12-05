@@ -454,7 +454,9 @@ public final class Destruction {
    */
   static void checkFloating(ExecutionContext ctx) {
     Database db = ctx.database();
-    BitSet marked = new BitSet(db.top());
+    // C's markbits: what's left marked afterwards (the reachable places) is what @apply_marked sees
+    db.markAll(false);
+    BitSet marked = db.marks();
     Deque<MushObject> pending = new ArrayDeque<>();
     MushObject start = db.get(db.config().playerStartingRoom());
     if (MushObject.isGood(start)) {

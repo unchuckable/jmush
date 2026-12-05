@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.mushcode;
 
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.CommandQueue;
+import com.github.unchuckable.jmush.model.ControlFlag;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
@@ -34,7 +35,7 @@ public final class Queue {
       List<String> args,
       String[] registers) {
     Database db = ctx.database();
-    if (player.hasFlag(Flag.HALTED)) {
+    if (!db.isEnabled(ControlFlag.INTERPRET) || player.hasFlag(Flag.HALTED)) {
       return;
     }
     MushObject owner = db.get(player.getOwner());

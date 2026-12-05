@@ -280,6 +280,9 @@ public final class CommandQueue {
    * per second, as in C) and every timed-out semaphore wait (whose count goes down again) follow.
    */
   public void second(Database db, long now) {
+    if (!db.isEnabled(ControlFlag.DEQUEUEING)) {
+      return;
+    }
     playerQueue.addAll(objectQueue);
     objectQueue.clear();
     // C's loop follows the released entry's link after give_que has cleared it: one wait entry

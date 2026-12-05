@@ -1,9 +1,12 @@
 package com.github.unchuckable.jmush.command;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.config.MushConfig;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * The built-in commands by name: C's {@code command_htab} -- every command also as {@code
@@ -48,6 +51,9 @@ public final class CommandTable {
    */
   public static CommandTable of(List<CommandEntry> commands, MushConfig config) {
     Map<String, CommandEntry> byName = new HashMap<>(of(commands).byName);
+    for (MushConfig.AccessLine line : config.commandAccess()) {
+      access(byName, line, config);
+    }
     for (Map.Entry<String, String> alias : config.commandAliases().entrySet()) {
       String original = alias.getValue();
       int slash = original.indexOf('/');
@@ -89,6 +95,87 @@ public final class CommandTable {
       }
     }
     return new CommandTable(byName);
+  }
+
+  /**
+   * {@code cf_access}: changes a command's permissions -- or, for {@code cmd/switch}, the switch's
+   * ({@code cf_ntab_access}) -- everywhere the table holds that command. Commands and names not
+   * found are reported, as C logs them.
+   */
+  private static void access(
+      Map<String, CommandEntry> byName, MushConfig.AccessLine line, MushConfig config) {
+    String value = line.value();
+    int i = 0;
+    while (i < value.length() && !CLocale.isSpace(value.charAt(i)) && value.charAt(i) != '/') {
+      i++;
+    }
+    String name = value.substring(0, i);
+    boolean forSwitch = i < value.length() && value.charAt(i) == '/';
+    String rest = i < value.length() ? value.substring(i + 1) : "";
+    CommandEntry target = byName.get(name);
+    if (target == null) {
+      reportAccess(config, line, "Command " + name + " not found");
+      return;
+    }
+    Consumer<String> unknown = entry -> reportAccess(config, line, "Entry " + entry + " not found");
+    CommandEntry changed;
+    if (forSwitch) {
+      int end = 0;
+      while (end < rest.length() && !CLocale.isSpace(rest.charAt(end))) {
+        end++;
+      }
+      String switchName = rest.substring(0, end);
+      String bits = rest.substring(CLocale.skipSpace(rest, end));
+      List<Switch> switches = new ArrayList<>(target.switches());
+      int found = -1;
+      for (int k = 0; k < switches.size() && found < 0; k++) {
+        Switch sw = switches.get(k);
+        if (CommandAccess.minmatch(switchName, sw.name(), sw.minLength())) {
+          found = k;
+        }
+      }
+      if (found < 0) {
+        unknown.accept(switchName);
+        return;
+      }
+      Switch sw = switches.get(found);
+      switches.set(
+          found,
+          new Switch(
+              sw.name(),
+              sw.minLength(),
+              CommandAccess.modifyBits(sw.perms(), bits, unknown),
+              sw.key()));
+      changed =
+          new CommandEntry(
+              target.name(),
+              switches,
+              target.perms(),
+              target.key(),
+              target.callSequence(),
+              target.handler());
+    } else {
+      String bits = rest.substring(CLocale.skipSpace(rest, 0));
+      changed =
+          new CommandEntry(
+              target.name(),
+              target.switches(),
+              CommandAccess.modifyBits(target.perms(), bits, unknown),
+              target.key(),
+              target.callSequence(),
+              target.handler());
+    }
+    byName.replaceAll((key, entry) -> entry == target ? changed : entry);
+  }
+
+  private static void reportAccess(MushConfig config, MushConfig.AccessLine line, String detail) {
+    config.report(
+        MushConfig.Diagnostic.builder()
+            .kind(MushConfig.Diagnostic.Kind.INVALID_VALUE)
+            .directive("access")
+            .detail(line.value() + ": " + detail)
+            .source(line.source())
+            .build());
   }
 
   /** {@code hashfind(name, &command_htab)}: exact, case-sensitive (typed names are lowercased). */

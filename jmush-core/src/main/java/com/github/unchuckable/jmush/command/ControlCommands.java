@@ -58,8 +58,7 @@ final class ControlCommands {
   }
 
   /** {@code wait_que(player, cause, 0, NOTHING, 0, command, cargs, global_regs)}. */
-  private static void queue(
-      ExecutionContext ctx, MushObject player, MushObject cause, String command) {
+  static void queue(ExecutionContext ctx, MushObject player, MushObject cause, String command) {
     Queue.waitQue(
         ctx,
         player,

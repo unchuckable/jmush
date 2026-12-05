@@ -133,6 +133,11 @@ public final class AttributeAccess {
     return isRoyalty(x) || isWizard(db, x);
   }
 
+  /** {@code Builder(c)}: the BUILDER power, or wizard or royalty. */
+  public static boolean isBuilder(Database db, MushObject x) {
+    return x.hasPower(Power.BUILDER) || isWizRoy(db, x);
+  }
+
   /** {@code Can_Hide(c)}: the HIDE power, or Wizard. */
   public static boolean canHide(Database db, MushObject c) {
     return c.hasPower(Power.HIDE) || isWizard(db, c);

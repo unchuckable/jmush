@@ -34,4 +34,21 @@ public interface Connections {
   default int boot(MushObject player, String message) {
     return 0;
   }
+
+  /**
+   * {@code boot_by_port(port, no_god, message)}: closes the connection with that descriptor number
+   * (unless it's God's and {@code noGod}), after {@code message}; how many were closed.
+   */
+  default int bootPort(int port, boolean noGod, String message) {
+    return 0;
+  }
+
+  /** The text files {@link #sendFile} sends. */
+  enum TextFile {
+    MOTD,
+    WIZMOTD
+  }
+
+  /** {@code fcache_send}: the file, straight to each of {@code player}'s connections. */
+  default void sendFile(MushObject player, TextFile file) {}
 }

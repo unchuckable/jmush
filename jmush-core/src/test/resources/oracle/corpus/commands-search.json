@@ -1,0 +1,444 @@
+{
+  "notes": "Database walks: @search (classes, flags, eval, parent, power, owners, warrants, cost), search(), @find, @stats, stats() and @entrances. The oracle's database holds far more than the world, so searches stay within a world player's own objects, a name, or an exact dbref range. @find is disabled by the oracle's `access` line (its permission refusal is the one case); FindTest-style unit tests cover it.",
+  "world": {
+    "players": {
+      "stranger": {
+        "location": "hall"
+      },
+      "mortal": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "stranger",
+        "location": "stranger",
+        "name": "Box"
+      },
+      "gadget": {
+        "owner": "stranger",
+        "flags": [
+          "VISUAL"
+        ],
+        "parent": "box",
+        "location": "hall",
+        "name": "Gadget"
+      },
+      "fwd": {
+        "owner": "stranger",
+        "location": "den",
+        "name": "Forwarder",
+        "attributes": [
+          {
+            "name": "Forwardlist",
+            "text": "<<den>>"
+          }
+        ]
+      },
+      "widget": {
+        "owner": "mortal",
+        "parent": "box",
+        "location": "hall",
+        "name": "Widget"
+      }
+    },
+    "rooms": {
+      "hall": {
+        "owner": "stranger",
+        "name": "Hall"
+      },
+      "den": {
+        "owner": "stranger",
+        "home": "hall",
+        "name": "Den"
+      }
+    },
+    "exits": {
+      "north": {
+        "owner": "stranger",
+        "name": "North;n",
+        "source": "hall",
+        "destination": "den"
+      },
+      "south": {
+        "owner": "stranger",
+        "name": "South;s",
+        "source": "den",
+        "destination": "hall"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @search\nstranger| \nROOMS:\nstranger| Hall(<<hall>>Rh)\nstranger| Den(<<den>>Rh)\nstranger| \nEXITS:\nstranger| North;n(<<north>>Eh) [from Hall(<<hall>>Rh) to Den(<<den>>Rh)]\nstranger| South;s(<<south>>Eh) [from Den(<<den>>Rh) to Hall(<<hall>>Rh)]\nstranger| \nOBJECTS:\nstranger| Box(<<box>>h) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| Gadget(<<gadget>>Vh) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| Forwarder(<<fwd>>h) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| \nPLAYERS:\nstranger| JmushStranger(<<stranger>>Pc)\nstranger| \nFound:  Rooms...2  Exits...2  Objects...3  Players...1  Garbage...0",
+      "as": "stranger",
+      "commands": [
+        "@search"
+      ]
+    },
+    {
+      "expected": "> @search rooms=D\nstranger| \nROOMS:\nstranger| Den(<<den>>Rh)\nstranger| \nFound:  Rooms...1  Exits...0  Objects...0  Players...0  Garbage...0",
+      "as": "stranger",
+      "commands": [
+        "@search rooms=D"
+      ]
+    },
+    {
+      "expected": "> @search type=exits\nstranger| \nEXITS:\nstranger| North;n(<<north>>Eh) [from Hall(<<hall>>Rh) to Den(<<den>>Rh)]\nstranger| South;s(<<south>>Eh) [from Den(<<den>>Rh) to Hall(<<hall>>Rh)]\nstranger| \nFound:  Rooms...0  Exits...2  Objects...0  Players...0  Garbage...0",
+      "as": "stranger",
+      "commands": [
+        "@search type=exits"
+      ]
+    },
+    {
+      "expected": "> @search objects=Gad\nstranger| \nOBJECTS:\nstranger| Gadget(<<gadget>>Vh) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| \nFound:  Rooms...0  Exits...0  Objects...1  Players...0  Garbage...0",
+      "as": "stranger",
+      "commands": [
+        "@search objects=Gad"
+      ]
+    },
+    {
+      "expected": "> @search flags=V\nstranger| \nOBJECTS:\nstranger| Gadget(<<gadget>>Vh) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| \nFound:  Rooms...0  Exits...0  Objects...1  Players...0  Garbage...0",
+      "as": "stranger",
+      "commands": [
+        "@search flags=V"
+      ]
+    },
+    {
+      "expected": "> @search flags=R\nstranger| \nROOMS:\nstranger| Hall(<<hall>>Rh)\nstranger| Den(<<den>>Rh)\nstranger| \nFound:  Rooms...2  Exits...0  Objects...0  Players...0  Garbage...0",
+      "as": "stranger",
+      "commands": [
+        "@search flags=R"
+      ]
+    },
+    {
+      "expected": "> @search flags=RE\nstranger| E: Conflicting type specifications.",
+      "as": "stranger",
+      "commands": [
+        "@search flags=RE"
+      ]
+    },
+    {
+      "expected": "> @search flags=~\nstranger| Nothing found.",
+      "as": "stranger",
+      "commands": [
+        "@search flags=~"
+      ]
+    },
+    {
+      "expected": "> @search eval=[strmatch(name(##),*o*)]\nstranger| \nEXITS:\nstranger| North;n(<<north>>Eh) [from Hall(<<hall>>Rh) to Den(<<den>>Rh)]\nstranger| South;s(<<south>>Eh) [from Den(<<den>>Rh) to Hall(<<hall>>Rh)]\nstranger| \nOBJECTS:\nstranger| Box(<<box>>h) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| Forwarder(<<fwd>>h) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| \nFound:  Rooms...0  Exits...2  Objects...2  Players...0  Garbage...0",
+      "as": "stranger",
+      "commands": [
+        "@search eval=[strmatch(name(##),*o*)]"
+      ]
+    },
+    {
+      "expected": "> @search eobject=[hasflag(##,visual)]\nstranger| \nOBJECTS:\nstranger| Gadget(<<gadget>>Vh) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| \nFound:  Rooms...0  Exits...0  Objects...1  Players...0  Garbage...0",
+      "as": "stranger",
+      "commands": [
+        "@search eobject=[hasflag(##,visual)]"
+      ]
+    },
+    {
+      "expected": "> @search parent=box\nstranger| \nOBJECTS:\nstranger| Gadget(<<gadget>>Vh) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| Widget [owner: JmushMortal]\nstranger| \nFound:  Rooms...0  Exits...0  Objects...2  Players...0  Garbage...0",
+      "as": "stranger",
+      "commands": [
+        "@search parent=box"
+      ]
+    },
+    {
+      "expected": "> @search parent=widget\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@search parent=widget"
+      ]
+    },
+    {
+      "expected": "> @search power=search\nstranger| Nothing found.",
+      "as": "stranger",
+      "commands": [
+        "@search power=search"
+      ]
+    },
+    {
+      "expected": "> @search power=SEARCH\nstranger| SEARCH: Power not found.",
+      "as": "stranger",
+      "commands": [
+        "@search power=SEARCH"
+      ]
+    },
+    {
+      "expected": "> @search foo=bar\nstranger| foo: unknown class",
+      "as": "stranger",
+      "commands": [
+        "@search foo=bar"
+      ]
+    },
+    {
+      "expected": "> @search type=bogus\nstranger| bogus: unknown type",
+      "as": "stranger",
+      "commands": [
+        "@search type=bogus"
+      ]
+    },
+    {
+      "expected": "> @search <<mortal>>\nstranger| You need a search warrant to do that!",
+      "as": "stranger",
+      "commands": [
+        "@search <<mortal>>"
+      ]
+    },
+    {
+      "expected": "> @search nobody\nstranger| nobody: No such player",
+      "as": "stranger",
+      "commands": [
+        "@search nobody"
+      ]
+    },
+    {
+      "expected": "> @search players=JmushStr\nstranger| \nPLAYERS:\nstranger| JmushStranger(<<stranger>>Pc)\nstranger| \nFound:  Rooms...0  Exits...0  Objects...0  Players...1  Garbage...0",
+      "as": "stranger",
+      "commands": [
+        "@search players=JmushStr"
+      ]
+    },
+    {
+      "expected": "> @search type=rooms\nstranger| \nROOMS:\nstranger| Hall(<<hall>>Rh)\nstranger| Den(<<den>>Rh)\nstranger| \nFound:  Rooms...2  Exits...0  Objects...0  Players...0  Garbage...0",
+      "as": "stranger",
+      "commands": [
+        "@search type=rooms"
+      ]
+    },
+    {
+      "expected": "> @search eplayer=[eq(1,1)]\nstranger| \nPLAYERS:\nstranger| JmushStranger(<<stranger>>Pc)\nstranger| \nFound:  Rooms...0  Exits...0  Objects...0  Players...1  Garbage...0",
+      "as": "stranger",
+      "commands": [
+        "@search eplayer=[eq(1,1)]"
+      ]
+    },
+    {
+      "expected": "> @search eval=[gt(strlen(name(##)),5)]\nstranger| \nOBJECTS:\nstranger| Gadget(<<gadget>>Vh) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| Forwarder(<<fwd>>h) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| \nPLAYERS:\nstranger| JmushStranger(<<stranger>>Pc)\nstranger| \nFound:  Rooms...0  Exits...0  Objects...2  Players...1  Garbage...0",
+      "as": "stranger",
+      "commands": [
+        "@search eval=[gt(strlen(name(##)),5)]"
+      ]
+    },
+    {
+      "expected": "> @search\nstranger| \nROOMS:\nstranger| Hall(<<hall>>Rh)\nstranger| Den(<<den>>Rh)\nstranger| \nEXITS:\nstranger| North;n(<<north>>Eh) [from Hall(<<hall>>Rh) to Den(<<den>>Rh)]\nstranger| South;s(<<south>>Eh) [from Den(<<den>>Rh) to Hall(<<hall>>Rh)]\nstranger| \nOBJECTS:\nstranger| Box(<<box>>h) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| Gadget(<<gadget>>Vh) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| Forwarder(<<fwd>>h) [owner: JmushStranger(<<stranger>>Pc)]\nstranger| \nPLAYERS:\nstranger| JmushStranger(<<stranger>>Pc)\nstranger| \nFound:  Rooms...2  Exits...2  Objects...3  Players...1  Garbage...0\n> @search\nstranger| You don't have enough Pennies to search. (You need 100)",
+      "as": "stranger",
+      "commands": [
+        "@search",
+        "@search"
+      ]
+    },
+    {
+      "expected": "> @search <<stranger>>\nwiz| \nROOMS:\nwiz| Hall(<<hall>>Rh)\nwiz| Den(<<den>>Rh)\nwiz| \nEXITS:\nwiz| North;n(<<north>>Eh) [from Hall(<<hall>>Rh) to Den(<<den>>Rh)]\nwiz| South;s(<<south>>Eh) [from Den(<<den>>Rh) to Hall(<<hall>>Rh)]\nwiz| \nOBJECTS:\nwiz| Box(<<box>>h) [owner: JmushStranger(<<stranger>>Pc)]\nwiz| Gadget(<<gadget>>Vh) [owner: JmushStranger(<<stranger>>Pc)]\nwiz| Forwarder(<<fwd>>h) [owner: JmushStranger(<<stranger>>Pc)]\nwiz| \nPLAYERS:\nwiz| JmushStranger(<<stranger>>Pc) [location: Hall(<<hall>>Rh)]\nwiz| \nFound:  Rooms...2  Exits...2  Objects...3  Players...1  Garbage...0",
+      "as": "wiz",
+      "commands": [
+        "@search <<stranger>>"
+      ]
+    },
+    {
+      "expected": "> @search players=JmushStr\nwiz| \nPLAYERS:\nwiz| JmushStranger(<<stranger>>Pc) [location: Hall(<<hall>>Rh)]\nwiz| \nFound:  Rooms...0  Exits...0  Objects...0  Players...1  Garbage...0",
+      "as": "wiz",
+      "commands": [
+        "@search players=JmushStr"
+      ]
+    },
+    {
+      "expected": "> @search <<stranger>> type=things\nwiz| \nOBJECTS:\nwiz| Box(<<box>>h) [owner: JmushStranger(<<stranger>>Pc)]\nwiz| Gadget(<<gadget>>Vh) [owner: JmushStranger(<<stranger>>Pc)]\nwiz| Forwarder(<<fwd>>h) [owner: JmushStranger(<<stranger>>Pc)]\nwiz| \nFound:  Rooms...0  Exits...0  Objects...3  Players...0  Garbage...0",
+      "as": "wiz",
+      "commands": [
+        "@search <<stranger>> type=things"
+      ]
+    },
+    {
+      "expected": "> @search name=Wid,<<widget>>,<<widget>>\nmortal| \nOBJECTS:\nmortal| Widget(<<widget>>h) [owner: JmushMortal(<<mortal>>Pc)]\nmortal| \nFound:  Rooms...0  Exits...0  Objects...1  Players...0  Garbage...0",
+      "as": "mortal",
+      "commands": [
+        "@search name=Wid,<<widget>>,<<widget>>"
+      ]
+    },
+    {
+      "expected": "> @search <<stranger>>\nmortal| You need a search warrant to do that!",
+      "as": "mortal",
+      "commands": [
+        "@search <<stranger>>"
+      ]
+    },
+    {
+      "expected": "> @search parent=box\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@search parent=box"
+      ]
+    },
+    {
+      "expected": "> think search(type=things)\nstranger| <<box>> <<gadget>> <<fwd>>",
+      "as": "stranger",
+      "commands": [
+        "think search(type=things)"
+      ]
+    },
+    {
+      "expected": "> think search(eval=\\[hasflag(##,visual)\\])\nstranger| <<gadget>>",
+      "as": "stranger",
+      "commands": [
+        "think search(eval=\\[hasflag(##,visual)\\])"
+      ]
+    },
+    {
+      "expected": "> think search(foo=bar)\nstranger| foo: unknown class\nstranger| #-1 ERROR DURING SEARCH",
+      "as": "stranger",
+      "commands": [
+        "think search(foo=bar)"
+      ]
+    },
+    {
+      "expected": "> think search(type=things,<<box>>,<<box>>)\nstranger| <<box>>",
+      "as": "stranger",
+      "commands": [
+        "think search(type=things,<<box>>,<<box>>)"
+      ]
+    },
+    {
+      "expected": "> think search(type=things,<<gadget>>,<<fwd>>)\nstranger| <<gadget>> <<fwd>>",
+      "as": "stranger",
+      "commands": [
+        "think search(type=things,<<gadget>>,<<fwd>>)"
+      ]
+    },
+    {
+      "expected": "> think search()\nstranger| <<stranger>> <<hall>> <<den>> <<box>> <<gadget>> <<fwd>> <<north>> <<south>>",
+      "as": "stranger",
+      "commands": [
+        "think search()"
+      ]
+    },
+    {
+      "expected": "> think search(<<stranger>>)\nmortal| You need a search warrant to do that!\nmortal| #-1 ERROR DURING SEARCH",
+      "as": "mortal",
+      "commands": [
+        "think search(<<stranger>>)"
+      ]
+    },
+    {
+      "expected": "> think stats(me)\nstranger| 8 2 2 3 1 0 0 0",
+      "as": "stranger",
+      "commands": [
+        "think stats(me)"
+      ]
+    },
+    {
+      "expected": "> think stats(<<mortal>>)\nstranger| Permission denied.\nstranger| #-1 ERROR GETTING STATS",
+      "as": "stranger",
+      "commands": [
+        "think stats(<<mortal>>)"
+      ]
+    },
+    {
+      "expected": "> think stats(nobody)\nstranger| #-1 NOT FOUND",
+      "as": "stranger",
+      "commands": [
+        "think stats(nobody)"
+      ]
+    },
+    {
+      "expected": "> think stats(<<stranger>>)\nwiz| 8 2 2 3 1 0 0 0",
+      "as": "wiz",
+      "commands": [
+        "think stats(<<stranger>>)"
+      ]
+    },
+    {
+      "expected": "> @stats/me\nstranger| 8 objects = 2 rooms, 2 exits, 3 things, 1 players. (0 unknown, 0 going, 0 garbage)",
+      "as": "stranger",
+      "commands": [
+        "@stats/me"
+      ]
+    },
+    {
+      "expected": "> @stats JmushMortal\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@stats JmushMortal"
+      ]
+    },
+    {
+      "expected": "> @stats nobody\nstranger| Not found.",
+      "as": "stranger",
+      "commands": [
+        "@stats nobody"
+      ]
+    },
+    {
+      "expected": "> @stats JmushStranger\nwiz| 8 objects = 2 rooms, 2 exits, 3 things, 1 players. (0 unknown, 0 going, 0 garbage)",
+      "as": "wiz",
+      "commands": [
+        "@stats JmushStranger"
+      ]
+    },
+    {
+      "expected": "> @find\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@find"
+      ]
+    },
+    {
+      "expected": "> @entrances\nstranger| Den(<<den>>Rh) [dropto]\nstranger| Den(<<den>>Rh) (South;s)\nstranger| 2 entrances found.",
+      "as": "stranger",
+      "commands": [
+        "@entrances"
+      ]
+    },
+    {
+      "expected": "> @entrances box\nstranger| Gadget(<<gadget>>Vh) [parent]\nstranger| Widget [parent]\nstranger| 2 entrances found.",
+      "as": "stranger",
+      "commands": [
+        "@entrances box"
+      ]
+    },
+    {
+      "expected": "> @entrances <<den>>\nstranger| Forwarder(<<fwd>>h) [forward]\nstranger| Hall(<<hall>>Rh) (North;n)\nstranger| 2 entrances found.",
+      "as": "stranger",
+      "commands": [
+        "@entrances <<den>>"
+      ]
+    },
+    {
+      "expected": "> @entrances nosuch\nstranger| I don't see that here.",
+      "as": "stranger",
+      "commands": [
+        "@entrances nosuch"
+      ]
+    },
+    {
+      "expected": "> @entrances <<den>>\nmortal| 0 entrances found.",
+      "as": "mortal",
+      "commands": [
+        "@entrances <<den>>"
+      ]
+    },
+    {
+      "expected": "> @entrances box\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@entrances box"
+      ]
+    },
+    {
+      "expected": "> @entrances me\nstranger| 0 entrances found.",
+      "as": "stranger",
+      "commands": [
+        "@entrances me"
+      ]
+    }
+  ]
+}

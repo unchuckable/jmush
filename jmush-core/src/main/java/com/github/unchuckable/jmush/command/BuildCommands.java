@@ -172,7 +172,7 @@ final class BuildCommands {
    * {@code update_newobjs}: the creator's {@code NewObjs} remembers its latest room, exit, thing
    * and player ({@code slot} 0-3) as four numbers.
    */
-  private static void updateNewObjects(MushObject player, DbRef created, int slot) {
+  static void updateNewObjects(MushObject player, DbRef created, int slot) {
     int[] list = {-1, -1, -1, -1};
     AttributeValue old = player.getAttribute(BuiltinAttributes.NEWOBJS);
     if (old != null && !old.text().isEmpty()) {

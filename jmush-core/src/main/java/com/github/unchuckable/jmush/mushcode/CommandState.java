@@ -371,6 +371,14 @@ public final class CommandState {
   }
 
   /**
+   * Sets the invocation count back to {@code count}: {@code search_perform} gives every object's
+   * {@code eval} the count it started with.
+   */
+  public void restoreInvocations(int count) {
+    invocations = count;
+  }
+
+  /**
    * How many function dispatches are running right now ({@code mudstate.func_nest_lev}), the
    * innermost included.
    */

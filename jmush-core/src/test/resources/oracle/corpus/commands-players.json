@@ -1,0 +1,355 @@
+{
+  "notes": "Player administration: @pcreate, @robot, @password, @newpassword, @power, @boot, @toad, @motd/@listmotd, and the permission refusals of @poor and @cut (their effects reach every player or corrupt lists, so they're unit-tested). Players a case creates are destroyed by the harness. Never toad, boot or re-password a world player or God on the oracle: only refusals for them. @password changes the actor's password and changes it back in the same case. godReset blanks the four MOTD messages (all empty in the oracle's configuration).",
+  "world": {
+    "players": {
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "mortal": {}
+    },
+    "things": {
+      "box": {
+        "name": "Box"
+      }
+    },
+    "godReset": [
+      "@motd",
+      "@motd/wizard",
+      "@motd/down",
+      "@motd/full"
+    ]
+  },
+  "cases": [
+    {
+      "expected": "> @pcreate JmushNewbie=secret1\nwiz| New player 'JmushNewbie' (<<new1>>) created with password 'secret1'\n= #0 <<new1>> 150 P #0 PLAYER",
+      "as": "wiz",
+      "commands": [
+        "@pcreate JmushNewbie=secret1"
+      ],
+      "check": "[loc(*JmushNewbie)] [owner(*JmushNewbie)] [money(*JmushNewbie)] [flags(*JmushNewbie)] [home(*JmushNewbie)] [type(*JmushNewbie)]"
+    },
+    {
+      "expected": "> @pcreate JmushMortal=secret1\nwiz| The name JmushMortal is already taken.\nwiz| Failure creating 'JmushMortal'",
+      "as": "wiz",
+      "commands": [
+        "@pcreate JmushMortal=secret1"
+      ]
+    },
+    {
+      "expected": "> @pcreate JmushNoPass=\nwiz| Null passwords are not allowed.\nwiz| Failure creating 'JmushNoPass'",
+      "as": "wiz",
+      "commands": [
+        "@pcreate JmushNoPass="
+      ]
+    },
+    {
+      "expected": "> @pcreate JmushBad=XXabcdefghijk\nwiz| Please choose another password.\nwiz| Failure creating 'JmushBad'",
+      "as": "wiz",
+      "commands": [
+        "@pcreate JmushBad=XXabcdefghijk"
+      ]
+    },
+    {
+      "expected": "> @pcreate =secret1\nwiz| New player '' (<<new1>>) created with password 'secret1'",
+      "as": "wiz",
+      "commands": [
+        "@pcreate =secret1"
+      ]
+    },
+    {
+      "expected": "> @pcreate Jmush Two=secret1\nwiz| New player 'Jmush Two' (<<new1>>) created with password 'secret1'",
+      "as": "wiz",
+      "commands": [
+        "@pcreate Jmush Two=secret1"
+      ]
+    },
+    {
+      "expected": "> @pcreate JmushNewbie=secret1\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@pcreate JmushNewbie=secret1"
+      ]
+    },
+    {
+      "expected": "> @robot JmushBot=secret1\nwiz| New robot 'JmushBot' (<<new1>>) created with password 'secret1'\nwiz| Your robot has arrived.\n= #0 <<wiz>> 0 Pr PLAYER",
+      "as": "wiz",
+      "commands": [
+        "@robot JmushBot=secret1"
+      ],
+      "check": "[loc(*JmushBot)] [owner(*JmushBot)] [money(*JmushBot)] [flags(*JmushBot)] [type(*JmushBot)]"
+    },
+    {
+      "expected": "> @robot JmushBot=secret1\nmortal| Sorry, you don't have enough Pennies.\nmortal| Failure creating 'JmushBot'",
+      "as": "mortal",
+      "commands": [
+        "@robot JmushBot=secret1"
+      ]
+    },
+    {
+      "expected": "> @robot JmushMortal=secret1\nmortal| The name JmushMortal is already taken.\nmortal| Failure creating 'JmushMortal'",
+      "as": "mortal",
+      "commands": [
+        "@robot JmushMortal=secret1"
+      ]
+    },
+    {
+      "expected": "> @password wrong=newpass1\nmortal| Sorry.",
+      "as": "mortal",
+      "commands": [
+        "@password wrong=newpass1"
+      ]
+    },
+    {
+      "expected": "> @password jmushtest=newpass1\nmortal| Password changed.\n> @password newpass1=jmushtest\nmortal| Password changed.",
+      "as": "mortal",
+      "commands": [
+        "@password jmushtest=newpass1",
+        "@password newpass1=jmushtest"
+      ]
+    },
+    {
+      "expected": "> @password jmushtest=XXabcdefghijk\nmortal| Please choose another password.",
+      "as": "mortal",
+      "commands": [
+        "@password jmushtest=XXabcdefghijk"
+      ]
+    },
+    {
+      "expected": "> @password jmushtest=\nmortal| Null passwords are not allowed.",
+      "as": "mortal",
+      "commands": [
+        "@password jmushtest="
+      ]
+    },
+    {
+      "expected": "> @pcreate JmushVictim=first1\nwiz| New player 'JmushVictim' (<<new1>>) created with password 'first1'\n> @newpassword JmushVictim=second2\nwiz| Password changed.\n> @newpassword JmushVictim=\nwiz| Password changed.\n> @newpassword JmushVictim=XXabcdefghijk\nwiz| Please choose another password.",
+      "as": "wiz",
+      "commands": [
+        "@pcreate JmushVictim=first1",
+        "@newpassword JmushVictim=second2",
+        "@newpassword JmushVictim=",
+        "@newpassword JmushVictim=XXabcdefghijk"
+      ]
+    },
+    {
+      "expected": "> @newpassword nosuch=secret1\nwiz| No such player.",
+      "as": "wiz",
+      "commands": [
+        "@newpassword nosuch=secret1"
+      ]
+    },
+    {
+      "expected": "> @newpassword #1=secret1\nwiz| You cannot change that player's password.",
+      "as": "wiz",
+      "commands": [
+        "@newpassword #1=secret1"
+      ]
+    },
+    {
+      "expected": "> @newpassword JmushWiz=secret1\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@newpassword JmushWiz=secret1"
+      ]
+    },
+    {
+      "expected": "> @power <<box>>=search\nwiz| Set.\n> @power <<box>>= ! search\nwiz| Cleared.\n> @power <<box>>=SEE_ALL\nwiz| Set.\n> @power <<box>>=bogus\nwiz| I don't understand that power.\n> @power <<box>>=\nwiz| I don't know what you want to set!\n> @power <<box>>=!\nwiz| You must specify a power to clear.\n> @power <<box>>=control_all\nwiz| Permission denied.\n> @power nosuch=search\nwiz| I don't see that here.\n= 0 1",
+      "as": "wiz",
+      "commands": [
+        "@power <<box>>=search",
+        "@power <<box>>= ! search",
+        "@power <<box>>=SEE_ALL",
+        "@power <<box>>=bogus",
+        "@power <<box>>=",
+        "@power <<box>>=!",
+        "@power <<box>>=control_all",
+        "@power nosuch=search"
+      ],
+      "check": "[haspower(<<box>>,search)] [haspower(<<box>>,see_all)]"
+    },
+    {
+      "expected": "> @power me=search\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@power me=search"
+      ]
+    },
+    {
+      "expected": "> @power <<box>>=search\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@power <<box>>=search"
+      ]
+    },
+    {
+      "expected": "> @boot *JmushWiz\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@boot *JmushWiz"
+      ]
+    },
+    {
+      "expected": "> @boot #1\nwiz| You cannot boot that player!",
+      "as": "wiz",
+      "commands": [
+        "@boot #1"
+      ]
+    },
+    {
+      "expected": "> @boot me\nwiz| I don't see that here.",
+      "as": "wiz",
+      "commands": [
+        "@boot me"
+      ]
+    },
+    {
+      "expected": "> @boot <<box>>\nwiz| You can only boot off other players!",
+      "as": "wiz",
+      "commands": [
+        "@boot <<box>>"
+      ]
+    },
+    {
+      "expected": "> @boot/port abc\nwiz| That's not a number!",
+      "as": "wiz",
+      "commands": [
+        "@boot/port abc"
+      ]
+    },
+    {
+      "expected": "> @boot nosuch\nwiz| I don't see that here.",
+      "as": "wiz",
+      "commands": [
+        "@boot nosuch"
+      ]
+    },
+    {
+      "expected": "> @pcreate JmushBootee=secret1\nwiz| New player 'JmushBootee' (<<new1>>) created with password 'secret1'\n> @boot *JmushBootee\nwiz| You booted JmushBootee off!\nwiz| 0 connections closed.\n> @boot/quiet *JmushBootee\nwiz| You booted JmushBootee off!\nwiz| 0 connections closed.",
+      "as": "wiz",
+      "commands": [
+        "@pcreate JmushBootee=secret1",
+        "@boot *JmushBootee",
+        "@boot/quiet *JmushBootee"
+      ]
+    },
+    {
+      "expected": "> @pcreate JmushToad=secret1\nwiz| New player 'JmushToad' (<<new1>>) created with password 'secret1'\n> @create JmushToadstool\nwiz| JmushToadstool created as object <<new2>>\n> @chown JmushToadstool=JmushToad\nwiz| Owner changed.\n> @toad *JmushToad\nwiz| You toaded JmushToad! (2 objects @chowned)\nwiz| 0 connections closed.\nmortal| JmushToad has been turned into a slimy toad!\ngod| JmushToad has been turned into a slimy toad!\n= I don't see that here.\n= I don't see that here.\n=  #-1 THING a slimy toad named JmushToad <<wiz>> h 1 <<wiz>>",
+      "as": "wiz",
+      "commands": [
+        "@pcreate JmushToad=secret1",
+        "@create JmushToadstool",
+        "@chown JmushToadstool=JmushToad",
+        "@toad *JmushToad"
+      ],
+      "check": "[setq(0,lastcreate(*JmushWiz,P))][setq(1,lastcreate(*JmushWiz,T))][name(*JmushToad)] [num(*JmushToad)] [type(%q0)] [name(%q0)] [owner(%q0)] [flags(%q0)] [money(%q0)] [owner(%q1)]"
+    },
+    {
+      "expected": "> @pcreate JmushToad2=secret1\nwiz| New player 'JmushToad2' (<<new1>>) created with password 'secret1'\n> @toad/no_chown *JmushToad2=*JmushMortal\nwiz| You toaded JmushToad2! (0 objects @chowned)\nwiz| 0 connections closed.\nmortal| JmushToad2 has been turned into a slimy toad!\ngod| JmushToad2 has been turned into a slimy toad!\n= a slimy toad named JmushToad2 <<new1>>",
+      "as": "wiz",
+      "commands": [
+        "@pcreate JmushToad2=secret1",
+        "@toad/no_chown *JmushToad2=*JmushMortal"
+      ],
+      "check": "[setq(0,lastcreate(*JmushWiz,P))][setq(1,lastcreate(*JmushWiz,T))][name(%q0)] [owner(%q0)]"
+    },
+    {
+      "expected": "> @pcreate JmushToad3=secret1\nwiz| New player 'JmushToad3' (<<new1>>) created with password 'secret1'\n> @toad *JmushToad3=*JmushMortal\nwiz| You toaded JmushToad3! (1 objects @chowned)\nwiz| 0 connections closed.\nmortal| JmushToad3 has been turned into a slimy toad!\ngod| JmushToad3 has been turned into a slimy toad!\n= <<mortal>>",
+      "as": "wiz",
+      "commands": [
+        "@pcreate JmushToad3=secret1",
+        "@toad *JmushToad3=*JmushMortal"
+      ],
+      "check": "[setq(0,lastcreate(*JmushWiz,P))][setq(1,lastcreate(*JmushWiz,T))][owner(%q0)]"
+    },
+    {
+      "expected": "> @toad *JmushWiz\nwiz| You can't toad that player.",
+      "as": "wiz",
+      "commands": [
+        "@toad *JmushWiz"
+      ]
+    },
+    {
+      "expected": "> @toad <<box>>\nwiz| Try @destroy instead.",
+      "as": "wiz",
+      "commands": [
+        "@toad <<box>>"
+      ]
+    },
+    {
+      "expected": "> @toad nosuch\nwiz| I don't see that here.",
+      "as": "wiz",
+      "commands": [
+        "@toad nosuch"
+      ]
+    },
+    {
+      "expected": "> @toad *JmushMortal\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@toad *JmushMortal"
+      ]
+    },
+    {
+      "expected": "> @motd/list/brief\nwiz| MOTD: \nwiz| Wizard MOTD: \nwiz| Down MOTD: \nwiz| Full MOTD: ",
+      "as": "wiz",
+      "commands": [
+        "@motd/list/brief"
+      ]
+    },
+    {
+      "expected": "> @motd Hello all\nwiz| Set: MOTD.\n> @motd/wizard Wizards only\nwiz| Set: Wizard MOTD.\n> @motd/down Down for now\nwiz| Set: Down MOTD.\n> @motd/full Too many\nwiz| Set: Full MOTD.\n> @motd/list/brief\nwiz| MOTD: Hello all\nwiz| Wizard MOTD: Wizards only\nwiz| Down MOTD: Down for now\nwiz| Full MOTD: Too many\n> @motd/brief\nwiz| MOTD: Hello all\nwiz| Wizard MOTD: Wizards only\nwiz| Down MOTD: Down for now\nwiz| Full MOTD: Too many\n> @motd/down/brief\nwiz| Illegal combination of switches.\n> @motd\nwiz| Set: MOTD.\n> @motd/wizard\nwiz| Set: Wizard MOTD.\n> @motd/down\nwiz| Set: Down MOTD.\n> @motd/full\nwiz| Set: Full MOTD.\n> @motd/list/brief\nwiz| MOTD: \nwiz| Wizard MOTD: \nwiz| Down MOTD: \nwiz| Full MOTD: ",
+      "as": "wiz",
+      "commands": [
+        "@motd Hello all",
+        "@motd/wizard Wizards only",
+        "@motd/down Down for now",
+        "@motd/full Too many",
+        "@motd/list/brief",
+        "@motd/brief",
+        "@motd/down/brief",
+        "@motd",
+        "@motd/wizard",
+        "@motd/down",
+        "@motd/full",
+        "@motd/list/brief"
+      ]
+    },
+    {
+      "expected": "> @motd/down/full x\nwiz| Illegal combination of switches.",
+      "as": "wiz",
+      "commands": [
+        "@motd/down/full x"
+      ]
+    },
+    {
+      "expected": "> @motd Hi\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@motd Hi"
+      ]
+    },
+    {
+      "expected": "> @listmotd/brief\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@listmotd/brief"
+      ]
+    },
+    {
+      "expected": "> @poor 10\nwiz| Permission denied.",
+      "as": "wiz",
+      "commands": [
+        "@poor 10"
+      ]
+    },
+    {
+      "expected": "> @cut me\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@cut me"
+      ]
+    }
+  ]
+}

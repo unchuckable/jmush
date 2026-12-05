@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.model.CommandQueue;
+import com.github.unchuckable.jmush.model.ControlFlag;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Money;
@@ -36,6 +37,9 @@ public final class QueueRunner {
    */
   public int runTop(int n, List<ExecutionContext> ran) {
     Database db = processor.database();
+    if (!db.isEnabled(ControlFlag.DEQUEUEING)) {
+      return 0;
+    }
     CommandQueue queue = db.queue();
     int count = 0;
     for (; count < n && queue.hasTop(); count++) {

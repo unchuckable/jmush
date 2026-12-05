@@ -12,6 +12,7 @@ import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.CTime;
 import com.github.unchuckable.jmush.model.CommandQueue;
 import com.github.unchuckable.jmush.model.Connections;
+import com.github.unchuckable.jmush.model.ControlFlag;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
@@ -194,7 +195,7 @@ public final class GameServer implements Connections {
         if (now != lastSecond) {
           lastSecond = now;
           db.queue().second(db, now);
-          if (checkCounter <= now) {
+          if (db.isEnabled(ControlFlag.CLEANING) && checkCounter <= now) {
             checkCounter = config.checkInterval() + now;
             automaticDbck();
           }
@@ -379,6 +380,31 @@ public final class GameServer implements Connections {
     return count;
   }
 
+  @Override
+  public int bootPort(int port, boolean noGod, String message) {
+    int count = 0;
+    for (Descriptor d : List.copyOf(descriptors)) {
+      if (d.number == port && !d.closed && !(noGod && AttributeAccess.isGod(d.player))) {
+        if (message != null && !message.isEmpty()) {
+          queueLine(d, message);
+        }
+        shutdownSocket(d, Reason.BOOT);
+        count++;
+      }
+    }
+    return count;
+  }
+
+  @Override
+  public void sendFile(MushObject player, TextFile file) {
+    TextFiles.Kind kind = file == TextFile.MOTD ? TextFiles.Kind.MOTD : TextFiles.Kind.WIZMOTD;
+    for (Descriptor d : descriptors) {
+      if (d.player == player && !d.closed) {
+        d.queueWrite(files.get(kind));
+      }
+    }
+  }
+
   private void perform(Descriptor d, LoggedOutCommand command, String argument) {
     switch (command) {
       case QUIT -> shutdownSocket(d, Reason.QUIT);
@@ -429,7 +455,7 @@ public final class GameServer implements Connections {
         if (--d.retriesLeft <= 0) {
           shutdownSocket(d, Reason.BADLOGIN);
         }
-      } else if (!full
+      } else if ((db.isEnabled(ControlFlag.LOGINS) && !full)
           || AttributeAccess.isWizard(db, player)
           || AttributeAccess.isRoyalty(player)
           || AttributeAccess.isGod(player)) {
@@ -444,12 +470,18 @@ public final class GameServer implements Connections {
         } else {
           logIn(d, player, motd);
         }
+      } else if (!db.isEnabled(ControlFlag.LOGINS)) {
+        failConnection(d, TextFiles.Kind.DOWN, config.downMotdMessage(), Reason.GAMEDOWN);
       } else {
-        shutdownSocket(d, Reason.GAMEFULL);
+        failConnection(d, TextFiles.Kind.FULL, config.fullMotdMessage(), Reason.GAMEFULL);
       }
     } else if (command.startsWith("cr")) {
+      if (!db.isEnabled(ControlFlag.LOGINS)) {
+        failConnection(d, TextFiles.Kind.DOWN, config.downMotdMessage(), Reason.GAMEDOWN);
+        return;
+      }
       if (max >= 0 && connectedCount() > max) {
-        shutdownSocket(d, Reason.GAMEFULL);
+        failConnection(d, TextFiles.Kind.FULL, config.fullMotdMessage(), Reason.GAMEFULL);
         return;
       }
       MushObject player = Players.create(db, line.user(), line.password(), false, message -> {});
@@ -463,6 +495,19 @@ public final class GameServer implements Connections {
     } else {
       welcome(d);
     }
+  }
+
+  /**
+   * {@code failconn}: a refused login or creation sees the file ({@code down_file} or {@code
+   * full_file}) and the one-line message, and is disconnected.
+   */
+  private void failConnection(Descriptor d, TextFiles.Kind file, String message, Reason reason) {
+    d.queueWrite(files.get(file));
+    if (!message.isEmpty()) {
+      d.queueRaw(message);
+      d.queueRaw("\r\n");
+    }
+    shutdownSocket(d, reason);
   }
 
   /** {@code player} logs in on {@code d}: the given screens, then {@code announce_connect}. */
@@ -567,12 +612,17 @@ public final class GameServer implements Connections {
               ? "\n" + HILITE + "MOTD:" + Ansi.NORMAL + " " + config.motdMessage() + "\n"
               : "\nMOTD: " + config.motdMessage() + "\n");
     }
-    if (AttributeAccess.isWizard(db, player) && !config.wizardMotdMessage().isEmpty()) {
-      rawNotify(
-          player,
-          ansi
-              ? HILITE + "WIZMOTD:" + Ansi.NORMAL + " " + config.wizardMotdMessage() + "\n"
-              : "WIZMOTD: " + config.wizardMotdMessage() + "\n");
+    if (AttributeAccess.isWizard(db, player)) {
+      if (!config.wizardMotdMessage().isEmpty()) {
+        rawNotify(
+            player,
+            ansi
+                ? HILITE + "WIZMOTD:" + Ansi.NORMAL + " " + config.wizardMotdMessage() + "\n"
+                : "WIZMOTD: " + config.wizardMotdMessage() + "\n");
+      }
+      if (!db.isEnabled(ControlFlag.LOGINS)) {
+        rawNotify(player, "*** Logins are disabled.");
+      }
     }
     AttributeValue pageLock = player.getAttribute(BuiltinAttributes.LPAGE);
     if (pageLock != null && !pageLock.text().isEmpty()) {

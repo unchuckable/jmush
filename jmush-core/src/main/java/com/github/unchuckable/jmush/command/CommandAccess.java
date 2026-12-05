@@ -1,11 +1,14 @@
 package com.github.unchuckable.jmush.command;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
+import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * {@code command.h}'s {@code CA_*} permission bits and {@code command.c}'s {@code check_access}.
@@ -121,5 +124,99 @@ public final class CommandAccess {
     }
     MushObject owner = db.get(x.getOwner());
     return owner != null && owner.hasFlag(Flag.IMMORTAL) && AttributeAccess.inherits(db, x);
+  }
+
+  /** One {@code access_nametab} entry: name, minimum abbreviation, bits. */
+  private record Bits(String name, int minLength, int bits) {}
+
+  /** C's {@code access_nametab}, in table order ({@code search_nametab} takes the first match). */
+  private static final List<Bits> ACCESS_NAMES =
+      List.of(
+          new Bits("admin", 2, ADMIN),
+          new Bits("builder", 6, BUILDER),
+          new Bits("dark", 4, DARK),
+          new Bits("disabled", 4, DISABLED),
+          new Bits("global_build", 8, GBL_BUILD),
+          new Bits("global_interp", 8, GBL_INTERP),
+          new Bits("god", 2, GOD),
+          new Bits("head", 2, HEAD),
+          new Bits("immortal", 3, IMMORTAL),
+          new Bits("marker0", 7, MARKER0),
+          new Bits("marker1", 7, MARKER0 << 1),
+          new Bits("marker2", 7, MARKER0 << 2),
+          new Bits("marker3", 7, MARKER0 << 3),
+          new Bits("marker4", 7, MARKER0 << 4),
+          new Bits("marker5", 7, MARKER0 << 5),
+          new Bits("marker6", 7, MARKER0 << 6),
+          new Bits("marker7", 7, MARKER0 << 7),
+          new Bits("marker8", 7, MARKER0 << 8),
+          new Bits("marker9", 7, MARKER0 << 9),
+          new Bits("need_location", 6, LOCATION),
+          new Bits("need_contents", 6, CONTENTS),
+          new Bits("need_player", 6, PLAYER),
+          new Bits("no_haven", 4, NO_HAVEN),
+          new Bits("no_robot", 4, NO_ROBOT),
+          new Bits("no_slave", 5, NO_SLAVE),
+          new Bits("no_suspect", 5, NO_SUSPECT),
+          new Bits("no_guest", 5, NO_GUEST),
+          new Bits("sql", 2, SQL_OK),
+          new Bits("staff", 3, STAFF),
+          new Bits("static", 3, STATIC),
+          new Bits("wizard", 3, WIZARD));
+
+  /**
+   * {@code cf_modify_bits} over {@code access_nametab}: {@code perms} with each space- or
+   * tab-separated name's bits set ({@code !name}: cleared). A name that isn't in the table goes to
+   * {@code unknown} -- so does {@code dark}, whose bit C's {@code f > 0} test reads as negative.
+   */
+  public static int modifyBits(int perms, String names, Consumer<String> unknown) {
+    int result = perms;
+    int i = 0;
+    int n = names.length();
+    while (i < n) {
+      while (i < n && (names.charAt(i) == ' ' || names.charAt(i) == '\t')) {
+        i++;
+      }
+      int start = i;
+      while (i < n && names.charAt(i) != ' ' && names.charAt(i) != '\t') {
+        i++;
+      }
+      if (start == i) {
+        break;
+      }
+      String token = names.substring(start, i);
+      boolean negate = token.charAt(0) == '!';
+      String name = negate ? token.substring(1) : token;
+      int bits = 0;
+      for (Bits entry : ACCESS_NAMES) {
+        if (minmatch(name, entry.name(), entry.minLength())) {
+          bits = entry.bits();
+          break;
+        }
+      }
+      if (bits > 0) {
+        result = negate ? result & ~bits : result | bits;
+      } else {
+        unknown.accept(name);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * {@code minmatch(typed, name, minlen)}: all of {@code typed} starts {@code name} (ASCII case
+   * ignored), and is the whole name or at least {@code minLength} long.
+   */
+  static boolean minmatch(String typed, String name, int minLength) {
+    int k = 0;
+    while (k < typed.length()
+        && k < name.length()
+        && CLocale.toLower(typed.charAt(k)) == CLocale.toLower(name.charAt(k))) {
+      k++;
+    }
+    if (k < typed.length()) {
+      return false;
+    }
+    return k == name.length() || k >= minLength;
   }
 }

@@ -6,7 +6,9 @@ import com.github.unchuckable.jmush.config.MushConfig.Diagnostic;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -62,6 +64,13 @@ public final class Database {
   private final CommandQueue queue = new CommandQueue();
   // mudstate.freelist: clean garbage for create_obj to reuse, chained through Link, lowest first
   private DbRef freelist = DbRef.NOTHING;
+
+  // mudconf.control_flags: cf_init's "everything but God monitoring"
+  private final EnumSet<ControlFlag> controlFlags =
+      EnumSet.complementOf(EnumSet.of(ControlFlag.GOD_MONITORING));
+
+  // mudstate.markbits
+  private final BitSet marks = new BitSet();
 
   /**
    * Production's {@code SAVE_INVOKER} {@code %@}: the executor that last called {@code u()} and
@@ -157,6 +166,37 @@ public final class Database {
   }
 
   /** The command queue ({@code mudstate}'s queues): runtime state, never saved. */
+  /** Whether a global control flag is on ({@code mudconf.control_flags}). */
+  public boolean isEnabled(ControlFlag flag) {
+    return controlFlags.contains(flag);
+  }
+
+  /** {@code @enable}/{@code @disable}: switches a global control flag. */
+  public void setEnabled(ControlFlag flag, boolean on) {
+    if (on) {
+      controlFlags.add(flag);
+    } else {
+      controlFlags.remove(flag);
+    }
+  }
+
+  /**
+   * The mark bits ({@code mudstate.markbits}), by dbref: {@code @mark} sets them and {@code
+   * @apply_marked} reads them; {@code @dbck}'s walks use them too, as in C. A recycled dbref keeps
+   * its bit.
+   */
+  public BitSet marks() {
+    return marks;
+  }
+
+  /**
+   * {@code Mark_all}/{@code Unmark_all}: every bit up to the next multiple of eight past the last
+   * object -- C sets whole bytes, so objects created later in that byte start marked.
+   */
+  public void markAll(boolean on) {
+    marks.set(0, (top() + 7) & ~7, on);
+  }
+
   public CommandQueue queue() {
     return queue;
   }
@@ -388,6 +428,18 @@ public final class Database {
    * under it.
    */
   public DbRef newObjectRef() {
+    return takeObjectRef();
+  }
+
+  /**
+   * The next object {@link #newObjectRef} would hand out from the freelist ({@code
+   * mudstate.freelist}), or {@link DbRef#NOTHING} when it's empty: what {@code @stats} reports.
+   */
+  public DbRef freelistHead() {
+    return freelist;
+  }
+
+  private DbRef takeObjectRef() {
     if (!freelist.equals(DbRef.NOTHING)) {
       MushObject head = get(freelist);
       if (isClean(head)) {

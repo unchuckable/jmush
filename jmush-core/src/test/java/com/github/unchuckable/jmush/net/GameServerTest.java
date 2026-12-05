@@ -69,6 +69,8 @@ class GameServerTest {
             .with(TextFiles.Kind.MOTD, "MOTD FILE\n")
             .with(TextFiles.Kind.NEWUSER, "NEW USER\n")
             .with(TextFiles.Kind.QUIT, "BYE\n")
+            .with(TextFiles.Kind.DOWN, "DOWN SCREEN\n")
+            .with(TextFiles.Kind.FULL, "FULL SCREEN\n")
             .with(TextFiles.Kind.HTMLCONN, "<HTML SCREEN>\n");
     server = new GameServer(processor, files);
     port = server.bind(new InetSocketAddress("127.0.0.1", 0));
@@ -371,6 +373,80 @@ class GameServerTest {
         });
     Client wizard = connectedAs("Wizard", "potrzebie");
     assertEquals("yes", wizard.command("think [get(#2/ran)]").trim());
+  }
+
+  @Test
+  void disabledLoginsTurnAwayAllButWizardsWithTheDownScreen() throws IOException {
+    start("down_motd_message Back soon\n");
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    Client newbie = client();
+    newbie.readUntil("CONNECT SCREEN\r\n");
+    newbie.send("create Newbie secret");
+    newbie.sync();
+    newbie.send("QUIT");
+    assertTrue(newbie.closed());
+    wizard.sync();
+    assertEquals("Disabled.\r\n", wizard.command("@disable logins"));
+
+    Client again = client();
+    again.readUntil("CONNECT SCREEN\r\n");
+    again.send("connect Newbie secret");
+    assertTrue(again.closed());
+    assertEquals("DOWN SCREEN\r\nBack soon\r\n", again.rest());
+
+    Client creator = client();
+    creator.readUntil("CONNECT SCREEN\r\n");
+    creator.send("create Other secret");
+    assertTrue(creator.closed());
+    assertEquals("DOWN SCREEN\r\nBack soon\r\n", creator.rest());
+
+    Client second = client();
+    second.readUntil("CONNECT SCREEN\r\n");
+    second.send("connect Wizard potrzebie");
+    assertTrue(second.sync().contains("*** Logins are disabled.\r\n"));
+    wizard.command("@enable logins");
+    assertEquals("#2", connectedAs("Newbie", "secret").command("think %#").trim());
+  }
+
+  @Test
+  void bootAndToadCloseTheVictimsConnections() throws IOException {
+    start();
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    Client newbie = client();
+    newbie.readUntil("CONNECT SCREEN\r\n");
+    newbie.send("create Newbie secret");
+    newbie.sync();
+    wizard.sync();
+    assertEquals(
+        "You booted Newbie off!\r\nNewbie has disconnected.\r\n1 connection closed.\r\n",
+        wizard.command("@boot *Newbie"));
+    assertTrue(newbie.closed());
+    assertEquals("Wizard gently shows you the door.\r\nBYE\r\n", newbie.rest());
+
+    Client again = connectedAs("Newbie", "secret");
+    wizard.sync();
+    String toaded = wizard.command("@toad *Newbie");
+    assertTrue(toaded.startsWith("You toaded Newbie! (1 objects @chowned)\r\n"), toaded);
+    assertTrue(toaded.endsWith("1 connection closed.\r\n"), toaded);
+    assertTrue(again.closed());
+    assertTrue(again.rest().startsWith("You have been turned into a slimy toad!\r\n"));
+  }
+
+  @Test
+  void motdMessagesAndFilesReachConnections() throws IOException {
+    start();
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    assertEquals("Set: MOTD.\r\n", wizard.command("@motd Welcome back"));
+    assertEquals(
+        "----- motd file -----\r\nMOTD FILE\r\n----- wizmotd file -----\r\n"
+            + "----- motd messages -----\r\nMOTD: Welcome back\r\nWizard MOTD: \r\n"
+            + "Down MOTD: \r\nFull MOTD: \r\n",
+        wizard.command("@listmotd"));
+    Client newbie = client();
+    newbie.readUntil("CONNECT SCREEN\r\n");
+    newbie.send("create Newbie secret");
+    assertTrue(newbie.sync().contains("MOTD: Welcome back"));
+    assertEquals("MOTD FILE\r\nWelcome back\r\n", newbie.command("@listmotd"));
   }
 
   @Test

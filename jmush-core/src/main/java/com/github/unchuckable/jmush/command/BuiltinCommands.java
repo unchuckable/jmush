@@ -27,7 +27,10 @@ public final class BuiltinCommands {
             ExamineCommands.class,
             MoveCommands.class,
             QueueCommands.class,
-            SpeechCommands.class));
+            SearchCommands.class,
+            PlayerCommands.class,
+            SpeechCommands.class,
+            WizardCommands.class));
     all.addAll(ConnectionCommands.commands());
     return List.copyOf(all);
   }
