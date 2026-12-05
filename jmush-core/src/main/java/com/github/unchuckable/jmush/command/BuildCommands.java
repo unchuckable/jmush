@@ -3,6 +3,8 @@ package com.github.unchuckable.jmush.command;
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.AttributeDefinition;
+import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
@@ -22,7 +24,10 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
+import com.github.unchuckable.jmush.mushcode.Verbs;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -79,43 +84,88 @@ final class BuildCommands {
     }
   }
 
-  /**
-   * {@code create_obj(player, TYPE_THING, name, cost)}: a new thing at the top of the database,
-   * owned by the creator's owner, worth {@code OBJECT_ENDOWMENT} of the (clamped) cost the owner
-   * pays; with C's refusals. {@code null} if refused.
-   */
+  /** {@code create_obj(player, TYPE_THING, name, cost)}: see {@link #createObject}. */
   static MushObject createThing(ExecutionContext ctx, MushObject player, String name, int cost) {
+    return createObject(ctx, player, ObjectType.THING, name, cost);
+  }
+
+  /**
+   * {@code create_obj} for rooms, things and exits: a new object (from the freelist, else at the
+   * top of the database), owned by the creator's owner, which pays {@code dig_cost}, the thing's
+   * clamped {@code cost} (its {@code OBJECT_ENDOWMENT} becomes the thing's value) or {@code
+   * open_cost}; with C's refusals, told to {@code player}. {@code null} if refused.
+   */
+  static MushObject createObject(
+      ExecutionContext ctx, MushObject player, ObjectType type, String name, int cost) {
     Database db = ctx.database();
     if (db.buildingLimitReached()) {
       Notify.notify(ctx, player, "The database building limit has been reached.");
       return null;
     }
-    int price = Math.min(Math.max(cost, db.config().createMinCost()), db.config().createMaxCost());
-    if (!ObjectNames.okName(db.text(), name)) {
-      Notify.notify(ctx, player, "That's a silly name for a thing!");
+    int price;
+    int value = 0;
+    boolean okName = ObjectNames.okName(db.text(), name);
+    String typeName;
+    int slot;
+    switch (type) {
+      case ROOM -> {
+        price = db.config().digCost();
+        typeName = "a room";
+        slot = 0;
+      }
+      case EXIT -> {
+        price = db.config().openCost();
+        okName = okName && okExitName(name);
+        typeName = "an exit";
+        slot = 1;
+      }
+      case THING -> {
+        price = Math.min(Math.max(cost, db.config().createMinCost()), db.config().createMaxCost());
+        value = Money.endowment(db, price);
+        typeName = "a thing";
+        slot = 2;
+      }
+      default -> throw new IllegalArgumentException("create_obj for " + type);
+    }
+    if (!okName) {
+      Notify.notify(ctx, player, "That's a silly name for " + typeName + "!");
       return null;
     }
     MushObject owner = db.get(player.getOwner());
     if (!MushObject.isGood(owner)) {
       return null;
     }
-    if (!Money.canPay(db, player, price)) {
-      Notify.notify(
-          ctx, player, "Sorry, you don't have enough " + db.config().moneyNamePlural() + ".");
+    if (!ChownCommands.canPayFees(ctx, player, player, price)) {
       return null;
     }
     Money.payFor(db, player, price);
-    MushObject thing =
+    MushObject made =
         new MushObject()
             .setDbRef(db.newObjectRef())
-            .setType(ObjectType.THING)
+            .setType(type)
             .setName(CLocale.compressSpaces(name))
             .setOwner(owner.getDbRef())
             .setZone(db.config().autozone() ? player.getZone() : DbRef.NOTHING)
-            .setPennies(Money.endowment(db, price));
-    db.add(thing);
-    updateNewObjects(player, thing.getDbRef(), 2);
-    return thing;
+            .setPennies(value);
+    db.add(made);
+    updateNewObjects(player, made.getDbRef(), slot);
+    return made;
+  }
+
+  /** {@code ok_exit_name}: no {@code ;}-separated part of an exit name is empty or all spaces. */
+  private static boolean okExitName(String name) {
+    int start = 0;
+    while (true) {
+      int end = name.indexOf(';', start);
+      String part = end < 0 ? name.substring(start) : name.substring(start, end);
+      if (CLocale.skipSpace(part, 0) >= part.length()) {
+        return false;
+      }
+      if (end < 0) {
+        return true;
+      }
+      start = end + 1;
+    }
   }
 
   /**
@@ -496,5 +546,381 @@ final class BuildCommands {
 
   private static boolean linkVariable(Database db, MushObject player) {
     return player.hasPower(Power.LINK_VARIABLE) || AttributeAccess.isWizard(db, player);
+  }
+
+  // --- @dig / @open ---
+
+  private static final int OPEN_INVENTORY = 1;
+  private static final int DIG_TELEPORT = 1;
+
+  /**
+   * {@code open_exit}: a new exit in {@code loc} (which the player controls, or may open anywhere
+   * but God's), linked to {@code linkTo} if given, linkable and paid for ({@code link_cost}).
+   */
+  private static void openExit(
+      ExecutionContext ctx, MushObject player, MushObject loc, String direction, String linkTo) {
+    Database db = ctx.database();
+    if (!MushObject.isGood(loc)) {
+      return;
+    }
+    if (direction == null || direction.isEmpty()) {
+      Notify.notifyQuiet(ctx, player, "Open where?");
+      return;
+    }
+    if (!(AttributeAccess.controls(ctx, player, loc)
+        || (player.hasPower(Power.OPEN_ANYWHERE) && !AttributeAccess.isGod(loc)))) {
+      Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
+      return;
+    }
+    MushObject exit = createObject(ctx, player, ObjectType.EXIT, direction, 0);
+    if (exit == null) {
+      return;
+    }
+    Locations.addExit(loc, exit);
+    Notify.notifyQuiet(ctx, player, "Opened.");
+    if (linkTo == null || linkTo.isEmpty()) {
+      return;
+    }
+    DbRef dest = parseLinkableRoom(ctx, linkTo);
+    if (dest.equals(DbRef.NOTHING)) {
+      return;
+    }
+    // Passes_Linklock on HOME reads no object in C; HOME is always linkable.
+    MushObject destination = db.get(dest);
+    if (destination != null && !passesLinklock(ctx, player, destination)) {
+      Notify.notifyQuiet(ctx, player, "You can't link to there.");
+      return;
+    }
+    if (!Money.payFor(db, player, db.config().linkCost())) {
+      Notify.notifyQuiet(
+          ctx, player, "You don't have enough " + db.config().moneyNamePlural() + " to link.");
+    } else {
+      exit.setLocation(dest);
+      Notify.notifyQuiet(ctx, player, "Linked.");
+    }
+  }
+
+  /**
+   * {@code do_dig}: a new room, with an exit to it from here and one back if named; {@code
+   * /teleport} goes there.
+   */
+  @MushCommand(
+      name = "@dig",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST | CommandAccess.GBL_BUILD,
+      callSequence = CallSequence.TWO_ARG | CallSequence.ARGV | CallSequence.INTERP,
+      switches = @CommandSwitch(name = "teleport", minLength = 1, key = DIG_TELEPORT))
+  private static void dig(
+      ExecutionContext ctx,
+      MushObject player,
+      Database db,
+      int key,
+      String name,
+      List<String> args) {
+    if (name.isEmpty()) {
+      Notify.notifyQuiet(ctx, player, "Dig what?");
+      return;
+    }
+    MushObject room = createObject(ctx, player, ObjectType.ROOM, name, 0);
+    if (room == null) {
+      return;
+    }
+    Notify.notify(
+        ctx, player, name + " created with room number " + room.getDbRef().number() + ".");
+    if (args.size() >= 1 && !args.get(0).isEmpty()) {
+      openExit(
+          ctx,
+          player,
+          db.get(player.getLocation()),
+          args.get(0),
+          Integer.toString(room.getDbRef().number()));
+    }
+    if (args.size() >= 2 && !args.get(1).isEmpty()) {
+      openExit(ctx, player, room, args.get(1), Integer.toString(player.getLocation().number()));
+    }
+    if (key == DIG_TELEPORT) {
+      Movement.viaTeleport(ctx, player, room.getDbRef(), ctx.getEnactor(), 0);
+    }
+  }
+
+  /**
+   * {@code do_open}: an exit here (or, {@code /inventory}, on oneself), linked to the first
+   * destination, and with a second name an exit back from there.
+   */
+  @MushCommand(
+      name = "@open",
+      perms =
+          CommandAccess.NO_SLAVE
+              | CommandAccess.GBL_BUILD
+              | CommandAccess.CONTENTS
+              | CommandAccess.NO_GUEST,
+      callSequence = CallSequence.TWO_ARG | CallSequence.ARGV | CallSequence.INTERP,
+      switches = {
+        @CommandSwitch(name = "inventory", minLength = 1, key = OPEN_INVENTORY),
+        @CommandSwitch(name = "location", minLength = 1, key = 0)
+      })
+  private static void open(
+      ExecutionContext ctx,
+      MushObject player,
+      Database db,
+      int key,
+      String direction,
+      List<String> links) {
+    String dest = links.isEmpty() ? null : links.get(0);
+    DbRef loc = key == OPEN_INVENTORY ? player.getDbRef() : player.getLocation();
+    openExit(ctx, player, db.get(loc), direction, dest);
+    if (links.size() >= 2) {
+      DbRef back = parseLinkableRoom(ctx, dest);
+      if (!back.equals(DbRef.NOTHING)) {
+        openExit(ctx, player, db.get(back), links.get(1), Integer.toString(loc.number()));
+      }
+    }
+  }
+
+  // --- @clone ---
+
+  private static final int CLONE_INHERIT = 1;
+  private static final int CLONE_PRESERVE = 2;
+  private static final int CLONE_INVENTORY = 4;
+  private static final int CLONE_SET_COST = 8;
+  private static final int CLONE_PARENT = 16;
+  private static final int CLONE_NOSTRIP = 32;
+
+  /**
+   * {@code do_clone}: a copy of something examinable (not a player), with its attributes (or, with
+   * {@code /parent}, the original as parent), its flags less {@code stripped_flags}, re-linked like
+   * the original; the clone's {@code Aclone} runs if the owner stays, else it starts HALTED.
+   */
+  @MushCommand(
+      name = "@clone",
+      perms =
+          CommandAccess.NO_SLAVE
+              | CommandAccess.GBL_BUILD
+              | CommandAccess.CONTENTS
+              | CommandAccess.NO_GUEST,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP | CallSequence.FUNCTION,
+      switches = {
+        @CommandSwitch(name = "cost", minLength = 1, key = CLONE_SET_COST, multiple = true),
+        @CommandSwitch(name = "inherit", minLength = 3, key = CLONE_INHERIT, multiple = true),
+        @CommandSwitch(name = "inventory", minLength = 3, key = CLONE_INVENTORY),
+        @CommandSwitch(name = "location", minLength = 1, key = 0),
+        @CommandSwitch(
+            name = "nostrip",
+            minLength = 1,
+            key = CLONE_NOSTRIP,
+            perms = CommandAccess.WIZARD,
+            multiple = true),
+        @CommandSwitch(name = "parent", minLength = 2, key = CLONE_PARENT, multiple = true),
+        @CommandSwitch(name = "preserve", minLength = 2, key = CLONE_PRESERVE, multiple = true)
+      })
+  private static void cloneCommand(
+      ExecutionContext ctx, MushObject player, Database db, int key, String name, String arg2) {
+    MushObject loc =
+        (key & CLONE_INVENTORY) != 0 || !player.getType().hasLocation()
+            ? player
+            : db.get(player.getLocation());
+    if (!MushObject.isGood(loc)) {
+      return;
+    }
+    MushObject thing = noisyMatch(ctx, name, null, EnumSet.noneOf(ObjectMatching.Option.class));
+    if (thing == null) {
+      return;
+    }
+    if (!AttributeAccess.examinable(ctx, player, thing)) {
+      Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
+      return;
+    }
+    if (thing.getType() == ObjectType.PLAYER) {
+      Notify.notifyQuiet(ctx, player, "You cannot clone players!");
+      return;
+    }
+    boolean parentOk = thing.hasFlag(Flag.PARENT_OK);
+    if (!AttributeAccess.controls(ctx, player, thing) && !parentOk && (key & CLONE_PARENT) != 0) {
+      Notify.notifyQuiet(
+          ctx, player, "You don't control " + thing.getName() + ", ignoring /parent.");
+      key &= ~CLONE_PARENT;
+    }
+    MushObject newOwner =
+        db.get((key & CLONE_PRESERVE) != 0 ? thing.getOwner() : player.getOwner());
+    if (newOwner != null
+        && !newOwner.getDbRef().equals(player.getOwner())
+        && !AttributeAccess.controls(ctx, player, newOwner)) {
+      Notify.notifyQuiet(
+          ctx,
+          player,
+          "You don't control the owner of " + thing.getName() + ", ignoring /preserve.");
+      newOwner = db.get(player.getOwner());
+    }
+    if (!MushObject.isGood(newOwner)) {
+      return;
+    }
+    String newName = arg2;
+    int cost = 0;
+    if ((key & CLONE_SET_COST) != 0) {
+      cost = CNumbers.atoi(arg2);
+      newName = null;
+    }
+    switch (thing.getType()) {
+      case THING -> {
+        if ((key & CLONE_SET_COST) != 0) {
+          cost = Math.min(Math.max(cost, db.config().createMinCost()), db.config().createMaxCost());
+        } else {
+          cost = Money.deposit(db, db.config().cloneCopiesCost() ? thing.getPennies() : 1);
+        }
+      }
+      case ROOM -> cost = db.config().digCost();
+      case EXIT -> {
+        if (!AttributeAccess.controls(ctx, player, loc)) {
+          Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
+          return;
+        }
+        cost = db.config().digCost();
+      }
+      default -> {
+        return;
+      }
+    }
+    boolean ownName =
+        newName != null && !newName.isEmpty() && ObjectNames.okName(db.text(), newName);
+    String cloneName = ownName ? newName : thing.getName();
+    MushObject clone = createObject(ctx, newOwner, thing.getType(), cloneName, cost);
+    if (clone == null) {
+      return;
+    }
+    if ((key & CLONE_PARENT) != 0) {
+      clone.setParent(thing.getDbRef());
+    } else {
+      copyAttributes(ctx, clone, thing);
+    }
+    clone.setName(cloneName);
+    if (clone.getType() == ObjectType.THING) {
+      clone.setPennies(Money.endowment(db, cost));
+    }
+    Set<Flag> flags = EnumSet.noneOf(Flag.class);
+    flags.addAll(thing.getFlags());
+    if ((key & CLONE_NOSTRIP) != 0) {
+      if (!AttributeAccess.isGod(player)) {
+        flags.remove(Flag.WIZARD);
+      }
+    } else {
+      Set<Flag> stripped = EnumSet.copyOf(ChownCommands.STRIPPED_FLAGS);
+      if ((key & CLONE_INHERIT) != 0 && AttributeAccess.inherits(db, player)) {
+        stripped.remove(Flag.INHERIT);
+      }
+      flags.removeAll(stripped);
+    }
+    clone.setFlags(flags);
+    if (!player.hasFlag(Flag.QUIET)) {
+      if (newName != null && !newName.isEmpty()) {
+        Notify.notify(
+            ctx,
+            player,
+            thing.getName()
+                + " cloned as "
+                + cloneName
+                + ", new copy is object "
+                + clone.getDbRef()
+                + ".");
+      } else {
+        Notify.notify(
+            ctx, player, thing.getName() + " cloned, new copy is object " + clone.getDbRef() + ".");
+      }
+    }
+    switch (thing.getType()) {
+      case THING -> {
+        clone.setLink(cloneHome(ctx, player, thing));
+        Movement.viaGeneric(ctx, clone, loc.getDbRef(), player, 0);
+      }
+      case ROOM -> {
+        clone.setLocation(DbRef.NOTHING);
+        if (!thing.getLocation().equals(DbRef.NOTHING)) {
+          linkExit(ctx, clone, thing.getLocation());
+        }
+      }
+      case EXIT -> {
+        Locations.addExit(loc, clone);
+        clone.setLocation(DbRef.NOTHING);
+        if (!thing.getLocation().equals(DbRef.NOTHING)) {
+          linkExit(ctx, clone, thing.getLocation());
+        }
+      }
+      default -> {}
+    }
+    if (newOwner.getDbRef().equals(thing.getOwner())) {
+      if ((key & CLONE_PARENT) == 0) {
+        clone.setParent(thing.getParent());
+      }
+      Verbs.perform(ctx, player, clone, null, null, null, null, BuiltinAttributes.ACLONE);
+    } else {
+      if ((key & CLONE_PARENT) == 0 && (AttributeAccess.controls(ctx, player, thing) || parentOk)) {
+        clone.setParent(thing.getParent());
+      }
+      clone.addFlag(Flag.HALTED);
+    }
+  }
+
+  /**
+   * {@code atr_cpy}: every attribute of {@code source} the clone's owner may write there ({@code
+   * Write_attr}), owned by that owner unless the value is LOCKed.
+   */
+  private static void copyAttributes(ExecutionContext ctx, MushObject dest, MushObject source) {
+    Database db = ctx.database();
+    MushObject owner = db.get(dest.getOwner());
+    if (owner == null) {
+      return;
+    }
+    for (Map.Entry<AttributeDefinition, AttributeValue> entry :
+        List.copyOf(source.getAttributes().entrySet())) {
+      AttributeDefinition attribute = entry.getKey();
+      AttributeValue value = entry.getValue();
+      DbRef valueOwner =
+          !value.hasFlag(AttributeFlag.LOCK)
+              ? owner.getDbRef()
+              : value.owner() != null ? value.owner() : source.getOwner();
+      if (writeAttr(ctx, owner, dest, attribute, value.flags())) {
+        dest.setAttribute(
+            attribute,
+            AttributeValue.builder()
+                .text(value.text())
+                .flags(value.flags())
+                .setterOwner(valueOwner)
+                .objectOwner(dest.getOwner())
+                .build());
+      }
+    }
+  }
+
+  /** {@code Write_attr}: {@code Set_attr} for {@code atr_cpy}, ignoring CONSTANT and NOCLONE. */
+  private static boolean writeAttr(
+      ExecutionContext ctx,
+      MushObject p,
+      MushObject x,
+      AttributeDefinition attribute,
+      Set<AttributeFlag> flags) {
+    if (attribute.hasFlag(AttributeFlag.INTERNAL) || attribute.hasFlag(AttributeFlag.NOCLONE)) {
+      return false;
+    }
+    if (AttributeAccess.isGod(p)) {
+      return true;
+    }
+    if (AttributeAccess.isGod(x) || flags.contains(AttributeFlag.LOCK)) {
+      return false;
+    }
+    boolean wizardOnly =
+        attribute.hasFlag(AttributeFlag.WIZARD)
+            || attribute.hasFlag(AttributeFlag.GOD)
+            || flags.contains(AttributeFlag.WIZARD)
+            || flags.contains(AttributeFlag.GOD);
+    return (AttributeAccess.controls(ctx, p, x) && !wizardOnly)
+        || (AttributeAccess.isWizard(ctx.database(), p) && !attribute.hasFlag(AttributeFlag.GOD));
+  }
+
+  /** {@code clone_home}: the original's home if the cloner's owner may set it, else a new home. */
+  private static DbRef cloneHome(ExecutionContext ctx, MushObject player, MushObject thing) {
+    Database db = ctx.database();
+    MushObject home = db.get(thing.getLink());
+    if (canSetHome(ctx, db.get(player.getOwner()), player, home)) {
+      return home.getDbRef();
+    }
+    return newHome(ctx, player);
   }
 }

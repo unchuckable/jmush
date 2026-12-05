@@ -72,6 +72,12 @@ final class OracleWorld {
   private static final Pattern PLACEHOLDER = Pattern.compile("<<(\\w+)>>");
   private static final Pattern DBREF = Pattern.compile("#(\\d+)");
 
+  /**
+   * A dbref, or the bare number {@code @dig} reports ({@code "... created with room number 57."}).
+   */
+  private static final Pattern CREATED =
+      Pattern.compile("#(\\d+)|(?<=created with room number )(\\d+)");
+
   private final Map<String, DbRef> refs;
   private final Map<Integer, String> keysByNumber = new HashMap<>();
 
@@ -134,12 +140,12 @@ final class OracleWorld {
    */
   static String normalizeCreated(String text, java.util.function.IntPredicate isNew) {
     Map<Integer, String> names = new LinkedHashMap<>();
-    Matcher m = DBREF.matcher(text);
+    Matcher m = CREATED.matcher(text);
     StringBuilder out = new StringBuilder();
     while (m.find()) {
       String replacement = m.group();
       try {
-        int number = Integer.parseInt(m.group(1));
+        int number = Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(2));
         if (isNew.test(number)) {
           replacement = names.computeIfAbsent(number, n -> "<<new" + (names.size() + 1) + ">>");
         }

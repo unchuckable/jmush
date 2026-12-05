@@ -210,6 +210,7 @@ public final class MushConfig {
     EARN_LIMIT("earn_limit", Kind.INT, "10000"),
     OPEN_COST("open_cost", Kind.INT, "1"),
     DIG_COST("dig_cost", Kind.INT, "10"),
+    CLONE_COPIES_COST("clone_copies_cost", Kind.BOOL, "0"),
     INSTANT_RECYCLE("instant_recycle", Kind.BOOL, "1"),
     UNOWNED_SAFE("unowned_safe", Kind.BOOL, "0"),
     CHECK_INTERVAL("check_interval", Kind.INT, "600"),
@@ -433,6 +434,11 @@ public final class MushConfig {
   /** {@code dig_cost}: what digging a room costs (and is refunded on destroying it). Default 10. */
   public int digCost() {
     return integer(Setting.DIG_COST);
+  }
+
+  /** {@code clone_copies_cost}: {@code @clone} charges the original's value, not the minimum. */
+  public boolean cloneCopiesCost() {
+    return bool(Setting.CLONE_COPIES_COST);
   }
 
   /** {@code robot_cost}: what a robot costs (and is refunded on destroying it). Default 1000. */

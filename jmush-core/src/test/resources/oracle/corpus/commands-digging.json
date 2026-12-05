@@ -1,0 +1,608 @@
+{
+  "notes": "Building: @dig (exits both ways, /teleport), @open (links, the back exit, /inventory) and @clone (attributes or /parent, flags, cost, /preserve, rooms' droptos and exits' destinations re-linked, Aclone). Created objects are <<newN>>; @dig's bare room number too.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "study"
+      },
+      "stranger": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      },
+      "pauper": {
+        "money": 5,
+        "location": "study"
+      }
+    },
+    "things": {
+      "widget": {
+        "owner": "mortal",
+        "flags": [
+          "INHERIT",
+          "VISUAL"
+        ],
+        "location": "mortal",
+        "name": "Widget",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "A small widget."
+          },
+          {
+            "name": "Aclone",
+            "text": "@pemit %#=aclone ran on %!"
+          },
+          {
+            "name": "Va",
+            "text": "data"
+          }
+        ]
+      },
+      "gadget": {
+        "owner": "stranger",
+        "flags": [
+          "VISUAL"
+        ],
+        "location": "study",
+        "name": "Gadget",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "A gadget."
+          }
+        ]
+      },
+      "secret": {
+        "owner": "stranger",
+        "location": "study",
+        "name": "Secret"
+      },
+      "base": {
+        "owner": "stranger",
+        "flags": [
+          "PARENT_OK",
+          "VISUAL"
+        ],
+        "location": "study",
+        "name": "Base"
+      }
+    },
+    "rooms": {
+      "hall": {
+        "flags": [
+          "LINK_OK"
+        ],
+        "name": "Hall"
+      },
+      "study": {
+        "owner": "mortal",
+        "home": "hall",
+        "name": "Study",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "Books everywhere."
+          }
+        ]
+      }
+    },
+    "exits": {
+      "door": {
+        "owner": "mortal",
+        "name": "Door;d",
+        "source": "study",
+        "destination": "hall",
+        "attributes": [
+          {
+            "name": "Succ",
+            "text": "You go through the door."
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @dig Cave\nmortal| Cave created with room number <<new1>>.\n= 140 <<new1>> <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "@dig Cave"
+      ],
+      "check": "[money(<<mortal>>)] [lastcreate(<<mortal>>,r)] [owner(lastcreate(<<mortal>>,r))]"
+    },
+    {
+      "expected": "> @dig Cave=In;i,Out;o\nmortal| Cave created with room number <<new1>>.\nmortal| Opened.\nmortal| Linked.\nmortal| Opened.\nmortal| Linked.\n= <<new2>> <<door>> <<new3>> <<study>> 136",
+      "as": "mortal",
+      "commands": [
+        "@dig Cave=In;i,Out;o"
+      ],
+      "check": "[lexits(<<study>>)] [lexits(lastcreate(<<mortal>>,r))] [loc(lexits(lastcreate(<<mortal>>,r)))] [money(<<mortal>>)]"
+    },
+    {
+      "expected": "> @dig Cave=In\nmortal| Cave created with room number <<new1>>.\nmortal| Opened.\nmortal| Linked.\n= <<new2>> <<door>> <<new1>>",
+      "as": "mortal",
+      "commands": [
+        "@dig Cave=In"
+      ],
+      "check": "[lexits(<<study>>)] [loc(lastcreate(<<mortal>>,e))]"
+    },
+    {
+      "expected": "> @dig Cave=,Out\nmortal| Cave created with room number <<new1>>.\nmortal| Opened.\nmortal| Linked.\n= <<new2>>",
+      "as": "mortal",
+      "commands": [
+        "@dig Cave=,Out"
+      ],
+      "check": "[lexits(lastcreate(<<mortal>>,r))]"
+    },
+    {
+      "expected": "> @dig/teleport Cave\nmortal| Cave created with room number <<new1>>.\nmortal| Cave(<<new1>>R)\npauper| JmushMortal has left.\n= <<new1>>",
+      "as": "mortal",
+      "commands": [
+        "@dig/teleport Cave"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @dig/t Cave=In,Out\nmortal| Cave created with room number <<new1>>.\nmortal| Opened.\nmortal| Linked.\nmortal| Opened.\nmortal| Linked.\nmortal| Cave(<<new1>>R)\nmortal| Obvious exits:\nmortal| Out\npauper| JmushMortal has left.\n> Out\nmortal| Study(<<study>>Rh)\nmortal| Books everywhere.\nmortal| Contents:\nmortal| Base(<<base>>VYh)\nmortal| Secret\nmortal| Gadget(<<gadget>>Vh)\nmortal| JmushPauper\nmortal| Obvious exits:\nmortal| In  Door\npauper| JmushMortal has arrived.\n= <<study>>",
+      "as": "mortal",
+      "commands": [
+        "@dig/t Cave=In,Out",
+        "Out"
+      ],
+      "check": "[loc(<<mortal>>)]"
+    },
+    {
+      "expected": "> @dig\nmortal| Dig what?",
+      "as": "mortal",
+      "commands": [
+        "@dig"
+      ]
+    },
+    {
+      "expected": "> @dig   \nmortal| Dig what?",
+      "as": "mortal",
+      "commands": [
+        "@dig   "
+      ]
+    },
+    {
+      "expected": "> @dig Cave\npauper| Sorry, you don't have enough Pennies.\n= 5",
+      "as": "pauper",
+      "commands": [
+        "@dig Cave"
+      ],
+      "check": "[money(<<pauper>>)]"
+    },
+    {
+      "expected": "> @dig Cave=In,Out\nstranger| Cave created with room number <<new1>>.\nstranger| Permission denied.\nstranger| Opened.\nstranger| Linked.\n=  <<new2>>",
+      "as": "stranger",
+      "commands": [
+        "@dig Cave=In,Out"
+      ],
+      "check": "[lexits(<<hall>>)] [lexits(lastcreate(<<stranger>>,r))]"
+    },
+    {
+      "expected": "> @dig Cave=;bad\nmortal| Cave created with room number <<new1>>.\nmortal| That's a silly name for an exit!",
+      "as": "mortal",
+      "commands": [
+        "@dig Cave=;bad"
+      ]
+    },
+    {
+      "expected": "> @dig Cave=In;;i\nmortal| Cave created with room number <<new1>>.\nmortal| That's a silly name for an exit!",
+      "as": "mortal",
+      "commands": [
+        "@dig Cave=In;;i"
+      ]
+    },
+    {
+      "expected": "> @dig  Big   Cave \nmortal| Big Cave created with room number <<new1>>.\n= Big Cave",
+      "as": "mortal",
+      "commands": [
+        "@dig  Big   Cave "
+      ],
+      "check": "[name(lastcreate(<<mortal>>,r))]"
+    },
+    {
+      "expected": "> @dig Vault=In,Out\nwiz| Vault created with room number <<new1>>.\nwiz| Opened.\nwiz| Linked.\nwiz| Opened.\nwiz| Linked.\n= <<new2>>",
+      "as": "wiz",
+      "commands": [
+        "@dig Vault=In,Out"
+      ],
+      "check": "[lexits(<<hall>>)]"
+    },
+    {
+      "expected": "> @open Window\nmortal| Opened.\n= <<new1>> <<door>> #-1 149",
+      "as": "mortal",
+      "commands": [
+        "@open Window"
+      ],
+      "check": "[lexits(<<study>>)] [loc(lastcreate(<<mortal>>,e))] [money(<<mortal>>)]"
+    },
+    {
+      "expected": "> @open Window=<<hall>>\nmortal| Opened.\nmortal| Linked.\n= <<hall>> 148",
+      "as": "mortal",
+      "commands": [
+        "@open Window=<<hall>>"
+      ],
+      "check": "[loc(lastcreate(<<mortal>>,e))] [money(<<mortal>>)]"
+    },
+    {
+      "expected": "> @open Window=<<hall>>,Back\nmortal| Opened.\nmortal| Linked.\nmortal| Permission denied.\n= ",
+      "as": "mortal",
+      "commands": [
+        "@open Window=<<hall>>,Back"
+      ],
+      "check": "[lexits(<<hall>>)]"
+    },
+    {
+      "expected": "> @open Window=<<study>>,Back\nwiz| Opened.\nwiz| Linked.\nwiz| Opened.\nwiz| Linked.\n= <<new1>> <<new2>> <<door>>",
+      "as": "wiz",
+      "commands": [
+        "@open Window=<<study>>,Back"
+      ],
+      "check": "[lexits(<<hall>>)] [lexits(<<study>>)]"
+    },
+    {
+      "expected": "> @open/inventory Pocket\nmortal| Opened.\n= <<new1>>",
+      "as": "mortal",
+      "commands": [
+        "@open/inventory Pocket"
+      ],
+      "check": "[lexits(<<mortal>>)]"
+    },
+    {
+      "expected": "> @open/i Pocket=<<hall>>\nstranger| Opened.\nstranger| Linked.\n> inventory\nstranger| You aren't carrying anything.\nstranger| Exits:\nstranger| Pocket  \nstranger| You have 148 Pennies.",
+      "as": "stranger",
+      "commands": [
+        "@open/i Pocket=<<hall>>",
+        "inventory"
+      ]
+    },
+    {
+      "expected": "> @open\nmortal| Open where?",
+      "as": "mortal",
+      "commands": [
+        "@open"
+      ]
+    },
+    {
+      "expected": "> @open =<<hall>>\nmortal| Open where?",
+      "as": "mortal",
+      "commands": [
+        "@open =<<hall>>"
+      ]
+    },
+    {
+      "expected": "> @open Window=nosuch\nmortal| Opened.\nmortal| That's not a valid object.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@open Window=nosuch"
+      ],
+      "check": "[loc(lastcreate(<<mortal>>,e))]"
+    },
+    {
+      "expected": "> @open Window=<<widget>>\nmortal| Opened.\nmortal| Linked.\n= <<widget>>",
+      "as": "mortal",
+      "commands": [
+        "@open Window=<<widget>>"
+      ],
+      "check": "[loc(lastcreate(<<mortal>>,e))]"
+    },
+    {
+      "expected": "> @open Window=<<gadget>>\nmortal| Opened.\nmortal| You can't link to that.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@open Window=<<gadget>>"
+      ],
+      "check": "[loc(lastcreate(<<mortal>>,e))]"
+    },
+    {
+      "expected": "> @open Window=home\nmortal| Opened.\nmortal| Linked.\n= #-3",
+      "as": "mortal",
+      "commands": [
+        "@open Window=home"
+      ],
+      "check": "[loc(lastcreate(<<mortal>>,e))]"
+    },
+    {
+      "expected": "> @open Window=here\nmortal| Opened.\nmortal| Linked.\n= <<study>>",
+      "as": "mortal",
+      "commands": [
+        "@open Window=here"
+      ],
+      "check": "[loc(lastcreate(<<mortal>>,e))]"
+    },
+    {
+      "expected": "> @open Window=<<study>>\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@open Window=<<study>>"
+      ]
+    },
+    {
+      "expected": "> @open Window;;w\nmortal| That's a silly name for an exit!",
+      "as": "mortal",
+      "commands": [
+        "@open Window;;w"
+      ]
+    },
+    {
+      "expected": "> @open Window=<<hall>>,\nmortal| Opened.\nmortal| Linked.\nmortal| Open where?",
+      "as": "mortal",
+      "commands": [
+        "@open Window=<<hall>>,"
+      ]
+    },
+    {
+      "expected": "> @open Window=nosuch,Back\nmortal| Opened.\nmortal| That's not a valid object.\nmortal| That's not a valid object.",
+      "as": "mortal",
+      "commands": [
+        "@open Window=nosuch,Back"
+      ]
+    },
+    {
+      "expected": "> @clone widget\nmortal| Widget cloned, new copy is object <<new1>>.\n= <<new1>> <<base>> <<secret>> <<gadget>> <<pauper>> <<mortal>> 140 Vh <<study>> 1 Desc Aclone VA",
+      "as": "mortal",
+      "commands": [
+        "@clone widget"
+      ],
+      "check": "[lcon(<<study>>)] [money(<<mortal>>)] [flags(lastcreate(<<mortal>>,t))] [home(lastcreate(<<mortal>>,t))] [money(lastcreate(<<mortal>>,t))] [lattr(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @clone/inventory widget\nmortal| Widget cloned, new copy is object <<new1>>.\n= <<new1>> <<new1>>",
+      "as": "mortal",
+      "commands": [
+        "@clone/inventory widget"
+      ],
+      "check": "[first(lcon(<<mortal>>))] [lastcreate(<<mortal>>,t)]"
+    },
+    {
+      "expected": "> @clone/inv widget\nmortal| Widget cloned, new copy is object <<new1>>.\n= <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "@clone/inv widget"
+      ],
+      "check": "[loc(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @clone widget=Copy\nmortal| Widget cloned as Copy, new copy is object <<new1>>.\n= Copy",
+      "as": "mortal",
+      "commands": [
+        "@clone widget=Copy"
+      ],
+      "check": "[name(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @clone widget=;;\nmortal| Widget cloned as ;;, new copy is object <<new1>>.\n= ;;",
+      "as": "mortal",
+      "commands": [
+        "@clone widget=;;"
+      ],
+      "check": "[name(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @clone/cost widget=50\nmortal| Widget cloned, new copy is object <<new1>>.\n= 100 9 Widget",
+      "as": "mortal",
+      "commands": [
+        "@clone/cost widget=50"
+      ],
+      "check": "[money(<<mortal>>)] [money(lastcreate(<<mortal>>,t))] [name(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @clone/cost widget=5000\nmortal| Sorry, you don't have enough Pennies.\n= I don't see that here.\n= 150 #-1",
+      "as": "mortal",
+      "commands": [
+        "@clone/cost widget=5000"
+      ],
+      "check": "[money(<<mortal>>)] [money(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @clone/cost/inventory widget=20\nmortal| Widget cloned, new copy is object <<new1>>.\n= <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "@clone/cost/inventory widget=20"
+      ],
+      "check": "[loc(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @set widget=!halted\nmortal| Cleared.\n> @clone widget\nmortal| Widget cloned, new copy is object <<new1>>.\nmortal| aclone ran on <<new1>>",
+      "as": "mortal",
+      "commands": [
+        "@set widget=!halted",
+        "@clone widget"
+      ]
+    },
+    {
+      "expected": "> @set widget=!halted\nmortal| Cleared.\n> @clone/parent widget\nmortal| Widget cloned, new copy is object <<new1>>.\nmortal| aclone ran on <<new1>>\n= <<widget>> ",
+      "as": "mortal",
+      "commands": [
+        "@set widget=!halted",
+        "@clone/parent widget"
+      ],
+      "check": "[parent(lastcreate(<<mortal>>,t))] [lattr(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @clone gadget\nmortal| Gadget cloned, new copy is object <<new1>>.\n= <<mortal>> Vh A gadget.",
+      "as": "mortal",
+      "commands": [
+        "@clone gadget"
+      ],
+      "check": "[owner(lastcreate(<<mortal>>,t))] [flags(lastcreate(<<mortal>>,t))] [get(lastcreate(<<mortal>>,t)/desc)]"
+    },
+    {
+      "expected": "> @clone secret\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@clone secret"
+      ]
+    },
+    {
+      "expected": "> @clone me\nmortal| You cannot clone players!",
+      "as": "mortal",
+      "commands": [
+        "@clone me"
+      ]
+    },
+    {
+      "expected": "> @clone nosuch\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@clone nosuch"
+      ]
+    },
+    {
+      "expected": "> @clone\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@clone"
+      ]
+    },
+    {
+      "expected": "> @clone/parent gadget\nmortal| You don't control Gadget, ignoring /parent.\nmortal| Gadget cloned, new copy is object <<new1>>.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@clone/parent gadget"
+      ],
+      "check": "[parent(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @clone/parent base\nmortal| Base cloned, new copy is object <<new1>>.\n= <<base>> VYh",
+      "as": "mortal",
+      "commands": [
+        "@clone/parent base"
+      ],
+      "check": "[parent(lastcreate(<<mortal>>,t))] [flags(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @clone/preserve gadget\nmortal| You don't control the owner of Gadget, ignoring /preserve.\nmortal| Gadget cloned, new copy is object <<new1>>.\n= <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "@clone/preserve gadget"
+      ],
+      "check": "[owner(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @clone/preserve <<gadget>>\nwiz| Gadget cloned, new copy is object <<new1>>.\n= <<stranger>> 140 Vh",
+      "as": "wiz",
+      "commands": [
+        "@clone/preserve <<gadget>>"
+      ],
+      "check": "[owner(lastcreate(<<stranger>>,t))] [money(<<stranger>>)] [flags(lastcreate(<<stranger>>,t))]"
+    },
+    {
+      "expected": "> @clone <<widget>>\nwiz| Widget cloned, new copy is object <<new1>>.\n= <<wiz>> Vh <<hall>>",
+      "as": "wiz",
+      "commands": [
+        "@clone <<widget>>"
+      ],
+      "check": "[owner(lastcreate(<<wiz>>,t))] [flags(lastcreate(<<wiz>>,t))] [loc(lastcreate(<<wiz>>,t))]"
+    },
+    {
+      "expected": "> @clone/nostrip widget\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@clone/nostrip widget"
+      ]
+    },
+    {
+      "expected": "> @clone/nostrip <<widget>>\nwiz| Widget cloned, new copy is object <<new1>>.\n= IVh",
+      "as": "wiz",
+      "commands": [
+        "@clone/nostrip <<widget>>"
+      ],
+      "check": "[flags(lastcreate(<<wiz>>,t))]"
+    },
+    {
+      "expected": "> @clone/inherit widget\nmortal| Widget cloned, new copy is object <<new1>>.\n= IVh",
+      "as": "mortal",
+      "commands": [
+        "@clone/inherit widget"
+      ],
+      "check": "[flags(lastcreate(<<mortal>>,t))]"
+    },
+    {
+      "expected": "> @clone/inherit <<gadget>>\nstranger| Gadget cloned, new copy is object <<new1>>.\n= Vh",
+      "as": "stranger",
+      "commands": [
+        "@clone/inherit <<gadget>>"
+      ],
+      "check": "[flags(lastcreate(<<stranger>>,t))]"
+    },
+    {
+      "expected": "> @set me=quiet\n> @clone widget\n= <<new1>> <<base>> <<secret>> <<gadget>> <<pauper>> <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "@set me=quiet",
+        "@clone widget"
+      ],
+      "check": "[lcon(<<study>>)]"
+    },
+    {
+      "expected": "> @clone door\nmortal| Door;d cloned, new copy is object <<new1>>.\nmortal| Linked.\n= <<new1>> <<door>> <<hall>> Door You go through the door.",
+      "as": "mortal",
+      "commands": [
+        "@clone door"
+      ],
+      "check": "[lexits(<<study>>)] [loc(lastcreate(<<mortal>>,e))] [name(lastcreate(<<mortal>>,e))] [get(lastcreate(<<mortal>>,e)/succ)]"
+    },
+    {
+      "expected": "> @clone door=Gate;g\nmortal| Door;d cloned as Gate;g, new copy is object <<new1>>.\nmortal| Linked.\n= Gate",
+      "as": "mortal",
+      "commands": [
+        "@clone door=Gate;g"
+      ],
+      "check": "[name(lastcreate(<<mortal>>,e))]"
+    },
+    {
+      "expected": "> @clone/inventory door\nmortal| Door;d cloned, new copy is object <<new1>>.\nmortal| Linked.\n= <<new1>>",
+      "as": "mortal",
+      "commands": [
+        "@clone/inventory door"
+      ],
+      "check": "[lexits(<<mortal>>)]"
+    },
+    {
+      "expected": "> @clone <<door>>\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@clone <<door>>"
+      ]
+    },
+    {
+      "expected": "> @clone here\nmortal| Study cloned, new copy is object <<new1>>.\nmortal| Linked.\n= <<new1>> 139 Books everywhere.",
+      "as": "mortal",
+      "commands": [
+        "@clone here"
+      ],
+      "check": "[lastcreate(<<mortal>>,r)] [money(<<mortal>>)] [get(lastcreate(<<mortal>>,r)/desc)]"
+    },
+    {
+      "expected": "> @clone <<widget>>\npauper| Sorry, you don't have enough Pennies.",
+      "as": "pauper",
+      "commands": [
+        "@clone <<widget>>"
+      ]
+    },
+    {
+      "expected": "> @clone here\npauper| Permission denied.",
+      "as": "pauper",
+      "commands": [
+        "@clone here"
+      ]
+    },
+    {
+      "expected": "> @clone <<hall>>\nwiz| Hall cloned, new copy is object <<new1>>.\n= <<new1>>",
+      "as": "wiz",
+      "commands": [
+        "@clone <<hall>>"
+      ],
+      "check": "[lastcreate(<<wiz>>,r)]"
+    }
+  ]
+}

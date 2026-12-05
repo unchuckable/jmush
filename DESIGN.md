@@ -1132,7 +1132,8 @@ handful of commands needed for a minimal experience, not the full command table.
       were flaky, as C charges a `machine_command_cost` penny one time in 64. The oracle's
       persistent world players carry objects other corpus files left behind (`Safe`s, `Widget`s,
       a `Vault`): only `stranger`'s inventory is clean, so inventory cases run as `stranger`.
-      Next: `@dig`/`@open`/`@clone`.
+      **Objects step 2 built 2026-12-05:** `@dig`, `@open`, `@clone` (`create_obj` generalized to
+      rooms and exits), `commands-digging.json` (64 cases).
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone
