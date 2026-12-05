@@ -150,6 +150,7 @@ public final class MushConfig {
   private enum Setting {
     READ_REMOTE_NAME("read_remote_name", Kind.BOOL, "0"),
     READ_REMOTE_DESC("read_remote_desc", Kind.BOOL, "0"),
+    SWITCH_DEFAULT_ALL("switch_default_all", Kind.BOOL, "1"),
     PUBLIC_FLAGS("public_flags", Kind.BOOL, "1"),
     LATTR_DEFAULT_OLDSTYLE("lattr_default_oldstyle", Kind.BOOL, "0"),
     FUNCTION_INVOCATION_LIMIT("function_invocation_limit", Kind.INT, "2500"),
@@ -574,6 +575,11 @@ public final class MushConfig {
   /** {@code read_remote_desc}: {@code Desc} is public, even to players not nearby. Default off. */
   public boolean readRemoteDesc() {
     return bool(Setting.READ_REMOTE_DESC);
+  }
+
+  /** {@code switch_default_all}: {@code @switch} runs every matching case, not the first. On. */
+  public boolean switchDefaultAll() {
+    return bool(Setting.SWITCH_DEFAULT_ALL);
   }
 
   /** {@code public_flags}: flag information is public. Default on. */

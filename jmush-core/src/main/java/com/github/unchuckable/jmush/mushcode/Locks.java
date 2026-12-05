@@ -344,7 +344,7 @@ public final class Locks {
    * value} starts with a digit or {@code -}, else as strings), anything else is a wildcard match
    * ({@link WildcardMatcher}).
    */
-  static boolean wildMatch(String pattern, String text) {
+  public static boolean wildMatch(String pattern, String text) {
     if (!pattern.isEmpty() && (pattern.charAt(0) == '>' || pattern.charAt(0) == '<')) {
       boolean greater = pattern.charAt(0) == '>';
       String value = pattern.substring(1);

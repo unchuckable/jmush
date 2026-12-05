@@ -139,6 +139,19 @@ public class MushcodeParser {
     }
   }
 
+  /** The functions names resolve against. */
+  public FunctionRegistry functions() {
+    return functionRegistry;
+  }
+
+  /**
+   * Drops every cached parse -- after an {@code @function} definition, which can change how a text
+   * parses (a name that was plain text becomes a call).
+   */
+  public void clearCache() {
+    cache.clear();
+  }
+
   /** The total length of the texts {@link #parseCached} holds for {@code flags} (for tests). */
   long cachedChars(EvalFlags flags) {
     ParseCache byText = cache.get(flags);
@@ -622,7 +635,7 @@ public class MushcodeParser {
         // came from a [...] or {...} group: [ad]d(1,2) is 3.
         finishedExpressions.subList(nameBoundary, finishedExpressions.size()).clear();
         builder.setLength(0);
-        finishedExpressions.add(new FunctionExpression(entry.handler(), parameters));
+        finishedExpressions.add(new FunctionExpression(entry.handlerFor(flags), parameters));
       } else {
         // The name depends on a substitution/function result -- defer name resolution (and the
         // invoke-vs-literal-fallback decision) to evaluation time (see DynamicFunctionExpression).

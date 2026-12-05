@@ -13,8 +13,8 @@ import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
-import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Matching;
+import com.github.unchuckable.jmush.mushcode.StringUtils;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.expressions.RawArgument;
@@ -268,7 +268,10 @@ public final class ControlFunctions {
         appendSafeSep(out, osep);
       }
       String text =
-          replaceString("#@", Integer.toString(i + 1), replaceString("##", elements.get(i), body));
+          StringUtils.replaceString(
+              "#@",
+              Integer.toString(i + 1),
+              StringUtils.replaceString("##", elements.get(i), body));
       String result =
           context.parser().parse(text, LOOP_BODY_FLAGS).evaluateExpression(context).asString();
       if (notify) {
@@ -278,31 +281,6 @@ public final class ControlFunctions {
       }
     }
     return Value.of(out.toString());
-  }
-
-  /**
-   * C's {@code replace_string}: {@code s} with every {@code old} replaced by {@code with}, built in
-   * one LBUF -- the other characters written with {@code safe_chr} (cut anywhere), each {@code
-   * with} with {@code safe_str} (dropped whole with 7 or fewer characters of room). So text past
-   * the LBUF is gone before it's evaluated (oracle-verified: {@code
-   * parse(repeat(x,7990),##[setq(0,hit)])} never sets the register).
-   */
-  static String replaceString(String old, String with, String s) {
-    if (s.length() <= Lbuf.MAX_LENGTH && !s.contains(old)) {
-      return s;
-    }
-    StringBuilder out = new StringBuilder(Math.min(s.length() + 16, Lbuf.MAX_LENGTH));
-    int i = 0;
-    while (out.length() < Lbuf.MAX_LENGTH) {
-      int hit = s.indexOf(old, i);
-      Lbuf.appendTruncating(out, s, i, hit < 0 ? s.length() : hit); // safe_chr: cut anywhere
-      if (hit < 0) {
-        break;
-      }
-      Lbuf.appendSafeStr(out, with);
-      i = hit + old.length();
-    }
-    return out.toString();
   }
 
   /**

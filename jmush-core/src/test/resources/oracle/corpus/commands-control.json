@@ -1,0 +1,747 @@
+{
+  "notes": "Commands that run commands: @force and the # lead-in, @dolist, @switch, @verb, @eval and @function. box is mortal's (un-halted first, as world things not God's start HALTED), rock stranger's; fn is God's and holds the @function bodies. @function names start with jmctl_: the oracle keeps them for good (C can't undefine one), so they must not clash with names other corpus files use.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "location": "hall",
+        "name": "Box",
+        "attributes": [
+          {
+            "name": "VMSG",
+            "text": "You verb %0 [name(%!)] for %n"
+          },
+          {
+            "name": "OVMSG",
+            "text": "verbs at the box"
+          },
+          {
+            "name": "AVERB",
+            "text": "@pemit %#=action %0 %1"
+          },
+          {
+            "name": "DL",
+            "text": "@dolist a b=@pemit %#=%0 ## #@"
+          },
+          {
+            "name": "SW",
+            "text": "@switch %0=a,@pemit %#=got a %0,@pemit %#=other %0 #$"
+          },
+          {
+            "name": "FRC",
+            "text": "@force me=@pemit %#=forced %0"
+          },
+          {
+            "name": "DESC",
+            "text": "A plain box."
+          }
+        ]
+      },
+      "rock": {
+        "owner": "stranger",
+        "location": "hall",
+        "name": "Rock",
+        "attributes": [
+          {
+            "name": "RMSG",
+            "text": "rock message"
+          },
+          {
+            "name": "ARCK",
+            "text": "@pemit %#=rock action"
+          }
+        ]
+      },
+      "fn": {
+        "name": "Fn",
+        "attributes": [
+          {
+            "name": "DOUBLE",
+            "text": "[mul(%0,2)]"
+          },
+          {
+            "name": "ARGS",
+            "text": "%0|%1|%2|[words(%3)]"
+          },
+          {
+            "name": "WHO",
+            "text": "%! %#"
+          },
+          {
+            "name": "BRACE",
+            "text": "{x}"
+          },
+          {
+            "name": "RAW",
+            "text": "%0"
+          },
+          {
+            "name": "RAWS",
+            "text": "[s(%0)]"
+          },
+          {
+            "name": "REG",
+            "text": "[setq(0,changed)]%q0"
+          },
+          {
+            "name": "BAD",
+            "text": "x badfunc(1) y"
+          },
+          {
+            "name": "LATE",
+            "text": "jmctl_late(5)"
+          },
+          {
+            "name": "REC",
+            "text": "[jmctl_rec()]"
+          },
+          {
+            "name": "SPACES",
+            "text": "a   b"
+          }
+        ]
+      }
+    },
+    "rooms": {
+      "hall": {
+        "name": "Hall"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> @force <<box>>=say hi\nmortal| Box says \"hi\"\nstranger| Box says \"hi\"\nwiz| Box says \"hi\"",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@force <<box>>=say hi"
+      ]
+    },
+    {
+      "expected": "> @force <<rock>>=say hi\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@force <<rock>>=say hi"
+      ]
+    },
+    {
+      "expected": "> @force nosuchthing=say hi\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@force nosuchthing=say hi"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> @force <<box>>=@pemit %#=enactor %n\nmortal| enactor JmushMortal",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@force <<box>>=@pemit %#=enactor %n"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> @force <<box>>=@pemit %#=\\[add(1,2)\\]\nmortal| 3",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@force <<box>>=@pemit %#=\\[add(1,2)\\]"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> @force <<box>>={@pemit %#=a;@pemit %#=b}\nmortal| a\nmortal| b",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@force <<box>>={@pemit %#=a;@pemit %#=b}"
+      ]
+    },
+    {
+      "expected": "> @force me=say forced\nmortal| You say \"forced\"\nstranger| JmushMortal says \"forced\"\nwiz| JmushMortal says \"forced\"",
+      "as": "mortal",
+      "commands": [
+        "@force me=say forced"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> <<box>> say hash [add(1,2)]\nmortal| Box says \"hash 3\"\nstranger| Box says \"hash 3\"\nwiz| Box says \"hash 3\"",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "<<box>> say hash [add(1,2)]"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> <<box>>",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "<<box>>"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> <<box>>     @pemit %#=spaced\nmortal| spaced",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "<<box>>     @pemit %#=spaced"
+      ]
+    },
+    {
+      "expected": "> <<rock>> say no\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "<<rock>> say no"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> @trigger <<box>>/frc=xyz\nmortal| Triggered.\nmortal| forced xyz",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@trigger <<box>>/frc=xyz"
+      ]
+    },
+    {
+      "expected": "> @dolist a b c=@pemit me=## #@\nmortal| a 1\nmortal| b 2\nmortal| c 3",
+      "as": "mortal",
+      "commands": [
+        "@dolist a b c=@pemit me=## #@"
+      ]
+    },
+    {
+      "expected": "> @dolist/delimit , a,b,,c=@pemit me=[##]\nmortal| a\nmortal| b\nmortal| c",
+      "as": "mortal",
+      "commands": [
+        "@dolist/delimit , a,b,,c=@pemit me=[##]"
+      ]
+    },
+    {
+      "expected": "> @dolist/delimit ,, a=@pemit me=##\nmortal| The delimiter must be a single character!",
+      "as": "mortal",
+      "commands": [
+        "@dolist/delimit ,, a=@pemit me=##"
+      ]
+    },
+    {
+      "expected": "> @dolist/d | x y|z=@pemit me=<##>\nmortal| <x y>\nmortal| <z>",
+      "as": "mortal",
+      "commands": [
+        "@dolist/d | x y|z=@pemit me=<##>"
+      ]
+    },
+    {
+      "expected": "> @dolist =@pemit me=x\nmortal| That's terrific, but what should I do with the list?",
+      "as": "mortal",
+      "commands": [
+        "@dolist =@pemit me=x"
+      ]
+    },
+    {
+      "expected": "> @dolist   a    b  =@pemit me=<##>\nmortal| <a>\nmortal| <b>",
+      "as": "mortal",
+      "commands": [
+        "@dolist   a    b  =@pemit me=<##>"
+      ]
+    },
+    {
+      "expected": "> @dolist [lnum(3)]=@pemit me=n##\nmortal| n0\nmortal| n1\nmortal| n2",
+      "as": "mortal",
+      "commands": [
+        "@dolist [lnum(3)]=@pemit me=n##"
+      ]
+    },
+    {
+      "expected": "> @dolist a b={@pemit me=##;@pemit me=again ##}\nmortal| a\nmortal| again a\nmortal| b\nmortal| again b",
+      "as": "mortal",
+      "commands": [
+        "@dolist a b={@pemit me=##;@pemit me=again ##}"
+      ]
+    },
+    {
+      "expected": "> @dolist [setq(0,reg)]a b=@pemit me=%q0 ##\nmortal| reg a\nmortal| reg b",
+      "as": "mortal",
+      "commands": [
+        "@dolist [setq(0,reg)]a b=@pemit me=%q0 ##"
+      ]
+    },
+    {
+      "expected": "> @dolist/notify a b=@pemit me=##\nmortal| a\nmortal| b\nmortal| Notified.\n= -1",
+      "as": "mortal",
+      "commands": [
+        "@dolist/notify a b=@pemit me=##"
+      ],
+      "check": "[get(<<mortal>>/semaphore)]"
+    },
+    {
+      "expected": "> @dolist/space a b=@pemit me=##\nmortal| a\nmortal| b",
+      "as": "mortal",
+      "commands": [
+        "@dolist/space a b=@pemit me=##"
+      ]
+    },
+    {
+      "expected": "> @dolist/bogus a=@pemit me=##\nmortal| Unrecognized switch 'bogus' for command '@dolist'.",
+      "as": "mortal",
+      "commands": [
+        "@dolist/bogus a=@pemit me=##"
+      ]
+    },
+    {
+      "expected": "> @dolist a {b c} d=@pemit me=<##>\nmortal| <a>\nmortal| <b>\nmortal| <c>\nmortal| <d>",
+      "as": "mortal",
+      "commands": [
+        "@dolist a {b c} d=@pemit me=<##>"
+      ]
+    },
+    {
+      "expected": "> @dolist a b=@pemit me=## ##@ #@#@\nmortal| a a@ 11\nmortal| b b@ 22",
+      "as": "mortal",
+      "commands": [
+        "@dolist a b=@pemit me=## ##@ #@#@"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> @trigger <<box>>/dl=arg\nmortal| Triggered.\nmortal| arg a 1\nmortal| arg b 2",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@trigger <<box>>/dl=arg"
+      ]
+    },
+    {
+      "expected": "> @switch 5=>3,@pemit me=big,@pemit me=small\nmortal| big",
+      "as": "mortal",
+      "commands": [
+        "@switch 5=>3,@pemit me=big,@pemit me=small"
+      ]
+    },
+    {
+      "expected": "> @switch 2=>3,@pemit me=big,@pemit me=small\nmortal| small",
+      "as": "mortal",
+      "commands": [
+        "@switch 2=>3,@pemit me=big,@pemit me=small"
+      ]
+    },
+    {
+      "expected": "> @switch abc=a*,@pemit me=one,*c,@pemit me=two\nmortal| one\nmortal| two",
+      "as": "mortal",
+      "commands": [
+        "@switch abc=a*,@pemit me=one,*c,@pemit me=two"
+      ]
+    },
+    {
+      "expected": "> @switch/first abc=a*,@pemit me=one,*c,@pemit me=two\nmortal| one",
+      "as": "mortal",
+      "commands": [
+        "@switch/first abc=a*,@pemit me=one,*c,@pemit me=two"
+      ]
+    },
+    {
+      "expected": "> @switch/all abc=a*,@pemit me=one,*c,@pemit me=two,@pemit me=default\nmortal| one\nmortal| two",
+      "as": "mortal",
+      "commands": [
+        "@switch/all abc=a*,@pemit me=one,*c,@pemit me=two,@pemit me=default"
+      ]
+    },
+    {
+      "expected": "> @switch/default abc=a*,@pemit me=one,*c,@pemit me=two\nmortal| one\nmortal| two",
+      "as": "mortal",
+      "commands": [
+        "@switch/default abc=a*,@pemit me=one,*c,@pemit me=two"
+      ]
+    },
+    {
+      "expected": "> @switch xyz=a*,@pemit me=one,@pemit me=default #$\nmortal| default xyz",
+      "as": "mortal",
+      "commands": [
+        "@switch xyz=a*,@pemit me=one,@pemit me=default #$"
+      ]
+    },
+    {
+      "expected": "> @switch abc=a*,@pemit me=matched #$,@pemit me=default\nmortal| matched abc",
+      "as": "mortal",
+      "commands": [
+        "@switch abc=a*,@pemit me=matched #$,@pemit me=default"
+      ]
+    },
+    {
+      "expected": "> @switch abc",
+      "as": "mortal",
+      "commands": [
+        "@switch abc"
+      ]
+    },
+    {
+      "expected": "> @switch abc=",
+      "as": "mortal",
+      "commands": [
+        "@switch abc="
+      ]
+    },
+    {
+      "expected": "> @switch abc=abc\nmortal| Huh?  (Type \"help\" for help.)",
+      "as": "mortal",
+      "commands": [
+        "@switch abc=abc"
+      ]
+    },
+    {
+      "expected": "> @switch [add(1,1)]=2,@pemit me=two\nmortal| two",
+      "as": "mortal",
+      "commands": [
+        "@switch [add(1,1)]=2,@pemit me=two"
+      ]
+    },
+    {
+      "expected": "> @switch 3=[add(1,2)],@pemit me=yes [add(2,2)]\nmortal| yes 4",
+      "as": "mortal",
+      "commands": [
+        "@switch 3=[add(1,2)],@pemit me=yes [add(2,2)]"
+      ]
+    },
+    {
+      "expected": "> @switch a=a,{@pemit me=x;@pemit me=y}\nmortal| x\nmortal| y",
+      "as": "mortal",
+      "commands": [
+        "@switch a=a,{@pemit me=x;@pemit me=y}"
+      ]
+    },
+    {
+      "expected": "> @switch/first/all a=a,@pemit me=x\nmortal| Illegal combination of switches.",
+      "as": "mortal",
+      "commands": [
+        "@switch/first/all a=a,@pemit me=x"
+      ]
+    },
+    {
+      "expected": "> @switch a=[setq(1,set)]b,@pemit me=b,@pemit me=default %q1\nmortal| default set",
+      "as": "mortal",
+      "commands": [
+        "@switch a=[setq(1,set)]b,@pemit me=b,@pemit me=default %q1"
+      ]
+    },
+    {
+      "expected": "> @switch A=a,@pemit me=case-insensitive\nmortal| case-insensitive",
+      "as": "mortal",
+      "commands": [
+        "@switch A=a,@pemit me=case-insensitive"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> @trigger <<box>>/sw=a\nmortal| Triggered.\nmortal| got a a\n> @trigger <<box>>/sw=b\nmortal| Triggered.\nmortal| other b b",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@trigger <<box>>/sw=a",
+        "@trigger <<box>>/sw=b"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> @verb <<box>>=me,vmsg,def,ovmsg,odef,averb,{x,y}\nmortal| You verb x Box for JmushMortal\nmortal| action x y\nstranger| JmushMortal verbs at the box\nwiz| JmushMortal verbs at the box",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@verb <<box>>=me,vmsg,def,ovmsg,odef,averb,{x,y}"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> @verb <<box>>=me,nosuch,Default msg,nosuch2,odefault\nmortal| Default msg\nstranger| JmushMortal odefault\nwiz| JmushMortal odefault",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@verb <<box>>=me,nosuch,Default msg,nosuch2,odefault"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> @verb <<box>>=,vmsg,,ovmsg\nmortal| You verb  Box for JmushMortal\nstranger| JmushMortal verbs at the box\nwiz| JmushMortal verbs at the box",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@verb <<box>>=,vmsg,,ovmsg"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> @verb <<box>>=me",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@verb <<box>>=me"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> @verb <<box>>=me,,Just default\nmortal| Just default",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@verb <<box>>=me,,Just default"
+      ]
+    },
+    {
+      "expected": "> @verb <<box>>=me,vmsg,,ovmsg,,averb,z",
+      "as": "stranger",
+      "commands": [
+        "@verb <<box>>=me,vmsg,,ovmsg,,averb,z"
+      ]
+    },
+    {
+      "expected": "> @verb <<box>>=<<mortal>>,vmsg\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@verb <<box>>=<<mortal>>,vmsg"
+      ]
+    },
+    {
+      "expected": "> @verb =me,vmsg\nmortal| Nothing to do.",
+      "as": "mortal",
+      "commands": [
+        "@verb =me,vmsg"
+      ]
+    },
+    {
+      "expected": "> @verb nosuch=me,vmsg\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@verb nosuch=me,vmsg"
+      ]
+    },
+    {
+      "expected": "> @verb <<box>>=nosuch,vmsg\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "@verb <<box>>=nosuch,vmsg"
+      ]
+    },
+    {
+      "expected": "> @set <<box>>=!halted\nmortal| Cleared.\n> @verb <<box>>=me,desc,,,,averb,{a,b,c,d,e,f,g,h,i,j,k,l}\nmortal| A plain box.\nmortal| action a b",
+      "as": "mortal",
+      "commands": [
+        "@set <<box>>=!halted",
+        "@verb <<box>>=me,desc,,,,averb,{a,b,c,d,e,f,g,h,i,j,k,l}"
+      ]
+    },
+    {
+      "expected": "> @verb <<rock>>=me,rmsg,,,,arck",
+      "as": "mortal",
+      "commands": [
+        "@verb <<rock>>=me,rmsg,,,,arck"
+      ]
+    },
+    {
+      "expected": "> @eval [list(a b,##)]\nmortal| a\nmortal| b",
+      "as": "mortal",
+      "commands": [
+        "@eval [list(a b,##)]"
+      ]
+    },
+    {
+      "expected": "> @eval",
+      "as": "mortal",
+      "commands": [
+        "@eval"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_double=<<fn>>/double\ngod| Function jmctl_double defined.\n> think jmctl_double(21)\ngod| 42",
+      "commands": [
+        "@function jmctl_double=<<fn>>/double",
+        "think jmctl_double(21)"
+      ]
+    },
+    {
+      "expected": "> @function add=<<fn>>/double\ngod| Function already defined in builtin function table.",
+      "commands": [
+        "@function add=<<fn>>/double"
+      ]
+    },
+    {
+      "expected": "> @function ADD=<<fn>>/double\ngod| Function already defined in builtin function table.",
+      "commands": [
+        "@function ADD=<<fn>>/double"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_x=nosuch/double\ngod| I don't see that here.",
+      "commands": [
+        "@function jmctl_x=nosuch/double"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_x=<<fn>>/nosuchattr\ngod| No such attribute.",
+      "commands": [
+        "@function jmctl_x=<<fn>>/nosuchattr"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_x=<<fn>>\ngod| I don't see that here.",
+      "commands": [
+        "@function jmctl_x=<<fn>>"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_args=<<fn>>/args\ngod| Function jmctl_args defined.\n> think jmctl_args(a,b)\ngod| a|b||0\n> think jmctl_args()\ngod| |||0\n> think jmctl_args(a,b,c,d e f,g)\ngod| a|b|c|3",
+      "commands": [
+        "@function jmctl_args=<<fn>>/args",
+        "think jmctl_args(a,b)",
+        "think jmctl_args()",
+        "think jmctl_args(a,b,c,d e f,g)"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_who=<<fn>>/who\ngod| Function jmctl_who defined.\n> think jmctl_who()\ngod| #1 #1",
+      "commands": [
+        "@function jmctl_who=<<fn>>/who",
+        "think jmctl_who()"
+      ]
+    },
+    {
+      "expected": "> @function/privileged jmctl_whop=<<fn>>/who\ngod| Function jmctl_whop defined.\n> think jmctl_whop()\ngod| <<fn>> #1",
+      "commands": [
+        "@function/privileged jmctl_whop=<<fn>>/who",
+        "think jmctl_whop()"
+      ]
+    },
+    {
+      "expected": "> @function/pri jmctl_whop2=<<fn>>/who\ngod| Function jmctl_whop2 defined.\n> think jmctl_whop2()\ngod| <<fn>> #1",
+      "commands": [
+        "@function/pri jmctl_whop2=<<fn>>/who",
+        "think jmctl_whop2()"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_brace=<<fn>>/brace\ngod| Function jmctl_brace defined.\n> think jmctl_brace()\ngod| {x}\n> think u(<<fn>>/brace)\ngod| {x}\n> think [jmctl_brace()]\ngod| {x}\n> think cat(jmctl_brace(),y)\ngod| {x} y",
+      "commands": [
+        "@function jmctl_brace=<<fn>>/brace",
+        "think jmctl_brace()",
+        "think u(<<fn>>/brace)",
+        "think [jmctl_brace()]",
+        "think cat(jmctl_brace(),y)"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_bad=<<fn>>/bad\ngod| Function jmctl_bad defined.\n> think jmctl_bad()\ngod| x badfunc(1) y\n> think [jmctl_bad()]\ngod| #-1 FUNCTION (x badfunc) NOT FOUND\n> think cat(1,[jmctl_bad()])\ngod| 1 #-1 FUNCTION (x badfunc) NOT FOUND",
+      "commands": [
+        "@function jmctl_bad=<<fn>>/bad",
+        "think jmctl_bad()",
+        "think [jmctl_bad()]",
+        "think cat(1,[jmctl_bad()])"
+      ]
+    },
+    {
+      "expected": "> @function/noeval jmctl_raw=<<fn>>/raw\ngod| Function jmctl_raw defined.\n> think jmctl_raw(add(1,2))\ngod| add(1,2)\n> think jmctl_raw(\\[add(1,2)\\],b)\ngod| [add(1,2)]",
+      "commands": [
+        "@function/noeval jmctl_raw=<<fn>>/raw",
+        "think jmctl_raw(add(1,2))",
+        "think jmctl_raw(\\[add(1,2)\\],b)"
+      ]
+    },
+    {
+      "expected": "> @function/noeval jmctl_raws=<<fn>>/raws\ngod| Function jmctl_raws defined.\n> think jmctl_raws(add(1,2))\ngod| add(1,2)",
+      "commands": [
+        "@function/noeval jmctl_raws=<<fn>>/raws",
+        "think jmctl_raws(add(1,2))"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_rawe=<<fn>>/raw\ngod| Function jmctl_rawe defined.\n> think jmctl_rawe(add(1,2))\ngod| 3",
+      "commands": [
+        "@function jmctl_rawe=<<fn>>/raw",
+        "think jmctl_rawe(add(1,2))"
+      ]
+    },
+    {
+      "expected": "> @function/preserve jmctl_regp=<<fn>>/reg\ngod| Function jmctl_regp defined.\n> think [setq(0,orig)][jmctl_regp()] %q0\ngod| changed orig",
+      "commands": [
+        "@function/preserve jmctl_regp=<<fn>>/reg",
+        "think [setq(0,orig)][jmctl_regp()] %q0"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_reg=<<fn>>/reg\ngod| Function jmctl_reg defined.\n> think [setq(0,orig)][jmctl_reg()] %q0\ngod| changed changed",
+      "commands": [
+        "@function jmctl_reg=<<fn>>/reg",
+        "think [setq(0,orig)][jmctl_reg()] %q0"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_redef=<<fn>>/double\ngod| Function jmctl_redef defined.\n> think jmctl_redef(3)\ngod| 6\n> @function jmctl_redef=<<fn>>/args\ngod| Function jmctl_redef defined.\n> think jmctl_redef(3)\ngod| 3|||0",
+      "commands": [
+        "@function jmctl_redef=<<fn>>/double",
+        "think jmctl_redef(3)",
+        "@function jmctl_redef=<<fn>>/args",
+        "think jmctl_redef(3)"
+      ]
+    },
+    {
+      "expected": "> think u(<<fn>>/late)\ngod| jmctl_late(5)\n> @function jmctl_late=<<fn>>/double\ngod| Function jmctl_late defined.\n> think u(<<fn>>/late)\ngod| 10",
+      "commands": [
+        "think u(<<fn>>/late)",
+        "@function jmctl_late=<<fn>>/double",
+        "think u(<<fn>>/late)"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_rec=<<fn>>/rec\ngod| Function jmctl_rec defined.\n> think jmctl_rec()\ngod| #-1 FUNCTION RECURSION LIMIT EXCEEDED",
+      "commands": [
+        "@function jmctl_rec=<<fn>>/rec",
+        "think jmctl_rec()"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_dyn=<<fn>>/double\ngod| Function jmctl_dyn defined.\n> think [setq(0,jmctl_dyn)]%q0(4)\ngod| 8",
+      "commands": [
+        "@function jmctl_dyn=<<fn>>/double",
+        "think [setq(0,jmctl_dyn)]%q0(4)"
+      ]
+    },
+    {
+      "expected": "> @function JMCTL_UP=<<fn>>/double\ngod| Function JMCTL_UP defined.\n> think jmctl_up(2) JMCTL_UP(3)\ngod| 4 JMCTL_UP(3)",
+      "commands": [
+        "@function JMCTL_UP=<<fn>>/double",
+        "think jmctl_up(2) JMCTL_UP(3)"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_sp=<<fn>>/spaces\ngod| Function jmctl_sp defined.\n> think jmctl_sp()\ngod| a b\n> think [jmctl_sp()]\ngod| a b",
+      "commands": [
+        "@function jmctl_sp=<<fn>>/spaces",
+        "think jmctl_sp()",
+        "think [jmctl_sp()]"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_cnt=<<fn>>/double\ngod| Function jmctl_cnt defined.\n> think iter(1 2 3,jmctl_cnt(##))\ngod| 2 4 6",
+      "commands": [
+        "@function jmctl_cnt=<<fn>>/double",
+        "think iter(1 2 3,jmctl_cnt(##))"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_mortal=<<fn>>/double\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@function jmctl_mortal=<<fn>>/double"
+      ]
+    },
+    {
+      "expected": "> @function jmctl_wiz=<<fn>>/double\nwiz| Permission denied.",
+      "as": "wiz",
+      "commands": [
+        "@function jmctl_wiz=<<fn>>/double"
+      ]
+    }
+  ]
+}

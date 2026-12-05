@@ -1116,7 +1116,14 @@ handful of commands needed for a minimal experience, not the full command table.
       `$`/`^` values is written (other attribute writes keep it) and on attribute-table changes; locks, flags and parents live. Baseline
       (`CommandBenchmark`, 50 objects x 100 patterns, half wildcard-led, no match): ~190 us and
       ~1.3 KB per typed line, nothing allocated per pattern. A global index stays unbuilt unless a real
-      database shows that search to matter. Next: enter/leave aliases.
+      database shows that search to matter.
+      **Control commands built 2026-12-05:** `@force` and the `#` lead-in, `@dolist` (`/delimit`,
+      `/notify`), `@switch` (`/first`, `/all`, `switch_default_all`), `@verb` (`did_it` with C's `-1`
+      message attributes, which show their defaults), `@eval`, and `@function` (`/noeval`,
+      `/privileged`, `/preserve`): user functions in the parser's `FunctionRegistry`, resolved
+      after built-ins, the body evaluated with the call site's eval flags; a definition clears the
+      parse cache. `commands-control.json` (85 cases; its `@function` names start with `jmctl_`,
+      since the oracle can't undefine them), `ControlCommandsTest`. Next: enter/leave aliases.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone

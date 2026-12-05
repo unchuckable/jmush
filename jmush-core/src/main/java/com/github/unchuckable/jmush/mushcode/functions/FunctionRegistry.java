@@ -4,6 +4,7 @@ import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.mushcode.CommandState;
+import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
@@ -19,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -79,7 +81,27 @@ public final class FunctionRegistry {
    * same name.
    */
   public record FunctionEntry(
-      MushFunctionHandler handler, boolean catenateArgs, boolean lazy, boolean rawArgs) {}
+      MushFunctionHandler handler,
+      boolean catenateArgs,
+      boolean lazy,
+      boolean rawArgs,
+      UserFunction userFunction) {
+
+    /** A built-in function's entry. */
+    public FunctionEntry(
+        MushFunctionHandler handler, boolean catenateArgs, boolean lazy, boolean rawArgs) {
+      this(handler, catenateArgs, lazy, rawArgs, null);
+    }
+
+    /**
+     * The handler for a call parsed with {@code flags}: a built-in's own; for an {@code @function},
+     * one that evaluates its attribute with the call's flags, as C's {@code exec} passes its own
+     * {@code eval} on to the body.
+     */
+    public MushFunctionHandler handlerFor(EvalFlags flags) {
+      return userFunction == null ? handler : userFunction.handler(flags);
+    }
+  }
 
   private final Map<String, FunctionEntry> functions;
 
@@ -88,6 +110,13 @@ public final class FunctionRegistry {
    * #forConfig} switches their patch on.
    */
   private final Map<ProductionPatch, Map<String, FunctionEntry>> patched;
+
+  /**
+   * The {@code @function}s defined so far, by lowercased name (C's {@code ufunc_htab}): consulted
+   * only for names that aren't built-in, and never saved (C's aren't either: they come from
+   * {@code @startup}s).
+   */
+  private final Map<String, FunctionEntry> userFunctions = new LinkedHashMap<>();
 
   private FunctionRegistry(
       Map<String, FunctionEntry> functions,
@@ -199,9 +228,48 @@ public final class FunctionRegistry {
     return new FunctionRegistry(extended, patched);
   }
 
-  /** Returns {@code null} if {@code name} doesn't resolve to a known function. */
+  /**
+   * Returns {@code null} if {@code name} doesn't resolve to a known function: a built-in, else an
+   * {@code @function}.
+   */
   public FunctionEntry lookup(String name) {
-    return functions.get(CLocale.toLower(name));
+    String key = CLocale.toLower(name);
+    FunctionEntry entry = functions.get(key);
+    if (entry == null && !userFunctions.isEmpty()) {
+      entry = userFunctions.get(key);
+    }
+    return entry;
+  }
+
+  /** Whether {@code name} is a built-in function here (an alias or switched-on patch included). */
+  public boolean isBuiltin(String name) {
+    return functions.containsKey(CLocale.toLower(name));
+  }
+
+  /** The {@code @function} named {@code name}, or {@code null}. */
+  public UserFunction userFunction(String name) {
+    FunctionEntry entry = userFunctions.get(CLocale.toLower(name));
+    return entry == null ? null : entry.userFunction();
+  }
+
+  /**
+   * Defines (or redefines) {@code function}. Texts parsed before may have read its name as plain
+   * text, or its arguments in the other form, so a parser using this registry must drop what it has
+   * cached ({@code MushcodeParser.clearCache}).
+   */
+  public void define(UserFunction function) {
+    MushFunctionHandler handler = function.handler(EvalFlags.DEFAULT);
+    userFunctions.put(
+        CLocale.toLower(function.name()),
+        new FunctionEntry(handler, false, function.noEval(), function.noEval(), function));
+  }
+
+  /**
+   * The {@code @function}s in the order they were first defined (C's {@code ufun_head} list; a
+   * redefinition keeps its place).
+   */
+  public List<UserFunction> userFunctions() {
+    return userFunctions.values().stream().map(FunctionEntry::userFunction).toList();
   }
 
   private static MushFunctionHandler buildHandler(
@@ -350,7 +418,7 @@ public final class FunctionRegistry {
    * {@link #evaluateAll} and {@link #adaptFixedArity}, the two places an eager (non-{@code lazy})
    * function's arguments get evaluated.
    */
-  private static Value evaluateArgument(Expression expression, ExecutionContext context) {
+  static Value evaluateArgument(Expression expression, ExecutionContext context) {
     try {
       return expression.evaluateExpression(context);
     } catch (MandatoryMatchException e) {

@@ -43,6 +43,37 @@ public final class Verbs {
       String odef,
       AttributeDefinition awhat,
       List<String> args) {
+    perform(ctx, player, thing, what, def, owhat, odef, awhat, args, false);
+  }
+
+  /**
+   * {@code did_it} as {@code @verb} calls it: a {@code null} message attribute is C's {@code -1}
+   * rather than {@code A_NULL}, so its default (if any) is shown; a {@code null} action is none.
+   */
+  public static void performVerb(
+      ExecutionContext ctx,
+      MushObject player,
+      MushObject thing,
+      AttributeDefinition what,
+      String def,
+      AttributeDefinition owhat,
+      String odef,
+      AttributeDefinition awhat,
+      List<String> args) {
+    perform(ctx, player, thing, what, def, owhat, odef, awhat, args, true);
+  }
+
+  private static void perform(
+      ExecutionContext ctx,
+      MushObject player,
+      MushObject thing,
+      AttributeDefinition what,
+      String def,
+      AttributeDefinition owhat,
+      String odef,
+      AttributeDefinition awhat,
+      List<String> args,
+      boolean nullShowsDefault) {
     Database db = ctx.database();
     CommandState.RegisterSnapshot saved = null;
     if (what != null) {
@@ -63,6 +94,8 @@ public final class Verbs {
       } else if (def != null) {
         Notify.notify(ctx, player, def);
       }
+    } else if (nullShowsDefault && def != null) {
+      Notify.notify(ctx, player, def);
     }
     MushObject loc = db.get(player.getLocation());
     if (owhat != null && player.getType().hasLocation() && MushObject.isGood(loc)) {
@@ -78,6 +111,12 @@ public final class Verbs {
       } else if (odef != null) {
         Notify.notifyExcept2(ctx, loc, player, player, thing, player.getName() + " " + odef);
       }
+    } else if (owhat == null
+        && nullShowsDefault
+        && odef != null
+        && player.getType().hasLocation()
+        && MushObject.isGood(loc)) {
+      Notify.notifyExcept2(ctx, loc, player, player, thing, player.getName() + " " + odef);
     }
     if (saved != null) {
       ctx.command().restoreRegisters(saved);

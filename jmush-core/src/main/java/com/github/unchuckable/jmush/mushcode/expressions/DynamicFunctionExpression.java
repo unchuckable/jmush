@@ -87,7 +87,7 @@ public class DynamicFunctionExpression implements Expression {
     String name = MushcodeParser.functionName(evaluatedName, flags);
     FunctionRegistry.FunctionEntry entry = functionRegistry.lookup(name);
     if (entry != null) {
-      return entry.handler().execute(context, argumentsFor(entry));
+      return entry.handlerFor(flags).execute(context, argumentsFor(entry));
     }
 
     // EV_FMAND ([...] forced-eval): a failed match is a hard error, not a literal fallback --
