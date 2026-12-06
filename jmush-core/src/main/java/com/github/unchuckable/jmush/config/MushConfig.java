@@ -171,6 +171,7 @@ public final class MushConfig {
     KILL_MAX_COST("kill_max_cost", Kind.INT, "100"),
     KILL_GUARANTEE_COST("kill_guarantee_cost", Kind.INT, "100"),
     SWEEP_DARK("sweep_dark", Kind.BOOL, "0"),
+    EVENTS_DAILY_HOUR("events_daily_hour", Kind.INT, "7"),
     TRACE_OUTPUT_LIMIT("trace_output_limit", Kind.INT, "200"),
     USE_GLOBAL_ACONN("use_global_aconn", Kind.BOOL, "1"),
     REQUIRE_CMDS_FLAG("require_cmds_flag", Kind.BOOL, "1"),
@@ -724,6 +725,11 @@ public final class MushConfig {
    */
   public int killGuaranteeCost() {
     return integer(Setting.KILL_GUARANTEE_COST);
+  }
+
+  /** {@code events_daily_hour}: the hour {@code @daily} attributes run at. Default 7. */
+  public int eventsDailyHour() {
+    return integer(Setting.EVENTS_DAILY_HOUR);
   }
 
   /** {@code sweep_dark}: {@code @sweep} works in DARK locations. */

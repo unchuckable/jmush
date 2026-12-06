@@ -26,7 +26,7 @@ public enum ControlFlag {
   INTERPRET("interpret", 2),
   /** {@code CF_LOGIN}: non-wizard logins and player creation. */
   LOGINS("logins", 3),
-  /** {@code CF_EVENTCHECK}: {@code @cron} events (not modeled). */
+  /** {@code CF_EVENTCHECK}: {@code @cron} and {@code @daily} entries run. */
   EVENTCHECKING("eventchecking", 2);
 
   private final String cName;

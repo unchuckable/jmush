@@ -312,6 +312,9 @@ public class MushObject {
     Flag marker = presenceFlag(attribute);
     if (marker != null) {
       addFlag(marker);
+      if (attribute == BuiltinAttributes.DAILY && database != null) {
+        database.dailyChanged(this, true);
+      }
     }
     return this;
   }
@@ -329,6 +332,9 @@ public class MushObject {
     Flag marker = presenceFlag(attribute);
     if (marker != null) {
       removeFlag(marker);
+      if (attribute == BuiltinAttributes.DAILY && database != null) {
+        database.dailyChanged(this, false);
+      }
     }
     return this;
   }

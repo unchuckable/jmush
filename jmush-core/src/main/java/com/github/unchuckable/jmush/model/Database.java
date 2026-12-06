@@ -67,6 +67,7 @@ public final class Database {
   private int restarts;
   private Connections connections = Connections.NONE;
   private final CommandQueue queue = new CommandQueue();
+  private final CronTable cron = new CronTable();
   // mudstate.freelist: clean garbage for create_obj to reuse, chained through Link, lowest first
   private DbRef freelist = DbRef.NOTHING;
 
@@ -200,6 +201,30 @@ public final class Database {
    */
   public void markAll(boolean on) {
     marks.set(0, (top() + 7) & ~7, on);
+  }
+
+  /** {@code cron_head}: the {@code @cron} and {@code @daily} schedule. */
+  public CronTable cron() {
+    return cron;
+  }
+
+  /**
+   * {@code atr_add_raw}/{@code atr_clr} on {@code A_DAILY}: a new value replaces the object's
+   * {@code @daily} entry with one at {@code events_daily_hour}; clearing it drops the entry.
+   */
+  void dailyChanged(MushObject object, boolean present) {
+    if (get(object.getDbRef()) != object) {
+      return;
+    }
+    cron.clear(object.getDbRef(), BuiltinAttributes.DAILY);
+    if (present) {
+      cron.add(object.getDbRef(), BuiltinAttributes.DAILY, dailyTime(), message -> {});
+    }
+  }
+
+  /** {@code "0 <events_daily_hour> * * *"}: when {@code @daily} attributes run. */
+  public String dailyTime() {
+    return "0 " + config.eventsDailyHour() + " * * *";
   }
 
   public CommandQueue queue() {

@@ -70,6 +70,7 @@ public final class Destruction {
     }
     db.queue().drainAll(db, obj.getDbRef());
     obj.clearTransientState();
+    db.cron().clear(obj.getDbRef(), null);
     Modules.of(db).objectDestroyed(ctx, obj);
     if (goodOwner && owner != obj) {
       int value =

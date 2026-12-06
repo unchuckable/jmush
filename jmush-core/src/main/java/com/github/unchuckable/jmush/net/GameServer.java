@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.net;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.command.CommandProcessor;
+import com.github.unchuckable.jmush.command.CronCommands;
 import com.github.unchuckable.jmush.command.Destruction;
 import com.github.unchuckable.jmush.command.QueueRunner;
 import com.github.unchuckable.jmush.config.MushConfig;
@@ -120,6 +121,8 @@ public final class GameServer implements Connections {
   private long lastSecond;
   // mudstate.check_counter: when the next automatic @dbck is due (epoch seconds)
   private long checkCounter;
+  // mudstate.events_counter: the next minute check_cron looks at (epoch seconds)
+  private long eventsCounter;
   private final QueueRunner queue;
 
   /** {@code mudstate.record_players}. */
@@ -173,6 +176,8 @@ public final class GameServer implements Connections {
     long start = db.clock().instant().getEpochSecond();
     checkCounter =
         start + (config.checkOffset() == 0 ? config.checkInterval() : config.checkOffset());
+    // init_timer: the beginning of the next minute
+    eventsCounter = start + (60 - start % 60);
     runStartups();
     long lastSlice = System.nanoTime();
     try {
@@ -199,6 +204,10 @@ public final class GameServer implements Connections {
           if (db.isEnabled(ControlFlag.CLEANING) && checkCounter <= now) {
             checkCounter = config.checkInterval() + now;
             automaticDbck();
+          }
+          if (db.isEnabled(ControlFlag.EVENTCHECKING) && now >= eventsCounter) {
+            CronCommands.check(processor, eventsCounter);
+            eventsCounter += 60;
           }
         }
         // que_next(), and the next timeslice when throttled input is waiting
@@ -795,6 +804,7 @@ public final class GameServer implements Connections {
         db.queue().second(db, db.clock().instant().getEpochSecond());
         queue.runTop(10);
       }
+      CronCommands.preloadDaily(db, thing);
     }
   }
 

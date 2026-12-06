@@ -387,10 +387,8 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   the equally good candidates at random; jmush takes the last one offered.
 - **Commands jmush hasn't ported** aren't in its command table, so they fall through to
   `Huh?` (later, to `$`-commands) where C would run them. Temporary, shrinking as commands land.
-- **`@pemit` to a far player** (`pemit_far_players`, on in the oracle's config) runs
-  `page_check` without money (`page_cost` is never charged, so "You don't have enough ..."
-  can't happen) and without the `@away`/`@reject` messages -- until money and attribute
-  messages exist.
+- **A cron step of 0** (`@cron obj/attr=*/0 * * * *`): C's `parse_cronlist` loops forever
+  adding nothing (`i += 0`), hanging the server; jmush sets just the range's first value.
 - **NaN in `sort()`** sorts last; C's comparator calls NaN equal to everything.
 - **TRACE quotes each scan's raw source.** C's trace lines show the text `exec()` was handed,
   after `parse_to` stripped escapes, braces and space runs; jmush shows the source as written
@@ -1144,8 +1142,12 @@ handful of commands needed for a minimal experience, not the full command table.
       (`raw_broadcast`), `@fsay`/`@fpose`/`@femit`, `kill`/`slay`, `use`, `@alias` (alias entries in
       the player index), `@doing` and `doing()`, `@last` (login records kept by the server), `@chzone`,
       `@sweep` and `@@`. `commands-communication.json` (91 cases), `SpeechCommandsTest`,
-      `PlayerAliasTest`, `GameServerTest`. Left of `command_table`: `@list`/`@list_file`/
-      `@listcommands`/`info`/`version`/`@timecheck`, `@cron`/`@crondel`/`@crontab`, `@admin`/
+      `PlayerAliasTest`, `GameServerTest`.
+      **Cron built 2026-12-06:** `@cron`/`@crondel`/`@crontab` over `model.CronTable`, `@daily` entries
+      at `events_daily_hour` (inherited ones found at startup), `check_cron` every minute in
+      `GameServer` (`eventchecking`). `commands-cron.json` (53 cases), `CronCommandsTest`.
+      Left of `command_table`: `@list`/`@list_file`/
+      `@listcommands`/`info`/`version`/`@timecheck`, `@admin`/
       `@attribute`/`@quota`/`@kick`/`@hashresize`/`@readcache`/`@logrotate`/`@timewarp`, `@hook`/
       `@addcommand`/`@delcommand`, `@program`/`@quitprogram`, the persistence ones (`@dump`,
       `@shutdown`, `@restart`, `@dbclean`, `@fixdb`, `@freelist`), and the `@mail`/`@sql` modules.

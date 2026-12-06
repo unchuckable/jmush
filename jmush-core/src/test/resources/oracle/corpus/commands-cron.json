@@ -1,0 +1,495 @@
+{
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      }
+    },
+    "things": {
+      "clock": {
+        "owner": "stranger",
+        "location": "stranger",
+        "name": "Clock",
+        "attributes": [
+          {
+            "name": "Tick",
+            "text": "think tick"
+          },
+          {
+            "name": "Tock",
+            "text": "think tock"
+          }
+        ]
+      },
+      "stone": {
+        "owner": "stranger",
+        "location": "hall",
+        "name": "Stone"
+      },
+      "timer": {
+        "owner": "stranger",
+        "location": "stranger",
+        "name": "Timer",
+        "attributes": [
+          {
+            "name": "Daily",
+            "text": "think good morning"
+          }
+        ]
+      },
+      "relic": {
+        "location": "hall",
+        "name": "Relic",
+        "attributes": [
+          {
+            "name": "Tick",
+            "text": "think relic"
+          }
+        ]
+      }
+    },
+    "rooms": {
+      "hall": {
+        "name": "Hall"
+      }
+    },
+    "playerReset": [
+      "@crondel [num(me)]"
+    ]
+  },
+  "cases": [
+    {
+      "expected": "> @cron <<clock>>/tick=0 * * * *\nstranger| Cron entry added.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 0 * * * *\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=0 * * * *",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=0 * * * *\nstranger| Cron entry added.\n> @cron <<clock>>/tick=0 * * * *\nstranger| That cron entry already exists.\n> @cron <<clock>>/tick=0  * * * *\nstranger| That cron entry already exists.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 0 * * * *\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=0 * * * *",
+        "@cron <<clock>>/tick=0 * * * *",
+        "@cron <<clock>>/tick=0  * * * *",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=5 * * * *\nstranger| Cron entry added.\n> @cron <<clock>>/tock=10 * * * *\nstranger| Cron entry added.\n> @cron <<clock>>/tick=15 * * * *\nstranger| Cron entry added.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 15 * * * *\nstranger| Clock(<<clock>>h)/TOCK: 10 * * * *\nstranger| Clock(<<clock>>h)/TICK: 5 * * * *\nstranger| Matched 3 cron entries.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=5 * * * *",
+        "@cron <<clock>>/tock=10 * * * *",
+        "@cron <<clock>>/tick=15 * * * *",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=\nstranger| No times given.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick="
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick\nstranger| No times given.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/JmushUndefinedAttr=* * * * *\nstranger| No match.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/JmushUndefinedAttr=* * * * *"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>=* * * * *\nstranger| No match.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>=* * * * *"
+      ]
+    },
+    {
+      "expected": "> @cron JmushNothing/tick=* * * * *\nstranger| No match.",
+      "as": "stranger",
+      "commands": [
+        "@cron JmushNothing/tick=* * * * *"
+      ]
+    },
+    {
+      "expected": "> @cron <<relic>>/tick=* * * * *\nstranger| No match.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<relic>>/tick=* * * * *"
+      ]
+    },
+    {
+      "expected": "> @cron <<relic>>/tick=1 2 3 4 5\nwiz| Cron entry added.\n> @crontab <<relic>>\nwiz| Relic(<<relic>>)/TICK: 1 2 3 4 5\nwiz| Matched 1 cron entry.",
+      "as": "wiz",
+      "commands": [
+        "@cron <<relic>>/tick=1 2 3 4 5",
+        "@crontab <<relic>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=5\nstranger| Syntax errors. No cron entry made.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=5"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=5 6\nstranger| Syntax errors. No cron entry made.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=5 6"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=5 6 7\nstranger| Syntax errors. No cron entry made.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=5 6 7"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=5 6 7 8\nstranger| Syntax errors. No cron entry made.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=5 6 7 8"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=5 6 7 8 \nstranger| Syntax errors. No cron entry made.\n> @crontab <<clock>>\nstranger| Matched 0 cron entries.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=5 6 7 8 ",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=5 6 7 8 9 10 11\nstranger| Cron entry added.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 5 6 7 8 9 10 11\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=5 6 7 8 9 10 11",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=x * * * *\nstranger| Cron parse error at: x * * * *\nstranger| Cron entry added.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: x * * * *\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=x * * * *",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=5,x * * * *\nstranger| Cron parse error at: x * * * *\nstranger| Cron entry added.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 5,x * * * *\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=5,x * * * *",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=5 6 x 8 9\nstranger| Cron parse error at: x 8 9\nstranger| Cron entry added.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 5 6 x 8 9\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=5 6 x 8 9",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=5 6 7 8 x\nstranger| Cron parse error at: x\nstranger| Cron entry added.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 5 6 7 8 x\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=5 6 7 8 x",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=5junk 6 7 8 9\nstranger| Cron entry added.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 5junk 6 7 8 9\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=5junk 6 7 8 9",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=0-59/15,7 */2 1-31/10 1,6-8 0,7\nstranger| Cron entry added.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 0-59/15,7 */2 1-31/10 1,6-8 0,7\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=0-59/15,7 */2 1-31/10 1,6-8 0,7",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=99999999999 99-200 32 13 8\nstranger| Cron entry added.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 99999999999 99-200 32 13 8\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=99999999999 99-200 32 13 8",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=-5 * * * *\nstranger| Cron parse error at: -5 * * * *\nstranger| Cron entry added.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=-5 * * * *"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=[add(1,2)] * * * *\nstranger| Cron entry added.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 3 * * * *\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=[add(1,2)] * * * *",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=  1 2 3 4 5\nstranger| Cron entry added.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 1 2 3 4 5\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=  1 2 3 4 5",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=1 2 3 4 5\nstranger| Cron entry added.\n> @cron <<clock>>/tock=1 2 3 4 5\nstranger| Cron entry added.\n> @crondel <<clock>>/tick\nstranger| Removed 1 cron entries.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TOCK: 1 2 3 4 5\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=1 2 3 4 5",
+        "@cron <<clock>>/tock=1 2 3 4 5",
+        "@crondel <<clock>>/tick",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=1 2 3 4 5\nstranger| Cron entry added.\n> @cron <<clock>>/tock=1 2 3 4 5\nstranger| Cron entry added.\n> @crondel <<clock>>\nstranger| Removed 2 cron entries.\n> @crontab <<clock>>\nstranger| Matched 0 cron entries.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=1 2 3 4 5",
+        "@cron <<clock>>/tock=1 2 3 4 5",
+        "@crondel <<clock>>",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=1 2 3 4 5\nstranger| Cron entry added.\n> @crondel Clock/JmushUndefinedAttr\nstranger| No match.\nstranger| Removed 1 cron entries.\n> @crontab <<clock>>\nstranger| Matched 0 cron entries.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=1 2 3 4 5",
+        "@crondel Clock/JmushUndefinedAttr",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=1 2 3 4 5\nstranger| Cron entry added.\n> @crondel <<clock>>/JmushUndefinedAttr\nstranger| No match.\nstranger| Permission denied.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 1 2 3 4 5\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=1 2 3 4 5",
+        "@crondel <<clock>>/JmushUndefinedAttr",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=1 2 3 4 5\nstranger| Cron entry added.\n> @crondel Clock\nstranger| No match.\nstranger| Permission denied.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>h)/TICK: 1 2 3 4 5\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=1 2 3 4 5",
+        "@crondel Clock",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @crondel\nstranger| No match.",
+      "as": "stranger",
+      "commands": [
+        "@crondel"
+      ]
+    },
+    {
+      "expected": "> @crondel JmushNothing\nstranger| No match.\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@crondel JmushNothing"
+      ]
+    },
+    {
+      "expected": "> @crondel JmushNothing/tick\nstranger| No match.\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@crondel JmushNothing/tick"
+      ]
+    },
+    {
+      "expected": "> @crondel #\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@crondel #"
+      ]
+    },
+    {
+      "expected": "> @crondel #\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@crondel #"
+      ]
+    },
+    {
+      "expected": "> @crondel #abc\nstranger| No match.\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@crondel #abc"
+      ]
+    },
+    {
+      "expected": "> @crondel #99999999\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@crondel #99999999"
+      ]
+    },
+    {
+      "expected": "> @crondel <<relic>>\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@crondel <<relic>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<relic>>/tick=1 2 3 4 5\nwiz| Cron entry added.\n> @crondel <<relic>>/tick\nwiz| Removed 1 cron entries.",
+      "as": "wiz",
+      "commands": [
+        "@cron <<relic>>/tick=1 2 3 4 5",
+        "@crondel <<relic>>/tick"
+      ]
+    },
+    {
+      "expected": "> @crontab <<timer>>\nstranger| Timer(<<timer>>h)/Daily: 0 7 * * *\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@crontab <<timer>>"
+      ]
+    },
+    {
+      "expected": "> @daily <<stone>>=think hi\nstranger| Set.\n> @crontab <<stone>>\nstranger| Stone(<<stone>>h)/Daily: 0 7 * * *\nstranger| Matched 1 cron entry.\n> @daily <<stone>>=\nstranger| Set.\n> @crontab <<stone>>\nstranger| Matched 0 cron entries.",
+      "as": "stranger",
+      "commands": [
+        "@daily <<stone>>=think hi",
+        "@crontab <<stone>>",
+        "@daily <<stone>>=",
+        "@crontab <<stone>>"
+      ]
+    },
+    {
+      "expected": "> @daily <<stone>>=think hi\nstranger| Set.\n> @cron <<stone>>/daily=1 2 3 4 5\nstranger| Cron entry added.\n> @daily <<stone>>=think again\nstranger| Set.\n> @crontab <<stone>>\nstranger| Stone(<<stone>>h)/Daily: 0 7 * * *\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@daily <<stone>>=think hi",
+        "@cron <<stone>>/daily=1 2 3 4 5",
+        "@daily <<stone>>=think again",
+        "@crontab <<stone>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<stone>>/daily=0 7 * * *\nstranger| Cron entry added.\n> @daily <<stone>>=think hi\nstranger| Set.\n> @crontab <<stone>>\nstranger| Stone(<<stone>>h)/Daily: 0 7 * * *\nstranger| Matched 1 cron entry.\n> @wipe <<stone>>\nstranger| Wiped.\n> @crontab <<stone>>\nstranger| Matched 0 cron entries.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<stone>>/daily=0 7 * * *",
+        "@daily <<stone>>=think hi",
+        "@crontab <<stone>>",
+        "@wipe <<stone>>",
+        "@crontab <<stone>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=1 2 3 4 5\nstranger| Cron entry added.\n> @crontab\nstranger| Clock(<<clock>>h)/TICK: 1 2 3 4 5\nstranger| Timer(<<timer>>h)/Daily: 0 7 * * *\nstranger| Matched 2 cron entries.",
+      "as": "stranger",
+      "commands": [
+        "@cron <<clock>>/tick=1 2 3 4 5",
+        "@crontab"
+      ]
+    },
+    {
+      "expected": "> @crontab\nmortal| Matched 0 cron entries.",
+      "as": "mortal",
+      "commands": [
+        "@crontab"
+      ]
+    },
+    {
+      "expected": "> @crontab JmushNothing\nstranger| I don't see that here.",
+      "as": "stranger",
+      "commands": [
+        "@crontab JmushNothing"
+      ]
+    },
+    {
+      "expected": "> @crontab <<relic>>\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@crontab <<relic>>"
+      ]
+    },
+    {
+      "expected": "> @crontab <<clock>>\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> @cron <<clock>>/tick=1 2 3 4 5\nwiz| Cron entry added.\n> @crontab <<clock>>\nwiz| Clock(<<clock>>h)/TICK: 1 2 3 4 5\nwiz| Matched 1 cron entry.",
+      "as": "wiz",
+      "commands": [
+        "@cron <<clock>>/tick=1 2 3 4 5",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> &tick me=think mine\nmortal| Set.\n> @cron me/tick=1 2 3 4 5\nmortal| Cron entry added.\n> @crontab me\nmortal| JmushMortal(<<mortal>>Pc)/TICK: 1 2 3 4 5\nmortal| Matched 1 cron entry.\n> @crondel me\nmortal| No match.\nmortal| Permission denied.\n> @crontab me\nmortal| JmushMortal(<<mortal>>Pc)/TICK: 1 2 3 4 5\nmortal| Matched 1 cron entry.",
+      "as": "mortal",
+      "commands": [
+        "&tick me=think mine",
+        "@cron me/tick=1 2 3 4 5",
+        "@crontab me",
+        "@crondel me",
+        "@crontab me"
+      ]
+    },
+    {
+      "expected": "> @set <<clock>>=VISUAL\nstranger| Set.\n> @cron <<clock>>/tick=1 2 3 4 5\nstranger| Cron entry added.\n> @crontab <<clock>>\nstranger| Clock(<<clock>>Vh)/TICK: 1 2 3 4 5\nstranger| Matched 1 cron entry.",
+      "as": "stranger",
+      "commands": [
+        "@set <<clock>>=VISUAL",
+        "@cron <<clock>>/tick=1 2 3 4 5",
+        "@crontab <<clock>>"
+      ]
+    },
+    {
+      "expected": "> &tick me=think mine\nmortal| Set.\n> @cron me/tick=1 2 3 4 5\nmortal| Cron entry added.\n> @crondel [num(me)]\nmortal| Removed 1 cron entries.\n> @crontab me\nmortal| Matched 0 cron entries.",
+      "as": "mortal",
+      "commands": [
+        "&tick me=think mine",
+        "@cron me/tick=1 2 3 4 5",
+        "@crondel [num(me)]",
+        "@crontab me"
+      ]
+    }
+  ]
+}
