@@ -13,8 +13,8 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
-import com.github.unchuckable.jmush.persist.MemoryStore;
 import com.github.unchuckable.jmush.persist.Persistence;
+import com.github.unchuckable.jmush.persist.SqliteStore;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -276,7 +276,7 @@ class ComsysModuleTest {
     type(game, alice, "comtitle ch=The Great");
     type(game, alice, "addcom pub=Public");
     type(game, alice, "comtitle pub=");
-    MemoryStore store = new MemoryStore();
+    SqliteStore store = new SqliteStore(dir.resolve("jmush.db"));
     Persistence persistence = new Persistence(game.database(), store);
     game.modules().sections().forEach(persistence::attach);
     assertEquals(true, persistence.dump());

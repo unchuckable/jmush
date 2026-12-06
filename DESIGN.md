@@ -119,7 +119,7 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   (whole-database walks, blocking reads on the game thread), no command journal (replay
   ambiguity: side effects aren't safely re-executable).
   - **Behind an abstraction**: a `persist` package of storage-neutral records (objects with their
-    attribute values, user attribute definitions, named module sections of rows of strings), a
+    attribute values, user attribute definitions, named module sections of typed tables), a
     converter between them and the live model, and a `Store` interface (`load()`, `save(changes)`).
     Core classes and modules never see the storage. Stores: SQLite first (`sqlite-jdbc`), an
     in-memory one for tests; a text-file store or a delta-file store (a base plus per-dump change
@@ -142,7 +142,10 @@ differential-testing against it continuously, rather than by reading `eval.c` an
     ids: `attrs.h` numbers for built-ins, the flatfile's for imported user attributes).
   - **Module state** goes into named sections of the same dump (consistent across modules; a
     section of a module that isn't loaded is kept and written back unchanged), not C's separate
-    `comsys.db`/`mail.db`.
+    `comsys.db`/`mail.db`. A module declares its tables (named, typed, optionally nullable
+    columns) storage-neutrally and saves rows of them; it never sees SQL. The SQLite store gives
+    each its own SQL table (`<module>_<table>`, e.g. `comsys_channel`), so a dump can be read and
+    queried with ordinary SQLite tools; a text store could write one block per table.
 - **Compatibility oracle**: a differential-testing harness running the same mushcode
   snippets/command sequences against both the compiled `../tinymush` binary and `jmush`,
   diffing observable output. First-class, early deliverable — reading `eval.c`/`functions.c`

@@ -4,99 +4,113 @@ import com.github.unchuckable.jmush.model.Boolexp;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Perspective;
+import com.github.unchuckable.jmush.persist.Column;
+import com.github.unchuckable.jmush.persist.Row;
+import com.github.unchuckable.jmush.persist.Section;
 import com.github.unchuckable.jmush.persist.SectionHandler;
+import com.github.unchuckable.jmush.persist.Table;
+import com.github.unchuckable.jmush.persist.TableRows;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The comsys's saved state (C's {@code comsys.db}, here a section of the dump): one row per channel
- * ({@code channel}, name, owner, flags, charge, charge collected, messages sent, description, join,
- * transmit and receive locks in stored form), per member ({@code member}, channel, player,
- * listening) in {@code who} order, and per alias ({@code alias}, player, alias, channel, title) in
- * each player's list order. Absent values (no description, no lock, no title -- which C tells from
- * an empty one) are written as {@code -}, present ones with a {@code +} in front.
+ * The comsys's saved state (C's {@code comsys.db}, here the module's section of the dump): the
+ * channels (locks in stored form), their members in {@code who} order, and each player's aliases in
+ * list order. A missing description, lock or title (which C tells from an empty one) is {@code
+ * null}.
  */
 final class ComsysSection implements SectionHandler {
 
+  static final Table CHANNEL =
+      Table.of(
+          "channel",
+          Column.text("name"),
+          Column.integer("owner"),
+          Column.integer("flags"),
+          Column.integer("charge"),
+          Column.integer("charge_collected"),
+          Column.integer("messages_sent"),
+          Column.text("description").optional(),
+          Column.text("join_lock").optional(),
+          Column.text("transmit_lock").optional(),
+          Column.text("receive_lock").optional());
+
+  static final Table MEMBER =
+      Table.of(
+          "member", Column.text("channel"), Column.integer("player"), Column.integer("listening"));
+
+  static final Table ALIAS =
+      Table.of(
+          "alias",
+          Column.integer("player"),
+          Column.text("alias"),
+          Column.text("channel"),
+          Column.text("title").optional());
+
   @Override
-  public List<List<String>> save(Database db) {
+  public List<TableRows> save(Database db) {
     Comsys comsys = Comsys.of(db);
-    List<List<String>> rows = new ArrayList<>();
-    List<Channel> channels = comsys.channelsInOrder();
-    for (Channel chp : channels) {
-      rows.add(
-          List.of(
-              "channel",
+    List<Row> channels = new ArrayList<>();
+    List<Row> members = new ArrayList<>();
+    for (Channel chp : comsys.channelsInOrder()) {
+      channels.add(
+          CHANNEL.row(
               chp.name,
-              String.valueOf(chp.owner.number()),
-              String.valueOf(chp.flags),
-              String.valueOf(chp.charge),
-              String.valueOf(chp.chargeCollected),
-              String.valueOf(chp.messagesSent),
-              optional(chp.description),
-              optional(lock(db, chp.joinLock)),
-              optional(lock(db, chp.transmitLock)),
-              optional(lock(db, chp.receiveLock))));
-    }
-    for (Channel chp : channels) {
+              chp.owner.number(),
+              chp.flags,
+              chp.charge,
+              chp.chargeCollected,
+              chp.messagesSent,
+              chp.description,
+              lock(db, chp.joinLock),
+              lock(db, chp.transmitLock),
+              lock(db, chp.receiveLock)));
       for (Channel.Member m : chp.who) {
-        rows.add(
-            List.of(
-                "member", chp.name, String.valueOf(m.player.number()), m.listening ? "1" : "0"));
+        members.add(MEMBER.row(chp.name, m.player.number(), m.listening ? 1 : 0));
       }
     }
+    List<Row> aliases = new ArrayList<>();
     List<DbRef> players = new ArrayList<>(comsys.aliasPlayers());
     players.sort((a, b) -> Integer.compare(a.number(), b.number()));
     for (DbRef player : players) {
       for (ChannelAlias cap : comsys.aliasList(player)) {
-        rows.add(
-            List.of(
-                "alias",
-                String.valueOf(player.number()),
-                cap.alias,
-                cap.channel.name,
-                optional(cap.title)));
+        aliases.add(ALIAS.row(player.number(), cap.alias, cap.channel.name, cap.title));
       }
     }
-    return rows;
+    return List.of(
+        new TableRows(CHANNEL, channels),
+        new TableRows(MEMBER, members),
+        new TableRows(ALIAS, aliases));
   }
 
   @Override
-  public void load(Database db, List<List<String>> rows) {
+  public void load(Database db, Section saved) {
     Comsys comsys = Comsys.of(db);
     comsys.clear();
     Perspective pv = Perspective.withoutLocks(db);
-    for (List<String> row : rows) {
-      switch (row.get(0)) {
-        case "channel" -> {
-          need(row, 11);
-          Channel chp = comsys.create(row.get(1), DbRef.of(number(row.get(2))));
-          chp.flags = number(row.get(3));
-          chp.charge = number(row.get(4));
-          chp.chargeCollected = number(row.get(5));
-          chp.messagesSent = number(row.get(6));
-          chp.description = value(row.get(7));
-          chp.joinLock = parseLock(pv, db, value(row.get(8)));
-          chp.transmitLock = parseLock(pv, db, value(row.get(9)));
-          chp.receiveLock = parseLock(pv, db, value(row.get(10)));
-        }
-        case "member" -> {
-          need(row, 4);
-          channel(comsys, row.get(1))
-              .who
-              .add(new Channel.Member(DbRef.of(number(row.get(2))), row.get(3).equals("1")));
-        }
-        case "alias" -> {
-          need(row, 5);
-          comsys.restoreAlias(
-              new ChannelAlias(
-                  DbRef.of(number(row.get(1))),
-                  row.get(2),
-                  value(row.get(4)),
-                  channel(comsys, row.get(3))));
-        }
-        default -> throw new IllegalArgumentException("unknown comsys row " + row);
-      }
+    for (Row row : saved.rows(CHANNEL.name())) {
+      Channel chp = comsys.create(row.text("name"), DbRef.of(row.integer("owner")));
+      chp.flags = row.integer("flags");
+      chp.charge = row.integer("charge");
+      chp.chargeCollected = row.integer("charge_collected");
+      chp.messagesSent = row.integer("messages_sent");
+      chp.description = row.text("description");
+      chp.joinLock = parseLock(pv, db, row.text("join_lock"));
+      chp.transmitLock = parseLock(pv, db, row.text("transmit_lock"));
+      chp.receiveLock = parseLock(pv, db, row.text("receive_lock"));
+    }
+    for (Row row : saved.rows(MEMBER.name())) {
+      channel(comsys, row.text("channel"))
+          .who
+          .add(new Channel.Member(DbRef.of(row.integer("player")), row.integer("listening") != 0));
+    }
+    for (Row row : saved.rows(ALIAS.name())) {
+      comsys.restoreAlias(
+          new ChannelAlias(
+              DbRef.of(row.integer("player")),
+              row.text("alias"),
+              row.text("title"),
+              channel(comsys, row.text("channel"))));
     }
     for (Channel chp : comsys.channelsInOrder()) {
       Comsys.updateConnected(db, chp);
@@ -117,23 +131,5 @@ final class ComsysSection implements SectionHandler {
       throw new IllegalArgumentException("no saved comsys channel " + name);
     }
     return chp;
-  }
-
-  private static String optional(String value) {
-    return value == null ? "-" : "+" + value;
-  }
-
-  private static String value(String field) {
-    return field.equals("-") ? null : field.substring(1);
-  }
-
-  private static int number(String field) {
-    return Integer.parseInt(field);
-  }
-
-  private static void need(List<String> row, int fields) {
-    if (row.size() != fields) {
-      throw new IllegalArgumentException("bad comsys row " + row);
-    }
   }
 }

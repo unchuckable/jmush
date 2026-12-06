@@ -53,17 +53,24 @@ public final class Persistence implements Dumps {
     return true;
   }
 
+  /** Loads and returns the unclaimed section {@code name} (tests). */
+  Section loadedSection(String name) throws IOException {
+    load();
+    return unclaimed.get(name);
+  }
+
   /**
    * Registers a module's state under {@code name}; if the loaded dump has that section, {@code
    * handler} loads it now.
    */
   public void attach(String name, SectionHandler handler) {
+    Section.checkName(name);
     if (handlers.putIfAbsent(name, handler) != null) {
       throw new IllegalArgumentException("two sections named " + name);
     }
     Section saved = unclaimed.remove(name);
     if (saved != null) {
-      handler.load(db, saved.rows());
+      handler.load(db, saved);
     }
   }
 

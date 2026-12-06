@@ -19,7 +19,6 @@ import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -126,35 +125,58 @@ class PersistenceTest {
     assertEquals(saved(db), saved(loaded(memory)));
   }
 
+  private static final Table NOTE =
+      Table.of(
+          "note", Column.text("text"), Column.integer("count"), Column.text("order").optional());
+
+  private static final Table EMPTY = Table.of("empty", Column.integer("x"));
+
   @Test
   void sectionsGoToTheirModulesAndUnclaimedOnesAreKept() throws IOException {
     newGame();
-    MemoryStore store = new MemoryStore();
+    SqliteStore store = new SqliteStore(dir.resolve("jmush.db"));
     Persistence first = new Persistence(db, store);
-    List<List<String>> state = new ArrayList<>(List.of(List.of("a", "", "1:2"), List.of()));
-    first.attach("notes", new Rows(state));
-    first.attach("mail", new Rows(new ArrayList<>(List.of(List.of("hello")))));
+    List<TableRows> notes =
+        List.of(
+            new TableRows(
+                NOTE,
+                List.of(
+                    NOTE.row("a", 1, null),
+                    NOTE.row("", Long.MIN_VALUE, ""),
+                    NOTE.row("x".repeat(9000), -5, "it's \"quoted\""))),
+            new TableRows(EMPTY, List.of()));
+    Tables noteHandler = new Tables(notes);
+    first.attach("notes", noteHandler);
+    first.attach("mail", new Tables(List.of(new TableRows(EMPTY, List.of(EMPTY.row(7))))));
     assertTrue(first.dump());
 
-    // a game without the mail module keeps its section
+    // a game without the mail module keeps its section, through a dump of its own
     Database again = new Database();
     Persistence second = new Persistence(again, store);
     assertTrue(second.load());
-    Rows notes = new Rows(new ArrayList<>());
-    second.attach("notes", notes);
-    assertEquals(state, notes.rows);
+    Tables loaded = new Tables(List.of());
+    second.attach("notes", loaded);
+    assertEquals(notes, loaded.saved.tables());
+    assertEquals(null, loaded.saved.rows("note").get(0).text("order"));
+    assertEquals(List.of(), loaded.saved.rows("nosuch"));
     assertTrue(second.dump());
-    Section mail =
-        store.last().sections().stream().filter(s -> s.name().equals("mail")).findFirst().get();
-    assertEquals(List.of(List.of("hello")), mail.rows());
+    Section mail = new Persistence(new Database(), store).loadedSection("mail");
+    assertEquals(List.of(EMPTY.row(7)), mail.rows("empty"));
   }
 
   @Test
-  void sectionRowsSurviveTheEncoding() {
-    List<String> row = List.of("", ":", "12:ab", "x".repeat(300), "a\nb");
-    assertEquals(row, SqliteStore.decodeRow(SqliteStore.encodeRow(row)));
-    assertEquals(List.of(), SqliteStore.decodeRow(SqliteStore.encodeRow(List.of())));
-    assertThrows(IllegalArgumentException.class, () -> SqliteStore.decodeRow("5:abc"));
+  void rowsAndNamesAreChecked() {
+    assertThrows(IllegalArgumentException.class, () -> NOTE.row("a", 1));
+    assertThrows(IllegalArgumentException.class, () -> NOTE.row(null, 1, null));
+    assertThrows(IllegalArgumentException.class, () -> NOTE.row("a", "1", null));
+    assertThrows(IllegalArgumentException.class, () -> Table.of("Bad", Column.text("x")));
+    assertThrows(IllegalArgumentException.class, () -> Column.text("x y"));
+    assertThrows(
+        IllegalArgumentException.class, () -> Table.of("t", Column.text("x"), Column.text("x")));
+    assertThrows(IllegalArgumentException.class, () -> Section.checkName("attribute"));
+    assertThrows(IllegalArgumentException.class, () -> Section.checkName("my_module"));
+    assertThrows(IllegalArgumentException.class, () -> NOTE.row("a", 1, null).integer("text"));
+    assertThrows(IllegalArgumentException.class, () -> NOTE.row("a", 1, null).text("nosuch"));
   }
 
   @Test
@@ -182,22 +204,23 @@ class PersistenceTest {
         again.get(1).getAttributes().get(BuiltinAttributes.LASTPAGE));
   }
 
-  /** A section handler over a list of rows. */
-  private static final class Rows implements SectionHandler {
-    List<List<String>> rows;
+  /** A section handler over fixed tables, remembering what it loaded. */
+  private static final class Tables implements SectionHandler {
+    final List<TableRows> tables;
+    Section saved;
 
-    Rows(List<List<String>> rows) {
-      this.rows = rows;
+    Tables(List<TableRows> tables) {
+      this.tables = tables;
     }
 
     @Override
-    public List<List<String>> save(Database db) {
-      return rows;
+    public List<TableRows> save(Database db) {
+      return tables;
     }
 
     @Override
-    public void load(Database db, List<List<String>> rows) {
-      this.rows = rows;
+    public void load(Database db, Section saved) {
+      this.saved = saved;
     }
   }
 }

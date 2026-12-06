@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,12 +37,16 @@ import java.util.Set;
  * {@code <file>.prev} and renames the new one over it, atomically.
  *
  * <p>Enum values (types, flags, powers, attribute flags) are stored by their Java names; the {@code
- * meta} table's {@code format} says which layout a file has.
+ * meta} table's {@code format} says which layout a file has. Each module table is an SQL table of
+ * its own, {@code <section>_<table>}, with the module's columns and a {@code _row} key keeping the
+ * rows' order; {@code section_table} lists them with their columns ({@code name:TEXT}, {@code
+ * name:INTEGER}, a {@code ?} after nullable ones), so sections of modules that aren't loaded can be
+ * read and written back.
  */
 public final class SqliteStore implements Store {
 
   /** The layout this class writes, in {@code meta}'s {@code format}. */
-  public static final int FORMAT = 1;
+  public static final int FORMAT = 2;
 
   private static final String APPLICATION = "jmush";
 
@@ -57,9 +62,13 @@ public final class SqliteStore implements Store {
     "CREATE TABLE attribute (dbref INTEGER NOT NULL, position INTEGER NOT NULL,"
         + " attribute INTEGER NOT NULL, owner INTEGER, flags TEXT NOT NULL, text TEXT NOT NULL,"
         + " PRIMARY KEY (dbref, position))",
-    "CREATE TABLE section_row (section TEXT NOT NULL, position INTEGER NOT NULL,"
-        + " data TEXT NOT NULL, PRIMARY KEY (section, position))",
+    "CREATE TABLE section_table (section TEXT NOT NULL, position INTEGER NOT NULL,"
+        + " name TEXT NOT NULL, columns TEXT NOT NULL, PRIMARY KEY (section, position))",
   };
+
+  /** The core's tables; a module's table name can't be one (see {@link Section#RESERVED}). */
+  private static final Set<String> CORE_TABLES =
+      Set.of("meta", "attribute_definition", "object", "attribute", "section_table");
 
   private final Path file;
 
@@ -173,20 +182,51 @@ public final class SqliteStore implements Store {
   }
 
   private static List<Section> readSections(Connection c) throws SQLException {
-    Map<String, List<List<String>>> rows = new java.util.LinkedHashMap<>();
+    Map<String, List<Table>> declared = new LinkedHashMap<>();
     try (Statement s = c.createStatement();
         ResultSet rs =
-            s.executeQuery("SELECT section, data FROM section_row ORDER BY section, position")) {
+            s.executeQuery(
+                "SELECT section, name, columns FROM section_table ORDER BY section, position")) {
       while (rs.next()) {
-        rows.computeIfAbsent(rs.getString(1), k -> new ArrayList<>())
-            .add(decodeRow(rs.getString(2)));
+        declared
+            .computeIfAbsent(rs.getString(1), k -> new ArrayList<>())
+            .add(new Table(rs.getString(2), parseColumns(rs.getString(3))));
       }
     }
     List<Section> sections = new ArrayList<>();
-    for (Map.Entry<String, List<List<String>>> e : rows.entrySet()) {
-      sections.add(new Section(e.getKey(), e.getValue()));
+    for (Map.Entry<String, List<Table>> e : declared.entrySet()) {
+      List<TableRows> tables = new ArrayList<>();
+      for (Table table : e.getValue()) {
+        tables.add(new TableRows(table, readRows(c, e.getKey(), table)));
+      }
+      sections.add(new Section(e.getKey(), tables));
     }
     return sections;
+  }
+
+  private static List<Row> readRows(Connection c, String section, Table table) throws SQLException {
+    StringBuilder sql = new StringBuilder("SELECT ");
+    for (int i = 0; i < table.columns().size(); i++) {
+      sql.append(i == 0 ? "" : ", ").append(quote(table.columns().get(i).name()));
+    }
+    sql.append(" FROM ").append(quote(sqlName(section, table))).append(" ORDER BY _row");
+    List<Row> rows = new ArrayList<>();
+    try (Statement s = c.createStatement();
+        ResultSet rs = s.executeQuery(sql.toString())) {
+      while (rs.next()) {
+        Object[] values = new Object[table.columns().size()];
+        for (int i = 0; i < values.length; i++) {
+          Column column = table.columns().get(i);
+          values[i] =
+              column.kind() == Column.Kind.TEXT ? rs.getString(i + 1) : (Object) rs.getLong(i + 1);
+          if (rs.wasNull()) {
+            values[i] = null;
+          }
+        }
+        rows.add(table.row(values));
+      }
+    }
+    return rows;
   }
 
   // --- saving ---
@@ -344,23 +384,125 @@ public final class SqliteStore implements Store {
     }
   }
 
+  /** Replaces every module table (and the list of them) with {@code sections}. */
   private static void writeSections(Connection c, List<Section> sections) throws SQLException {
-    try (Statement s = c.createStatement()) {
-      s.execute("DELETE FROM section_row");
+    List<String> old = new ArrayList<>();
+    try (Statement s = c.createStatement();
+        ResultSet rs = s.executeQuery("SELECT section, name FROM section_table")) {
+      while (rs.next()) {
+        old.add(rs.getString(1) + "_" + rs.getString(2));
+      }
     }
-    try (PreparedStatement s =
-        c.prepareStatement("INSERT INTO section_row (section, position, data) VALUES (?, ?, ?)")) {
+    try (Statement s = c.createStatement()) {
+      for (String table : old) {
+        s.execute("DROP TABLE IF EXISTS " + quote(table));
+      }
+      s.execute("DELETE FROM section_table");
+    }
+    try (PreparedStatement listed =
+        c.prepareStatement(
+            "INSERT INTO section_table (section, position, name, columns) VALUES (?, ?, ?, ?)")) {
       for (Section section : sections) {
         int position = 0;
-        for (List<String> row : section.rows()) {
-          s.setString(1, section.name());
-          s.setInt(2, position++);
-          s.setString(3, encodeRow(row));
-          s.addBatch();
+        for (TableRows t : section.tables()) {
+          listed.setString(1, section.name());
+          listed.setInt(2, position++);
+          listed.setString(3, t.table().name());
+          listed.setString(4, formatColumns(t.table()));
+          listed.addBatch();
+          writeTable(c, section.name(), t);
         }
+      }
+      listed.executeBatch();
+    }
+  }
+
+  private static void writeTable(Connection c, String section, TableRows t) throws SQLException {
+    Table table = t.table();
+    String name = sqlName(section, table);
+    StringBuilder create = new StringBuilder("CREATE TABLE ").append(quote(name));
+    create.append(" (_row INTEGER PRIMARY KEY");
+    StringBuilder insert = new StringBuilder("INSERT INTO ").append(quote(name)).append(" (_row");
+    StringBuilder marks = new StringBuilder("?");
+    for (Column column : table.columns()) {
+      create.append(", ").append(quote(column.name())).append(' ').append(column.kind().name());
+      if (!column.nullable()) {
+        create.append(" NOT NULL");
+      }
+      insert.append(", ").append(quote(column.name()));
+      marks.append(", ?");
+    }
+    create.append(')');
+    insert.append(") VALUES (").append(marks).append(')');
+    try (Statement s = c.createStatement()) {
+      s.execute(create.toString());
+    }
+    try (PreparedStatement s = c.prepareStatement(insert.toString())) {
+      int position = 0;
+      for (Row row : t.rows()) {
+        s.setInt(1, position++);
+        for (int i = 0; i < table.columns().size(); i++) {
+          Object value = row.get(i);
+          switch (value) {
+            case null ->
+                s.setNull(
+                    i + 2,
+                    table.columns().get(i).kind() == Column.Kind.TEXT
+                        ? Types.VARCHAR
+                        : Types.INTEGER);
+            case String text -> s.setString(i + 2, text);
+            case Long number -> s.setLong(i + 2, number);
+            default -> throw new IllegalStateException("unexpected value " + value);
+          }
+        }
+        s.addBatch();
       }
       s.executeBatch();
     }
+  }
+
+  /** A module table's SQL name, {@code <section>_<table>}. */
+  private static String sqlName(String section, Table table) {
+    String name = section + "_" + table.name();
+    if (CORE_TABLES.contains(name)) {
+      throw new IllegalArgumentException("module table " + name + " would replace a core table");
+    }
+    return name;
+  }
+
+  /** An identifier, quoted (module column names may be SQL keywords). */
+  private static String quote(String identifier) {
+    return '"' + identifier + '"';
+  }
+
+  /** {@code section_table}'s {@code columns}: {@code name:KIND}, {@code ?} after nullable ones. */
+  static String formatColumns(Table table) {
+    StringBuilder sb = new StringBuilder();
+    for (Column column : table.columns()) {
+      if (!sb.isEmpty()) {
+        sb.append(' ');
+      }
+      sb.append(column.name()).append(':').append(column.kind().name());
+      if (column.nullable()) {
+        sb.append('?');
+      }
+    }
+    return sb.toString();
+  }
+
+  static List<Column> parseColumns(String text) {
+    List<Column> columns = new ArrayList<>();
+    for (String spec : text.split(" ")) {
+      int colon = spec.indexOf(':');
+      if (colon < 0) {
+        throw new IllegalArgumentException("bad column " + spec);
+      }
+      boolean nullable = spec.endsWith("?");
+      String kind = spec.substring(colon + 1, spec.length() - (nullable ? 1 : 0));
+      Column column = new Column(spec.substring(0, colon), Column.Kind.valueOf(kind), false);
+      columns.add(nullable ? column.optional() : column);
+    }
+    return columns;
   }
 
   // --- encodings ---
@@ -387,33 +529,5 @@ public final class SqliteStore implements Store {
       }
     }
     return set;
-  }
-
-  /** A row as {@code <length>:<field>} for each field. */
-  static String encodeRow(List<String> row) {
-    StringBuilder sb = new StringBuilder();
-    for (String field : row) {
-      sb.append(field.length()).append(':').append(field);
-    }
-    return sb.toString();
-  }
-
-  static List<String> decodeRow(String data) {
-    List<String> row = new ArrayList<>();
-    int i = 0;
-    while (i < data.length()) {
-      int colon = data.indexOf(':', i);
-      if (colon < 0) {
-        throw new IllegalArgumentException("bad section row: " + data);
-      }
-      int length = Integer.parseInt(data, i, colon, 10);
-      int end = colon + 1 + length;
-      if (length < 0 || end > data.length()) {
-        throw new IllegalArgumentException("bad section row: " + data);
-      }
-      row.add(data.substring(colon + 1, end));
-      i = end;
-    }
-    return row;
   }
 }
