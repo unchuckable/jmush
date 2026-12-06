@@ -61,6 +61,9 @@ public interface Connections {
   }
 
   /** {@code get_doing}: the {@code @doing} of {@code player}'s first connection, or null. */
+  /** {@code @shutdown}: stops the server after this command (the final dump follows). */
+  default void shutdown() {}
+
   default String doing(MushObject player) {
     return null;
   }

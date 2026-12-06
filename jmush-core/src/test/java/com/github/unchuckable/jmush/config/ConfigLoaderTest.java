@@ -175,7 +175,8 @@ class ConfigLoaderTest {
       if (directive == null) {
         // jmush's own; every other row is C's
         assertTrue(
-            Set.of("text_mode", "isolated_registers", "module_directory").contains(entry.getKey()));
+            Set.of("text_mode", "isolated_registers", "module_directory", "snapshot_database")
+                .contains(entry.getKey()));
         continue;
       }
       String expected =

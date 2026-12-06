@@ -1,0 +1,74 @@
+package com.github.unchuckable.jmush.command;
+
+import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Notify;
+
+/**
+ * {@code game.c}'s {@code @dump} and {@code @shutdown}, over the database's {@code Dumps} -- the
+ * server saves it at checkpoints ({@link #checkpoint}), on {@code @dump} and when it stops.
+ */
+public final class DumpCommands {
+
+  static final int DUMP_STRUCT = 1;
+  static final int DUMP_TEXT = 2;
+  static final int DUMP_FLATFILE = 8;
+
+  private DumpCommands() {
+    // command provider, do not instantiate
+  }
+
+  /**
+   * {@code do_dump}: dumps now. The switches are C's GDBM and flatfile choices; jmush has one kind
+   * of dump, which {@code /structure}, {@code /text} and {@code /flatfile} all make (C flatfiles
+   * come from the {@code jmush-flatfile} tool). Dumps don't run in the background, so C's "Dumping.
+   * Please try again later." can't happen.
+   */
+  @MushCommand(
+      name = "@dump",
+      perms = CommandAccess.WIZARD,
+      callSequence = CallSequence.NO_ARGS,
+      switches = {
+        @CommandSwitch(name = "structure", minLength = 1, key = DUMP_STRUCT, multiple = true),
+        @CommandSwitch(name = "text", minLength = 1, key = DUMP_TEXT, multiple = true),
+        @CommandSwitch(name = "flatfile", minLength = 1, key = DUMP_FLATFILE, multiple = true)
+      })
+  private static void dump(ExecutionContext ctx, MushObject player) {
+    Notify.notify(ctx, player, "Dumping...");
+    checkpoint(ctx);
+  }
+
+  /**
+   * {@code fork_and_dump}: {@code dump_message} to everyone connected, the dump, then {@code
+   * postdump_message}.
+   */
+  public static void checkpoint(ExecutionContext ctx) {
+    Database db = ctx.database();
+    String before = db.config().dumpMessage();
+    if (!before.isEmpty()) {
+      Notify.rawBroadcast(ctx, null, before);
+    }
+    db.dumps().dump();
+    String after = db.config().postdumpMessage();
+    if (!after.isEmpty()) {
+      Notify.rawBroadcast(ctx, null, after);
+    }
+  }
+
+  /**
+   * {@code do_shutdown}: tells everyone connected who shut the game down and stops the server,
+   * which then closes the connections ("Going down - Bye") and dumps. The message only goes to C's
+   * log. C's {@code /abort} (a core dump, without saving) isn't ported.
+   */
+  @MushCommand(
+      name = "@shutdown",
+      perms = CommandAccess.WIZARD,
+      callSequence = CallSequence.ONE_ARG)
+  private static void shutdown(ExecutionContext ctx, MushObject player, Database db) {
+    MushObject owner = db.get(player.getOwner());
+    Notify.rawBroadcast(
+        ctx, null, "GAME: Shutdown by " + (owner == null ? player : owner).getName());
+    db.connections().shutdown();
+  }
+}

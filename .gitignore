@@ -1,6 +1,8 @@
 target/
 /.settings/
+*/.settings/
 .classpath
 .project
 /.vscode/
 game/modules/
+game/data/

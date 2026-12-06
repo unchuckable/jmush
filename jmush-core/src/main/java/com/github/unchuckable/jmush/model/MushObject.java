@@ -63,6 +63,13 @@ public class MushObject {
     this.database = database;
   }
 
+  /** Marks this object for the next dump ({@link Database#markChanged}). */
+  private void changed() {
+    if (database != null) {
+      database.markChanged(this);
+    }
+  }
+
   private void indexChanged() {
     if (database != null) {
       database.playerIndexChanged(this);
@@ -81,6 +88,7 @@ public class MushObject {
 
   /** Sets the name, which must not be {@code null}. */
   public MushObject setName(String name) {
+    changed();
     this.name = Objects.requireNonNull(name, "name");
     indexChanged();
     return this;
@@ -93,6 +101,7 @@ public class MushObject {
 
   /** Replaces all flags with a copy of {@code flags}. */
   public MushObject setFlags(Set<Flag> flags) {
+    changed();
     this.flags.clear();
     this.flags.addAll(flags);
     indexChanged(); // CONNECTED
@@ -100,6 +109,7 @@ public class MushObject {
   }
 
   public MushObject addFlag(Flag flag) {
+    changed();
     this.flags.add(flag);
     if (flag == Flag.CONNECTED) {
       indexChanged();
@@ -108,6 +118,7 @@ public class MushObject {
   }
 
   public MushObject removeFlag(Flag flag) {
+    changed();
     this.flags.remove(flag);
     if (flag == Flag.CONNECTED) {
       indexChanged();
@@ -126,12 +137,14 @@ public class MushObject {
 
   /** Replaces all powers with a copy of {@code powers}. */
   public MushObject setPowers(Set<Power> powers) {
+    changed();
     this.powers.clear();
     this.powers.addAll(powers);
     return this;
   }
 
   public MushObject addPower(Power power) {
+    changed();
     this.powers.add(power);
     return this;
   }
@@ -139,6 +152,7 @@ public class MushObject {
   /** An unmodifiable view; it reflects later changes made through this object. */
   /** Clears a power. */
   public MushObject removePower(Power power) {
+    changed();
     powers.remove(power);
     return this;
   }
@@ -157,6 +171,7 @@ public class MushObject {
   }
 
   public MushObject setType(ObjectType type) {
+    changed();
     this.type = type;
     indexChanged();
     return this;
@@ -168,6 +183,7 @@ public class MushObject {
   }
 
   public MushObject setOwner(DbRef owner) {
+    changed();
     this.owner = owner;
     return this;
   }
@@ -178,6 +194,7 @@ public class MushObject {
   }
 
   public MushObject setParent(DbRef parent) {
+    changed();
     this.parent = parent;
     return this;
   }
@@ -191,6 +208,7 @@ public class MushObject {
   }
 
   public MushObject setLocation(DbRef location) {
+    changed();
     this.location = location;
     return this;
   }
@@ -201,6 +219,7 @@ public class MushObject {
   }
 
   public MushObject setContents(DbRef contents) {
+    changed();
     this.contents = contents;
     return this;
   }
@@ -214,6 +233,7 @@ public class MushObject {
   }
 
   public MushObject setExits(DbRef exits) {
+    changed();
     this.exits = exits;
     return this;
   }
@@ -224,6 +244,7 @@ public class MushObject {
   }
 
   public MushObject setNext(DbRef next) {
+    changed();
     this.next = next;
     return this;
   }
@@ -234,6 +255,7 @@ public class MushObject {
   }
 
   public MushObject setZone(DbRef zone) {
+    changed();
     this.zone = zone;
     return this;
   }
@@ -247,6 +269,7 @@ public class MushObject {
   }
 
   public MushObject setPennies(int pennies) {
+    changed();
     this.pennies = pennies;
     return this;
   }
@@ -257,6 +280,7 @@ public class MushObject {
   }
 
   public MushObject setLink(DbRef link) {
+    changed();
     this.link = link;
     return this;
   }
@@ -302,6 +326,7 @@ public class MushObject {
    * place.
    */
   public MushObject setAttribute(AttributeDefinition attribute, AttributeValue value) {
+    changed();
     if (value.text().isEmpty()) {
       return clearAttribute(attribute);
     }
@@ -326,6 +351,7 @@ public class MushObject {
 
   /** Removes this object's own value for {@code attribute} ({@code atr_clr}). */
   public MushObject clearAttribute(AttributeDefinition attribute) {
+    changed();
     if (isPattern(attributes.remove(attribute))) {
       patternCache = null;
     }

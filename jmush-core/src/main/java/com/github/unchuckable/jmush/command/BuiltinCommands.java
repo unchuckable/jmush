@@ -24,6 +24,7 @@ public final class BuiltinCommands {
             ControlCommands.class,
             ConnectionCommands.class,
             CronCommands.class,
+            DumpCommands.class,
             DestroyCommands.class,
             ItemCommands.class,
             ExamineCommands.class,

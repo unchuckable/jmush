@@ -19,12 +19,15 @@ import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.TestParsers;
+import com.github.unchuckable.jmush.persist.ObjectRecord;
+import com.github.unchuckable.jmush.persist.Snapshots;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -152,6 +155,9 @@ class CompatibilityOracleTest {
     OracleWorld.Built built = OracleWorld.build(world);
     CommandProcessor processor = processor(built);
     runSetup(world, built, processor);
+    Database db = built.database();
+    List<ObjectRecord> before = Snapshots.objects(db);
+    db.clearChanged(db.changedObjects());
     String actorKey = c.as == null ? OracleWorld.GOD : c.as;
     MushObject actor = built.viewer(c.as);
     int worldTop = built.database().top();
@@ -174,10 +180,30 @@ class CompatibilityOracleTest {
       checked =
           receivedBy(built, List.of(processor.typed(god, typed(built, "think " + c.check))), god);
     }
+    assertChangesMarked(db, before);
     int top = built.database().top();
     return OracleWorld.normalizeCreated(
         OracleWorld.transcript(c.commands, received, checked),
         number -> number >= worldTop && number < top);
+  }
+
+  /**
+   * The dump's safety net: every object whose saved form differs from {@code before} (or that is
+   * new) must be marked as changed, or a dump would lose the change.
+   */
+  private static void assertChangesMarked(Database db, List<ObjectRecord> before) {
+    BitSet marked = db.changedObjects();
+    for (ObjectRecord now : Snapshots.objects(db)) {
+      int number = now.dbRef().number();
+      ObjectRecord old = number < before.size() ? before.get(number) : null;
+      if (old != null && !old.dbRef().equals(now.dbRef())) {
+        old = null;
+      }
+      if (!now.equals(old) && !marked.get(number)) {
+        throw new AssertionError(
+            "#" + number + " changed without being marked for the dump: " + old + " -> " + now);
+      }
+    }
   }
 
   /** The world's {@code setup} commands, typed before the case; their messages aren't kept. */

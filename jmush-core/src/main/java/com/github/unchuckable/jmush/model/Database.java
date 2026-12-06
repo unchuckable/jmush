@@ -68,6 +68,9 @@ public final class Database {
   private Connections connections = Connections.NONE;
   private final CommandQueue queue = new CommandQueue();
   private final CronTable cron = new CronTable();
+  private Dumps dumps = Dumps.NONE;
+  // the objects changed since the last dump, by dbref number
+  private final BitSet changed = new BitSet();
   // mudstate.freelist: clean garbage for create_obj to reuse, chained through Link, lowest first
   private DbRef freelist = DbRef.NOTHING;
 
@@ -203,6 +206,36 @@ public final class Database {
     marks.set(0, (top() + 7) & ~7, on);
   }
 
+  /**
+   * Marks {@code object} as changed since the last dump: its setters call this, so a dump writes
+   * only what changed. Ignored for an object that isn't this database's.
+   */
+  void markChanged(MushObject object) {
+    int number = object.getDbRef().number();
+    if (number >= 0 && get(number) == object) {
+      changed.set(number);
+    }
+  }
+
+  /** Where {@code @dump}, checkpoints and shutdown save this database ({@link Dumps#NONE}). */
+  public Dumps dumps() {
+    return dumps;
+  }
+
+  public void setDumps(Dumps dumps) {
+    this.dumps = dumps;
+  }
+
+  /** The dbref numbers of the objects changed since the last dump; a copy. */
+  public BitSet changedObjects() {
+    return (BitSet) changed.clone();
+  }
+
+  /** Forgets the changes in {@code saved}, once a dump has them safely on disk. */
+  public void clearChanged(BitSet saved) {
+    changed.andNot(saved);
+  }
+
   /** {@code cron_head}: the {@code @cron} and {@code @daily} schedule. */
   public CronTable cron() {
     return cron;
@@ -328,6 +361,7 @@ public final class Database {
     }
     object.setDatabase(this);
     playerIndexChanged(object);
+    changed.set(number);
     return this;
   }
 

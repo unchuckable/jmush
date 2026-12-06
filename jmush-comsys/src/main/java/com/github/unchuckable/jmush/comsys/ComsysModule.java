@@ -42,6 +42,7 @@ public final class ComsysModule implements MushModule {
       }
     }
     context.state(Comsys.class, comsys);
+    context.persistent(new ComsysSection());
     context.commands(ComsysCommands.class);
     context.functions(ComsysFunctions.class);
     // do_comsys runs for non-SLAVE players when the comsys is on

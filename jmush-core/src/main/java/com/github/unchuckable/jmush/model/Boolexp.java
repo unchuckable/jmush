@@ -84,7 +84,7 @@ public sealed interface Boolexp {
   }
 
   /** The stored form, as {@code unparse_boolexp_quiet} writes it into a lock attribute. */
-  static String unparseStored(Database db, Boolexp b) {
+  public static String unparseStored(Database db, Boolexp b) {
     StringBuilder out = new StringBuilder();
     unparse(db, b, null, ref -> quiet(ref.number()), out, 0);
     return out.toString();

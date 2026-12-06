@@ -90,6 +90,11 @@ final class Comsys {
     return aliases.get(ChannelAlias.key(player, alias));
   }
 
+  /** The players with aliases. */
+  java.util.Set<DbRef> aliasPlayers() {
+    return aliasLists.keySet();
+  }
+
   List<ChannelAlias> aliasList(DbRef player) {
     List<ChannelAlias> list = aliasLists.get(player);
     return list == null ? List.of() : list;
@@ -326,6 +331,19 @@ final class Comsys {
   // ---------------------------------------------------------------- operations
 
   /** {@code do_ccreate}'s creation, without its checks and message. */
+  /** Forgets every channel and alias, before a saved state is loaded. */
+  void clear() {
+    channels.clear();
+    aliases.clear();
+    aliasLists.clear();
+  }
+
+  /** Puts a saved alias back, at the end of its player's list (which is saved newest first). */
+  void restoreAlias(ChannelAlias cap) {
+    aliases.put(ChannelAlias.key(cap.player, cap.alias), cap);
+    aliasLists.computeIfAbsent(cap.player, k -> new ArrayList<>()).add(cap);
+  }
+
   Channel create(String name, DbRef owner) {
     Channel chp = new Channel(name, owner);
     channels.put(name, chp);

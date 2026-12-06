@@ -113,16 +113,36 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   background thread serializes the copy). The dump goes through the persistence interface so
   that upgrade touches one place.
 
-- **Persistence**: in-memory object graph with periodic full flatfile-style snapshot dump/load
-  (object-per-record, like `db_rw.c`) — no GDBM, no embedded KV store, no incremental journal.
-  At ~30k objects this is comfortably small for JVM memory and fast to dump/reload in full.
-  A journal was considered and rejected: mushcode execution has side effects (SQL calls,
-  timers, non-deterministic functions) that aren't safely re-executable on replay, so a
-  snapshot-only model avoids replay ambiguity/corruption risk entirely.
-  **Persistence sits behind an interface** (`load()`/`save()`/`getObject(dbref)`/etc.) so the
-  concrete flatfile-snapshot implementation can later be swapped (e.g. for MapDB/LMDB) without
-  touching game logic — cheap to do now, since the future need is already anticipated.
-
+- **Persistence** (revised 2026-12-06): the in-memory object graph is the only live copy -- every
+  read and write during play is in memory, as in C; storage is touched only to load everything
+  at startup and at dumps (`dump_interval`, `@dump`, shutdown). No GDBM-style lazy loading
+  (whole-database walks, blocking reads on the game thread), no command journal (replay
+  ambiguity: side effects aren't safely re-executable).
+  - **Behind an abstraction**: a `persist` package of storage-neutral records (objects with their
+    attribute values, user attribute definitions, named module sections of rows of strings), a
+    converter between them and the live model, and a `Store` interface (`load()`, `save(changes)`).
+    Core classes and modules never see the storage. Stores: SQLite first (`sqlite-jdbc`), an
+    in-memory one for tests; a text-file store or a delta-file store (a base plus per-dump change
+    files, for history) can be added later behind the same interface, chosen by a directive.
+  - **Change tracking**: every `MushObject` setter marks the object in its database (one bit per
+    dbref); a dump converts only marked objects, and the marks are cleared once the new file is
+    in place (kept, so retried, if the dump fails). Attribute definitions and module sections are
+    small and rewritten whole. A test (run over the oracle corpus) checks that no change goes
+    unmarked.
+  - **No file changes in place**: a dump makes a new file and switches to it atomically. The SQLite
+    store copies the last dump (`VACUUM INTO`), applies the changes to the copy, syncs it and
+    renames it over the old one, which is kept as the previous generation (`.prev`); a store that
+    can't apply changes (a text file) rewrites everything into the new file instead (`save` can
+    ask for the full state).
+  - **Snapshot format, import/export**: the server reads and writes only its own format. C
+    flatfiles are handled by a separate tool (the `jmush-flatfile` Maven module, depending on
+    `jmush-core`): import of C 3.0 flatfiles (flattened with C's own `db_unload`) is built in
+    Phase 2 and tested on the oracle's database; export to TinyMUSH flatfiles comes later in the
+    same tool, so the saved state must keep everything such an export needs (stable attribute
+    ids: `attrs.h` numbers for built-ins, the flatfile's for imported user attributes).
+  - **Module state** goes into named sections of the same dump (consistent across modules; a
+    section of a module that isn't loaded is kept and written back unchanged), not C's separate
+    `comsys.db`/`mail.db`.
 - **Compatibility oracle**: a differential-testing harness running the same mushcode
   snippets/command sequences against both the compiled `../tinymush` binary and `jmush`,
   diffing observable output. First-class, early deliverable — reading `eval.c`/`functions.c`
@@ -240,9 +260,8 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   attributes, then a plain counter -- *not* C's allocator, which skips multiples of 128 and
   renumbers on `@dbclean`), used only as a persistence/import key (snapshots, the persisted
   invocation counters, future KV stores) and as a debugging bridge to the C server; nothing
-  in-memory keys on it and softcode never sees it. Cost: a C-compatible flatfile *export* would
-  have to assign numbers, which nothing currently needs (the rollback plan keeps the C server's
-  own data).
+  in-memory keys on it and softcode never sees it. Cost: a C-compatible flatfile *export* (wanted later, as an
+  external tool) has to assign numbers for attributes created in jmush.
 
 - **Performance: measured, targeted allocation work -- not garbage-free code throughout.** The
   JVM's young-generation GC makes short-lived garbage cheap, and softcode evaluation produces
@@ -900,10 +919,15 @@ fresh registers instead.
       inheritance; `AF_REGEXP`/`AF_NOPROG` alter `$command` scanning) and owner/flags are
       encoded inline in the flatfile — required for both correct db import and correct
       inheritance/matching.
-- [ ] Persistence interface + in-memory graph + snapshot dump/load, close enough to
-      `db_rw.c`'s format to import the live production database if required. Dump strategy:
-      pause-and-dump on the game thread first, measure the real pause with production-sized
-      data, upgrade to copy-then-dump behind the same interface only if noticeable.
+- [x] Persistence interface + in-memory graph + snapshot dump/load (built 2026-12-06, see the
+      Persistence decision): `persist` records, `Store`, `SqliteStore` (new file + atomic rename,
+      `.prev` kept), change marks on `MushObject`'s setters (checked over the whole command
+      corpus), module sections, `@dump`/`@shutdown`, checkpoints (`dump_interval`), crash dumps.
+      Pause-and-dump on the game thread; measured with 30,000 objects x 15 attributes (47 MB): a
+      full dump 2.2 s, 300 changed objects 0.4 s (mostly the file copy), loading 1.1 s. Upgrade to
+      copy-then-dump behind the same interface only if production-sized pauses are noticeable.
+- [ ] `jmush-flatfile`: C 3.0 flatfile import (tested on the oracle's database via
+      `db_unload`/`dbconvert`), later export, as a separate tool over `persist`.
 - [ ] Live-database import path: the production server likely stores attributes in GDBM, not
       inline — use the C server's own `dbconvert`/unload tooling to flatten to a pure flatfile
       first, so jmush never reads GDBM.
@@ -926,8 +950,8 @@ handful of commands needed for a minimal experience, not the full command table.
       `net.TextFiles` (`fcache`), `model.Players` (`create_player`, `check_pass` with
       `crypt(pw, "XX")`, `db_make_minimal`), the logged-out commands (`QUIT`, `LOGOUT`, `WHO`,
       `DOING`, `SESSION`, `OUTPUTPREFIX`/`OUTPUTSUFFIX`, `PUEBLOCLIENT`) and their connected forms, and `Main`
-      (`mvn -Prun compile exec:exec`, `game/`). The plain-telnet dev port: no relay yet, and no
-      persistence -- every start is the minimal database (Wizard/`potrzebie`). Not yet:
+      (`mvn -Prun compile exec:exec`, `game/`). The plain-telnet dev port: no relay yet; the
+      database is saved since Phase 2's persistence (a new game is Wizard/`potrzebie`). Not yet:
       `look` after connecting, `@aconnect`, the queue and timers (idle timeouts), guests, site
       lists, `Last connect was from...` (`record_login`), mail, `INFO`, `@doing`, Pueblo's markup in `look`. Pueblo (3.0's `PUEBLO_SUPPORT`, which the oracle build has): the greeting, `PUEBLOCLIENT` (`pueblo_message`, `html_connect_file`, the HTML flag while connected), `<pre>` around WHO, `raw_notify_html` without a line ending -- oracle-checked by hand.
 - [ ] A handful of hardcoded command handlers: `create <name> <password>`, `connect <name>
@@ -1149,8 +1173,7 @@ handful of commands needed for a minimal experience, not the full command table.
       Left of `command_table`: `@list`/`@list_file`/
       `@listcommands`/`info`/`version`/`@timecheck`, `@admin`/
       `@attribute`/`@quota`/`@kick`/`@hashresize`/`@readcache`/`@logrotate`/`@timewarp`, `@hook`/
-      `@addcommand`/`@delcommand`, `@program`/`@quitprogram`, the persistence ones (`@dump`,
-      `@shutdown`, `@restart`, `@dbclean`, `@fixdb`, `@freelist`), and the `@mail`/`@sql` modules.
+      `@addcommand`/`@delcommand`, `@program`/`@quitprogram`, the persistence ones (`@restart`, `@dbclean`, `@fixdb`, `@freelist`), and the `@mail`/`@sql` modules.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone
@@ -1182,8 +1205,8 @@ handful of commands needed for a minimal experience, not the full command table.
       command table item); queued listeners remain. (Queue state is not preserved across `@restart` — the C
       server's `restart.db` doesn't preserve `cque` either, so this matches.)
 - [x] Comsys/`@channel` system (`comsys.c` equivalent) — built 2026-12-04 as the
-      `jmush-comsys` module (see the module decision). Still open: its own persisted state
-      (`comsys.db` analogue) riding alongside the object-graph snapshot, not inside it.
+      `jmush-comsys` module (see the module decision); its state (`comsys.db`) is the module's
+      section of the dump (2026-12-06).
 - [ ] `@mail` system (`mail.c` equivalent) — likewise its own persisted state alongside the
       snapshot.
 

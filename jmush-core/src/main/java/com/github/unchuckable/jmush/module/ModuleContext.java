@@ -4,6 +4,7 @@ import com.github.unchuckable.jmush.command.CommandEntry;
 import com.github.unchuckable.jmush.command.CommandScanner;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.persist.SectionHandler;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -26,6 +27,7 @@ public final class ModuleContext {
   final List<ConnectionListener> connectionListeners = new ArrayList<>();
   final List<PlayerListener> playerListeners = new ArrayList<>();
   final List<ObjectListener> objectListeners = new ArrayList<>();
+  SectionHandler section;
 
   ModuleContext(MushModule module, MushConfig config, Database database) {
     this.module = module;
@@ -93,5 +95,15 @@ public final class ModuleContext {
 
   public void objectListener(ObjectListener listener) {
     objectListeners.add(listener);
+  }
+
+  /**
+   * Saves this module's state with the database's dumps, as a section named after the module:
+   * {@code handler} turns it into rows at every dump and, after installation, loads the rows the
+   * last dump had (if any) -- so {@code install} sets up the state a new game starts with, and a
+   * loaded game replaces it.
+   */
+  public void persistent(SectionHandler handler) {
+    section = handler;
   }
 }

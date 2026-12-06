@@ -19,6 +19,8 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.TestParsers;
+import com.github.unchuckable.jmush.persist.MemoryStore;
+import com.github.unchuckable.jmush.persist.Persistence;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -610,5 +612,23 @@ class GameServerTest {
     assertEquals("You last paged Wizard.\r\n", c.command("page"));
     assertTrue(c.command("page :waves").endsWith("Long distance to Wizard: Pager waves\r\n"));
     assertTrue(wizard.sync().startsWith("From afar, Pager waves\r\n"));
+  }
+
+  @Test
+  void dumpAndShutdownSaveTheDatabase() throws Exception {
+    MemoryStore store = new MemoryStore();
+    start(
+        "dump_message Saving...\npostdump_message Saved.\n",
+        database -> database.setDumps(new Persistence(database, store)));
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    wizard.command("@create Widget");
+    assertEquals("Dumping...\r\nSaving...\r\nSaved.\r\n", wizard.command("@dump"));
+    assertEquals(1, store.saves());
+    assertEquals("Widget", store.objects().get(2).name());
+    wizard.send("@shutdown");
+    assertEquals(
+        "GAME: Shutdown by Wizard\r\nGoing down - Bye\r\nBYE\r\n", wizard.readUntil("BYE\r\n"));
+    thread.join(5000);
+    assertFalse(thread.isAlive());
   }
 }

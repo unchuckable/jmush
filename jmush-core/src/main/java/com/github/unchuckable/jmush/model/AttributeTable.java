@@ -1,7 +1,10 @@
 package com.github.unchuckable.jmush.model;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -100,6 +103,18 @@ public final class AttributeTable {
     }
     aliases.put(aliasKey, definition);
     return true;
+  }
+
+  /** The user-defined attributes, by id; for persistence. */
+  public List<AttributeDefinition> userDefinitions() {
+    List<AttributeDefinition> all = new ArrayList<>(userByName.values());
+    all.sort(Comparator.comparingInt(AttributeDefinition::id));
+    return all;
+  }
+
+  /** Whether {@code definition} is still this table's (not deleted); for persistence. */
+  public boolean isDefined(AttributeDefinition definition) {
+    return byId.get(definition.id()) == definition;
   }
 
   /** For persistence and import only. */

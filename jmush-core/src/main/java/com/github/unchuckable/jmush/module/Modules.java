@@ -5,8 +5,12 @@ import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.persist.SectionHandler;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * One game's installed modules: what they registered, in the order the config enabled them -- which
@@ -24,7 +28,8 @@ public final class Modules {
           new LineHandler[0],
           new ConnectionListener[0],
           new PlayerListener[0],
-          new ObjectListener[0]);
+          new ObjectListener[0],
+          Map.of());
 
   private final List<MushModule> installed;
   private final List<CommandEntry> commands;
@@ -33,6 +38,7 @@ public final class Modules {
   private final ConnectionListener[] connectionListeners;
   private final PlayerListener[] playerListeners;
   private final ObjectListener[] objectListeners;
+  private final Map<String, SectionHandler> sections;
 
   private Modules(
       List<MushModule> installed,
@@ -41,7 +47,9 @@ public final class Modules {
       LineHandler[] lineHandlers,
       ConnectionListener[] connectionListeners,
       PlayerListener[] playerListeners,
-      ObjectListener[] objectListeners) {
+      ObjectListener[] objectListeners,
+      Map<String, SectionHandler> sections) {
+    this.sections = sections;
     this.installed = installed;
     this.commands = commands;
     this.functionProviders = functionProviders;
@@ -64,6 +72,7 @@ public final class Modules {
     List<ConnectionListener> connections = new ArrayList<>();
     List<PlayerListener> players = new ArrayList<>();
     List<ObjectListener> objects = new ArrayList<>();
+    Map<String, SectionHandler> sections = new LinkedHashMap<>();
     for (MushModule module : modules) {
       ModuleContext context = new ModuleContext(module, config, db);
       try {
@@ -85,6 +94,9 @@ public final class Modules {
       connections.addAll(context.connectionListeners);
       players.addAll(context.playerListeners);
       objects.addAll(context.objectListeners);
+      if (context.section != null) {
+        sections.put(module.name(), context.section);
+      }
     }
     return new Modules(
         List.copyOf(installed),
@@ -93,7 +105,13 @@ public final class Modules {
         lines.toArray(new LineHandler[0]),
         connections.toArray(new ConnectionListener[0]),
         players.toArray(new PlayerListener[0]),
-        objects.toArray(new ObjectListener[0]));
+        objects.toArray(new ObjectListener[0]),
+        Collections.unmodifiableMap(sections));
+  }
+
+  /** The modules' saved state, by module name ({@code ModuleContext.persistent}), in hook order. */
+  public Map<String, SectionHandler> sections() {
+    return sections;
   }
 
   /** The game's modules, kept on its database by its command processor; {@link #NONE} if none. */

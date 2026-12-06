@@ -230,6 +230,16 @@ public final class MushConfig {
     UNOWNED_SAFE("unowned_safe", Kind.BOOL, "0"),
     CHECK_INTERVAL("check_interval", Kind.INT, "600"),
     CHECK_OFFSET("check_offset", Kind.INT, "300"),
+    DUMP_INTERVAL("dump_interval", Kind.INT, "3600"),
+    DUMP_OFFSET("dump_offset", Kind.INT, "0"),
+    DUMP_MESSAGE("dump_message", Kind.STRING, ""),
+    POSTDUMP_MESSAGE("postdump_message", Kind.STRING, ""),
+    SNAPSHOT_DATABASE(
+        "snapshot_database",
+        Kind.STRING,
+        "data/jmush.db",
+        "jmush only: the database file the server loads at startup and dumps into (relative to"
+            + " the game directory); C flatfiles go through the jmush-flatfile tool"),
     ROBOT_COST("robot_cost", Kind.INT, "1000"),
     MONEY_NAME_PLURAL("money_name_plural", Kind.STRING, "pennies"),
     MONEY_NAME_SINGULAR("money_name_singular", Kind.STRING, "penny"),
@@ -435,6 +445,31 @@ public final class MushConfig {
   }
 
   /** {@code check_interval}: seconds between automatic {@code @dbck}s. Default 600. */
+  /** {@code dump_interval}: seconds between checkpoint dumps. Default 3600. */
+  public int dumpInterval() {
+    return integer(Setting.DUMP_INTERVAL);
+  }
+
+  /** {@code dump_offset}: seconds from startup to the first checkpoint (0: one interval). */
+  public int dumpOffset() {
+    return integer(Setting.DUMP_OFFSET);
+  }
+
+  /** {@code dump_message}: broadcast before a dump (empty: nothing). */
+  public String dumpMessage() {
+    return strings[Setting.DUMP_MESSAGE.ordinal()];
+  }
+
+  /** {@code postdump_message}: broadcast after a dump (empty: nothing). */
+  public String postdumpMessage() {
+    return strings[Setting.POSTDUMP_MESSAGE.ordinal()];
+  }
+
+  /** jmush's {@code snapshot_database}: the dump file, relative to the game directory. */
+  public String snapshotDatabase() {
+    return strings[Setting.SNAPSHOT_DATABASE.ordinal()];
+  }
+
   public int checkInterval() {
     return integer(Setting.CHECK_INTERVAL);
   }

@@ -13,6 +13,8 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.persist.MemoryStore;
+import com.github.unchuckable.jmush.persist.Persistence;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -259,5 +261,41 @@ class ComsysModuleTest {
     assertEquals(List.of(bob.getDbRef()), pub.who.stream().map(m -> m.player).toList());
     assertEquals(List.of(), comsys.aliasList(alice.getDbRef()));
     assertEquals(null, comsys.alias(alice.getDbRef(), "pub"));
+  }
+
+  @Test
+  void channelsAliasesAndLocksSurviveADumpAndALoad() throws IOException {
+    Game game = game();
+    MushObject alice = player(game, "Alice");
+    MushObject god = god(game);
+    type(game, god, "@ccreate Chat");
+    type(game, god, "@channel Chat=loud");
+    type(game, god, "@clock/join Chat=" + alice.getDbRef());
+    type(game, god, "@cdesc Chat=Just chatting.");
+    type(game, alice, "addcom ch=Chat");
+    type(game, alice, "comtitle ch=The Great");
+    type(game, alice, "addcom pub=Public");
+    type(game, alice, "comtitle pub=");
+    MemoryStore store = new MemoryStore();
+    Persistence persistence = new Persistence(game.database(), store);
+    game.modules().sections().forEach(persistence::attach);
+    assertEquals(true, persistence.dump());
+
+    Database db = new Database(MushConfig.defaults());
+    Persistence loaded = new Persistence(db, store);
+    assertEquals(true, loaded.load());
+    Game again = Game.assemble(db, List.of(new ComsysModule()));
+    again.modules().sections().forEach(loaded::attach);
+    MushObject god2 = db.get(Database.GOD);
+    // the saved state reads back the same
+    assertEquals(new ComsysSection().save(game.database()), new ComsysSection().save(db));
+    assertEquals(
+        told(type(game, god, "@clist/full"), god), told(type(again, god2, "@clist/full"), god2));
+    // nobody is connected after a load; Alice logs in again
+    MushObject alice2 = db.get(alice.getDbRef());
+    alice2.addFlag(Flag.CONNECTED);
+    again.modules().connected(again.processor().context(alice2), alice2);
+    assertEquals(
+        told(type(game, alice, "comlist"), alice), told(type(again, alice2, "comlist"), alice2));
   }
 }
