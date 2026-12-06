@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.model.CTime;
+import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
@@ -13,6 +14,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.OptionalLong;
 
 /**
  * Time functions: {@code secs}, {@code time}, {@code convsecs}, {@code convtime}, {@code
@@ -68,11 +70,22 @@ public final class TimeFunctions {
    */
   @MushFunction(name = "convtime")
   public static Value convtime(ExecutionContext ctx, Value text) {
-    LocalDateTime local = doConvtime(ctx, text.asString());
+    OptionalLong seconds = ctimeSeconds(ctx.database(), text.asString());
+    return Value.of(seconds.isPresent() ? Long.toString(seconds.getAsLong()) : "-1");
+  }
+
+  /**
+   * {@code do_convtime} and {@code mktime}: a {@code ctime()}-style time as seconds since the epoch,
+   * read as the database clock's local time; empty if it doesn't parse. Also for modules ({@code
+   * @mail}'s message ages and expiry, which C reads with {@code timelocal}).
+   */
+  public static OptionalLong ctimeSeconds(Database db, String text) {
+    LocalDateTime local = doConvtime(db, text);
     if (local == null) {
-      return Value.of("-1");
+      return OptionalLong.empty();
     }
-    return Value.of(Long.toString(ZonedDateTime.ofLocal(local, zone(ctx), null).toEpochSecond()));
+    return OptionalLong.of(
+        ZonedDateTime.ofLocal(local, db.clock().getZone(), null).toEpochSecond());
   }
 
   private static final String[] MONTHS = {
@@ -121,7 +134,7 @@ public final class TimeFunctions {
    * C's own day-per-month table and leap rule agree with {@link LocalDateTime}'s validation for
    * every year it accepts, so that does the checking.
    */
-  private static LocalDateTime doConvtime(ExecutionContext ctx, String str) {
+  private static LocalDateTime doConvtime(Database db, String str) {
     int start = 0;
     while (start < str.length() && str.charAt(start) == ' ') {
       start++;
@@ -132,13 +145,13 @@ public final class TimeFunctions {
     if (first == null || first.length() != 3) {
       return null;
     }
-    int month = monthIndex(ctx, c.rest());
+    int month = monthIndex(db, c.rest());
     if (month < 0) {
       String name = c.token();
       if (name == null || name.length() != 3) {
         return null;
       }
-      month = monthIndex(ctx, name);
+      month = monthIndex(db, name);
       if (month < 0) {
         return null;
       }
@@ -203,9 +216,9 @@ public final class TimeFunctions {
   }
 
   /** The month (0-11) {@code string_compare} finds {@code name} equal to, or -1. */
-  private static int monthIndex(ExecutionContext ctx, String name) {
+  private static int monthIndex(Database db, String name) {
     for (int i = 0; i < MONTHS.length; i++) {
-      if (NameMatching.stringCompare(ctx.database().text(), MONTHS[i], name)) {
+      if (NameMatching.stringCompare(db.text(), MONTHS[i], name)) {
         return i;
       }
     }

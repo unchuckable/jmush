@@ -101,12 +101,25 @@ public final class FlatfileReader {
    * @throws FlatfileException if either isn't what TinyMUSH 3.0 writes, or is damaged
    */
   public static Snapshot read(String text, String comsys, Consumer<String> warnings) {
+    return read(text, comsys, null, warnings);
+  }
+
+  /**
+   * Reads a whole flatfile and, unless {@code null}, its {@code comsys.db} and {@code mail.db} (all
+   * as ISO-8859-1 characters) into a snapshot with the comsys and mail modules' sections.
+   *
+   * @throws FlatfileException if one isn't what TinyMUSH 3.0 writes, or is damaged
+   */
+  public static Snapshot read(String text, String comsys, String mail, Consumer<String> warnings) {
     FlatfileReader reader = new FlatfileReader(text, warnings);
     reader.read();
-    List<Section> sections =
-        comsys == null
-            ? List.of()
-            : List.of(ComsysReader.read(comsys, reader.names, reader.objects, warnings));
+    List<Section> sections = new ArrayList<>();
+    if (comsys != null) {
+      sections.add(ComsysReader.read(comsys, reader.names, reader.objects, warnings));
+    }
+    if (mail != null) {
+      sections.add(MailReader.read(mail, reader.objects, warnings));
+    }
     // after the comsys: its lock keys may define attribute names
     return reader.snapshot(sections);
   }

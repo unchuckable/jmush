@@ -29,6 +29,7 @@ public final class Modules {
           new ConnectionListener[0],
           new PlayerListener[0],
           new ObjectListener[0],
+          new DumpListener[0],
           Map.of());
 
   private final List<MushModule> installed;
@@ -38,6 +39,7 @@ public final class Modules {
   private final ConnectionListener[] connectionListeners;
   private final PlayerListener[] playerListeners;
   private final ObjectListener[] objectListeners;
+  private final DumpListener[] dumpListeners;
   private final Map<String, SectionHandler> sections;
 
   private Modules(
@@ -48,6 +50,7 @@ public final class Modules {
       ConnectionListener[] connectionListeners,
       PlayerListener[] playerListeners,
       ObjectListener[] objectListeners,
+      DumpListener[] dumpListeners,
       Map<String, SectionHandler> sections) {
     this.sections = sections;
     this.installed = installed;
@@ -57,6 +60,7 @@ public final class Modules {
     this.connectionListeners = connectionListeners;
     this.playerListeners = playerListeners;
     this.objectListeners = objectListeners;
+    this.dumpListeners = dumpListeners;
   }
 
   /**
@@ -72,6 +76,7 @@ public final class Modules {
     List<ConnectionListener> connections = new ArrayList<>();
     List<PlayerListener> players = new ArrayList<>();
     List<ObjectListener> objects = new ArrayList<>();
+    List<DumpListener> dumps = new ArrayList<>();
     Map<String, SectionHandler> sections = new LinkedHashMap<>();
     for (MushModule module : modules) {
       ModuleContext context = new ModuleContext(module, config, db);
@@ -94,6 +99,7 @@ public final class Modules {
       connections.addAll(context.connectionListeners);
       players.addAll(context.playerListeners);
       objects.addAll(context.objectListeners);
+      dumps.addAll(context.dumpListeners);
       if (context.section != null) {
         sections.put(module.name(), context.section);
       }
@@ -106,6 +112,7 @@ public final class Modules {
         connections.toArray(new ConnectionListener[0]),
         players.toArray(new PlayerListener[0]),
         objects.toArray(new ObjectListener[0]),
+        dumps.toArray(new DumpListener[0]),
         Collections.unmodifiableMap(sections));
   }
 
@@ -154,6 +161,24 @@ public final class Modules {
   public void disconnected(ExecutionContext ctx, MushObject player) {
     for (ConnectionListener listener : connectionListeners) {
       listener.disconnected(ctx, player);
+    }
+  }
+
+  public void loggedIn(ExecutionContext ctx, MushObject player) {
+    for (ConnectionListener listener : connectionListeners) {
+      listener.loggedIn(ctx, player);
+    }
+  }
+
+  public void disconnecting(ExecutionContext ctx, MushObject player) {
+    for (ConnectionListener listener : connectionListeners) {
+      listener.disconnecting(ctx, player);
+    }
+  }
+
+  public void beforeDump(ExecutionContext ctx) {
+    for (DumpListener listener : dumpListeners) {
+      listener.beforeDump(ctx);
     }
   }
 

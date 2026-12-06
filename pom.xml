@@ -13,6 +13,7 @@
   <modules>
     <module>jmush-core</module>
     <module>jmush-comsys</module>
+    <module>jmush-mail</module>
     <module>jmush-flatfile</module>
   </modules>
   <properties>

@@ -18,9 +18,10 @@ import java.util.function.Consumer;
 public final class CommandTable {
 
   /**
-   * The characters {@code set_prefix_cmds} looks up as lead-ins (mail's {@code -}/{@code ~} aside).
+   * The characters {@code set_prefix_cmds} looks up as lead-ins. The mailer's {@code -} and {@code
+   * ~} are lead-ins only when its module registers them (C: only with {@code have_mailer}).
    */
-  private static final String LEADINS = "\":;\\#&";
+  private static final String LEADINS = "\":;\\#&-~";
 
   private final Map<String, CommandEntry> byName;
   private final CommandEntry[] prefixes = new CommandEntry[256];

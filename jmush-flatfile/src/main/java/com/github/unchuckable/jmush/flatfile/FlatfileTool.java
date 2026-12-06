@@ -17,10 +17,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The {@code jmush-flatfile} command: {@code import <flatfile> <jmush.db> [<comsys.db>]} turns a
- * TinyMUSH 3.0 flatfile (C's {@code db_unload}/{@code dbconvert <gdbm> x} output, read as
- * ISO-8859-1), and its {@code comsys.db} into the comsys module's section, into a new jmush dump,
- * which a server then loads as its {@code snapshot_database}. It never overwrites an existing dump.
+ * The {@code jmush-flatfile} command: {@code import <flatfile> <jmush.db> [<comsys.db>|-
+ * [<mail.db>]]} turns a TinyMUSH 3.0 flatfile (C's {@code db_unload}/{@code dbconvert <gdbm> x}
+ * output, read as ISO-8859-1), its {@code comsys.db} into the comsys module's section and its
+ * {@code mail.db} into the mail module's ({@code -} for no comsys.db), into a new jmush dump, which
+ * a server then loads as its {@code snapshot_database}. It never overwrites an existing dump.
  */
 public final class FlatfileTool {
 
@@ -32,22 +33,25 @@ public final class FlatfileTool {
 
   /** Runs one command; the exit status. */
   static int run(String[] args, PrintStream out, PrintStream err) {
-    if ((args.length == 3 || args.length == 4) && args[0].equals("import")) {
+    if (args.length >= 3 && args.length <= 5 && args[0].equals("import")) {
       try {
-        Path comsys = args.length == 4 ? Path.of(args[3]) : null;
-        return importFlatfile(Path.of(args[1]), Path.of(args[2]), comsys, out, err);
+        Path comsys = args.length >= 4 && !args[3].equals("-") ? Path.of(args[3]) : null;
+        Path mail = args.length == 5 ? Path.of(args[4]) : null;
+        return importFlatfile(Path.of(args[1]), Path.of(args[2]), comsys, mail, out, err);
       } catch (IOException | FlatfileException | IllegalArgumentException e) {
         err.println("jmush-flatfile: " + e.getMessage());
         return 1;
       }
     }
     err.println(
-        "usage: jmush-flatfile import <TinyMUSH 3.0 flatfile> <new jmush dump> [<comsys.db>]");
+        "usage: jmush-flatfile import <TinyMUSH 3.0 flatfile> <new jmush dump>"
+            + " [<comsys.db>|- [<mail.db>]]");
     return 2;
   }
 
   private static int importFlatfile(
-      Path flatfile, Path dump, Path comsys, PrintStream out, PrintStream err) throws IOException {
+      Path flatfile, Path dump, Path comsys, Path mail, PrintStream out, PrintStream err)
+      throws IOException {
     if (Files.exists(dump)) {
       err.println("jmush-flatfile: " + dump + " exists; not overwriting it");
       return 1;
@@ -57,6 +61,7 @@ public final class FlatfileTool {
         FlatfileReader.read(
             Files.readString(flatfile, StandardCharsets.ISO_8859_1),
             comsys == null ? null : Files.readString(comsys, StandardCharsets.ISO_8859_1),
+            mail == null ? null : Files.readString(mail, StandardCharsets.ISO_8859_1),
             warnings::add);
     for (String warning : warnings) {
       err.println("warning: " + warning);
@@ -94,6 +99,7 @@ public final class FlatfileTool {
             + " attribute names into "
             + dump
             + (comsys == null ? "" : ", with the comsys")
+            + (mail == null ? "" : ", with the mail")
             + (warnings.isEmpty() ? "" : " (" + warnings.size() + " warnings)"));
     return 0;
   }

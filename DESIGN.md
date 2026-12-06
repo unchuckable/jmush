@@ -933,8 +933,9 @@ fresh registers instead.
       `dbconvert <gdbm> x` flattens a GDBM database) into a new jmush dump. Tested on the oracle's
       database: a jmush server on the import answered every object's fields, lock and attributes
       as the oracle did. `comsys.db` import into the comsys section (built 2026-12-06, checked
-      against the oracle's channels, aliases, titles and locks). Still open: `mail.db` import (with
-      the mail module), and export back to TinyMUSH flatfiles.
+      against the oracle's channels, aliases, titles and locks). `mail.db` import into the mail
+      section (built 2026-12-06: every version C's `load_mail` reads, plus the mail aliases;
+      tested on the oracle's own `mail.db`). Still open: export back to TinyMUSH flatfiles.
 - [x] Live-database import path: the production server likely stores attributes in GDBM, not
       inline — the C server's own `dbconvert` flattens it to a pure flatfile first, so jmush
       never reads GDBM (done for the oracle's database).
@@ -1214,8 +1215,9 @@ handful of commands needed for a minimal experience, not the full command table.
 - [x] Comsys/`@channel` system (`comsys.c` equivalent) — built 2026-12-04 as the
       `jmush-comsys` module (see the module decision); its state (`comsys.db`) is the module's
       section of the dump (2026-12-06).
-- [ ] `@mail` system (`mail.c` equivalent) — likewise its own persisted state alongside the
-      snapshot.
+- [x] `@mail` system (`mail.c` equivalent) — built 2026-12-06 as the `jmush-mail` module:
+      `@mail` with all its switches, `@malias`, the `-`/`~` lead-ins, `mail()`/`mailfrom()`,
+      the login/disconnect/destroy/dump hooks, its state (`mail.db`) as the module's section.
 
 ### Phase 4 — SQL integration
 - [ ] JDBC-backed `@sql`/softcode SQL functions replacing `db_mysql.c`/`db_msql.c` — blocking

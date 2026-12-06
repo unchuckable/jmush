@@ -1,0 +1,675 @@
+{
+  "notes": "@mail (mail.c) as the mail module. Before every case (setup, on both sides) God nukes the post office and deletes up to six mail aliases by number, and every world player aborts any message in progress and goes back to folder 0 -- mail and aliases live outside the object database. Times of sending are normalized to <time> by MailOracleTest. Avoid @malias/status's slot count (C's alias array never shrinks, so it reflects the oracle's history) and examining world players (their Mail* attributes carry the oracle's history).",
+  "world": {
+    "players": {
+      "mortal": {},
+      "stranger": {
+        "attributes": [
+          {
+            "name": "Mailsucc",
+            "text": "You mailed the stranger."
+          },
+          {
+            "name": "Amail",
+            "text": "@pemit me=Mail arrived."
+          }
+        ]
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      }
+    },
+    "things": {
+      "box": {
+        "name": "Box"
+      }
+    },
+    "setup": [
+      {
+        "command": "@mail/nuke"
+      },
+      {
+        "command": "@malias/delete #0"
+      },
+      {
+        "command": "@malias/delete #0"
+      },
+      {
+        "command": "@malias/delete #0"
+      },
+      {
+        "command": "@malias/delete #0"
+      },
+      {
+        "command": "@malias/delete #0"
+      },
+      {
+        "command": "@malias/delete #0"
+      },
+      {
+        "as": "mortal",
+        "command": "@mail/abort"
+      },
+      {
+        "as": "stranger",
+        "command": "@mail/abort"
+      },
+      {
+        "as": "wiz",
+        "command": "@mail/abort"
+      },
+      {
+        "as": "mortal",
+        "command": "@mail/folder 0"
+      },
+      {
+        "as": "stranger",
+        "command": "@mail/folder 0"
+      },
+      {
+        "as": "wiz",
+        "command": "@mail/folder 0"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "expected": "> @mail\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| ---------------------------------------------------------------------------",
+      "as": "mortal",
+      "commands": [
+        "@mail"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me/Test=Hello world\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N------] 1   (  12) From: JmushMortal      Sub: Test\nmortal| ---------------------------------------------------------------------------\n> @mail 1\nmortal| ---------------------------------------------------------------------------\nmortal| 1           From:  JmushMortal       At: Sun Dec  6 21:13:53 2026    (Conn)\nmortal| Fldr   : 0  Status: Unread \nmortal| To     : JmushMortal                                                      \nmortal| Subject: Test                                                             \nmortal| ---------------------------------------------------------------------------\nmortal| Hello world \nmortal| ---------------------------------------------------------------------------\n> @mail\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [-------] 1   (  12) From: JmushMortal      Sub: Test\nmortal| ---------------------------------------------------------------------------\n> @mail/list\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [-------] 1   (  12) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| ---------------------------------------------------------------------------",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick me/Test=Hello world",
+        "@mail",
+        "@mail 1",
+        "@mail",
+        "@mail/list"
+      ]
+    },
+    {
+      "expected": "> @mail/quick <<stranger>>/Hi there=Hello stranger\nmortal| MAIL: You sent your message to JmushStranger.\nmortal| You mailed the stranger.\nstranger| MAIL: You have a new message from JmushMortal.\nstranger| Mail arrived.",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick <<stranger>>/Hi there=Hello stranger"
+      ]
+    },
+    {
+      "expected": "> @mail/quick <<stranger>> <<wiz>>/Both=For you two\nmortal| MAIL: You sent your message to JmushStranger.\nmortal| You mailed the stranger.\nmortal| MAIL: You sent your message to JmushWiz.\nstranger| MAIL: You have a new message from JmushMortal.\nstranger| Mail arrived.\nwiz| MAIL: You have a new message from JmushMortal.\n> @mail/stats\nmortal| JmushMortal sent 2 messages.\nmortal| JmushMortal has 0 messages.",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick <<stranger>> <<wiz>>/Both=For you two",
+        "@mail/stats"
+      ]
+    },
+    {
+      "expected": "> @mail me=Subject line\nmortal| MAIL: You are sending mail to 'JmushMortal'.\n> -line one\nmortal| 8/8000 characters added.\n> -line two\nmortal| 17/8000 characters added.\n> ~First\nmortal| 23/8000 characters prepended.\n> @mail/proof\nmortal| ---------------------------------------------------------------------------\nmortal| From:  JmushMortal       Subject: Subject line                       \nTo: JmushMortal\nmortal| ---------------------------------------------------------------------------\nmortal| First line one line two\nmortal| ---------------------------------------------------------------------------\n> --\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N------] 1   (  24) From: JmushMortal      Sub: Subject line\nmortal| ---------------------------------------------------------------------------\n> @mail 1\nmortal| ---------------------------------------------------------------------------\nmortal| 1           From:  JmushMortal       At: Sun Dec  6 21:13:54 2026    (Conn)\nmortal| Fldr   : 0  Status: Unread \nmortal| To     : JmushMortal                                                      \nmortal| Subject: Subject line                                                     \nmortal| ---------------------------------------------------------------------------\nmortal| First line one line two \nmortal| ---------------------------------------------------------------------------",
+      "as": "mortal",
+      "commands": [
+        "@mail me=Subject line",
+        "-line one",
+        "-line two",
+        "~First",
+        "@mail/proof",
+        "--",
+        "@mail",
+        "@mail 1"
+      ]
+    },
+    {
+      "expected": "> @mail me=Sub\nmortal| MAIL: You are sending mail to 'JmushMortal'.\n> @mail/abort\nmortal| MAIL: Message aborted.\n> --\nmortal| MAIL: No such message to send.\n> -more\nmortal| MAIL: No message in progress.",
+      "as": "mortal",
+      "commands": [
+        "@mail me=Sub",
+        "@mail/abort",
+        "--",
+        "-more"
+      ]
+    },
+    {
+      "expected": "> -no message\nmortal| MAIL: No message in progress.\n> ~no message\nmortal| MAIL: No message in progress.\n> @mail/send\nmortal| MAIL: No such message to send.\n> @mail/proof\nmortal| MAIL: No text.\n> @mail/edit a=b\nmortal| MAIL: No message in progress.\n> @mail/cc me\nmortal| MAIL: No mail message in progress.",
+      "as": "mortal",
+      "commands": [
+        "-no message",
+        "~no message",
+        "@mail/send",
+        "@mail/proof",
+        "@mail/edit a=b",
+        "@mail/cc me"
+      ]
+    },
+    {
+      "expected": "> @mail me=Sub\nmortal| MAIL: You are sending mail to 'JmushMortal'.\n> @mail me=Other\nmortal| MAIL: Mail message already in progress.\n> @mail/quick me/x=y\nmortal| MAIL: Mail message already in progress.\n> @mail/fwd 1=me\nmortal| MAIL: Mail message already in progress.\n> @mail/reply 1\nmortal| MAIL: Mail message already in progress.\n> @mail/abort\nmortal| MAIL: Message aborted.",
+      "as": "mortal",
+      "commands": [
+        "@mail me=Sub",
+        "@mail me=Other",
+        "@mail/quick me/x=y",
+        "@mail/fwd 1=me",
+        "@mail/reply 1",
+        "@mail/abort"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me=text\nmortal| MAIL: No subject.\n> @mail/quick =x\nmortal| MAIL: I don't know who you want to mail.\n> @mail/quick me/x=\nmortal| MAIL: No message.\n> @mail nobody=sub\nmortal| MAIL: 'nobody' does not exist.\n> @mail =foo\nmortal| MAIL: Invalid mail command.\n> @mail me=\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| ---------------------------------------------------------------------------",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick me=text",
+        "@mail/quick =x",
+        "@mail/quick me/x=",
+        "@mail nobody=sub",
+        "@mail =foo",
+        "@mail me="
+      ]
+    },
+    {
+      "expected": "> @mail 5=Subject\nmortal| MAIL: You can't reply to nonexistent mail.\n> @mail 1\nmortal| MAIL: You don't have that many matching messages!\n> @mail 0\nmortal| MAIL: You don't have that many matching messages!\n> @mail/read 3\nmortal| MAIL: You don't have that many matching messages!",
+      "as": "mortal",
+      "commands": [
+        "@mail 5=Subject",
+        "@mail 1",
+        "@mail 0",
+        "@mail/read 3"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me/One=1\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail/quick me/Two=2\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail/quick me/Three=3\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail/tag 2\nmortal| MAIL: Msg <<mortal>> tagged.\n> @mail/clear 1-2\nmortal| MAIL: Unread Msg #1 cleared! Use @mail/unclear 1 to recover.\nmortal| MAIL: Unread Msg <<mortal>> cleared! Use @mail/unclear 2 to recover.\n> @mail\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N-C----] 1   (   2) From: JmushMortal      Sub: One\nmortal| [N-C---+] 2   (   2) From: JmushMortal      Sub: Two\nmortal| [N------] 3   (   2) From: JmushMortal      Sub: Three\nmortal| ---------------------------------------------------------------------------\n> @mail/unclear 1\nmortal| MAIL: Msg #1 uncleared.\n> @mail/untag 2\nmortal| MAIL: Msg <<mortal>> untagged.\n> @mail/safe 3\nmortal| MAIL: Msg <<stranger>> marked safe.\n> @mail/purge\nmortal| MAIL: Mailbox purged.\n> @mail\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N------] 1   (   2) From: JmushMortal      Sub: One\nmortal| [NS-----] 2   (   2) From: JmushMortal      Sub: Three\nmortal| ---------------------------------------------------------------------------",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick me/One=1",
+        "@mail/quick me/Two=2",
+        "@mail/quick me/Three=3",
+        "@mail/tag 2",
+        "@mail/clear 1-2",
+        "@mail",
+        "@mail/unclear 1",
+        "@mail/untag 2",
+        "@mail/safe 3",
+        "@mail/purge",
+        "@mail"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me/One=1\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail/quick me/Two=2\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail 1\nmortal| ---------------------------------------------------------------------------\nmortal| 1           From:  JmushMortal       At: Sun Dec  6 21:13:55 2026    (Conn)\nmortal| Fldr   : 0  Status: Unread \nmortal| To     : JmushMortal                                                      \nmortal| Subject: One                                                              \nmortal| ---------------------------------------------------------------------------\nmortal| 1 \nmortal| ---------------------------------------------------------------------------\n> @mail clear\nmortal| MAIL: Msg #1 cleared.\nmortal| MAIL: Unread Msg <<mortal>> cleared! Use @mail/unclear 2 to recover.\n> @mail\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [--C----] 1   (   2) From: JmushMortal      Sub: One\nmortal| [N-C----] 2   (   2) From: JmushMortal      Sub: Two\nmortal| ---------------------------------------------------------------------------\n> @mail unclear=2\nmortal| MAIL: Msg <<mortal>> uncleared.\n> @mail purge\nmortal| MAIL: Mailbox purged.\n> @mail\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N------] 1   (   2) From: JmushMortal      Sub: Two\nmortal| ---------------------------------------------------------------------------",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick me/One=1",
+        "@mail/quick me/Two=2",
+        "@mail 1",
+        "@mail clear",
+        "@mail",
+        "@mail unclear=2",
+        "@mail purge",
+        "@mail"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me/One=1\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail/quick me/Two=2\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail/quick <<stranger>>/S=s\nmortal| MAIL: You sent your message to JmushStranger.\nmortal| You mailed the stranger.\nstranger| MAIL: You have a new message from JmushMortal.\nstranger| Mail arrived.\n> @mail 2\nmortal| ---------------------------------------------------------------------------\nmortal| 2           From:  JmushMortal       At: Sun Dec  6 21:13:55 2026    (Conn)\nmortal| Fldr   : 0  Status: Unread \nmortal| To     : JmushMortal                                                      \nmortal| Subject: Two                                                              \nmortal| ---------------------------------------------------------------------------\nmortal| 2 \nmortal| ---------------------------------------------------------------------------\n> @mail/list un\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N------] 1   (   2) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| ---------------------------------------------------------------------------\n> @mail/list r\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [-------] 2   (   2) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| ---------------------------------------------------------------------------\n> @mail/list me\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N------] 1   (   2) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| [-------] 2   (   2) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| ---------------------------------------------------------------------------\n> @mail/list *<<mortal>>\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N------] 1   (   2) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| [-------] 2   (   2) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| ---------------------------------------------------------------------------\n> @mail/list ~0\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N------] 1   (   2) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| [-------] 2   (   2) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| ---------------------------------------------------------------------------\n> @mail/list <1\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N------] 1   (   2) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| [-------] 2   (   2) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| ---------------------------------------------------------------------------\n> @mail/list >1\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| ---------------------------------------------------------------------------\n> @mail/list 2-\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [-------] 2   (   2) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| ---------------------------------------------------------------------------\n> @mail/list -1\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N------] 1   (   2) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| ---------------------------------------------------------------------------\n> @mail/list t\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| ---------------------------------------------------------------------------\n> @mail/list c\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| ---------------------------------------------------------------------------\n> @mail/list ma\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| ---------------------------------------------------------------------------\n> @mail/list ur\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| ---------------------------------------------------------------------------",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick me/One=1",
+        "@mail/quick me/Two=2",
+        "@mail/quick <<stranger>>/S=s",
+        "@mail 2",
+        "@mail/list un",
+        "@mail/list r",
+        "@mail/list me",
+        "@mail/list *<<mortal>>",
+        "@mail/list ~0",
+        "@mail/list <1",
+        "@mail/list >1",
+        "@mail/list 2-",
+        "@mail/list -1",
+        "@mail/list t",
+        "@mail/list c",
+        "@mail/list ma",
+        "@mail/list ur"
+      ]
+    },
+    {
+      "expected": "> @mail/list 0-3\nmortal| MAIL: Invalid message range\n> @mail/list 3-1\nmortal| MAIL: Invalid message range\n> @mail/list -0\nmortal| MAIL: Invalid message range\n> @mail/list x\nmortal| MAIL: Invalid message specification\n> @mail/list u\nmortal| MAIL: U is ambiguous (urgent or unread?)\n> @mail/list m\nmortal| MAIL: M is ambiguous (mass or me?)\n> @mail/list ux\nmortal| MAIL: Invalid message specification\n> @mail/list mx\nmortal| MAIL: Invalid message specification\n> @mail/list ~\nmortal| MAIL: Invalid age\n> @mail/list #\nmortal| MAIL: Invalid dbref #\n> @mail/list #0\nmortal| MAIL: Invalid dbref #\n> @mail/list *nobody\nmortal| MAIL: Invalid player\n> @mail/list -\nmortal| MAIL: Invalid message range\n> @mail/list <-1\nmortal| MAIL: Invalid age\n> @mail/list 2-0\nmortal| MAIL: Invalid message range",
+      "as": "mortal",
+      "commands": [
+        "@mail/list 0-3",
+        "@mail/list 3-1",
+        "@mail/list -0",
+        "@mail/list x",
+        "@mail/list u",
+        "@mail/list m",
+        "@mail/list ux",
+        "@mail/list mx",
+        "@mail/list ~",
+        "@mail/list #",
+        "@mail/list #0",
+        "@mail/list *nobody",
+        "@mail/list -",
+        "@mail/list <-1",
+        "@mail/list 2-0"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me/One=1\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail/folder\nmortal| MAIL: 1 messages in folder 0 [unnamed] (1 unread, 0 cleared).\nmortal| MAIL: Current folder is 0 [unnamed].\n> @mail/folder 1=Work\nmortal| MAIL: Folder 1 now named 'WORK'\n> @mail/folder\nmortal| MAIL: 1 messages in folder 0 [unnamed] (1 unread, 0 cleared).\nmortal| MAIL: Current folder is 0 [unnamed].\n> @mail/file 1=1\nmortal| MAIL: Msg 1 filed in folder 1\n> @mail/folder Work\nmortal| MAIL: Current folder set to 1 [WORK].\n> @mail\nmortal| ---------------------------   MAIL: Folder 1   ----------------------------\nmortal| [N------] 1   (   2) From: JmushMortal      Sub: One\nmortal| ---------------------------------------------------------------------------\n> @mail/folder 0\nmortal| MAIL: Current folder set to 0 [unnamed].\n> @mail\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| ---------------------------------------------------------------------------\n> @mail/folder 16\nmortal| MAIL: What folder is that?\n> @mail/folder 2=bad name!\nmortal| MAIL: Illegal folder name\n> @mail/file 1=nope\nmortal| MAIL: Invalid folder specification\n> @mail/folder nope\nmortal| MAIL: What folder is that?",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick me/One=1",
+        "@mail/folder",
+        "@mail/folder 1=Work",
+        "@mail/folder",
+        "@mail/file 1=1",
+        "@mail/folder Work",
+        "@mail",
+        "@mail/folder 0",
+        "@mail",
+        "@mail/folder 16",
+        "@mail/folder 2=bad name!",
+        "@mail/file 1=nope",
+        "@mail/folder nope"
+      ]
+    },
+    {
+      "expected": "> @mail/folder 1=Work\nmortal| MAIL: Folder 1 now named 'WORK'\n> @mail/folder 2=Play\nmortal| MAIL: Folder 2 now named 'PLAY'\n> @mail/folder 1=Job\nmortal| MAIL: Folder 1 now named 'JOB'\n> @mail/folder 2\nmortal| MAIL: Current folder set to 2 [PLAY].\n> @mail/folder 1\nmortal| MAIL: Current folder set to 1 [JOB].\n> @mail/folder\nmortal| MAIL: Current folder is 1 [JOB].",
+      "as": "mortal",
+      "commands": [
+        "@mail/folder 1=Work",
+        "@mail/folder 2=Play",
+        "@mail/folder 1=Job",
+        "@mail/folder 2",
+        "@mail/folder 1",
+        "@mail/folder"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me/Orig=Original text\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail/fwd 1=<<stranger>>\nmortal| MAIL: You are sending mail to 'JmushStranger'.\n> @mail/proof\nmortal| ---------------------------------------------------------------------------\nmortal| From:  JmushMortal       Subject: Orig (fwd from JmushMortal)        \nTo: JmushStranger\nmortal| ---------------------------------------------------------------------------\nmortal| Original text\nmortal| ---------------------------------------------------------------------------\n> --\nmortal| MAIL: You sent your message to JmushStranger.\nmortal| You mailed the stranger.\nstranger| MAIL: You have a new message from JmushMortal.\nstranger| Mail arrived.\n> @mail/fwd 9=me\nmortal| MAIL: You can't forward non-existent messages.\n> @mail/fwd x=me\nmortal| MAIL: I don't understand that message number.\n> @mail/fwd 1\nmortal| MAIL: To whom should I forward?\n> @mail/fwd\nmortal| MAIL: No message list.",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick me/Orig=Original text",
+        "@mail/fwd 1=<<stranger>>",
+        "@mail/proof",
+        "--",
+        "@mail/fwd 9=me",
+        "@mail/fwd x=me",
+        "@mail/fwd 1",
+        "@mail/fwd"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me/Orig=Original text\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail/reply 1\nmortal| MAIL: You are sending mail to 'JmushMortal'.\n> -thanks\nmortal| 6/8000 characters added.\n> --\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N------] 1   (  14) From: JmushMortal      Sub: Orig\nmortal| [N------] 2   (   7) From: JmushMortal      Sub: Re: Orig\nmortal| ---------------------------------------------------------------------------\n> @mail 2\nmortal| ---------------------------------------------------------------------------\nmortal| 2           From:  JmushMortal       At: Sun Dec  6 21:13:56 2026    (Conn)\nmortal| Fldr   : 0  Status: Unread \nmortal| To     : JmushMortal                                                      \nmortal| Subject: Re: Orig                                                         \nmortal| ---------------------------------------------------------------------------\nmortal| thanks \nmortal| ---------------------------------------------------------------------------\n> @mail/reply 2\nmortal| MAIL: You are sending mail to 'JmushMortal'.\n> @mail/abort\nmortal| MAIL: Message aborted.\n> @mail/reply 7\nmortal| MAIL: You can't reply to non-existent messages.\n> @mail/reply\nmortal| MAIL: No message list.",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick me/Orig=Original text",
+        "@mail/reply 1",
+        "-thanks",
+        "--",
+        "@mail",
+        "@mail 2",
+        "@mail/reply 2",
+        "@mail/abort",
+        "@mail/reply 7",
+        "@mail/reply"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me <<stranger>>/Group=hello all\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\nmortal| MAIL: You sent your message to JmushStranger.\nmortal| You mailed the stranger.\nstranger| MAIL: You have a new message from JmushMortal.\nstranger| Mail arrived.\n> @mail/replyall 1\nmortal| MAIL: You are sending mail to 'JmushStranger, JmushMortal'.\n> @mail/proof\nmortal| MAIL: No text.\n> @mail/abort\nmortal| MAIL: Message aborted.\n> @mail/reply/quote 1\nmortal| MAIL: You are sending mail to 'JmushMortal'.\n> @mail/proof\nmortal| ---------------------------------------------------------------------------\nmortal| From:  JmushMortal       Subject: Re: Group                          \nTo: JmushMortal\nmortal| ---------------------------------------------------------------------------\nmortal| On Sun Dec 6 21:13:56 2026, JmushMortal wrote:\nmortal| \nmortal| hello all \nmortal| \nmortal| ********** End of included message from JmushMortal\nmortal| \nmortal| ---------------------------------------------------------------------------\n> @mail/abort\nmortal| MAIL: Message aborted.",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick me <<stranger>>/Group=hello all",
+        "@mail/replyall 1",
+        "@mail/proof",
+        "@mail/abort",
+        "@mail/reply/quote 1",
+        "@mail/proof",
+        "@mail/abort"
+      ]
+    },
+    {
+      "expected": "> @mail me=Sub\nmortal| MAIL: You are sending mail to 'JmushMortal'.\n> @mail/cc <<stranger>>\nmortal| MAIL: You are sending mail to 'JmushStranger, JmushMortal'.\n> -x\nmortal| 1/8000 characters added.\n> @mail/cc nobody\nmortal| MAIL: 'nobody' does not exist.\n> @mail/cc\nmortal| MAIL: I do not know whom you want to mail.\n> --\nmortal| MAIL: You sent your message to JmushStranger.\nmortal| You mailed the stranger.\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\nstranger| MAIL: You have a new message from JmushMortal.\nstranger| Mail arrived.",
+      "as": "mortal",
+      "commands": [
+        "@mail me=Sub",
+        "@mail/cc <<stranger>>",
+        "-x",
+        "@mail/cc nobody",
+        "@mail/cc",
+        "--"
+      ]
+    },
+    {
+      "expected": "> @mail me=s\nmortal| MAIL: You are sending mail to 'JmushMortal'.\n> -hello world\nmortal| 11/8000 characters added.\n> @mail/edit world=there\nmortal| Text edited.\n> @mail/proof\nmortal| ---------------------------------------------------------------------------\nmortal| From:  JmushMortal       Subject: s                                  \nTo: JmushMortal\nmortal| ---------------------------------------------------------------------------\nmortal| hello there\nmortal| ---------------------------------------------------------------------------\n> --\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail 1\nmortal| ---------------------------------------------------------------------------\nmortal| 1           From:  JmushMortal       At: Sun Dec  6 21:13:56 2026    (Conn)\nmortal| Fldr   : 0  Status: Unread \nmortal| To     : JmushMortal                                                      \nmortal| Subject: s                                                                \nmortal| ---------------------------------------------------------------------------\nmortal| hello there \nmortal| ---------------------------------------------------------------------------",
+      "as": "mortal",
+      "commands": [
+        "@mail me=s",
+        "-hello world",
+        "@mail/edit world=there",
+        "@mail/proof",
+        "--",
+        "@mail 1"
+      ]
+    },
+    {
+      "expected": "> @mail me=s\nmortal| MAIL: You are sending mail to 'JmushMortal'.\n> -x\nmortal| 1/8000 characters added.\n> @mail/urgent\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N--U---] 1   (   2) From: JmushMortal      Sub: s\nmortal| ---------------------------------------------------------------------------\n> @mail/list ur\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N--U---] 1   (   2) From: JmushMortal      At: Sun Dec  6 21:13 2026 Conn\nmortal| ---------------------------------------------------------------------------\n> @mail/folder\nmortal| MAIL: 1 messages in folder 0 [unnamed] (1 unread, 0 cleared).\nmortal| URGENT MAIL: You have 1 urgent messages in folder 0 [unnamed].\nmortal| MAIL: Current folder is 0 [unnamed].",
+      "as": "mortal",
+      "commands": [
+        "@mail me=s",
+        "-x",
+        "@mail/urgent",
+        "@mail",
+        "@mail/list ur",
+        "@mail/folder"
+      ]
+    },
+    {
+      "expected": "> @mail/quick <<stranger>>/A=first\nmortal| MAIL: You sent your message to JmushStranger.\nmortal| You mailed the stranger.\nstranger| MAIL: You have a new message from JmushMortal.\nstranger| Mail arrived.\n> @mail/quick <<stranger>>/B=second [add(1,2)]\nmortal| MAIL: You sent your message to JmushStranger.\nmortal| You mailed the stranger.\nstranger| MAIL: You have a new message from JmushMortal.\nstranger| Mail arrived.\n> @mail/review <<stranger>>\nmortal| -------------------------   MAIL: JmushStranger   -------------------------\nmortal| [N------] 1   (   6) From: JmushMortal      Sub: A\nmortal| [N------] 2   (   9) From: JmushMortal      Sub: B\nmortal| ---------------------------------------------------------------------------\n> @mail/review <<stranger>>=2\nmortal| ---------------------------------------------------------------------------\nmortal| 2           From:  JmushMortal       At: Sun Dec  6 21:13:56 2026    (Conn)\nmortal| Fldr   : 0  Status: Unread \nmortal| Subject: B                                                                \nmortal| ---------------------------------------------------------------------------\nmortal| second 3 \nmortal| ---------------------------------------------------------------------------\n> @mail/review <<stranger>>=9\nmortal| MAIL: You don't have that many matching messages!\n> @mail/retract <<stranger>>=1\nmortal| MAIL: Mail retracted.\n> @mail/review <<stranger>>\nmortal| -------------------------   MAIL: JmushStranger   -------------------------\nmortal| [N------] 1   (   9) From: JmushMortal      Sub: B\nmortal| ---------------------------------------------------------------------------\n> @mail/retract <<stranger>>=1\nmortal| MAIL: Mail retracted.\n> @mail/retract <<stranger>>=1\nmortal| MAIL: No matching messages.\n> @mail/retract nobody=1\nmortal| MAIL: No such player.\n> @mail/review nobody\nmortal| MAIL: No such player.",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick <<stranger>>/A=first",
+        "@mail/quick <<stranger>>/B=second [add(1,2)]",
+        "@mail/review <<stranger>>",
+        "@mail/review <<stranger>>=2",
+        "@mail/review <<stranger>>=9",
+        "@mail/retract <<stranger>>=1",
+        "@mail/review <<stranger>>",
+        "@mail/retract <<stranger>>=1",
+        "@mail/retract <<stranger>>=1",
+        "@mail/retract nobody=1",
+        "@mail/review nobody"
+      ]
+    },
+    {
+      "expected": "> @mail/retract <<stranger>>=x\nstranger| MAIL: Invalid message specification\n> @mail/review <<stranger>>=0-\nstranger| MAIL: Invalid message range",
+      "as": "mortal",
+      "commands": [
+        "@mail/retract <<stranger>>=x",
+        "@mail/review <<stranger>>=0-"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me/A=one\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail 1\nmortal| ---------------------------------------------------------------------------\nmortal| 1           From:  JmushMortal       At: Sun Dec  6 21:13:57 2026    (Conn)\nmortal| Fldr   : 0  Status: Unread \nmortal| To     : JmushMortal                                                      \nmortal| Subject: A                                                                \nmortal| ---------------------------------------------------------------------------\nmortal| one \nmortal| ---------------------------------------------------------------------------\n> @mail/stats\nmortal| JmushMortal sent 1 messages.\nmortal| JmushMortal has 1 messages.\n> @mail/dstats\nmortal| Finding mail stats costs 100 Pennies.\n> @mail/fstats\nmortal| Finding mail stats costs 100 Pennies.\n> @mail/stats me\nmortal| Finding mail stats costs 100 Pennies.\n> @mail/stats <<stranger>>\nmortal| The post office protects privacy!\n> @mail/stats nobody\nmortal| nobody: No such player.\n> @mail/stats #<<stranger>>\nmortal| #<<stranger>>: No such player.",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick me/A=one",
+        "@mail 1",
+        "@mail/stats",
+        "@mail/dstats",
+        "@mail/fstats",
+        "@mail/stats me",
+        "@mail/stats <<stranger>>",
+        "@mail/stats nobody",
+        "@mail/stats #<<stranger>>"
+      ]
+    },
+    {
+      "expected": "> @mail/quick <<mortal>>/A=one\nwiz| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushWiz.\n> @mail/quick <<stranger>>/B=two\nwiz| MAIL: You sent your message to JmushStranger.\nwiz| You mailed the stranger.\nstranger| MAIL: You have a new message from JmushWiz.\nstranger| Mail arrived.\n> @mail/stats\nwiz| There are 2 messages in the mail spool.\n> @mail/dstats\nwiz| MAIL: There are 2 msgs in the mail spool, 2 unread, 0 cleared.\n> @mail/fstats\nwiz| MAIL: There are 0 old msgs in the mail spool, totalling 0 characters.\nwiz| MAIL: There are 2 new msgs in the mail spool, totalling 8 characters.\nwiz| MAIL: There are 0 cleared msgs in the mail spool, totalling 0 characters.\n> @mail/stats <<mortal>>\nwiz| JmushMortal sent 0 messages.\nwiz| JmushMortal has 1 messages.\n> @mail/dstats <<mortal>>\nwiz| Mail statistics for JmushMortal:\nwiz| 0 messages sent, 0 unread, 0 cleared.\nwiz| 1 messages received, 1 unread, 0 cleared.\nwiz| Last is dated Sun Dec  6 21:13:57 2026\n> @mail/fstats <<wiz>>\nwiz| Mail statistics for JmushWiz:\nwiz| 2 messages sent, 2 unread, 0 cleared, totalling 8 characters.\nwiz| 0 messages received, 0 unread, 0 cleared, totalling 0 characters.",
+      "as": "wiz",
+      "commands": [
+        "@mail/quick <<mortal>>/A=one",
+        "@mail/quick <<stranger>>/B=two",
+        "@mail/stats",
+        "@mail/dstats",
+        "@mail/fstats",
+        "@mail/stats <<mortal>>",
+        "@mail/dstats <<mortal>>",
+        "@mail/fstats <<wiz>>"
+      ]
+    },
+    {
+      "expected": "> @malias *friends=<<stranger>> me\nmortal| MAIL: JmushStranger added to alias *friends\nmortal| MAIL: JmushMortal(<<mortal>>Pc) added to alias *friends\nmortal| MAIL: Alias set '*friends' defined.\n> @malias *friends\nmortal| MAIL: Alias *friends: JmushMortal JmushStranger \n> @malias\nmortal| Name         Description                         Owner\nmortal| friends      friends                             JmushMortal    \nmortal| *****  End of Mail Aliases *****\n> @mail/alist\nmortal| Name         Description                         Owner\nmortal| friends      friends                             JmushMortal    \nmortal| *****  End of Mail Aliases *****\n> @mail/quick *friends/Hi=Hello all\nmortal| MAIL: You sent your message to JmushStranger.\nmortal| You mailed the stranger.\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\nstranger| MAIL: You have a new message from JmushMortal.\nstranger| Mail arrived.\n> @mail\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N------] 1   (  10) From: JmushMortal      Sub: Hi\nmortal| ---------------------------------------------------------------------------\n> @malias *friends=<<wiz>>\nmortal| MAIL: Mail Alias '*friends' already exists.\n> @malias/desc *friends=My best friends\nmortal| MAIL: Description changed.\n> @malias\nmortal| Name         Description                         Owner\nmortal| friends      My best friends                     JmushMortal    \nmortal| *****  End of Mail Aliases *****",
+      "as": "mortal",
+      "commands": [
+        "@malias *friends=<<stranger>> me",
+        "@malias *friends",
+        "@malias",
+        "@mail/alist",
+        "@mail/quick *friends/Hi=Hello all",
+        "@mail",
+        "@malias *friends=<<wiz>>",
+        "@malias/desc *friends=My best friends",
+        "@malias"
+      ]
+    },
+    {
+      "expected": "> @malias *pals=<<stranger>>\nmortal| MAIL: JmushStranger added to alias *pals\nmortal| MAIL: Alias set '*pals' defined.\n> @malias/add *pals=<<wiz>>\nmortal| MAIL: JmushWiz added to pals\n> @malias/add *pals=<<wiz>>\nmortal| MAIL: That person is already on the list.\n> @malias/add *pals=#0\nmortal| MAIL: Only players may be added.\n> @malias/add *pals=nobody\nmortal| MAIL: I do not see that person here.\n> @malias/add *nope=<<wiz>>\nmortal| MAIL: Alias *nope not found.\n> @malias *pals\nmortal| MAIL: Alias *pals: JmushWiz JmushStranger \n> @malias/remove *pals=<<wiz>>\nmortal| MAIL: JmushWiz removed from alias *pals.\n> @malias/remove *pals=<<wiz>>\nmortal| MAIL: JmushWiz removed from alias *pals.\n> @malias/remove *pals=nobody\nmortal| MAIL: I do not see that person here.\n> @malias/remove *nope=x\nmortal| MAIL: Alias not found.\n> @malias *pals\nmortal| MAIL: Alias *pals: JmushStranger ",
+      "as": "mortal",
+      "commands": [
+        "@malias *pals=<<stranger>>",
+        "@malias/add *pals=<<wiz>>",
+        "@malias/add *pals=<<wiz>>",
+        "@malias/add *pals=#0",
+        "@malias/add *pals=nobody",
+        "@malias/add *nope=<<wiz>>",
+        "@malias *pals",
+        "@malias/remove *pals=<<wiz>>",
+        "@malias/remove *pals=<<wiz>>",
+        "@malias/remove *pals=nobody",
+        "@malias/remove *nope=x",
+        "@malias *pals"
+      ]
+    },
+    {
+      "expected": "> @malias *one=me\nmortal| MAIL: JmushMortal(<<mortal>>Pc) added to alias *one\nmortal| MAIL: Alias set '*one' defined.\n> @malias/rename *one=*two\nmortal| MAIL: Mailing Alias renamed.\n> @malias/rename *two=three\nmortal| MAIL: Bad alias.\n> @malias/rename *nope=*x\nmortal| MAIL: I cannot find that alias!\n> @malias *two\nmortal| MAIL: Alias *two: JmushMortal \n> @malias *one\nmortal| MAIL: Alias '*one' not found.\n> @malias/delete *two\nmortal| MAIL: Alias Deleted.\n> @malias/delete *two\nmortal| MAIL: Not a valid alias. Remember to prefix the alias name with *.\n> @malias\nmortal| *****  End of Mail Aliases *****",
+      "as": "mortal",
+      "commands": [
+        "@malias *one=me",
+        "@malias/rename *one=*two",
+        "@malias/rename *two=three",
+        "@malias/rename *nope=*x",
+        "@malias *two",
+        "@malias *one",
+        "@malias/delete *two",
+        "@malias/delete *two",
+        "@malias"
+      ]
+    },
+    {
+      "expected": "> @malias friends=me\nmortal| MAIL: All Mail aliases must begin with '*'.\n> @malias *x=\nmortal| MAIL: Alias '*x' not found.\n> @malias =me\nmortal| MAIL: What alias do you want to create?.\n> @malias *bad=nobody #0 me\nmortal| MAIL: No such player.\nmortal| MAIL: No such player.\nmortal| MAIL: JmushMortal(<<mortal>>Pc) added to alias *bad\nmortal| MAIL: Alias set '*bad' defined.\n> @malias *averyveryverylongaliasnamethatgoesonandon=me\nmortal| MAIL: Alias name too long, truncated.\nmortal| MAIL: JmushMortal(<<mortal>>Pc) added to alias *averyveryverylongaliasnamethat\nmortal| MAIL: Alias set '*averyveryverylongaliasnamethat' defined.\n> @malias\nmortal| Name         Description                         Owner\nmortal| bad          bad                                 JmushMortal    \nmortal| averyveryver averyveryverylongaliasnamethat      JmushMortal    \nmortal| *****  End of Mail Aliases *****",
+      "as": "mortal",
+      "commands": [
+        "@malias friends=me",
+        "@malias *x=",
+        "@malias =me",
+        "@malias *bad=nobody #0 me",
+        "@malias *averyveryverylongaliasnamethatgoesonandon=me",
+        "@malias"
+      ]
+    },
+    {
+      "expected": "> @malias/chown *x=me\nmortal| MAIL: Alias *x not found.\n> @malias *mine=me\nmortal| MAIL: JmushMortal(<<mortal>>Pc) added to alias *mine\nmortal| MAIL: Alias set '*mine' defined.\n> @malias/chown *mine=<<wiz>>\nmortal| MAIL: You cannot do that!\n> @malias/list\nmortal| Name         Description                         Owner\nmortal| mine         mine                                JmushMortal    \nmortal| *****  End of Mail Aliases *****\n> @malias/status\nmortal| MAIL: Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@malias/chown *x=me",
+        "@malias *mine=me",
+        "@malias/chown *mine=<<wiz>>",
+        "@malias/list",
+        "@malias/status"
+      ]
+    },
+    {
+      "expected": "> @malias *staff=me <<mortal>>\nwiz| MAIL: JmushWiz(<<wiz>>PWc) added to alias *staff\nwiz| MAIL: JmushMortal(<<mortal>>Pc) added to alias *staff\nwiz| MAIL: Alias set '*staff' defined.\n> @malias/list\nwiz| Num  Name       Description                              Owner\nwiz| 0    staff      staff                                    JmushWiz   \nwiz| ***** End of Mail Aliases *****\n> @malias #0\nwiz| MAIL: Alias *staff: JmushMortal JmushWiz \n> @malias/chown #0=<<mortal>>\nwiz| MAIL: Owner changed for alias.\n> @malias/list\nwiz| Num  Name       Description                              Owner\nwiz| 0    staff      staff                                    JmushMortal\nwiz| ***** End of Mail Aliases *****\n> @malias/status\nwiz| MAIL: Number of mail aliases defined: 1\nwiz| MAIL: Allocated slots 2\n> @malias/delete #0\nwiz| MAIL: Alias Deleted.\n> @malias/list\nwiz| Num  Name       Description                              Owner\nwiz| ***** End of Mail Aliases *****",
+      "as": "wiz",
+      "commands": [
+        "@malias *staff=me <<mortal>>",
+        "@malias/list",
+        "@malias #0",
+        "@malias/chown #0=<<mortal>>",
+        "@malias/list",
+        "@malias/status",
+        "@malias/delete #0",
+        "@malias/list"
+      ]
+    },
+    {
+      "expected": "> @mail/quick *nope/x=y\nmortal| MAIL: Alias '*nope' does not exist.\n> @mail *nope=sub\nmortal| MAIL: Alias '*nope' does not exist.\n> @mail \"<<stranger>>\"=Quoted\nmortal| MAIL: You are sending mail to 'JmushStranger'.\n> @mail/abort\nmortal| MAIL: Message aborted.",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick *nope/x=y",
+        "@mail *nope=sub",
+        "@mail \"<<stranger>>\"=Quoted",
+        "@mail/abort"
+      ]
+    },
+    {
+      "expected": "> &signature me=-- [name(me)]\nmortal| Set.\n> @mail/quick me/Signed=Body text\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail 1\nmortal| ---------------------------------------------------------------------------\nmortal| 1           From:  JmushMortal       At: Sun Dec  6 21:13:58 2026    (Conn)\nmortal| Fldr   : 0  Status: Unread \nmortal| To     : JmushMortal                                                      \nmortal| Subject: Signed                                                           \nmortal| ---------------------------------------------------------------------------\nmortal| Body text -- JmushMortal\nmortal| ---------------------------------------------------------------------------",
+      "as": "mortal",
+      "commands": [
+        "&signature me=-- [name(me)]",
+        "@mail/quick me/Signed=Body text",
+        "@mail 1"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me/Eval=\\[add(1,2)\\]   three   spaces\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail 1\nmortal| ---------------------------------------------------------------------------\nmortal| 1           From:  JmushMortal       At: Sun Dec  6 21:13:58 2026    (Conn)\nmortal| Fldr   : 0  Status: Unread \nmortal| To     : JmushMortal                                                      \nmortal| Subject: Eval                                                             \nmortal| ---------------------------------------------------------------------------\nmortal| 3 three spaces \nmortal| ---------------------------------------------------------------------------\n> think mail(1)\nmortal| 3 three spaces ",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick me/Eval=\\[add(1,2)\\]   three   spaces",
+        "@mail 1",
+        "think mail(1)"
+      ]
+    },
+    {
+      "expected": "> think mail()\nmortal| 0\n> @mail/quick me/A=one\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail/quick me/B=two\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> think mail()\nmortal| 2\n> think mail(1)\nmortal| one \n> think mail(2)\nmortal| two \n> think mail(3)\nmortal| #-1 NO SUCH MESSAGE\n> think mail(0)\nmortal| #-1 NO SUCH MESSAGE\n> think mail(me)\nmortal| 0 2 0\n> think mailfrom(1)\nmortal| <<mortal>>\n> think mailfrom(5)\nmortal| #-1 NO SUCH MESSAGE\n> think mail(<<stranger>>)\nmortal| #-1 PERMISSION DENIED\n> think mail(nobody)\nmortal| #-1 NO SUCH PLAYER\n> think mail(1,2,3)\nmortal| #-1 FUNCTION (MAIL) EXPECTS BETWEEN 0 AND 2 ARGUMENTS\n> think mailfrom()\nmortal| #-1 FUNCTION (MAILFROM) EXPECTS 1 OR 2 ARGUMENTS\n> think mail(me,1)\nmortal| one \n> think mail(<<stranger>>,1)\nmortal| #-1 PERMISSION DENIED\n> think mailfrom(<<stranger>>,1)\nmortal| #-1 PERMISSION DENIED\n> think mailfrom(nobody,1)\nmortal| #-1 NO SUCH PLAYER\n> @mail 1\nmortal| ---------------------------------------------------------------------------\nmortal| 1           From:  JmushMortal       At: Sun Dec  6 21:13:58 2026    (Conn)\nmortal| Fldr   : 0  Status: Unread \nmortal| To     : JmushMortal                                                      \nmortal| Subject: A                                                                \nmortal| ---------------------------------------------------------------------------\nmortal| one \nmortal| ---------------------------------------------------------------------------\n> think mail(me)\nmortal| 1 1 0",
+      "as": "mortal",
+      "commands": [
+        "think mail()",
+        "@mail/quick me/A=one",
+        "@mail/quick me/B=two",
+        "think mail()",
+        "think mail(1)",
+        "think mail(2)",
+        "think mail(3)",
+        "think mail(0)",
+        "think mail(me)",
+        "think mailfrom(1)",
+        "think mailfrom(5)",
+        "think mail(<<stranger>>)",
+        "think mail(nobody)",
+        "think mail(1,2,3)",
+        "think mailfrom()",
+        "think mail(me,1)",
+        "think mail(<<stranger>>,1)",
+        "think mailfrom(<<stranger>>,1)",
+        "think mailfrom(nobody,1)",
+        "@mail 1",
+        "think mail(me)"
+      ]
+    },
+    {
+      "expected": "> @mail/quick <<mortal>>/A=secret\nwiz| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushWiz.\n> think mail(<<mortal>>)\nwiz| 0 1 0\n> think mail(<<mortal>>,1)\nwiz| #-1 PERMISSION DENIED\n> think mailfrom(<<mortal>>,1)\nwiz| <<wiz>>",
+      "as": "wiz",
+      "commands": [
+        "@mail/quick <<mortal>>/A=secret",
+        "think mail(<<mortal>>)",
+        "think mail(<<mortal>>,1)",
+        "think mailfrom(<<mortal>>,1)"
+      ]
+    },
+    {
+      "expected": "> @mail/quick <<mortal>>/A=secret\ngod| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from Wizard.\n> think mail(<<mortal>>,1)\ngod| secret \n> think mail(<<mortal>>,0)\ngod| #-1 NO SUCH MESSAGE\n> think mail(#0,1)\ngod| #-1 NO SUCH MESSAGE",
+      "commands": [
+        "@mail/quick <<mortal>>/A=secret",
+        "think mail(<<mortal>>,1)",
+        "think mail(<<mortal>>,0)",
+        "think mail(#0,1)"
+      ]
+    },
+    {
+      "expected": "> @mail/quick <<stranger>>/Notify=hi\nmortal| MAIL: You sent your message to JmushStranger.\nmortal| You mailed the stranger.\nstranger| MAIL: You have a new message from JmushMortal.\nstranger| Mail arrived.",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick <<stranger>>/Notify=hi"
+      ]
+    },
+    {
+      "expected": "> @mail/nuke\nmortal| The postal service issues a warrant for your arrest.\n> @mail/debug sanity\nmortal| Go get some bugspray.\n> @mail/debug\nmortal| Go get some bugspray.",
+      "as": "mortal",
+      "commands": [
+        "@mail/nuke",
+        "@mail/debug sanity",
+        "@mail/debug"
+      ]
+    },
+    {
+      "expected": "> @mail/quick <<mortal>>/A=x\nwiz| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushWiz.\n> @mail/debug sanity\nwiz| Mail sanity check completed.\n> @mail/debug fix\nwiz| Mail sanity fix completed.\n> @mail/debug foo\nwiz| That is not a debugging option.\n> @mail/debug clear=<<mortal>>\nwiz| Mail cleared for JmushMortal(<<mortal>>).\nmortal| MAIL: Unread Msg #1 cleared! Use @mail/unclear 1 to recover.\nmortal| MAIL: Mailbox purged.\n> @mail/debug clear=nobody\nwiz| nobody: no such player.\n> @mail/nuke\nwiz| The postal service issues a warrant for your arrest.",
+      "as": "wiz",
+      "commands": [
+        "@mail/quick <<mortal>>/A=x",
+        "@mail/debug sanity",
+        "@mail/debug fix",
+        "@mail/debug foo",
+        "@mail/debug clear=<<mortal>>",
+        "@mail/debug clear=nobody",
+        "@mail/nuke"
+      ]
+    },
+    {
+      "expected": "> @mail/quick <<mortal>>/A=x\ngod| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from Wizard.\n> @mail/quick #0/B=y\ngod| MAIL: You cannot send mail to non-existent people.\n> @mail/nuke\ngod| You annihilate the post office. All messages cleared.\n> @mail/stats\ngod| There are 0 messages in the mail spool.",
+      "commands": [
+        "@mail/quick <<mortal>>/A=x",
+        "@mail/quick #0/B=y",
+        "@mail/nuke",
+        "@mail/stats"
+      ]
+    },
+    {
+      "expected": "> @force <<box>>=@mail\n> @force <<box>>=@mail/quick <<mortal>>/From a box=hi\nmortal| MAIL: You have a new message from Box.\n> @force <<box>>=@malias *boxes=me",
+      "commands": [
+        "@force <<box>>=@mail",
+        "@force <<box>>=@mail/quick <<mortal>>/From a box=hi",
+        "@force <<box>>=@malias *boxes=me"
+      ]
+    },
+    {
+      "expected": "> @send\nmortal| MAIL: No such message to send.\n> @proof\nmortal| MAIL: No text.\n> @cc me\nmortal| MAIL: No mail message in progress.\n> @qmail me/Alias=via qmail\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail\nmortal| ---------------------------   MAIL: Folder 0   ----------------------------\nmortal| [N------] 1   (  10) From: JmushMortal      Sub: Alias\nmortal| ---------------------------------------------------------------------------",
+      "as": "mortal",
+      "commands": [
+        "@send",
+        "@proof",
+        "@cc me",
+        "@qmail me/Alias=via qmail",
+        "@mail"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me/A=x\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail/quote 1\nmortal| ---------------------------------------------------------------------------\nmortal| 1           From:  JmushMortal       At: Sun Dec  6 21:13:59 2026    (Conn)\nmortal| Fldr   : 0  Status: Unread \nmortal| To     : JmushMortal                                                      \nmortal| Subject: A                                                                \nmortal| ---------------------------------------------------------------------------\nmortal| x \nmortal| ---------------------------------------------------------------------------\n> @mail/q\nmortal| MAIL: I don't know who you want to mail.\n> @mail/s\nmortal| MAIL: No such message to send.\n> @mail/se\nmortal| MAIL: No such message to send.\n> @mail/re 1\nmortal| ---------------------------------------------------------------------------\nmortal| 1           From:  JmushMortal       At: Sun Dec  6 21:13:59 2026    (Conn)\nmortal| Fldr   : 0  Status: Read \nmortal| To     : JmushMortal                                                      \nmortal| Subject: A                                                                \nmortal| ---------------------------------------------------------------------------\nmortal| x \nmortal| ---------------------------------------------------------------------------\n> @mail/abort\nmortal| MAIL: Message aborted.\n> @mail/x\nmortal| Unrecognized switch 'x' for command '@mail'.",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick me/A=x",
+        "@mail/quote 1",
+        "@mail/q",
+        "@mail/s",
+        "@mail/se",
+        "@mail/re 1",
+        "@mail/abort",
+        "@mail/x"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me #0/Lost=gone\ngod| MAIL: You sent your message to Wizard.\ngod| MAIL: You have a new message from Wizard.\ngod| MAIL: You cannot send mail to non-existent people.\n> @mail 1\ngod| ---------------------------------------------------------------------------\ngod| 1           From:  Wizard            At: Sun Dec  6 21:15:48 2026    (Conn)\ngod| Fldr   : 0  Status: Unread \ngod| To     : Wizard, Limbo                                                    \ngod| Subject: Lost                                                             \ngod| ---------------------------------------------------------------------------\ngod| MAIL: This mail message does not exist in the database. Please alert your admin.\ngod| ---------------------------------------------------------------------------\n> @mail\ngod| ---------------------------   MAIL: Folder 0   ----------------------------\ngod| [-------] 1   (  80) From: Wizard           Sub: Lost\ngod| ---------------------------------------------------------------------------",
+      "commands": [
+        "@mail/quick me #0/Lost=gone",
+        "@mail 1",
+        "@mail"
+      ]
+    },
+    {
+      "expected": "> @mail/quick me/Hi=x\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail/stats\nmortal| JmushMortal sent 1 messages.\nmortal| JmushMortal has 1 messages.\n> @mail/debug clear=me\nmortal| Go get some bugspray.\n> @mail me=s\nmortal| MAIL: You are sending mail to 'JmushMortal'.\n> ~before\nmortal| 6/8000 characters prepended.\n> -after\nmortal| 12/8000 characters added.\n> --\nmortal| MAIL: You sent your message to JmushMortal.\nmortal| MAIL: You have a new message from JmushMortal.\n> @mail 1\nmortal| ---------------------------------------------------------------------------\nmortal| 1           From:  JmushMortal       At: Sun Dec  6 21:15:49 2026    (Conn)\nmortal| Fldr   : 0  Status: Unread \nmortal| To     : JmushMortal                                                      \nmortal| Subject: Hi                                                               \nmortal| ---------------------------------------------------------------------------\nmortal| x \nmortal| ---------------------------------------------------------------------------\n> @mail/review me\nmortal| --------------------------   MAIL: JmushMortal   --------------------------\nmortal| [-------] 1   (   2) From: JmushMortal      Sub: Hi\nmortal| [N------] 2   (  13) From: JmushMortal      Sub: s\nmortal| ---------------------------------------------------------------------------\n> @mail/retract me=1\nmortal| MAIL: That message has been read.",
+      "as": "mortal",
+      "commands": [
+        "@mail/quick me/Hi=x",
+        "@mail/stats",
+        "@mail/debug clear=me",
+        "@mail me=s",
+        "~before",
+        "-after",
+        "--",
+        "@mail 1",
+        "@mail/review me",
+        "@mail/retract me=1"
+      ]
+    }
+  ]
+}

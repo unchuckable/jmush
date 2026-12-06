@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.command;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.module.Modules;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import java.util.Collections;
@@ -45,8 +46,8 @@ public final class DumpCommands {
   }
 
   /**
-   * {@code fork_and_dump}: {@code dump_message} to everyone connected, the dump, then {@code
-   * postdump_message}.
+   * {@code fork_and_dump}: {@code dump_message} to everyone connected, the modules' {@code
+   * DumpListener}s (C's {@code check_mail_expiration}), the dump, then {@code postdump_message}.
    */
   public static void checkpoint(ExecutionContext ctx) {
     Database db = ctx.database();
@@ -54,6 +55,7 @@ public final class DumpCommands {
     if (!before.isEmpty()) {
       Notify.rawBroadcast(ctx, null, before);
     }
+    Modules.of(db).beforeDump(ctx);
     db.dumps().dump();
     String after = db.config().postdumpMessage();
     if (!after.isEmpty()) {

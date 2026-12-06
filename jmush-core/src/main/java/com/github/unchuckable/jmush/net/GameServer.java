@@ -732,6 +732,7 @@ public final class GameServer implements Connections {
       Notify.notify(
           ctx, player, "Last connect was from " + last.host() + " on " + last.time() + ".");
     }
+    processor.modules().loggedIn(ctx, player);
     record.recordGood(d.address, CTime.ctime(db.clock().instant(), db.clock().getZone()));
     player.setAttribute(BuiltinAttributes.LASTSITE, d.address);
     player.setAttribute(BuiltinAttributes.LOGINDATA, record.encode());
@@ -826,6 +827,7 @@ public final class GameServer implements Connections {
     }
     if (connectionsOf(player) < 2) {
       announce(player, player.getName() + " has disconnected.");
+      processor.modules().disconnecting(processor.context(player), player);
       broadcast(Flag.WATCHER, "GAME: " + player.getName() + " has disconnected.");
       player.removeFlag(Flag.CONNECTED);
       player.removeFlag(Flag.HTML);

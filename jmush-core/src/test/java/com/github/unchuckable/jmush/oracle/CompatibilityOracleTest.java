@@ -67,6 +67,15 @@ class CompatibilityOracleTest {
     return "/oracle/corpus";
   }
 
+  /**
+   * Both sides of every comparison go through this: a module whose output carries what can't be
+   * reproduced (the wall-clock time of the recording) replaces it with a marker here. Unchanged by
+   * default.
+   */
+  protected String normalizeVolatile(String transcript) {
+    return transcript;
+  }
+
   /** The command processor a case runs in, on its freshly built world. */
   protected CommandProcessor processor(OracleWorld.Built built) {
     return new CommandProcessor(COMMANDS, PARSER, built.database());
@@ -110,10 +119,11 @@ class CompatibilityOracleTest {
                                   + c.describe()
                                   + " -- run mvn test -Dtest=OracleFixtureRecorder");
                       assertEquals(
-                          c.expected,
-                          c.commands != null
-                              ? runCommands(corpus.world, c)
-                              : evaluate(corpus.world, c),
+                          normalizeVolatile(c.expected),
+                          normalizeVolatile(
+                              c.commands != null
+                                  ? runCommands(corpus.world, c)
+                                  : evaluate(corpus.world, c)),
                           () -> "mismatch for: " + c.describe());
                     }));
   }

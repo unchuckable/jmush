@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.Game;
 import com.github.unchuckable.jmush.comsys.ComsysModule;
+import com.github.unchuckable.jmush.mail.MailModule;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
@@ -404,5 +405,162 @@ class FlatfileReaderTest {
             "c          Chat                 Hi",
             "You have 2 channel aliases."),
         told);
+  }
+
+  private static List<List<Object>> mailRows(Snapshot s, String table) {
+    Section mail =
+        s.sections().stream().filter(x -> x.name().equals("mail")).findFirst().orElseThrow();
+    List<List<Object>> rows = new ArrayList<>();
+    for (Row r : mail.rows(table)) {
+      List<Object> values = new ArrayList<>();
+      int columns =
+          mail.tables().stream()
+              .filter(t -> t.table().name().equals(table))
+              .findFirst()
+              .orElseThrow()
+              .table()
+              .columns()
+              .size();
+      for (int i = 0; i < columns; i++) {
+        values.add(r.get(i));
+      }
+      rows.add(values);
+    }
+    return rows;
+  }
+
+  /** A version 5 mail.db as 3.0 writes it: two copies of one text, a mail alias. */
+  private static final String MAIL_V5 =
+      lines(
+          "+V5",
+          "7",
+          "2",
+          "1",
+          "4",
+          "\"2 1\"",
+          "\"Fri Dec  4 15:29:03 2026\"",
+          "\"Hello\"",
+          "1",
+          "1",
+          "1",
+          "4",
+          "\"2 1\"",
+          "\"Fri Dec  4 15:29:03 2026\"",
+          "\"Hello\"",
+          "0",
+          "3",
+          "2",
+          "6",
+          "\"3\"",
+          "\"Fri Dec  4 15:30:00 2026\"",
+          "\"To a box\"",
+          "0",
+          "*** END OF DUMP ***",
+          "4",
+          "\"Same text \"",
+          "6",
+          "\"Box text \"",
+          "5",
+          "\"Nobody's \"",
+          "+++ END OF DUMP +++",
+          "*** Begin MALIAS ***",
+          "1",
+          "2 2",
+          "N:pals",
+          "N:My pals",
+          "1",
+          "2");
+
+  @Test
+  void readsTheMailAsCLoadsIt() {
+    Snapshot s = FlatfileReader.read(WORLD, null, MAIL_V5, warnings::add);
+    // by recipient, each box in file order
+    assertEquals(
+        List.of(
+            List.of(1L, 1L, 4L, "2 1", "Fri Dec  4 15:29:03 2026", "Hello", 0L),
+            List.of(2L, 1L, 4L, "2 1", "Fri Dec  4 15:29:03 2026", "Hello", 1L),
+            List.of(3L, 2L, 6L, "3", "Fri Dec  4 15:30:00 2026", "To a box", 0L)),
+        mailRows(s, "mail"));
+    // texts no message refers to aren't kept
+    assertEquals(
+        List.of(List.of(4L, "Same text "), List.of(6L, "Box text ")), mailRows(s, "message"));
+    assertEquals(List.of(List.of(0L, 2L, "pals", "My pals")), mailRows(s, "alias"));
+    assertEquals(List.of(List.of(0L, 1L), List.of(0L, 2L)), mailRows(s, "alias_member"));
+    assertEquals(List.of("mail.db: mail for #3, which isn't a player, kept"), warnings);
+  }
+
+  @Test
+  void readsOldMailVersionsWithTheirTextsInline() {
+    String v3 =
+        lines("+V3", "2", "1", "2 1", "Thu Dec  3 10:00:00 2026", "first", "Sub", "1")
+            + lines("1", "2", "1", "Thu Dec  3 10:01:00 2026", "second", "Other", "0")
+            + lines("*** END OF DUMP ***", "*** Begin MALIAS ***", "0");
+    Snapshot s = FlatfileReader.read(WORLD, null, v3, warnings::add);
+    assertEquals(
+        List.of(
+            List.of(1L, 2L, 1L, "1", "Thu Dec  3 10:01:00 2026", "Other", 0L),
+            List.of(2L, 1L, 0L, "2 1", "Thu Dec  3 10:00:00 2026", "Sub", 1L)),
+        mailRows(s, "mail"));
+    assertEquals(List.of(List.of(0L, "first"), List.of(1L, "second")), mailRows(s, "message"));
+    // V1: no recipient list, no subject
+    String v1 =
+        lines("+V1", "2", "1", "Thu Dec  3 10:00:00 2026", "text", "0", "*** END OF DUMP ***");
+    assertEquals(
+        List.of(List.of(2L, 1L, 0L, "2", "Thu Dec  3 10:00:00 2026", "No subject", 0L)),
+        mailRows(FlatfileReader.read(WORLD, null, v1, warnings::add), "mail"));
+    assertEquals(List.of(), warnings);
+    assertThrows(
+        FlatfileException.class, () -> FlatfileReader.read(WORLD, null, lines("+V9"), w -> {}));
+    assertThrows(
+        FlatfileException.class,
+        () -> FlatfileReader.read(WORLD, null, lines("+V5", "1", "2", "1"), w -> {}));
+  }
+
+  /** The oracle's own mail.db, as it wrote it. */
+  @Test
+  void readsTheOraclesMail() throws IOException {
+    String mail;
+    try (InputStream in = getClass().getResourceAsStream("oracle-mail.db")) {
+      mail = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+    }
+    Snapshot s = FlatfileReader.read(WORLD, null, mail, warnings::add);
+    assertEquals(
+        List.of(List.of(1L, 15L, 1L, "1", "Fri Dec  4 15:29:03 2026", "Test", 1L)),
+        mailRows(s, "mail"));
+    assertEquals(List.of(List.of(1L, "Something is working here! ")), mailRows(s, "message"));
+  }
+
+  /** The tool's mail import, loaded by a server's mail module. */
+  @Test
+  void theToolImportsTheMailForTheModule() throws IOException {
+    Path flat = dir.resolve("netmush.flat");
+    Files.writeString(flat, WORLD, StandardCharsets.ISO_8859_1);
+    Path mailDb = dir.resolve("mail.db");
+    Files.writeString(mailDb, MAIL_V5, StandardCharsets.ISO_8859_1);
+    Path dump = dir.resolve("jmush.db");
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    ByteArrayOutputStream err = new ByteArrayOutputStream();
+    String[] args = {"import", flat.toString(), dump.toString(), "-", mailDb.toString()};
+    assertEquals(0, FlatfileTool.run(args, new PrintStream(out), new PrintStream(err)));
+    assertTrue(out.toString().contains("with the mail"), out.toString());
+    assertTrue(!out.toString().contains("with the comsys"), out.toString());
+
+    Database db = new Database();
+    Persistence persistence = new Persistence(db, new SqliteStore(dump));
+    assertTrue(persistence.load());
+    Game game = Game.assemble(db, List.of(new MailModule()));
+    game.modules().sections().forEach(persistence::attach);
+    List<String> told = new ArrayList<>();
+    for (CommandState.Notification n :
+        game.processor().typed(db.get(2), "@mail 1").command().notifications()) {
+      told.add(n.message().stripTrailing());
+    }
+    assertTrue(String.join("\n", told).contains("\nSame text"), told.toString());
+    told.clear();
+    for (CommandState.Notification n :
+        game.processor().typed(db.get(2), "@malias").command().notifications()) {
+      told.add(n.message().stripTrailing());
+    }
+    assertEquals("pals         My pals                             Alice", told.get(1));
   }
 }
