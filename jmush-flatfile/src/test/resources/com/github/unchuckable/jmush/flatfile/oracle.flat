@@ -1,0 +1,11119 @@
++T2040577
++S307
++N759
+-R11
++A754
+"1:BAD(NAME"
++A757
+"1:JMUSHCLEANED"
+!0
+"Limbo"
+-1
+-1
+2
+-1
+-1
+-1
+
+1
+-1
+1
+0
+0
+0
+0
+0
+<
+!1
+"Wizard"
+0
+-1
+-1
+-1
+0
+306
+
+1
+-1
+1000
+19
+0
+0
+0
+0
+>30
+"Sun Dec  6 17:59:32 2026"
+>49
+"20 20 20 20 20"
+>38
+"20 20 20 20 20"
+>5
+"XXNHc95o0HhAc"
+>88
+"localhost"
+>84
+"#472;localhost;Sun Dec  6 17:59:32 2026;localhost;Sun Dec  6 17:49:49 2026;localhost;Sun Dec  6 17:42:45 2026;localhost;Sun Dec  6 16:45:43 2026;0;0;;;;;;;"
+>213
+"19 308 20 50"
+>208
+"1:65804:0"
+<
+!2
+"JmushMortal"
+0
+-1
+54
+-1
+0
+6
+
+2
+-1
+150
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#3636;127.0.0.1;Sun Dec  6 17:42:46 2026;127.0.0.1;Sun Dec  6 17:42:46 2026;127.0.0.1;Sun Dec  6 17:42:46 2026;127.0.0.1;Sun Dec  6 17:42:46 2026;0;0;;;;;;;"
+<
+!3
+"JmushStranger"
+0
+-1
+-1
+-1
+0
+21
+
+3
+-1
+180
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#3458;127.0.0.1;Sun Dec  6 16:45:44 2026;127.0.0.1;Sun Dec  6 16:45:44 2026;127.0.0.1;Sun Dec  6 16:45:44 2026;127.0.0.1;Sun Dec  6 16:45:44 2026;0;0;;;;;;;"
+<
+!4
+"JmushLurker"
+0
+-1
+-1
+-1
+0
+10
+
+4
+-1
+150
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#38;127.0.0.1;Fri Dec  4 22:09:39 2026;127.0.0.1;Fri Dec  4 22:08:31 2026;127.0.0.1;Fri Dec  4 22:08:31 2026;127.0.0.1;Fri Dec  4 14:49:29 2026;0;0;;;;;;;"
+<
+!5
+"JmushAnsi"
+0
+-1
+-1
+-1
+0
+4
+
+5
+-1
+160
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#19;127.0.0.1;Fri Dec  4 22:09:52 2026;127.0.0.1;Fri Dec  4 22:09:52 2026;127.0.0.1;Fri Dec  4 14:50:20 2026;127.0.0.1;Fri Dec  4 14:50:20 2026;0;0;;;;;;;"
+<
+!6
+"JmushWiz"
+0
+-1
+51
+-1
+0
+3
+
+6
+-1
+150
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#3425;127.0.0.1;Sun Dec  6 17:42:46 2026;127.0.0.1;Sun Dec  6 17:42:46 2026;127.0.0.1;Sun Dec  6 17:42:46 2026;127.0.0.1;Sun Dec  6 17:42:46 2026;0;0;;;;;;;"
+<
+!7
+"JmushSpoofy"
+0
+-1
+-1
+-1
+0
+5
+
+7
+-1
+150
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#654;127.0.0.1;Fri Dec  4 23:14:12 2026;127.0.0.1;Fri Dec  4 23:14:12 2026;127.0.0.1;Fri Dec  4 23:14:12 2026;127.0.0.1;Fri Dec  4 23:14:12 2026;0;0;;;;;;;"
+<
+!8
+"JmushLounger"
+0
+-1
+-1
+-1
+0
+15
+
+8
+-1
+150
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#592;127.0.0.1;Fri Dec  4 22:08:46 2026;127.0.0.1;Fri Dec  4 22:08:46 2026;127.0.0.1;Fri Dec  4 22:08:46 2026;127.0.0.1;Fri Dec  4 22:08:46 2026;0;0;;;;;;;"
+<
+!9
+"JmushDeep"
+0
+-1
+-1
+-1
+0
+8
+
+9
+-1
+150
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#591;127.0.0.1;Fri Dec  4 22:08:46 2026;127.0.0.1;Fri Dec  4 22:08:46 2026;127.0.0.1;Fri Dec  4 22:08:46 2026;127.0.0.1;Fri Dec  4 22:08:46 2026;0;0;;;;;;;"
+<
+!10
+"JmushListener"
+0
+-1
+-1
+-1
+0
+9
+
+10
+-1
+150
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#591;127.0.0.1;Fri Dec  4 22:08:46 2026;127.0.0.1;Fri Dec  4 22:08:46 2026;127.0.0.1;Fri Dec  4 22:08:46 2026;127.0.0.1;Fri Dec  4 22:08:46 2026;0;0;;;;;;;"
+<
+!11
+"JmushGagged"
+0
+-1
+-1
+-1
+0
+7
+
+11
+-1
+150
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#654;127.0.0.1;Fri Dec  4 23:14:12 2026;127.0.0.1;Fri Dec  4 23:14:12 2026;127.0.0.1;Fri Dec  4 23:14:12 2026;127.0.0.1;Fri Dec  4 23:14:12 2026;0;0;;;;;;;"
+<
+!12
+"JmushVerbose"
+0
+-1
+-1
+-1
+0
+13
+
+12
+-1
+4500
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#87;127.0.0.1;Fri Dec  4 00:56:23 2026;127.0.0.1;Fri Dec  4 00:56:23 2026;127.0.0.1;Fri Dec  4 00:56:23 2026;127.0.0.1;Fri Dec  4 00:56:23 2026;0;0;;;;;;;"
+<
+!13
+"JmushSlave"
+0
+-1
+-1
+-1
+0
+-1
+
+13
+-1
+250
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#2;127.0.0.1;Fri Dec  4 00:56:09 2026;127.0.0.1;Fri Dec  4 00:55:51 2026;;;;;0;0;;;;;;;"
+<
+!14
+"JmushPauper"
+0
+-1
+46
+-1
+0
+17
+
+14
+-1
+5
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#1101;127.0.0.1;Sat Dec  5 20:04:14 2026;127.0.0.1;Sat Dec  5 20:04:14 2026;127.0.0.1;Sat Dec  5 20:04:14 2026;127.0.0.1;Sat Dec  5 20:04:14 2026;0;0;;;;;;;"
+<
+!15
+"grok"
+0
+-1
+-1
+-1
+0
+12
+
+15
+-1
+150
+3
+512
+0
+0
+0
+>30
+"Fri Dec  4 15:28:51 2026"
+>49
+"20 20 20 20 20"
+>38
+"20 20 20 20 20"
+>5
+"XXnmVPILEbZAQ"
+>88
+"localhost"
+>84
+"#1;localhost;Fri Dec  4 15:28:50 2026;;;;;;;0;0;;;;;;;"
+>205
+"1"
+>207
+"Test"
+>211
+"0"
+>206
+"Something is working here!"
+<
+!16
+"JmushShadow"
+0
+-1
+-1
+-1
+0
+11
+
+16
+-1
+150
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#61;127.0.0.1;Fri Dec  4 23:14:12 2026;127.0.0.1;Fri Dec  4 23:14:12 2026;127.0.0.1;Fri Dec  4 23:14:12 2026;127.0.0.1;Fri Dec  4 23:14:12 2026;0;0;;;;;;;"
+<
+!17
+"JmushOther"
+0
+-1
+-1
+-1
+0
+18
+
+17
+-1
+181
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#45;127.0.0.1;Fri Dec  4 23:37:58 2026;127.0.0.1;Fri Dec  4 23:37:58 2026;127.0.0.1;Fri Dec  4 23:37:25 2026;127.0.0.1;Fri Dec  4 23:37:25 2026;0;0;;;;;;;"
+<
+!18
+"JmushPoor"
+0
+-1
+-1
+-1
+0
+16
+
+18
+-1
+5
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#24;127.0.0.1;Fri Dec  4 23:28:48 2026;localhost;Fri Dec  4 23:28:48 2026;127.0.0.1;Fri Dec  4 23:28:48 2026;127.0.0.1;Fri Dec  4 23:28:48 2026;0;0;;;;;;;"
+<
+!21
+"a slimy toad named JmushToad"
+0
+-1
+-1
+-1
+0
+1
+
+6
+-1
+150
+4097
+0
+0
+0
+0
+>30
+"Sat Dec  5 21:32:34 2026"
+>49
+"20 20 20 20 20"
+>38
+"20 20 20 20 20"
+>5
+"XXa/LVQIWiiZI"
+<
+!22
+"Widget"
+0
+-1
+-1
+-1
+0
+14
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!23
+"Safe"
+2
+-1
+-1
+-1
+0
+-1
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!24
+"Widget"
+0
+-1
+-1
+-1
+0
+53
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!25
+"Safe"
+2
+-1
+-1
+-1
+0
+30
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!26
+"Widget"
+0
+-1
+-1
+-1
+0
+55
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!27
+"Safe"
+2
+-1
+-1
+-1
+0
+31
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!28
+"Safe"
+2
+-1
+-1
+-1
+0
+35
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!29
+"Safe"
+2
+-1
+-1
+-1
+0
+33
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!30
+"Safe"
+2
+-1
+-1
+-1
+0
+23
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!31
+"Safe"
+2
+-1
+-1
+-1
+0
+25
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!32
+"Safe"
+2
+-1
+-1
+-1
+0
+34
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!33
+"Safe"
+2
+-1
+-1
+-1
+0
+27
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!34
+"Safe"
+2
+-1
+-1
+-1
+0
+29
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!35
+"Safe"
+2
+-1
+-1
+-1
+0
+36
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!36
+"Safe"
+2
+-1
+-1
+-1
+0
+32
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!37
+"Safe"
+2
+-1
+-1
+-1
+0
+38
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!38
+"Safe"
+2
+-1
+-1
+-1
+0
+28
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!39
+"Safe"
+2
+-1
+-1
+-1
+0
+42
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!40
+"Widget"
+0
+-1
+-1
+-1
+0
+56
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!41
+"Safe"
+2
+-1
+-1
+-1
+0
+43
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!42
+"Safe"
+2
+-1
+-1
+-1
+0
+37
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!43
+"Safe"
+2
+-1
+-1
+-1
+0
+39
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!44
+"Safe"
+2
+-1
+-1
+-1
+0
+41
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!45
+"Widget"
+14
+-1
+-1
+-1
+0
+-1
+
+14
+-1
+1
+1
+0
+0
+0
+0
+<
+!46
+"Widget"
+14
+-1
+-1
+-1
+0
+45
+
+14
+-1
+1
+1
+0
+0
+0
+0
+<
+!47
+"Freebie"
+6
+-1
+-1
+-1
+6
+-1
+
+6
+-1
+19
+1
+0
+0
+0
+0
+<
+!48
+"Widget"
+0
+-1
+-1
+-1
+0
+57
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!49
+"Widget"
+0
+-1
+-1
+-1
+0
+58
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!50
+"JmushArtist"
+0
+-1
+-1
+-1
+0
+305
+
+50
+-1
+150
+3
+0
+0
+0
+0
+>5
+"XX82g4L6fAJwI"
+>84
+"#175;127.0.0.1;Sat Dec  5 20:18:54 2026;127.0.0.1;Sat Dec  5 20:18:54 2026;localhost;Sat Dec  5 20:18:54 2026;127.0.0.1;Sat Dec  5 20:18:54 2026;0;0;;;;;;;"
+<
+!51
+"Toadstool"
+6
+-1
+-1
+-1
+0
+47
+
+6
+-1
+1
+1
+0
+0
+0
+0
+<
+!53
+"Widget"
+0
+-1
+-1
+-1
+0
+22
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!54
+"Vault"
+2
+-1
+-1
+-1
+0
+44
+
+2
+-1
+1
+268439553
+0
+0
+0
+0
+<
+!55
+"Widget"
+0
+-1
+-1
+-1
+0
+24
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!56
+"Widget"
+0
+-1
+-1
+-1
+0
+26
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!57
+"Widget"
+0
+-1
+-1
+-1
+0
+40
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!58
+"Widget"
+0
+-1
+-1
+-1
+0
+48
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!59
+"Widget"
+0
+-1
+-1
+-1
+0
+49
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!60
+"Widget"
+0
+-1
+-1
+-1
+0
+59
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!61
+"Widget"
+0
+-1
+-1
+-1
+0
+60
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!62
+"Widget"
+0
+-1
+-1
+-1
+0
+61
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!63
+"Widget"
+0
+-1
+-1
+-1
+0
+62
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!64
+"Widget"
+0
+-1
+-1
+-1
+0
+63
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!65
+"Widget"
+0
+-1
+-1
+-1
+0
+64
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!66
+"Widget"
+0
+-1
+-1
+-1
+0
+65
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!67
+"Widget"
+0
+-1
+-1
+-1
+0
+66
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!68
+"Widget"
+0
+-1
+-1
+-1
+0
+67
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!69
+"Widget"
+0
+-1
+-1
+-1
+0
+68
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!70
+"Widget"
+0
+-1
+-1
+-1
+0
+69
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!71
+"Widget"
+0
+-1
+-1
+-1
+0
+70
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!72
+"Widget"
+0
+-1
+-1
+-1
+0
+71
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!73
+"Widget"
+0
+-1
+-1
+-1
+0
+72
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!74
+"Widget"
+0
+-1
+-1
+-1
+0
+73
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!75
+"Widget"
+0
+-1
+-1
+-1
+0
+74
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!76
+"Widget"
+0
+-1
+-1
+-1
+0
+75
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!77
+"Widget"
+0
+-1
+-1
+-1
+0
+76
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!78
+"Widget"
+0
+-1
+-1
+-1
+0
+77
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!79
+"Widget"
+0
+-1
+-1
+-1
+0
+78
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!80
+"Widget"
+0
+-1
+-1
+-1
+0
+79
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!81
+"Widget"
+0
+-1
+-1
+-1
+0
+80
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!82
+"Widget"
+0
+-1
+-1
+-1
+0
+81
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!83
+"Widget"
+0
+-1
+-1
+-1
+0
+82
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!84
+"Widget"
+0
+-1
+-1
+-1
+0
+83
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!85
+"Widget"
+0
+-1
+-1
+-1
+0
+84
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!86
+"Widget"
+0
+-1
+-1
+-1
+0
+85
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!87
+"Widget"
+0
+-1
+-1
+-1
+0
+86
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!88
+"Widget"
+0
+-1
+-1
+-1
+0
+87
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!89
+"Widget"
+0
+-1
+-1
+-1
+0
+88
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!90
+"Widget"
+0
+-1
+-1
+-1
+0
+89
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!91
+"Widget"
+0
+-1
+-1
+-1
+0
+90
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!92
+"Widget"
+0
+-1
+-1
+-1
+0
+91
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!93
+"Widget"
+0
+-1
+-1
+-1
+0
+92
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!94
+"Widget"
+0
+-1
+-1
+-1
+0
+93
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!95
+"Widget"
+0
+-1
+-1
+-1
+0
+94
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!96
+"Widget"
+0
+-1
+-1
+-1
+0
+95
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!97
+"Widget"
+0
+-1
+-1
+-1
+0
+96
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!98
+"Widget"
+0
+-1
+-1
+-1
+0
+97
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!99
+"Widget"
+0
+-1
+-1
+-1
+0
+98
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain words"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!100
+"Widget"
+0
+-1
+-1
+-1
+0
+99
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=X,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[Xdd(1,2)] {x} (unbXlXnced"
+>102
+"2:2304:plXin text"
+>103
+"set by the wizXrd"
+>104
+"#123 #456"
+>105
+"X) closes too eXrly"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!101
+"Widget"
+0
+-1
+-1
+-1
+0
+100
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:STARTplain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!102
+"Widget"
+0
+-1
+-1
+-1
+0
+101
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain textEND"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!103
+"Widget"
+0
+-1
+-1
+-1
+0
+102
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304: text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!104
+"Widget"
+0
+-1
+-1
+-1
+0
+103
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!105
+"Widget"
+0
+-1
+-1
+-1
+0
+104
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!106
+"Widget"
+0
+-1
+-1
+-1
+0
+105
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!107
+"Widget"
+0
+-1
+-1
+-1
+0
+106
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!108
+"Widget"
+0
+-1
+-1
+-1
+0
+107
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!109
+"Widget"
+0
+-1
+-1
+-1
+0
+108
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"set by the mortal"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!110
+"Widget"
+0
+-1
+-1
+-1
+0
+109
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain te[y]t"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!111
+"Widget"
+0
+-1
+-1
+-1
+0
+110
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:fancy text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!112
+"Widget"
+0
+-1
+-1
+-1
+0
+111
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+>125
+"plain text"
+<
+!113
+"Widget"
+0
+-1
+-1
+-1
+0
+112
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!114
+"Widget"
+0
+-1
+-1
+-1
+0
+113
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!115
+"Widget"
+0
+-1
+-1
+-1
+0
+114
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+>123
+"mine"
+<
+!116
+"Widget"
+0
+-1
+-1
+-1
+0
+115
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!117
+"Widget"
+0
+-1
+-1
+-1
+0
+116
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!118
+"Widget"
+0
+-1
+-1
+-1
+0
+117
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!119
+"Widget"
+0
+-1
+-1
+-1
+0
+118
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+>125
+"2:2304:plain text"
+<
+!120
+"Widget"
+0
+-1
+-1
+-1
+0
+119
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+>125
+"2:2304:plain text"
+<
+!121
+"Widget"
+0
+-1
+-1
+-1
+0
+120
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+>124
+"2:2304:plain text"
+>125
+"2:2304:plain text"
+<
+!122
+"Widget"
+0
+-1
+-1
+-1
+0
+121
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!123
+"Widget"
+0
+-1
+-1
+-1
+0
+122
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!124
+"Widget"
+0
+-1
+-1
+-1
+0
+123
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!125
+"Widget"
+0
+-1
+-1
+-1
+0
+124
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+>754
+"2:2304:plain text"
+<
+!126
+"Widget"
+0
+-1
+-1
+-1
+0
+125
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+>125
+"A shiny widget."
+<
+!127
+"Widget"
+0
+-1
+-1
+-1
+0
+126
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+>125
+"set by the wizard"
+<
+!128
+"Widget"
+0
+-1
+-1
+-1
+0
+127
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!129
+"Widget"
+0
+-1
+-1
+-1
+0
+128
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!130
+"Widget"
+0
+-1
+-1
+-1
+0
+129
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>59
+"=(#6)&!(#3)"
+<
+!132
+"Widget"
+0
+-1
+-1
+-1
+0
+133
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!133
+"Widget"
+0
+-1
+-1
+-1
+0
+130
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!134
+"Widget"
+0
+-1
+-1
+-1
+0
+135
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!135
+"Widget"
+0
+-1
+-1
+-1
+0
+132
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!136
+"Widget"
+0
+-1
+-1
+-1
+0
+137
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!137
+"Widget"
+0
+-1
+-1
+-1
+0
+134
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!138
+"Widget"
+0
+-1
+-1
+-1
+0
+139
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!139
+"Widget"
+0
+-1
+-1
+-1
+0
+136
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!140
+"Widget"
+0
+-1
+-1
+-1
+0
+141
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!141
+"Widget"
+0
+-1
+-1
+-1
+0
+138
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!142
+"Widget"
+0
+-1
+-1
+-1
+0
+140
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!143
+"Widget"
+0
+-1
+-1
+-1
+0
+142
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!144
+"Widget"
+0
+-1
+-1
+-1
+0
+143
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!145
+"Widget"
+0
+-1
+-1
+-1
+0
+144
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!146
+"Widget"
+0
+-1
+-1
+-1
+0
+145
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!147
+"Widget"
+0
+-1
+-1
+-1
+0
+146
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!148
+"Widget"
+0
+-1
+-1
+-1
+0
+147
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!149
+"Widget"
+0
+-1
+-1
+-1
+0
+148
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!150
+"Widget"
+0
+-1
+-1
+-1
+0
+149
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!151
+"Widget"
+0
+-1
+-1
+-1
+0
+150
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!152
+"Widget"
+0
+-1
+-1
+-1
+0
+151
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!153
+"Widget"
+0
+-1
+-1
+-1
+0
+152
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!154
+"Widget"
+0
+-1
+-1
+-1
+0
+153
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!155
+"Widget"
+0
+-1
+-1
+-1
+0
+154
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!156
+"Widget"
+0
+-1
+-1
+-1
+0
+155
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!157
+"Widget"
+0
+-1
+-1
+-1
+0
+156
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!158
+"Widget"
+0
+-1
+-1
+-1
+0
+157
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!159
+"Widget"
+0
+-1
+-1
+-1
+0
+158
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!160
+"Widget"
+0
+-1
+-1
+-1
+0
+159
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!161
+"Widget"
+0
+-1
+-1
+-1
+0
+160
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!162
+"Widget"
+0
+-1
+-1
+-1
+0
+161
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!163
+"Widget"
+0
+-1
+-1
+-1
+0
+162
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!164
+"Widget"
+0
+-1
+-1
+-1
+0
+163
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!165
+"Widget"
+0
+-1
+-1
+-1
+0
+164
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!166
+"Widget"
+0
+-1
+-1
+-1
+0
+165
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!167
+"Widget"
+0
+-1
+-1
+-1
+0
+166
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!168
+"Widget"
+0
+-1
+-1
+-1
+0
+167
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!169
+"Widget"
+0
+-1
+-1
+-1
+0
+168
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!170
+"Widget"
+0
+-1
+-1
+-1
+0
+169
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!171
+"Widget"
+0
+-1
+-1
+-1
+0
+170
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!172
+"Widget"
+0
+-1
+-1
+-1
+0
+171
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!173
+"Widget"
+0
+-1
+-1
+-1
+0
+172
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!174
+"Widget"
+0
+-1
+-1
+-1
+0
+173
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!175
+"Widget"
+0
+-1
+-1
+-1
+0
+174
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!176
+"Widget"
+0
+-1
+-1
+-1
+0
+175
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!177
+"Widget"
+0
+-1
+-1
+-1
+0
+176
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!178
+"Widget"
+0
+-1
+-1
+-1
+0
+177
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!179
+"Widget"
+0
+-1
+-1
+-1
+0
+178
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!180
+"Widget"
+0
+-1
+-1
+-1
+0
+179
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!181
+"Widget"
+0
+-1
+-1
+-1
+0
+180
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!182
+"Widget"
+0
+-1
+-1
+-1
+0
+181
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain words"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!183
+"Widget"
+0
+-1
+-1
+-1
+0
+182
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=X,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[Xdd(1,2)] {x} (unbXlXnced"
+>102
+"2:2304:plXin text"
+>103
+"set by the wizXrd"
+>104
+"#123 #456"
+>105
+"X) closes too eXrly"
+>4
+"You use the widget."
+>106
+"[first({X b}) (too [mXny"
+>107
+"\\(escXped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!184
+"Widget"
+0
+-1
+-1
+-1
+0
+183
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:STARTplain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!185
+"Widget"
+0
+-1
+-1
+-1
+0
+184
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain textEND"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!186
+"Widget"
+0
+-1
+-1
+-1
+0
+185
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304: text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!187
+"Widget"
+0
+-1
+-1
+-1
+0
+186
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!188
+"Widget"
+0
+-1
+-1
+-1
+0
+187
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!189
+"Widget"
+0
+-1
+-1
+-1
+0
+188
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!190
+"Widget"
+0
+-1
+-1
+-1
+0
+189
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!191
+"Widget"
+0
+-1
+-1
+-1
+0
+190
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!192
+"Widget"
+0
+-1
+-1
+-1
+0
+191
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"set by the mortal"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!193
+"Widget"
+0
+-1
+-1
+-1
+0
+192
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain te[y]t"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!194
+"Widget"
+0
+-1
+-1
+-1
+0
+193
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:fancy text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!195
+"Widget"
+0
+-1
+-1
+-1
+0
+194
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+>125
+"plain text"
+<
+!196
+"Widget"
+0
+-1
+-1
+-1
+0
+195
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!197
+"Widget"
+0
+-1
+-1
+-1
+0
+196
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!198
+"Widget"
+0
+-1
+-1
+-1
+0
+197
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+>123
+"mine"
+<
+!199
+"Widget"
+0
+-1
+-1
+-1
+0
+198
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!200
+"Widget"
+0
+-1
+-1
+-1
+0
+199
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!201
+"Widget"
+0
+-1
+-1
+-1
+0
+200
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!202
+"Widget"
+0
+-1
+-1
+-1
+0
+201
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+>125
+"2:2304:plain text"
+<
+!203
+"Widget"
+0
+-1
+-1
+-1
+0
+202
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+>125
+"2:2304:plain text"
+<
+!204
+"Widget"
+0
+-1
+-1
+-1
+0
+203
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+>124
+"2:2304:plain text"
+>125
+"2:2304:plain text"
+<
+!205
+"Widget"
+0
+-1
+-1
+-1
+0
+204
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!206
+"Widget"
+0
+-1
+-1
+-1
+0
+205
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!207
+"Widget"
+0
+-1
+-1
+-1
+0
+206
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!208
+"Widget"
+0
+-1
+-1
+-1
+0
+207
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+>754
+"2:2304:plain text"
+<
+!209
+"Widget"
+0
+-1
+-1
+-1
+0
+208
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+>125
+"A shiny widget."
+<
+!210
+"Widget"
+0
+-1
+-1
+-1
+0
+209
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+>125
+"set by the wizard"
+<
+!211
+"Widget"
+0
+-1
+-1
+-1
+0
+210
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!212
+"Widget"
+0
+-1
+-1
+-1
+0
+211
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!213
+"Widget"
+0
+-1
+-1
+-1
+0
+212
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!214
+"Widget"
+0
+-1
+-1
+-1
+0
+213
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!215
+"Widget"
+0
+-1
+-1
+-1
+0
+214
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!216
+"Widget"
+0
+-1
+-1
+-1
+0
+215
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!217
+"Widget"
+0
+-1
+-1
+-1
+0
+216
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!218
+"Widget"
+0
+-1
+-1
+-1
+0
+217
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>59
+"=(#6)&!(#3)"
+<
+!219
+"Widget"
+0
+-1
+-1
+-1
+0
+218
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!220
+"Widget"
+0
+-1
+-1
+-1
+0
+219
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!221
+"Widget"
+0
+-1
+-1
+-1
+0
+220
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!222
+"Widget"
+0
+-1
+-1
+-1
+0
+221
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!223
+"Widget"
+0
+-1
+-1
+-1
+0
+222
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!224
+"Widget"
+0
+-1
+-1
+-1
+0
+223
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!225
+"Widget"
+0
+-1
+-1
+-1
+0
+224
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!226
+"Widget"
+0
+-1
+-1
+-1
+0
+225
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!227
+"Widget"
+0
+-1
+-1
+-1
+0
+226
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!228
+"Widget"
+0
+-1
+-1
+-1
+0
+227
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!229
+"Widget"
+0
+-1
+-1
+-1
+0
+228
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!230
+"Widget"
+0
+-1
+-1
+-1
+0
+229
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!231
+"Widget"
+0
+-1
+-1
+-1
+0
+230
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!232
+"Widget"
+0
+-1
+-1
+-1
+0
+231
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!233
+"Widget"
+0
+-1
+-1
+-1
+0
+232
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!234
+"Widget"
+0
+-1
+-1
+-1
+0
+233
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!235
+"Widget"
+0
+-1
+-1
+-1
+0
+234
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!236
+"Widget"
+0
+-1
+-1
+-1
+0
+235
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!237
+"Widget"
+0
+-1
+-1
+-1
+0
+236
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!238
+"Widget"
+0
+-1
+-1
+-1
+0
+237
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!239
+"Widget"
+0
+-1
+-1
+-1
+0
+238
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!240
+"Widget"
+0
+-1
+-1
+-1
+0
+239
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!241
+"Widget"
+0
+-1
+-1
+-1
+0
+240
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!242
+"Widget"
+0
+-1
+-1
+-1
+0
+241
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!243
+"Widget"
+0
+-1
+-1
+-1
+0
+242
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!244
+"Widget"
+0
+-1
+-1
+-1
+0
+243
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!245
+"Widget"
+0
+-1
+-1
+-1
+0
+244
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!246
+"Widget"
+0
+-1
+-1
+-1
+0
+245
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!247
+"Widget"
+0
+-1
+-1
+-1
+0
+246
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!248
+"Widget"
+0
+-1
+-1
+-1
+0
+247
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!249
+"Widget"
+0
+-1
+-1
+-1
+0
+248
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!250
+"Widget"
+0
+-1
+-1
+-1
+0
+249
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!251
+"Widget"
+0
+-1
+-1
+-1
+0
+250
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!252
+"Widget"
+0
+-1
+-1
+-1
+0
+251
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!253
+"Widget"
+0
+-1
+-1
+-1
+0
+252
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!254
+"Widget"
+0
+-1
+-1
+-1
+0
+253
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!255
+"Widget"
+0
+-1
+-1
+-1
+0
+254
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!256
+"Widget"
+0
+-1
+-1
+-1
+0
+255
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!257
+"Widget"
+0
+-1
+-1
+-1
+0
+256
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!258
+"Widget"
+0
+-1
+-1
+-1
+0
+257
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!259
+"Widget"
+0
+-1
+-1
+-1
+0
+258
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!260
+"Widget"
+0
+-1
+-1
+-1
+0
+259
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!261
+"Widget"
+0
+-1
+-1
+-1
+0
+260
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!262
+"Widget"
+0
+-1
+-1
+-1
+0
+261
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!263
+"Widget"
+0
+-1
+-1
+-1
+0
+262
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!264
+"Widget"
+0
+-1
+-1
+-1
+0
+263
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!265
+"Widget"
+0
+-1
+-1
+-1
+0
+264
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!266
+"Widget"
+0
+-1
+-1
+-1
+0
+265
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!267
+"Widget"
+0
+-1
+-1
+-1
+0
+266
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!268
+"Widget"
+0
+-1
+-1
+-1
+0
+267
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!269
+"Widget"
+0
+-1
+-1
+-1
+0
+268
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain words"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!270
+"Widget"
+0
+-1
+-1
+-1
+0
+269
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=X,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[Xdd(1,2)] {x} (unbXlXnced"
+>102
+"2:2304:plXin text"
+>103
+"set by the wizXrd"
+>104
+"#123 #456"
+>105
+"X) closes too eXrly"
+>4
+"You use the widget."
+>106
+"[first({X b}) (too [mXny"
+>107
+"\\(escXped) [ok]"
+>108
+"[X(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!271
+"Widget"
+0
+-1
+-1
+-1
+0
+270
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:STARTplain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!272
+"Widget"
+0
+-1
+-1
+-1
+0
+271
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain textEND"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!273
+"Widget"
+0
+-1
+-1
+-1
+0
+272
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304: text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!274
+"Widget"
+0
+-1
+-1
+-1
+0
+273
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!275
+"Widget"
+0
+-1
+-1
+-1
+0
+274
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!276
+"Widget"
+0
+-1
+-1
+-1
+0
+275
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!277
+"Widget"
+0
+-1
+-1
+-1
+0
+276
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!278
+"Widget"
+0
+-1
+-1
+-1
+0
+277
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!279
+"Widget"
+0
+-1
+-1
+-1
+0
+278
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"set by the mortal"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!280
+"Widget"
+0
+-1
+-1
+-1
+0
+279
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain te[y]t"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!281
+"Widget"
+0
+-1
+-1
+-1
+0
+280
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:fancy text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!282
+"Widget"
+0
+-1
+-1
+-1
+0
+281
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+>125
+"plain text"
+<
+!283
+"Widget"
+0
+-1
+-1
+-1
+0
+282
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!284
+"Widget"
+0
+-1
+-1
+-1
+0
+283
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!285
+"Widget"
+0
+-1
+-1
+-1
+0
+284
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+>123
+"mine"
+<
+!286
+"Widget"
+0
+-1
+-1
+-1
+0
+285
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!287
+"Widget"
+0
+-1
+-1
+-1
+0
+286
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!288
+"Widget"
+0
+-1
+-1
+-1
+0
+287
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!289
+"Widget"
+0
+-1
+-1
+-1
+0
+288
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+>125
+"2:2304:plain text"
+<
+!290
+"Widget"
+0
+-1
+-1
+-1
+0
+289
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+>125
+"2:2304:plain text"
+<
+!291
+"Widget"
+0
+-1
+-1
+-1
+0
+290
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+>124
+"2:2304:plain text"
+>125
+"2:2304:plain text"
+<
+!292
+"Widget"
+0
+-1
+-1
+-1
+0
+291
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!293
+"Widget"
+0
+-1
+-1
+-1
+0
+292
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!294
+"Widget"
+0
+-1
+-1
+-1
+0
+293
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!295
+"Widget"
+0
+-1
+-1
+-1
+0
+294
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+>754
+"2:2304:plain text"
+<
+!296
+"Widget"
+0
+-1
+-1
+-1
+0
+295
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+>125
+"A shiny widget."
+<
+!297
+"Widget"
+0
+-1
+-1
+-1
+0
+296
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+>125
+"set by the wizard"
+<
+!298
+"Widget"
+0
+-1
+-1
+-1
+0
+297
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!299
+"Widget"
+0
+-1
+-1
+-1
+0
+298
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!300
+"Widget"
+0
+-1
+-1
+-1
+0
+299
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!301
+"Widget"
+0
+-1
+-1
+-1
+0
+300
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!302
+"Widget"
+0
+-1
+-1
+-1
+0
+301
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!303
+"Widget"
+0
+-1
+-1
+-1
+0
+302
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!304
+"Widget"
+0
+-1
+-1
+-1
+0
+303
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!305
+"Widget"
+0
+-1
+-1
+-1
+0
+304
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+!306
+"Widget"
+0
+-1
+-1
+-1
+0
+50
+(2|3)
+2
+-1
+1
+269488129
+0
+0
+0
+0
+>6
+"A shiny widget."
+>100
+"$test *:@pemit %#=hi %0;@switch %0=a,{@pemit %#=A;@pemit %#=B},{@pemit %#=other}"
+>101
+"[add(1,2)] {x} (unbalanced"
+>102
+"2:2304:plain text"
+>103
+"6:0:set by the wizard"
+>104
+"#123 #456"
+>105
+"a) closes too early"
+>4
+"You use the widget."
+>106
+"[first({a b}) (too [many"
+>107
+"\\(escaped) [ok]"
+>108
+"[a(b{c}[d(e)])] ok"
+>59
+"=(#6)&!(#3)"
+<
+***END OF DUMP***

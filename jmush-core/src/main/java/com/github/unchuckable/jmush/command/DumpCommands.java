@@ -1,13 +1,18 @@
 package com.github.unchuckable.jmush.command;
 
+import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Notify;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 /**
- * {@code game.c}'s {@code @dump} and {@code @shutdown}, over the database's {@code Dumps} -- the
- * server saves it at checkpoints ({@link #checkpoint}), on {@code @dump} and when it stops.
+ * Database upkeep: {@code game.c}'s {@code @dump} and {@code @shutdown}, and {@code vattr.c}'s
+ * {@code @dbclean}, over the database's {@code Dumps} -- the server saves it at checkpoints ({@link
+ * #checkpoint}), on {@code @dump} and when it stops.
  */
 public final class DumpCommands {
 
@@ -70,5 +75,28 @@ public final class DumpCommands {
     Notify.rawBroadcast(
         ctx, null, "GAME: Shutdown by " + (owner == null ? player : owner).getName());
     db.connections().shutdown();
+  }
+
+  /**
+   * {@code do_dbclean}: forgets every user-defined attribute name no object has a value of. Freed
+   * numbers aren't reused (new names always take the next), and the names that stay keep theirs.
+   * Only God may, as in C; a {@code @cron} entry on God can run it regularly.
+   */
+  @MushCommand(name = "@dbclean", perms = CommandAccess.GOD, callSequence = CallSequence.NO_ARGS)
+  private static void dbclean(ExecutionContext ctx, Database db) {
+    Notify.rawBroadcast(ctx, null, "GAME: Cleaning database. Game may freeze for a few minutes.");
+    Set<AttributeDefinition> used = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (int i = 0; i < db.top(); i++) {
+      MushObject obj = db.get(i);
+      if (obj != null) {
+        used.addAll(obj.getAttributes().keySet());
+      }
+    }
+    for (AttributeDefinition definition : db.attributes().userDefinitions()) {
+      if (!used.contains(definition)) {
+        db.attributes().delete(definition.name());
+      }
+    }
+    Notify.rawBroadcast(ctx, null, "GAME: Database cleaning complete.");
   }
 }

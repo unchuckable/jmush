@@ -260,8 +260,8 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   definition the old values don't belong to -- all as with C's numbers. Plain name-string keys were
   rejected: they diverge from C on rename and on delete-then-recreate. Each definition still
   carries a stable `int id` (`attrs.h`'s number for built-ins, the flatfile's for imported user
-  attributes, then a plain counter -- *not* C's allocator, which skips multiples of 128 and
-  renumbers on `@dbclean`), used only as a persistence/import key (snapshots, the persisted
+  attributes, then a plain counter -- *not* C's allocator, which skips multiples of 128;
+  neither reuses numbers, and `@dbclean` only deletes unused names), used only as a persistence/import key (snapshots, the persisted
   invocation counters, future KV stores) and as a debugging bridge to the C server; nothing
   in-memory keys on it and softcode never sees it. Cost: a C-compatible flatfile *export* (wanted later, as an
   external tool) has to assign numbers for attributes created in jmush.
@@ -929,11 +929,14 @@ fresh registers instead.
       Pause-and-dump on the game thread; measured with 30,000 objects x 15 attributes (47 MB): a
       full dump 2.2 s, 300 changed objects 0.4 s (mostly the file copy), loading 1.1 s. Upgrade to
       copy-then-dump behind the same interface only if production-sized pauses are noticeable.
-- [ ] `jmush-flatfile`: C 3.0 flatfile import (tested on the oracle's database via
-      `db_unload`/`dbconvert`), later export, as a separate tool over `persist`.
-- [ ] Live-database import path: the production server likely stores attributes in GDBM, not
-      inline — use the C server's own `dbconvert`/unload tooling to flatten to a pure flatfile
-      first, so jmush never reads GDBM.
+- [x] `jmush-flatfile` import (built 2026-12-06): C 3.0 flatfiles (`db_read`'s `+T` format, as
+      `dbconvert <gdbm> x` flattens a GDBM database) into a new jmush dump. Tested on the oracle's
+      database: a jmush server on the import answered every object's fields, lock and attributes
+      as the oracle did. Still open: `comsys.db` (and later `mail.db`) import into the modules'
+      sections, and export back to TinyMUSH flatfiles.
+- [x] Live-database import path: the production server likely stores attributes in GDBM, not
+      inline — the C server's own `dbconvert` flattens it to a pure flatfile first, so jmush
+      never reads GDBM (done for the oracle's database).
 - [ ] Confirm/handle live database text encoding (likely Latin-1 or 8-bit ASCII, not UTF-8):
       read and write the flatfile with `TextRules.charset()` (ISO-8859-1 in compatible mode).
       Check whether production's local patches let 8-bit input through (vanilla 3.0's

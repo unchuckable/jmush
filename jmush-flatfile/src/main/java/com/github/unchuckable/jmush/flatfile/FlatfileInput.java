@@ -1,0 +1,101 @@
+package com.github.unchuckable.jmush.flatfile;
+
+import com.github.unchuckable.jmush.clib.CNumbers;
+
+/**
+ * C's reading primitives over a flatfile's text ({@code db.c}'s {@code getref}, {@code
+ * getstring_noalloc}, and {@code getc}/{@code ungetc}), read as ISO-8859-1 bytes.
+ */
+final class FlatfileInput {
+
+  /** {@code EOF}. */
+  static final int EOF = -1;
+
+  /** {@code SBUF_SIZE}: {@code getref}'s {@code fgets} reads at most this minus one. */
+  private static final int SBUF_SIZE = 64;
+
+  private final String text;
+  private int pos;
+
+  FlatfileInput(String text) {
+    this.text = text;
+  }
+
+  int getc() {
+    return pos < text.length() ? text.charAt(pos++) : EOF;
+  }
+
+  void ungetc(int c) {
+    if (c != EOF) {
+      pos--;
+    }
+  }
+
+  int peek() {
+    return pos < text.length() ? text.charAt(pos) : EOF;
+  }
+
+  /** The line number of the next character, for messages. */
+  int line() {
+    int line = 1;
+    for (int i = 0; i < pos && i < text.length(); i++) {
+      if (text.charAt(i) == '\n') {
+        line++;
+      }
+    }
+    return line;
+  }
+
+  /** {@code getref}: {@code fgets} a line (at most 63 characters) and {@code atoi} it. */
+  int getref() {
+    int start = pos;
+    while (pos < text.length() && pos - start < SBUF_SIZE - 1) {
+      if (text.charAt(pos++) == '\n') {
+        break;
+      }
+    }
+    return CNumbers.atoi(text, start, pos);
+  }
+
+  /**
+   * {@code getstring_noalloc}: with {@code quoted} strings ({@code V_QUOTED}) and a leading {@code
+   * "}, up to the next unescaped {@code "} ({@code \\} quotes the next character) and the newline
+   * after it; otherwise up to a newline not after a CR. A NUL or the end ends it either way.
+   */
+  String getstring(boolean quoted) {
+    StringBuilder buf = new StringBuilder();
+    int c = getc();
+    if (!quoted || c != '"') {
+      ungetc(c);
+      int lastc = 0;
+      while (true) {
+        int prev = lastc;
+        c = getc();
+        lastc = c;
+        if (c == 0 || c == EOF) {
+          return buf.toString();
+        }
+        if (c == '\n' && prev != '\r') {
+          return buf.toString();
+        }
+        buf.append((char) c);
+      }
+    }
+    while (true) {
+      c = getc();
+      if (c == '"') {
+        c = getc();
+        if (c != '\n') {
+          ungetc(c);
+        }
+        return buf.toString();
+      } else if (c == '\\') {
+        c = getc();
+      }
+      if (c == 0 || c == EOF) {
+        return buf.toString();
+      }
+      buf.append((char) c);
+    }
+  }
+}

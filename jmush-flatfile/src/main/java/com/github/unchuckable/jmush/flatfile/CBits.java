@@ -1,0 +1,198 @@
+package com.github.unchuckable.jmush.flatfile;
+
+import com.github.unchuckable.jmush.model.AttributeFlag;
+import com.github.unchuckable.jmush.model.Flag;
+import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.Power;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * C's bit encodings of what jmush keeps as enums: object types and flags ({@code flags.h}, the
+ * words of {@code flags.c}'s {@code gen_flags}), powers ({@code powers.h}, {@code powers.c}'s
+ * {@code gen_powers}) and attribute flags ({@code attrs.h}, {@link AttributeFlag#bit}).
+ */
+final class CBits {
+
+  /** {@code TYPE_MASK}: the type is the low bits of the first flag word. */
+  static final int TYPE_MASK = 0x7;
+
+  private record Bit(int word, int mask) {}
+
+  private static final Map<Flag, Bit> FLAGS = new EnumMap<>(Flag.class);
+  private static final Map<Power, Bit> POWERS = new EnumMap<>(Power.class);
+
+  static {
+    flag(Flag.ABODE, 2, 0x00000002);
+    flag(Flag.BLIND, 2, 0x08000000);
+    flag(Flag.CHOWN_OK, 1, 0x00040000);
+    flag(Flag.DARK, 1, 0x00000040);
+    flag(Flag.FLOATING, 2, 0x00000004);
+    flag(Flag.GOING, 1, 0x00004000);
+    flag(Flag.HAVEN, 1, 0x00000400);
+    flag(Flag.INHERIT, 1, 0x02000000);
+    flag(Flag.JUMP_OK, 1, 0x00000080);
+    flag(Flag.KEY, 2, 0x00000001);
+    flag(Flag.LINK_OK, 1, 0x00000020);
+    flag(Flag.MONITOR, 1, 0x00008000);
+    flag(Flag.NOSPOOF, 1, 0x04000000);
+    flag(Flag.OPAQUE, 1, 0x00800000);
+    flag(Flag.QUIET, 1, 0x00000800);
+    flag(Flag.STICKY, 1, 0x00000100);
+    flag(Flag.TRACE, 1, 0x00002000);
+    flag(Flag.UNFINDABLE, 2, 0x00000008);
+    flag(Flag.VISUAL, 1, 0x00100000);
+    flag(Flag.WIZARD, 1, 0x00000010);
+    flag(Flag.ANSI, 2, 0x00000200);
+    flag(Flag.PARENT_OK, 2, 0x00000010);
+    flag(Flag.ROYALTY, 1, 0x20000000);
+    flag(Flag.AUDIBLE, 1, 0x40000000);
+    flag(Flag.BOUNCE, 2, 0x00200000);
+    flag(Flag.CONNECTED, 2, 0x40000000);
+    flag(Flag.DESTROY_OK, 1, 0x00000200);
+    flag(Flag.ENTER_OK, 1, 0x00080000);
+    flag(Flag.FIXED, 2, 0x00000800);
+    flag(Flag.UNINSPECTED, 2, 0x00001000);
+    flag(Flag.HALTED, 1, 0x00001000);
+    flag(Flag.IMMORTAL, 1, 0x00200000);
+    flag(Flag.GAGGED, 2, 0x00040000);
+    flag(Flag.CONSTANT, 2, 0x00800000);
+    flag(Flag.LIGHT, 2, 0x00000020);
+    flag(Flag.MYOPIC, 1, 0x00010000);
+    flag(Flag.AUDITORIUM, 2, 0x00000100);
+    flag(Flag.ZONE, 2, 0x00002000);
+    flag(Flag.PUPPET, 1, 0x00020000);
+    flag(Flag.TERSE, 1, 0x80000000);
+    flag(Flag.ROBOT, 1, 0x08000000);
+    flag(Flag.SAFE, 1, 0x10000000);
+    flag(Flag.TRANSPARENT, 1, 0x00000008);
+    flag(Flag.SUSPECT, 2, 0x10000000);
+    flag(Flag.VERBOSE, 1, 0x01000000);
+    flag(Flag.STAFF, 2, 0x00010000);
+    flag(Flag.SLAVE, 2, 0x80000000);
+    flag(Flag.CONTROL_OK, 2, 0x00400000);
+    flag(Flag.STOP, 2, 0x00100000);
+    flag(Flag.COMMANDS, 2, 0x00080000);
+    flag(Flag.NOBLEED, 2, 0x00008000);
+    flag(Flag.VACATION, 2, 0x01000000);
+    flag(Flag.HEAD, 2, 0x00000400);
+    flag(Flag.WATCHER, 2, 0x20000000);
+    flag(Flag.HAS_DAILY, 2, 0x00020000);
+    flag(Flag.HAS_STARTUP, 1, 0x00400000);
+    flag(Flag.HAS_FORWARDLIST, 2, 0x00000080);
+    flag(Flag.HAS_LISTEN, 2, 0x00000040);
+    flag(Flag.PLAYER_MAILS, 2, 0x02000000);
+    flag(Flag.HTML, 2, 0x04000000);
+    flag(Flag.MARKER0, 3, 0x00400000);
+    flag(Flag.MARKER1, 3, 0x00800000);
+    flag(Flag.MARKER2, 3, 0x01000000);
+    flag(Flag.MARKER3, 3, 0x02000000);
+    flag(Flag.MARKER4, 3, 0x04000000);
+    flag(Flag.MARKER5, 3, 0x08000000);
+    flag(Flag.MARKER6, 3, 0x10000000);
+    flag(Flag.MARKER7, 3, 0x20000000);
+    flag(Flag.MARKER8, 3, 0x40000000);
+    flag(Flag.MARKER9, 3, 0x80000000);
+    power(Power.QUOTA, 1, 0x00000001);
+    power(Power.CHOWN_ANYTHING, 1, 0x00000002);
+    power(Power.ANNOUNCE, 1, 0x00000004);
+    power(Power.BOOT, 1, 0x00000008);
+    power(Power.HALT, 1, 0x00000010);
+    power(Power.CONTROL_ALL, 1, 0x00000020);
+    power(Power.EXPANDED_WHO, 1, 0x00000040);
+    power(Power.SEE_ALL, 1, 0x00000080);
+    power(Power.PROG, 1, 0x00008000);
+    power(Power.FIND_UNFINDABLE, 1, 0x00000100);
+    power(Power.FREE_MONEY, 1, 0x00000200);
+    power(Power.FREE_QUOTA, 1, 0x00000400);
+    power(Power.HIDE, 1, 0x00000800);
+    power(Power.IDLE, 1, 0x00001000);
+    power(Power.SEARCH, 1, 0x00002000);
+    power(Power.LONG_FINGERS, 1, 0x00004000);
+    power(Power.COMM_ALL, 1, 0x00080000);
+    power(Power.SEE_QUEUE, 1, 0x00100000);
+    power(Power.SEE_HIDDEN, 1, 0x00200000);
+    power(Power.WATCH_LOGINS, 1, 0x00400000);
+    power(Power.POLL, 1, 0x00800000);
+    power(Power.NO_DESTROY, 1, 0x01000000);
+    power(Power.GUEST, 1, 0x02000000);
+    power(Power.STAT_ANY, 1, 0x08000000);
+    power(Power.STEAL_MONEY, 1, 0x10000000);
+    power(Power.TEL_ANYWHERE, 1, 0x20000000);
+    power(Power.TEL_ANYTHING, 1, 0x40000000);
+    power(Power.UNKILLABLE, 1, 0x80000000);
+    power(Power.PASS_LOCKS, 1, 0x04000000);
+    power(Power.BUILDER, 2, 0x00000001);
+    power(Power.LINK_VARIABLE, 2, 0x00000002);
+    power(Power.LINK_TO_ANYTHING, 2, 0x00000004);
+    power(Power.OPEN_ANYWHERE, 2, 0x00000008);
+    power(Power.USE_SQL, 2, 0x00000010);
+    if (FLAGS.size() != Flag.values().length || POWERS.size() != Power.values().length) {
+      throw new IllegalStateException("a flag or power without its C bit");
+    }
+  }
+
+  private CBits() {}
+
+  private static void flag(Flag flag, int word, int mask) {
+    FLAGS.put(flag, new Bit(word, mask));
+  }
+
+  private static void power(Power power, int word, int mask) {
+    POWERS.put(power, new Bit(word, mask));
+  }
+
+  /** {@code TYPE_ROOM} (0) to {@code TYPE_GARBAGE} (5); null for C's other values. */
+  static ObjectType type(int flags1) {
+    int type = flags1 & TYPE_MASK;
+    ObjectType[] types = ObjectType.values();
+    return type < types.length ? types[type] : null;
+  }
+
+  /** The flags set in C's three words; {@code unknown} gets the bits no flag has, per word. */
+  static Set<Flag> flags(int[] words, int[] unknown) {
+    Set<Flag> flags = EnumSet.noneOf(Flag.class);
+    int[] left = words.clone();
+    left[0] &= ~TYPE_MASK;
+    for (Map.Entry<Flag, Bit> e : FLAGS.entrySet()) {
+      Bit bit = e.getValue();
+      if ((words[bit.word() - 1] & bit.mask()) != 0) {
+        flags.add(e.getKey());
+        left[bit.word() - 1] &= ~bit.mask();
+      }
+    }
+    System.arraycopy(left, 0, unknown, 0, left.length);
+    return flags;
+  }
+
+  /** The powers set in C's two words; {@code unknown} gets the bits no power has. */
+  static Set<Power> powers(int[] words, int[] unknown) {
+    Set<Power> powers = EnumSet.noneOf(Power.class);
+    int[] left = words.clone();
+    for (Map.Entry<Power, Bit> e : POWERS.entrySet()) {
+      Bit bit = e.getValue();
+      if ((words[bit.word() - 1] & bit.mask()) != 0) {
+        powers.add(e.getKey());
+        left[bit.word() - 1] &= ~bit.mask();
+      }
+    }
+    System.arraycopy(left, 0, unknown, 0, left.length);
+    return powers;
+  }
+
+  /** An attribute's flags from C's {@code AF_*} bits; {@code unknown[0]} gets the rest. */
+  static Set<AttributeFlag> attributeFlags(int bits, int[] unknown) {
+    Set<AttributeFlag> flags = EnumSet.noneOf(AttributeFlag.class);
+    int left = bits;
+    for (AttributeFlag flag : AttributeFlag.values()) {
+      if ((bits & flag.bit()) != 0) {
+        flags.add(flag);
+        left &= ~flag.bit();
+      }
+    }
+    unknown[0] = left;
+    return flags;
+  }
+}

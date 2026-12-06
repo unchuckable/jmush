@@ -1,0 +1,43 @@
+{
+  "notes": "Database upkeep: @dump and who may @dbclean. God's @dbclean isn't run here: it forgets every unused attribute name on the oracle, which other files' cases about undefined attributes depend on (DumpCommandsTest covers it). Never @shutdown here.",
+  "world": {
+    "players": {
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "mortal": {}
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @dbclean\nwiz| Permission denied.",
+      "as": "wiz",
+      "commands": [
+        "@dbclean"
+      ]
+    },
+    {
+      "expected": "> @dbclean\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@dbclean"
+      ]
+    },
+    {
+      "expected": "> @dump\nwiz| Dumping...",
+      "as": "wiz",
+      "commands": [
+        "@dump"
+      ]
+    },
+    {
+      "expected": "> @dump\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@dump"
+      ]
+    }
+  ]
+}

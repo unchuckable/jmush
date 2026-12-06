@@ -1,0 +1,46 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.github.unchuckable</groupId>
+    <artifactId>jmush-parent</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+  </parent>
+  <artifactId>jmush-flatfile</artifactId>
+
+  <!--
+    The jmush-flatfile tool: TinyMUSH 3.0 flatfiles into jmush dumps (export to come). The server
+    itself only reads and writes its own format. Run it with
+    mvn -q -pl jmush-flatfile compile exec:exec -Dflatfile.args="import <flatfile> <jmush.db>"
+  -->
+  <properties>
+    <flatfile.args>help</flatfile.args>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.github.unchuckable</groupId>
+      <artifactId>jmush-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.5.0</version>
+        <configuration>
+          <executable>java</executable>
+          <classpathScope>runtime</classpathScope>
+          <commandlineArgs>-cp %classpath com.github.unchuckable.jmush.flatfile.FlatfileTool ${flatfile.args}</commandlineArgs>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
