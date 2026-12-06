@@ -19,9 +19,12 @@ import java.util.List;
  * list order. A missing description, lock or title (which C tells from an empty one) is {@code
  * null}.
  */
-final class ComsysSection implements SectionHandler {
+public final class ComsysSection implements SectionHandler {
 
-  static final Table CHANNEL =
+  /** The module's section name. */
+  public static final String NAME = "comsys";
+
+  public static final Table CHANNEL =
       Table.of(
           "channel",
           Column.text("name"),
@@ -35,17 +38,19 @@ final class ComsysSection implements SectionHandler {
           Column.text("transmit_lock").optional(),
           Column.text("receive_lock").optional());
 
-  static final Table MEMBER =
+  public static final Table MEMBER =
       Table.of(
           "member", Column.text("channel"), Column.integer("player"), Column.integer("listening"));
 
-  static final Table ALIAS =
+  public static final Table ALIAS =
       Table.of(
           "alias",
           Column.integer("player"),
           Column.text("alias"),
           Column.text("channel"),
           Column.text("title").optional());
+
+  ComsysSection() {}
 
   @Override
   public List<TableRows> save(Database db) {

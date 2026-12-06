@@ -2,9 +2,12 @@ package com.github.unchuckable.jmush.flatfile;
 
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.persist.Persistence;
+import com.github.unchuckable.jmush.persist.Section;
+import com.github.unchuckable.jmush.persist.SectionHandler;
 import com.github.unchuckable.jmush.persist.Snapshot;
 import com.github.unchuckable.jmush.persist.Snapshots;
 import com.github.unchuckable.jmush.persist.SqliteStore;
+import com.github.unchuckable.jmush.persist.TableRows;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -14,10 +17,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The {@code jmush-flatfile} command: {@code import <flatfile> <jmush.db>} turns a TinyMUSH 3.0
- * flatfile (C's {@code db_unload}/{@code dbconvert <gdbm> x} output, read as ISO-8859-1) into a new
- * jmush dump, which a server then loads as its {@code snapshot_database}. It never overwrites an
- * existing dump.
+ * The {@code jmush-flatfile} command: {@code import <flatfile> <jmush.db> [<comsys.db>]} turns a
+ * TinyMUSH 3.0 flatfile (C's {@code db_unload}/{@code dbconvert <gdbm> x} output, read as
+ * ISO-8859-1), and its {@code comsys.db} into the comsys module's section, into a new jmush dump,
+ * which a server then loads as its {@code snapshot_database}. It never overwrites an existing dump.
  */
 public final class FlatfileTool {
 
@@ -29,27 +32,32 @@ public final class FlatfileTool {
 
   /** Runs one command; the exit status. */
   static int run(String[] args, PrintStream out, PrintStream err) {
-    if (args.length == 3 && args[0].equals("import")) {
+    if ((args.length == 3 || args.length == 4) && args[0].equals("import")) {
       try {
-        return importFlatfile(Path.of(args[1]), Path.of(args[2]), out, err);
+        Path comsys = args.length == 4 ? Path.of(args[3]) : null;
+        return importFlatfile(Path.of(args[1]), Path.of(args[2]), comsys, out, err);
       } catch (IOException | FlatfileException | IllegalArgumentException e) {
         err.println("jmush-flatfile: " + e.getMessage());
         return 1;
       }
     }
-    err.println("usage: jmush-flatfile import <TinyMUSH 3.0 flatfile> <new jmush dump>");
+    err.println(
+        "usage: jmush-flatfile import <TinyMUSH 3.0 flatfile> <new jmush dump> [<comsys.db>]");
     return 2;
   }
 
-  private static int importFlatfile(Path flatfile, Path dump, PrintStream out, PrintStream err)
-      throws IOException {
+  private static int importFlatfile(
+      Path flatfile, Path dump, Path comsys, PrintStream out, PrintStream err) throws IOException {
     if (Files.exists(dump)) {
       err.println("jmush-flatfile: " + dump + " exists; not overwriting it");
       return 1;
     }
     List<String> warnings = new ArrayList<>();
     Snapshot snapshot =
-        FlatfileReader.read(Files.readString(flatfile, StandardCharsets.ISO_8859_1), warnings::add);
+        FlatfileReader.read(
+            Files.readString(flatfile, StandardCharsets.ISO_8859_1),
+            comsys == null ? null : Files.readString(comsys, StandardCharsets.ISO_8859_1),
+            warnings::add);
     for (String warning : warnings) {
       err.println("warning: " + warning);
     }
@@ -60,7 +68,22 @@ public final class FlatfileTool {
     if (parent != null) {
       Files.createDirectories(parent);
     }
-    if (!new Persistence(db, new SqliteStore(dump)).dump()) {
+    Persistence persistence = new Persistence(db, new SqliteStore(dump));
+    for (Section section : snapshot.sections()) {
+      // kept as read, for the module to load when the server starts
+      persistence.attach(
+          section.name(),
+          new SectionHandler() {
+            @Override
+            public List<TableRows> save(Database database) {
+              return section.tables();
+            }
+
+            @Override
+            public void load(Database database, Section saved) {}
+          });
+    }
+    if (!persistence.dump()) {
       return 1;
     }
     out.println(
@@ -70,6 +93,7 @@ public final class FlatfileTool {
             + snapshot.definitions().size()
             + " attribute names into "
             + dump
+            + (comsys == null ? "" : ", with the comsys")
             + (warnings.isEmpty() ? "" : " (" + warnings.size() + " warnings)"));
     return 0;
   }

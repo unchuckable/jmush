@@ -932,8 +932,9 @@ fresh registers instead.
 - [x] `jmush-flatfile` import (built 2026-12-06): C 3.0 flatfiles (`db_read`'s `+T` format, as
       `dbconvert <gdbm> x` flattens a GDBM database) into a new jmush dump. Tested on the oracle's
       database: a jmush server on the import answered every object's fields, lock and attributes
-      as the oracle did. Still open: `comsys.db` (and later `mail.db`) import into the modules'
-      sections, and export back to TinyMUSH flatfiles.
+      as the oracle did. `comsys.db` import into the comsys section (built 2026-12-06, checked
+      against the oracle's channels, aliases, titles and locks). Still open: `mail.db` import (with
+      the mail module), and export back to TinyMUSH flatfiles.
 - [x] Live-database import path: the production server likely stores attributes in GDBM, not
       inline — the C server's own `dbconvert` flattens it to a pure flatfile first, so jmush
       never reads GDBM (done for the oracle's database).

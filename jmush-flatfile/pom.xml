@@ -10,7 +10,7 @@
   <!--
     The jmush-flatfile tool: TinyMUSH 3.0 flatfiles into jmush dumps (export to come). The server
     itself only reads and writes its own format. Run it with
-    mvn -q -pl jmush-flatfile compile exec:exec -Dflatfile.args="import <flatfile> <jmush.db>"
+    mvn -q -pl jmush-flatfile compile exec:exec -Dflatfile.args="import <flatfile> <jmush.db> [<comsys.db>]"
   -->
   <properties>
     <flatfile.args>help</flatfile.args>
@@ -20,6 +20,11 @@
     <dependency>
       <groupId>com.github.unchuckable</groupId>
       <artifactId>jmush-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.github.unchuckable</groupId>
+      <artifactId>jmush-comsys</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>

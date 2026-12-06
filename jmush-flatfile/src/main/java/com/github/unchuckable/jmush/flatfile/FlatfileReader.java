@@ -14,6 +14,7 @@ import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.persist.AttributeRecord;
 import com.github.unchuckable.jmush.persist.DefinitionRecord;
 import com.github.unchuckable.jmush.persist.ObjectRecord;
+import com.github.unchuckable.jmush.persist.Section;
 import com.github.unchuckable.jmush.persist.Snapshot;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -62,6 +63,7 @@ public final class FlatfileReader {
   // attribute definitions as they are read (and as lock keys create them, like C's mkattr)
   private final Database names = new Database();
   private final TreeMap<Integer, ObjectRecord> objects = new TreeMap<>();
+  private final LockReader locks;
 
   private boolean headerSeen;
   private boolean readName = true;
@@ -80,6 +82,7 @@ public final class FlatfileReader {
   private FlatfileReader(String text, Consumer<String> warnings) {
     this.in = new FlatfileInput(text);
     this.warnings = warnings;
+    this.locks = new LockReader(in, names, this::error);
   }
 
   /**
@@ -88,10 +91,27 @@ public final class FlatfileReader {
    * @throws FlatfileException if it isn't a TinyMUSH 3.0 flatfile or is damaged
    */
   public static Snapshot read(String text, Consumer<String> warnings) {
-    return new FlatfileReader(text, warnings).read();
+    return read(text, null, warnings);
   }
 
-  private Snapshot read() {
+  /**
+   * Reads a whole flatfile and, unless {@code null}, its {@code comsys.db} (both as ISO-8859-1
+   * characters) into a snapshot with the comsys module's section.
+   *
+   * @throws FlatfileException if either isn't what TinyMUSH 3.0 writes, or is damaged
+   */
+  public static Snapshot read(String text, String comsys, Consumer<String> warnings) {
+    FlatfileReader reader = new FlatfileReader(text, warnings);
+    reader.read();
+    List<Section> sections =
+        comsys == null
+            ? List.of()
+            : List.of(ComsysReader.read(comsys, reader.names, reader.objects, warnings));
+    // after the comsys: its lock keys may define attribute names
+    return reader.snapshot(sections);
+  }
+
+  private void read() {
     while (true) {
       int c = in.getc();
       switch (c) {
@@ -107,7 +127,7 @@ public final class FlatfileReader {
           if (!marker.equals("**END OF DUMP***")) {
             throw error("bad end marker *" + marker);
           }
-          return snapshot();
+          return;
         }
         case FlatfileInput.EOF -> throw error("no ***END OF DUMP*** marker");
         default -> throw error("unexpected character '" + (char) c + "'");
@@ -115,12 +135,12 @@ public final class FlatfileReader {
     }
   }
 
-  private Snapshot snapshot() {
+  private Snapshot snapshot(List<Section> sections) {
     List<DefinitionRecord> definitions = new ArrayList<>();
     for (AttributeDefinition d : names.attributes().userDefinitions()) {
       definitions.add(new DefinitionRecord(d.id(), d.name(), d.flags()));
     }
-    return new Snapshot(definitions, new ArrayList<>(objects.values()), List.of());
+    return new Snapshot(definitions, new ArrayList<>(objects.values()), sections);
   }
 
   private FlatfileException error(String message) {
@@ -381,7 +401,7 @@ public final class FlatfileReader {
 
   /** {@code getboolexp}: a key, its newline, and the extra newline 3.0 writes. */
   private Boolexp getboolexp(DbRef ref) {
-    Boolexp b = getboolexp1(ref);
+    Boolexp b = locks.getboolexp1(ref.toString());
     if (in.getc() != '\n') {
       throw error(ref + ": bad lock");
     }
@@ -390,120 +410,6 @@ public final class FlatfileReader {
       in.ungetc(c);
     }
     return b;
-  }
-
-  private Boolexp getboolexp1(DbRef ref) {
-    int c = in.getc();
-    switch (c) {
-      case '\n' -> {
-        in.ungetc(c);
-        return null;
-      }
-      case FlatfileInput.EOF -> throw error(ref + ": the file ends in a lock");
-      case '(' -> {
-        c = in.getc();
-        Boolexp b;
-        switch (c) {
-          case '!' -> b = new Boolexp.Not(getboolexp1(ref));
-          case '@' -> b = new Boolexp.Indirect(constant(ref, getboolexp1(ref)));
-          case '=' -> b = new Boolexp.Is(getboolexp1(ref));
-          case '+' -> b = new Boolexp.Carry(getboolexp1(ref));
-          case '$' -> b = new Boolexp.Owner(constant(ref, getboolexp1(ref)));
-          default -> {
-            in.ungetc(c);
-            Boolexp left = getboolexp1(ref);
-            c = nextSkippingNewline();
-            if (c == '&') {
-              b = new Boolexp.And(left, getboolexp1(ref));
-            } else if (c == '|') {
-              b = new Boolexp.Or(left, getboolexp1(ref));
-            } else {
-              throw error(ref + ": bad lock operator '" + (char) c + "'");
-            }
-          }
-        }
-        if (nextSkippingNewline() != ')') {
-          throw error(ref + ": a lock's ( isn't closed");
-        }
-        return b;
-      }
-      case '-' -> {
-        // the obsolete NOTHING key
-        while ((c = in.getc()) != '\n') {
-          if (c == FlatfileInput.EOF) {
-            throw error(ref + ": the file ends in a lock");
-          }
-        }
-        in.ungetc(c);
-        return null;
-      }
-      case '"' -> {
-        in.ungetc(c);
-        String attribute = in.getstring(true);
-        c = in.getc();
-        if (c != ':' && c != '/') {
-          throw error(ref + ": a quoted lock attribute without a key");
-        }
-        return attributeKey(ref, attribute, in.getstring(true), c == '/');
-      }
-      default -> {
-        in.ungetc(c);
-        if (CLocale.isDigit((char) c)) {
-          int number = 0;
-          while (CLocale.isDigit((char) (c = in.getc()))) {
-            number = number * 10 + (c - '0');
-          }
-          in.ungetc(c);
-          return new Boolexp.Const(DbRef.of(number));
-        }
-        if (!CLocale.isAlpha((char) c)) {
-          throw error(ref + ": bad lock character '" + (char) c + "'");
-        }
-        StringBuilder attribute = new StringBuilder();
-        while ((c = in.getc()) != FlatfileInput.EOF && c != '\n' && c != ':' && c != '/') {
-          attribute.append((char) c);
-        }
-        if (c != ':' && c != '/') {
-          throw error(ref + ": lock attribute " + attribute + " without a key");
-        }
-        boolean evaluate = c == '/';
-        StringBuilder key = new StringBuilder();
-        while ((c = in.getc()) != FlatfileInput.EOF
-            && c != '\n'
-            && c != ')'
-            && c != '|'
-            && c != '&') {
-          key.append((char) c);
-        }
-        if (c == FlatfileInput.EOF) {
-          throw error(ref + ": the file ends in a lock");
-        }
-        in.ungetc(c);
-        return attributeKey(ref, attribute.toString(), key.toString(), evaluate);
-      }
-    }
-  }
-
-  private int nextSkippingNewline() {
-    int c = in.getc();
-    return c == '\n' ? in.getc() : c;
-  }
-
-  private Boolexp.Const constant(DbRef ref, Boolexp b) {
-    if (b instanceof Boolexp.Const constant) {
-      return constant;
-    }
-    throw error(ref + ": an @ or $ lock of something other than an object");
-  }
-
-  /** An attribute key; like C's {@code mkattr}, an unknown name is defined. */
-  private Boolexp attributeKey(DbRef ref, String name, String key, boolean evaluate) {
-    AttributeDefinition definition =
-        names
-            .attributes()
-            .getOrCreate(name)
-            .orElseThrow(() -> error(ref + ": bad lock attribute name " + name));
-    return new Boolexp.Attr(definition, definition.id(), key, evaluate);
   }
 
   private static String hex(int bits) {
