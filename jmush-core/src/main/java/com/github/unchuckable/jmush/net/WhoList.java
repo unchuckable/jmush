@@ -14,9 +14,6 @@ import java.util.Locale;
 /** {@code dump_users}: WHO, DOING and SESSION. */
 final class WhoList {
 
-  /** {@code mudstate.doing_hdr}'s default ({@code @doing/header} isn't ported yet). */
-  private static final String DOING_HEADER = "Doing";
-
   private final GameServer server;
 
   WhoList(GameServer server) {
@@ -51,7 +48,7 @@ final class WhoList {
       e.queueRaw("  Room    Cmds   Host\r\n");
     } else {
       server.queueString(e, wizardWho || seeHidden ? "  " : " ");
-      server.queueString(e, DOING_HEADER);
+      server.queueString(e, db.doingHeader());
       server.queueString(e, "\r\n");
     }
     long now = server.now();

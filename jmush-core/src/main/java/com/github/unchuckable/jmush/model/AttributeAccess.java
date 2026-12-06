@@ -383,6 +383,27 @@ public final class AttributeAccess {
    * stops once the count reaches or passes it, so such a limit grants no zone control at all. For
    * positive limits the two agree.
    */
+  /**
+   * {@code check_zone_for_player(p, thing)}: {@code thing} is a player whose zone is CONTROL_OK,
+   * and {@code p} passes that zone's ControlLock (an unset one grants nothing) or controls it
+   * through the zone's own zone ({@code check_zone}).
+   */
+  public static boolean checkZoneForPlayer(Perspective pv, MushObject p, MushObject thing) {
+    Database db = pv.database();
+    MushObject zone = db.get(thing.getZone());
+    if (zone == null || !zone.hasFlag(Flag.CONTROL_OK)) {
+      return false;
+    }
+    if (!db.config().haveZones() || thing.getType() != ObjectType.PLAYER) {
+      return false;
+    }
+    if (zone.getAttribute(BuiltinAttributes.LCONTROL) != null
+        && pv.couldDoit(p, zone, BuiltinAttributes.LCONTROL)) {
+      return true;
+    }
+    return onControlLock(pv, p, zone);
+  }
+
   private static boolean onControlLock(Perspective pv, MushObject p, MushObject x) {
     Database db = pv.database();
     MushObject thing = x;

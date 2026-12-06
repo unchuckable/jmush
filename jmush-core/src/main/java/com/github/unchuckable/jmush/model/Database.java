@@ -55,6 +55,11 @@ public final class Database {
   private final Map<MushObject, String> playerKeys = new IdentityHashMap<>();
   // the players with the CONNECTED flag: find_connected_name's descriptor list
   private final Set<MushObject> connected = Collections.newSetFromMap(new IdentityHashMap<>());
+  // player_htab's alias entries (do_alias): lowercased alias -> player, and each player's one
+  private final Map<String, MushObject> playerAliases = new HashMap<>();
+  private final Map<MushObject, String> aliasKeys = new IdentityHashMap<>();
+  // mudstate.doing_hdr: the WHO list's column header
+  private String doingHeader = DEFAULT_DOING_HEADER;
   private RandomGenerator random = RandomGenerator.of("L64X128MixRandom");
   private Clock clock = Clock.systemDefaultZone();
   private Instant startTime = clock.instant();
@@ -307,7 +312,58 @@ public final class Database {
    * but a test may set up -- the one with the lowest dbref.
    */
   public MushObject playerByName(String name) {
-    return playerNames.get(text.toLower(name));
+    String key = text.toLower(name);
+    MushObject named = playerNames.get(key);
+    return named != null ? named : playerAliases.get(key);
+  }
+
+  /**
+   * {@code add_player_name(player, alias)} for an {@code @alias}: files {@code player} under {@code
+   * alias} too. A name or alias already held by a player fails, unless it's {@code player}'s own
+   * (then nothing changes); a player's earlier alias is dropped.
+   */
+  public boolean addPlayerAlias(MushObject player, String alias) {
+    String key = text.toLower(alias);
+    MushObject holder = playerNames.get(key);
+    if (holder == null) {
+      holder = playerAliases.get(key);
+    }
+    if (holder != null && MushObject.isGood(holder) && holder.getType() == ObjectType.PLAYER) {
+      return holder == player;
+    }
+    dropAlias(player);
+    playerAliases.put(key, player);
+    aliasKeys.put(player, key);
+    return true;
+  }
+
+  /** {@code delete_player_name(player, alias)}: removes the alias if it's {@code player}'s. */
+  public void removePlayerAlias(MushObject player, String alias) {
+    String key = text.toLower(alias);
+    if (playerAliases.get(key) == player) {
+      playerAliases.remove(key);
+      aliasKeys.remove(player);
+    }
+  }
+
+  private void dropAlias(MushObject player) {
+    String old = aliasKeys.remove(player);
+    if (old != null && playerAliases.get(old) == player) {
+      playerAliases.remove(old);
+    }
+  }
+
+  /** {@code mudstate.doing_hdr}'s initial value. */
+  public static final String DEFAULT_DOING_HEADER = "Doing";
+
+  /** {@code mudstate.doing_hdr}: the WHO list's header over the {@code @doing} column. */
+  public String doingHeader() {
+    return doingHeader;
+  }
+
+  /** Sets {@link #doingHeader} ({@code @doing/header}). */
+  public void setDoingHeader(String header) {
+    this.doingHeader = header;
   }
 
   /**
@@ -322,9 +378,9 @@ public final class Database {
    * Re-files {@code object} in the player index after a change to its name, type or flags, or to
    * whether it's in this database. Cheap when nothing the index depends on changed.
    *
-   * <p>C's {@code player_htab} also holds each player's {@code @alias} ({@code A_ALIAS}, added by
-   * {@code load_player_names} and {@code do_alias}). jmush doesn't model {@code @alias} yet; when
-   * it does, its keys belong in {@link #playerNames} too, filed here alongside the name.
+   * <p>C's {@code player_htab} also holds each player's {@code @alias} ({@link #addPlayerAlias}):
+   * an object that stops being an indexed player loses its alias here too ({@code destroy_player}'s
+   * {@code delete_player_name}).
    */
   void playerIndexChanged(MushObject object) {
     boolean member = object.getDbRef().number() >= 0 && get(object.getDbRef()) == object;
@@ -346,6 +402,9 @@ public final class Database {
     if (newKey != null && !newKey.equals(oldKey)) {
       playerKeys.put(object, newKey);
       claimName(newKey, object);
+    }
+    if (!player) {
+      dropAlias(object);
     }
     if (player && object.hasFlag(Flag.CONNECTED)) {
       connected.add(object);

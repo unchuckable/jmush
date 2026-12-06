@@ -2,13 +2,18 @@ package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
+import com.github.unchuckable.jmush.model.LoginData;
 import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.NameMatching;
+import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectNames;
+import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
@@ -20,7 +25,8 @@ import java.util.Set;
 
 /**
  * Players and their powers: {@code @pcreate} and {@code @robot} ({@code create.c}), {@code
- * @password} ({@code player.c}) and {@code @power} ({@code set.c}/{@code powers.c}).
+ * @password} and {@code @last} ({@code player.c}), {@code @alias} ({@code set.c}) and {@code
+ * @power} ({@code set.c}/{@code powers.c}).
  */
 final class PlayerCommands {
 
@@ -185,6 +191,124 @@ final class PlayerCommands {
     }
     if (!player.hasFlag(Flag.QUIET)) {
       Notify.notify(ctx, player, negate ? "Cleared." : "Set.");
+    }
+  }
+
+  // --- @alias ---
+
+  /**
+   * {@code do_alias}: a player's {@code Alias} is another name it's found by (checked as a player
+   * name, and not in use; empty removes it); any other object's is an ordinary attribute.
+   */
+  @MushCommand(
+      name = "@alias",
+      perms = CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE,
+      callSequence = CallSequence.TWO_ARG)
+  static void alias(
+      ExecutionContext ctx, MushObject player, Database db, String name, String alias) {
+    MushObject thing = Matching.matchControlled(ctx, name);
+    if (thing == null) {
+      return;
+    }
+    AttributeAccess.Resolved old = AttributeAccess.getInherited(db, thing, BuiltinAttributes.ALIAS);
+    boolean quiet = player.hasFlag(Flag.QUIET);
+    if (thing.getType() != ObjectType.PLAYER) {
+      if (!AttributeAccess.setAttr(ctx, player, thing, BuiltinAttributes.ALIAS, old.flags())) {
+        Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
+        return;
+      }
+      setAlias(player, thing, alias, old.flags());
+      if (!quiet) {
+        Notify.notifyQuiet(ctx, player, "Set.");
+      }
+      return;
+    }
+    String trimmed = CLocale.compressSpaces(alias); // trim_spaces
+    if (!AttributeAccess.controls(ctx, player, thing)) {
+      // ALIAS is God's to write, so Set_attr can't decide this
+      Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
+    } else if (trimmed.isEmpty()) {
+      db.removePlayerAlias(thing, old.text());
+      thing.clearAttribute(BuiltinAttributes.ALIAS);
+      if (!quiet) {
+        Notify.notifyQuiet(ctx, player, "Alias removed.");
+      }
+    } else if (ObjectMatching.lookupPlayer(db, null, trimmed, false) != null) {
+      Notify.notifyQuiet(ctx, player, "That name is already in use.");
+    } else if (!ObjectNames.okPlayerName(db.text(), trimmed, db.config().playerNameSpaces())) {
+      Notify.notifyQuiet(ctx, player, "That's a silly name for a player!");
+    } else {
+      db.removePlayerAlias(thing, old.text());
+      setAlias(player, thing, trimmed, old.flags());
+      if (db.addPlayerAlias(thing, trimmed)) {
+        if (!quiet) {
+          Notify.notifyQuiet(ctx, player, "Alias set.");
+        }
+      } else {
+        Notify.notifyQuiet(
+            ctx, player, "That name is already in use or is illegal, alias cleared.");
+        thing.clearAttribute(BuiltinAttributes.ALIAS);
+      }
+    }
+  }
+
+  /** {@code atr_add(thing, A_ALIAS, text, Owner(player), flags)}. */
+  private static void setAlias(
+      MushObject player, MushObject thing, String text, Set<AttributeFlag> flags) {
+    thing.setAttribute(
+        BuiltinAttributes.ALIAS,
+        AttributeValue.builder()
+            .text(text)
+            .flags(flags)
+            .setterOwner(player.getOwner())
+            .objectOwner(thing.getOwner())
+            .build());
+  }
+
+  // --- @last ---
+
+  /**
+   * {@code do_last}: the login record of a player one controls (oneself without a name): how many
+   * logins succeeded and failed, and where the last ones came from.
+   */
+  @MushCommand(
+      name = "@last",
+      perms = CommandAccess.NO_GUEST,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP)
+  static void last(ExecutionContext ctx, MushObject player, Database db, String who) {
+    MushObject target;
+    if (who.isEmpty() || NameMatching.stringCompare(db.text(), who, "me")) {
+      target = db.get(player.getOwner());
+    } else {
+      target = ObjectMatching.lookupPlayer(db, player, who);
+    }
+    if (target == null) {
+      Notify.notify(ctx, player, "I couldn't find that player.");
+      return;
+    }
+    if (!AttributeAccess.controls(ctx, player, target)) {
+      Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
+      return;
+    }
+    AttributeValue data = target.getAttribute(BuiltinAttributes.LOGINDATA);
+    LoginData record = LoginData.decode(data == null ? "" : data.text());
+    Notify.notify(ctx, player, "Total successful connects: " + record.totalGood());
+    for (int i = 0; i < LoginData.GOOD; i++) {
+      showLogin(ctx, player, record.good(i));
+    }
+    Notify.notify(ctx, player, "Total failed connects: " + record.totalBad());
+    for (int i = 0; i < LoginData.BAD; i++) {
+      showLogin(ctx, player, record.bad(i));
+    }
+  }
+
+  /**
+   * {@code disp_from_on}, called with its two arguments the other way round, as C does: "From" is
+   * followed by the host and "On" by the time.
+   */
+  private static void showLogin(ExecutionContext ctx, MushObject player, LoginData.Entry entry) {
+    if (entry.isSet()) {
+      Notify.notify(ctx, player, "     From: " + entry.host() + "   On: " + entry.time());
     }
   }
 }

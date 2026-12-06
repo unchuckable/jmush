@@ -192,6 +192,18 @@ public final class CommandState {
       }
       return;
     }
+    deliver(target, message);
+  }
+
+  /**
+   * {@code raw_broadcast}'s delivery to one connected player: as {@link #notify}, but never into a
+   * pipe, as C writes to the connections directly.
+   */
+  public void broadcast(DbRef target, String message) {
+    deliver(target, message);
+  }
+
+  private void deliver(DbRef target, String message) {
     if (sink != null) {
       sink.notify(target, message);
       return;

@@ -51,4 +51,17 @@ public interface Connections {
 
   /** {@code fcache_send}: the file, straight to each of {@code player}'s connections. */
   default void sendFile(MushObject player, TextFile file) {}
+
+  /**
+   * {@code do_doing}'s message: every connection of {@code player} shows {@code doing} in WHO; how
+   * many there were (none: C's "Not connected.").
+   */
+  default int setDoing(MushObject player, String doing) {
+    return 0;
+  }
+
+  /** {@code get_doing}: the {@code @doing} of {@code player}'s first connection, or null. */
+  default String doing(MushObject player) {
+    return null;
+  }
 }

@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.command;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
@@ -25,9 +26,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Ownership: {@code set.c}'s {@code @chown} (objects and attributes) and {@code walkdb.c}'s {@code
- * @chownall} ({@code chown_all}). Quotas aren't honored ({@code quotas} is off by default), so only
- * the money moves.
+ * Ownership: {@code set.c}'s {@code @chown} (objects and attributes) and {@code @chzone} (which
+ * strips like it), and {@code walkdb.c}'s {@code @chownall} ({@code chown_all}). Quotas aren't
+ * honored ({@code quotas} is off by default), so only the money moves.
  */
 final class ChownCommands {
 
@@ -364,5 +365,100 @@ final class ChownCommands {
       count++;
     }
     return count;
+  }
+
+  // --- @chzone ---
+
+  private static final int CHZONE_NOSTRIP = 1;
+
+  /**
+   * {@code do_chzone}: {@code @chzone <object>=<zone>} ({@code none} or nothing clears it). Zones
+   * are things or rooms, and only rooms take room zones. One needs to be a wizard, control the
+   * object, pass its zone's ControlLock (players) or share its owner -- and control or share the
+   * owner of the new zone. Like {@code @chown}, everything but a player is stripped of its flags
+   * and powers ({@code /nostrip}: wizards only keep theirs for God).
+   */
+  @MushCommand(
+      name = "@chzone",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST | CommandAccess.GBL_BUILD,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP,
+      switches =
+          @CommandSwitch(
+              name = "nostrip",
+              minLength = 1,
+              key = CHZONE_NOSTRIP,
+              perms = CommandAccess.WIZARD))
+  static void chzone(
+      ExecutionContext ctx, MushObject player, Database db, int key, String name, String newObj) {
+    if (!db.config().haveZones()) {
+      Notify.notify(ctx, player, "Zones disabled.");
+      return;
+    }
+    MushObject thing = noisyMatch(ctx, name);
+    if (thing == null) {
+      return;
+    }
+    MushObject zone = null;
+    if (!newObj.isEmpty() && !CLocale.equalsIgnoreCase(newObj, "none")) {
+      zone = noisyMatch(ctx, newObj);
+      if (zone == null) {
+        return;
+      }
+      if (zone.getType() != ObjectType.THING && zone.getType() != ObjectType.ROOM) {
+        Notify.notify(ctx, player, "Invalid zone object type.");
+        return;
+      }
+    }
+    boolean wizard = AttributeAccess.isWizard(db, player);
+    if (!wizard
+        && !AttributeAccess.controls(ctx, player, thing)
+        && !AttributeAccess.checkZoneForPlayer(ctx, player, thing)
+        && !player.getOwner().equals(thing.getOwner())) {
+      Notify.notify(ctx, player, "You don't have the power to shift reality.");
+      return;
+    }
+    if (zone != null
+        && !wizard
+        && !AttributeAccess.controls(ctx, player, zone)
+        && !player.getOwner().equals(zone.getOwner())) {
+      Notify.notify(ctx, player, "You cannot move that object to that zone.");
+      return;
+    }
+    if (zone != null && zone.getType() == ObjectType.ROOM && thing.getType() != ObjectType.ROOM) {
+      Notify.notify(ctx, player, "Only rooms may have parent rooms.");
+      return;
+    }
+    thing.setZone(zone == null ? DbRef.NOTHING : zone.getDbRef());
+    if (thing.getType() != ObjectType.PLAYER) {
+      // players keep their flags and powers: resetting them would be too inconvenient
+      boolean noStrip = (key & CHZONE_NOSTRIP) != 0;
+      boolean god = AttributeAccess.isGod(player);
+      if (noStrip) {
+        if (!god) {
+          thing.removeFlag(Flag.WIZARD);
+        }
+      } else {
+        for (Flag flag : STRIPPED_FLAGS) {
+          thing.removeFlag(flag);
+        }
+      }
+      if (!noStrip || !god) {
+        thing.setPowers(Set.of());
+      }
+    }
+    Notify.notify(ctx, player, "Zone changed.");
+  }
+
+  /** {@code init_match(player, name, NOTYPE); match_everything(0); noisy_match_result()}. */
+  private static MushObject noisyMatch(ExecutionContext ctx, String name) {
+    MushObject player = ctx.getExecutor();
+    ObjectMatching md = ObjectMatching.init(ctx, player, name, null);
+    md.matchEverything(EnumSet.noneOf(ObjectMatching.Option.class));
+    MushObject found = md.result();
+    if (found == null) {
+      Notify.notifyQuiet(
+          ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
+    }
+    return found;
   }
 }

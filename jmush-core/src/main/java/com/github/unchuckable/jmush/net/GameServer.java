@@ -17,6 +17,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
+import com.github.unchuckable.jmush.model.LoginData;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
@@ -396,6 +397,28 @@ public final class GameServer implements Connections {
   }
 
   @Override
+  public int setDoing(MushObject player, String doing) {
+    int count = 0;
+    for (Descriptor d : descriptors) {
+      if (d.player == player && d.isConnected()) {
+        d.doing = doing;
+        count++;
+      }
+    }
+    return count;
+  }
+
+  @Override
+  public String doing(MushObject player) {
+    for (Descriptor d : descriptors) {
+      if (d.player == player && d.isConnected()) {
+        return d.doing;
+      }
+    }
+    return null;
+  }
+
+  @Override
   public void sendFile(MushObject player, TextFile file) {
     TextFiles.Kind kind = file == TextFile.MOTD ? TextFiles.Kind.MOTD : TextFiles.Kind.WIZMOTD;
     for (Descriptor d : descriptors) {
@@ -449,7 +472,7 @@ public final class GameServer implements Connections {
     int max = config.maxPlayers();
     if (command.startsWith("co") || command.startsWith("cd")) {
       boolean full = max >= 0 && connectedCount() >= max;
-      MushObject player = connectPlayer(line.user(), line.password());
+      MushObject player = connectPlayer(d, line.user(), line.password());
       if (player == null) {
         d.queueRaw(CONNECT_FAIL);
         if (--d.retriesLeft <= 0) {
@@ -566,10 +589,19 @@ public final class GameServer implements Connections {
     return new ConnectLine(command, user, msg.substring(start, p));
   }
 
-  /** {@code connect_player}: the player, if the password fits; its {@code Last} becomes now. */
-  private MushObject connectPlayer(String name, String password) {
+  /**
+   * {@code connect_player}: the player, if the password fits (a wrong one is recorded in its login
+   * record); its {@code Last} becomes now.
+   */
+  private MushObject connectPlayer(Descriptor d, String name, String password) {
     MushObject player = ObjectMatching.lookupPlayer(db, null, name, false);
-    if (player == null || !Players.checkPassword(player, password)) {
+    if (player == null) {
+      return null;
+    }
+    if (!Players.checkPassword(player, password)) {
+      LoginData record = loginData(player);
+      record.recordBad(d.address, CTime.ctime(db.clock().instant(), db.clock().getZone()));
+      player.setAttribute(BuiltinAttributes.LOGINDATA, record.encode());
       return null;
     }
     Instant now = db.clock().instant();
@@ -646,6 +678,43 @@ public final class GameServer implements Connections {
       broadcast(Flag.WIZARD, "[Suspect] " + player.getName() + " has connected.");
     }
     connectActions(player, BuiltinAttributes.ACONNECT, List.of());
+    recordLogin(player, d);
+  }
+
+  private static LoginData loginData(MushObject player) {
+    AttributeValue value = player.getAttribute(BuiltinAttributes.LOGINDATA);
+    return LoginData.decode(value == null ? "" : value.text());
+  }
+
+  /**
+   * {@code record_login}'s success: the player hears of failed attempts since its last login and
+   * where that came from, and {@code Logindata} and {@code Lastsite} are updated.
+   */
+  private void recordLogin(MushObject player, Descriptor d) {
+    ExecutionContext ctx = processor.context(player);
+    LoginData record = loginData(player);
+    if (record.newBad() > 0) {
+      int n = record.newBad();
+      Notify.notify(
+          ctx,
+          player,
+          "**** "
+              + n
+              + " failed connect"
+              + (n == 1 ? "" : "s")
+              + " since your last successful connect. ****");
+      LoginData.Entry last = record.bad(0);
+      Notify.notify(
+          ctx, player, "Most recent attempt was from " + last.host() + " on " + last.time() + ".");
+    }
+    if (record.good(0).isSet()) {
+      LoginData.Entry last = record.good(0);
+      Notify.notify(
+          ctx, player, "Last connect was from " + last.host() + " on " + last.time() + ".");
+    }
+    record.recordGood(d.address, CTime.ctime(db.clock().instant(), db.clock().getZone()));
+    player.setAttribute(BuiltinAttributes.LASTSITE, d.address);
+    player.setAttribute(BuiltinAttributes.LOGINDATA, record.encode());
   }
 
   /**

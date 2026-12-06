@@ -1139,6 +1139,16 @@ handful of commands needed for a minimal experience, not the full command table.
       a `Vault`): only `stranger`'s inventory is clean, so inventory cases run as `stranger`.
       **Objects step 2 built 2026-12-05:** `@dig`, `@open`, `@clone` (`create_obj` generalized to
       rooms and exits), `commands-digging.json` (64 cases).
+      **Communication and identity built 2026-12-06:** `page` (full `page_check` with `page_cost` and
+      `page_return`'s `@away`/`@reject`/`@idle`, now also behind `@pemit`'s far players), `@wall`
+      (`raw_broadcast`), `@fsay`/`@fpose`/`@femit`, `kill`/`slay`, `use`, `@alias` (alias entries in
+      the player index), `@doing` and `doing()`, `@last` (login records kept by the server), `@chzone`,
+      `@sweep` and `@@`. `commands-communication.json` (91 cases), `SpeechCommandsTest`,
+      `PlayerAliasTest`, `GameServerTest`. Left of `command_table`: `@list`/`@list_file`/
+      `@listcommands`/`info`/`version`/`@timecheck`, `@cron`/`@crondel`/`@crontab`, `@admin`/
+      `@attribute`/`@quota`/`@kick`/`@hashresize`/`@readcache`/`@logrotate`/`@timewarp`, `@hook`/
+      `@addcommand`/`@delcommand`, `@program`/`@quitprogram`, the persistence ones (`@dump`,
+      `@shutdown`, `@restart`, `@dbclean`, `@fixdb`, `@freelist`), and the `@mail`/`@sql` modules.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone

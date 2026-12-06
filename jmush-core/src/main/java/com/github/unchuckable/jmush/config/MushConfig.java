@@ -165,6 +165,12 @@ public final class MushConfig {
     EXAMINE_FLAGS("examine_flags", Kind.BOOL, "1"),
     TRACE_TOPDOWN("trace_topdown", Kind.BOOL, "1"),
     SEARCH_COST("search_cost", Kind.INT, "100"),
+    PAGE_COST("page_cost", Kind.INT, "10"),
+    PAGE_REQUIRES_EQUALS("page_requires_equals", Kind.BOOL, "0"),
+    KILL_MIN_COST("kill_min_cost", Kind.INT, "10"),
+    KILL_MAX_COST("kill_max_cost", Kind.INT, "100"),
+    KILL_GUARANTEE_COST("kill_guarantee_cost", Kind.INT, "100"),
+    SWEEP_DARK("sweep_dark", Kind.BOOL, "0"),
     TRACE_OUTPUT_LIMIT("trace_output_limit", Kind.INT, "200"),
     USE_GLOBAL_ACONN("use_global_aconn", Kind.BOOL, "1"),
     REQUIRE_CMDS_FLAG("require_cmds_flag", Kind.BOOL, "1"),
@@ -690,6 +696,39 @@ public final class MushConfig {
    */
   public int searchCost() {
     return integer(Setting.SEARCH_COST);
+  }
+
+  /** {@code page_cost}: what a page costs (guests page free). Default 10. */
+  public int pageCost() {
+    return integer(Setting.PAGE_COST);
+  }
+
+  /** {@code page_requires_equals}: {@code page} without {@code =} is refused, not a repage. */
+  public boolean pageRequiresEquals() {
+    return bool(Setting.PAGE_REQUIRES_EQUALS);
+  }
+
+  /** {@code kill_min_cost}: the least a {@code kill} costs. Default 10. */
+  public int killMinCost() {
+    return integer(Setting.KILL_MIN_COST);
+  }
+
+  /** {@code kill_max_cost}: the most a {@code kill} costs. Default 100. */
+  public int killMaxCost() {
+    return integer(Setting.KILL_MAX_COST);
+  }
+
+  /**
+   * {@code kill_guarantee_cost}: a {@code kill} paying this much always succeeds; one paying less
+   * succeeds with chance cost/this (0: never). Default 100.
+   */
+  public int killGuaranteeCost() {
+    return integer(Setting.KILL_GUARANTEE_COST);
+  }
+
+  /** {@code sweep_dark}: {@code @sweep} works in DARK locations. */
+  public boolean sweepDark() {
+    return bool(Setting.SWEEP_DARK);
   }
 
   /** {@code trace_topdown}: TRACE output comes outermost scan first, after the whole evaluation. */

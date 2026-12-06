@@ -35,9 +35,10 @@ import java.util.Set;
 
 /**
  * {@code look.c}'s inspection commands: {@code examine} ({@code do_examine}, with {@code
- * debug_examine}, {@code exam_wildattrs} and {@code look_atrs}) and {@code @decompile} ({@code
- * do_decomp}); plus {@code flags.c}'s {@code flag_description}/{@code decompile_flags} and {@code
- * powers.c}'s {@code power_description}/{@code decompile_powers}.
+ * debug_examine}, {@code exam_wildattrs} and {@code look_atrs}), {@code @decompile} ({@code
+ * do_decomp}) and {@code @sweep} ({@code do_sweep}); plus {@code flags.c}'s {@code
+ * flag_description}/{@code decompile_flags} and {@code powers.c}'s {@code power_description}/{@code
+ * decompile_powers}.
  */
 final class ExamineCommands {
 
@@ -602,5 +603,203 @@ final class ExamineCommands {
   /** {@code translate_string(s, 1)}: {@code %}-substitutions for what wouldn't type back in. */
   private static String translate(ExecutionContext ctx, String s) {
     return StringFunctions.translate(ctx, Value.of(s), Value.of("1")).asString();
+  }
+
+  // --- @sweep ---
+
+  private static final int SWEEP_ME = 1;
+  private static final int SWEEP_HERE = 2;
+  private static final int SWEEP_COMMANDS = 4;
+  private static final int SWEEP_LISTEN = 8;
+  private static final int SWEEP_PLAYER = 16;
+  private static final int SWEEP_CONNECT = 32;
+  private static final int SWEEP_EXITS = 64;
+
+  /**
+   * {@code do_sweep}: what around oneself (or a controlled object) can hear or react -- the
+   * location and what's in it, its exits, one's inventory and carried exits ({@code /here}, {@code
+   * /exits}, {@code /inventory}; all without a switch), for commands, listening, players and
+   * puppets, and connected ones ({@code /commands}, {@code /listeners}, {@code /players}, {@code
+   * /connected}; all without a switch).
+   */
+  @MushCommand(
+      name = "@sweep",
+      perms = CommandAccess.PUBLIC,
+      callSequence = CallSequence.ONE_ARG,
+      switches = {
+        @CommandSwitch(name = "commands", minLength = 3, key = SWEEP_COMMANDS, multiple = true),
+        @CommandSwitch(name = "connected", minLength = 3, key = SWEEP_CONNECT, multiple = true),
+        @CommandSwitch(name = "exits", minLength = 1, key = SWEEP_EXITS, multiple = true),
+        @CommandSwitch(name = "here", minLength = 1, key = SWEEP_HERE, multiple = true),
+        @CommandSwitch(name = "inventory", minLength = 1, key = SWEEP_ME, multiple = true),
+        @CommandSwitch(name = "listeners", minLength = 1, key = SWEEP_LISTEN, multiple = true),
+        @CommandSwitch(name = "players", minLength = 1, key = SWEEP_PLAYER, multiple = true)
+      })
+  static void sweep(ExecutionContext ctx, MushObject player, Database db, int key, String where) {
+    int whereKey = key & (SWEEP_ME | SWEEP_HERE | SWEEP_EXITS);
+    int whatKey = key & (SWEEP_COMMANDS | SWEEP_LISTEN | SWEEP_PLAYER | SWEEP_CONNECT);
+    MushObject sweepLoc = player;
+    if (!where.isEmpty()) {
+      sweepLoc = Matching.matchControlled(ctx, where);
+      if (!MushObject.isGood(sweepLoc)) {
+        return;
+      }
+    }
+    if (whereKey == 0) {
+      whereKey = -1;
+    }
+    if (whatKey == 0) {
+      whatKey = -1;
+    }
+    if ((whereKey & SWEEP_HERE) != 0) {
+      Notify.notify(ctx, player, "Sweeping location...");
+      if (sweepLoc.getType().hasLocation()) {
+        MushObject here = db.get(sweepLoc.getLocation());
+        if (here == null
+            || (AttributeAccess.isDark(db, here)
+                && !db.config().sweepDark()
+                && !AttributeAccess.examinable(ctx, player, here))) {
+          Notify.notifyQuiet(ctx, player, "Sorry, it is dark here and you can't search for bugs");
+          sweepCheck(ctx, player, sweepLoc, whatKey, false);
+        } else {
+          sweepCheck(ctx, player, here, whatKey, true);
+          for (MushObject thing : Locations.contents(db, here)) {
+            sweepCheck(ctx, player, thing, whatKey, false);
+          }
+        }
+      } else {
+        sweepCheck(ctx, player, sweepLoc, whatKey, false);
+      }
+    }
+    if ((whereKey & SWEEP_EXITS) != 0 && sweepLoc.getType().hasLocation()) {
+      Notify.notify(ctx, player, "Sweeping exits...");
+      MushObject loc = db.get(sweepLoc.getLocation());
+      if (loc != null) {
+        for (MushObject exit : Locations.exits(db, loc)) {
+          sweepCheck(ctx, player, exit, whatKey, false);
+        }
+      }
+    }
+    if ((whereKey & SWEEP_ME) != 0 && sweepLoc.getType().hasContents()) {
+      Notify.notify(ctx, player, "Sweeping inventory...");
+      for (MushObject thing : Locations.contents(db, sweepLoc)) {
+        sweepCheck(ctx, player, thing, whatKey, false);
+      }
+    }
+    if ((whereKey & SWEEP_EXITS) != 0 && sweepLoc.getType().hasExits()) {
+      Notify.notify(ctx, player, "Sweeping carried exits...");
+      for (MushObject exit : Locations.exits(db, sweepLoc)) {
+        sweepCheck(ctx, player, exit, whatKey, false);
+      }
+    }
+    Notify.notify(ctx, player, "Sweep complete.");
+  }
+
+  /** {@code sweep_check}: one line for {@code what}, if it's any of the kinds asked for. */
+  private static void sweepCheck(
+      ExecutionContext ctx, MushObject player, MushObject what, int key, boolean isLoc) {
+    Database db = ctx.database();
+    boolean isExit = what.getType() == ObjectType.EXIT;
+    boolean audible = (key & SWEEP_LISTEN) != 0 && (isExit || isLoc) && what.hasFlag(Flag.AUDIBLE);
+    boolean canHear = false;
+    if ((key & SWEEP_LISTEN) != 0) {
+      canHear = what.hasFlag(Flag.HAS_LISTEN) || what.hasFlag(Flag.BOUNCE) || monitorListens(what);
+    }
+    boolean canCommand = false;
+    boolean isParent = false;
+    if ((key & SWEEP_COMMANDS) != 0 && !isExit) {
+      MushObject parent = what;
+      for (int level = 0;
+          MushObject.isGood(parent) && level < db.config().parentRecursionLimit();
+          level++) {
+        if (hasCommands(parent)) {
+          canCommand = true;
+          if (level > 0) {
+            isParent = true;
+            break;
+          }
+        }
+        parent = db.get(parent.getParent());
+      }
+    }
+    MushObject owner = db.get(what.getOwner());
+    boolean ownerConnected = owner != null && owner.hasFlag(Flag.CONNECTED);
+    boolean connected =
+        (key & SWEEP_CONNECT) != 0
+            && (what.hasFlag(Flag.CONNECTED)
+                || (what.hasFlag(Flag.PUPPET) && ownerConnected)
+                || (db.config().playerListen()
+                    && what.getType() == ObjectType.PLAYER
+                    && canHear
+                    && ownerConnected));
+    boolean isPlayer = false;
+    boolean isPuppet = false;
+    if ((key & SWEEP_PLAYER) != 0 || connected) {
+      isPlayer = what.getType() == ObjectType.PLAYER;
+      isPuppet = what.hasFlag(Flag.PUPPET);
+    }
+    if (!(canHear || canCommand || isPlayer || isPuppet || connected || audible || isParent)) {
+      return;
+    }
+    StringBuilder kinds = new StringBuilder();
+    if (canCommand) {
+      kinds.append("commands ");
+    }
+    if (canHear) {
+      kinds.append("messages ");
+    }
+    if (audible) {
+      kinds.append("audible ");
+    }
+    if (isPlayer) {
+      kinds.append("player ");
+    }
+    if (isPuppet) {
+      kinds.append("puppet(").append(owner == null ? "" : owner.getName()).append(") ");
+    }
+    if (connected) {
+      kinds.append("connected ");
+    }
+    if (isParent) {
+      kinds.append("parent ");
+    }
+    kinds.setLength(kinds.length() - 1);
+    String name = what.getName();
+    if (isExit) {
+      // the first of its names, and always a reset after it
+      int semi = name.indexOf(';');
+      name = (semi < 0 ? name : name.substring(0, semi)) + Ansi.NORMAL;
+    }
+    Notify.notify(ctx, player, "  " + name + " is listening. [" + kinds + "]");
+  }
+
+  /**
+   * A MONITOR object with a {@code ^}-pattern among its own attributes (C looks for a {@code :}
+   * after it, but tests the pointer rather than the character, so any {@code ^} value counts).
+   */
+  private static boolean monitorListens(MushObject what) {
+    if (!what.hasFlag(Flag.MONITOR)) {
+      return false;
+    }
+    for (var entry : what.getAttributes().entrySet()) {
+      if (!entry.getKey().hasFlag(AttributeFlag.NOPROG)
+          && !entry.getValue().hasFlag(AttributeFlag.NOPROG)
+          && entry.getValue().text().startsWith("^")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** {@code Commer}: a {@code $}-command among the object's own attributes. */
+  private static boolean hasCommands(MushObject thing) {
+    for (var entry : thing.getAttributes().entrySet()) {
+      if (!entry.getKey().hasFlag(AttributeFlag.NOPROG)
+          && !entry.getValue().hasFlag(AttributeFlag.NOPROG)
+          && entry.getValue().text().startsWith("$")) {
+        return true;
+      }
+    }
+    return false;
   }
 }

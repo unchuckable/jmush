@@ -12,6 +12,7 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -131,6 +132,26 @@ public final class Notify {
     for (MushObject first : Locations.contents(ctx.database(), loc)) {
       if (first != exc1 && first != exc2) {
         notifyCheck(ctx, first, player, msg, ME | F_DOWN | S_OUTSIDE);
+      }
+    }
+  }
+
+  /**
+   * {@code raw_broadcast(flag, msg)}: {@code msg} to every connected player with {@code flag}
+   * (everyone for {@code null}) -- straight to their connections: no puppets, NOSPOOF, forwarding
+   * or listening. Lowest dbref first (C goes by connection; only the order between different
+   * players differs, which no one can see).
+   */
+  public static void rawBroadcast(ExecutionContext ctx, Flag flag, String msg) {
+    if (msg == null || msg.isEmpty()) {
+      return;
+    }
+    Database db = ctx.database();
+    List<MushObject> players = new ArrayList<>(db.connectedPlayers());
+    players.sort(Comparator.comparingInt(p -> p.getDbRef().number()));
+    for (MushObject p : players) {
+      if (flag == null || p.hasFlag(flag)) {
+        ctx.command().broadcast(p.getDbRef(), msg);
       }
     }
   }

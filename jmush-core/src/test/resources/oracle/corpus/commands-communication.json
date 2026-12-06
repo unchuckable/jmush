@@ -1,0 +1,769 @@
+{
+  "notes": "Communication and identity: page (one, several, poses, repaging; @away/@reject/@idle replies carry the time and are unit-tested in GameServerTest), @wall and its switches, @fsay/@fpose/@femit, kill/slay (only outcomes that don't depend on the random draw: a guaranteed kill of a thing or a refused one; a killed player would go home to Limbo and list it), use, @alias (always removed again: the oracle's player-name table outlives @wipe; playerReset clears it too), @chzone, @sweep (as stranger, whose inventory is clean), @doing's header (godReset restores it; @doing's message needs a connection, see GameServerTest), @last's refusals (its records hold hosts and times) and @@.",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "stranger": {
+        "location": "hall"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "hall"
+      }
+    },
+    "things": {
+      "widget": {
+        "owner": "stranger",
+        "location": "stranger",
+        "name": "Widget",
+        "attributes": [
+          {
+            "name": "Use",
+            "text": "You wind up the widget."
+          },
+          {
+            "name": "Ouse",
+            "text": "winds up a widget."
+          }
+        ]
+      },
+      "doll": {
+        "owner": "stranger",
+        "flags": [
+          "PUPPET"
+        ],
+        "location": "stranger",
+        "name": "Doll",
+        "attributes": [
+          {
+            "name": "Dance",
+            "text": "$dance:@emit The doll dances."
+          }
+        ]
+      },
+      "zoner": {
+        "owner": "stranger",
+        "location": "stranger",
+        "name": "Zoner"
+      },
+      "stone": {
+        "owner": "stranger",
+        "location": "hall",
+        "name": "Stone"
+      },
+      "lockbox": {
+        "owner": "stranger",
+        "location": "hall",
+        "name": "Lockbox",
+        "locks": {
+          "uselock": "<<wiz>>"
+        },
+        "attributes": [
+          {
+            "name": "Ufail",
+            "text": "It won't budge."
+          },
+          {
+            "name": "Oufail",
+            "text": "struggles with the lockbox."
+          }
+        ]
+      },
+      "dummy": {
+        "owner": "mortal",
+        "location": "hall",
+        "name": "Dummy"
+      },
+      "relic": {
+        "location": "hall",
+        "name": "Relic"
+      }
+    },
+    "rooms": {
+      "hall": {
+        "name": "Hall"
+      }
+    },
+    "playerReset": [
+      "@alias me="
+    ],
+    "godReset": [
+      "@doing/header"
+    ]
+  },
+  "cases": [
+    {
+      "expected": "> page <<mortal>>=Hello there\nstranger| You paged JmushMortal with 'Hello there'.\nmortal| JmushStranger pages: Hello there",
+      "as": "stranger",
+      "commands": [
+        "page <<mortal>>=Hello there"
+      ]
+    },
+    {
+      "expected": "> page JmushMortal=:waves\nstranger| Long distance to JmushMortal: JmushStranger waves\nmortal| From afar, JmushStranger waves",
+      "as": "stranger",
+      "commands": [
+        "page JmushMortal=:waves"
+      ]
+    },
+    {
+      "expected": "> page JmushMortal=;'s nod\nstranger| Long distance to JmushMortal: JmushStranger's nod\nmortal| From afar, JmushStranger's nod",
+      "as": "stranger",
+      "commands": [
+        "page JmushMortal=;'s nod"
+      ]
+    },
+    {
+      "expected": "> page JmushMortal=\"quoted\nstranger| You paged JmushMortal with 'quoted'.\nmortal| JmushStranger pages: quoted",
+      "as": "stranger",
+      "commands": [
+        "page JmushMortal=\"quoted"
+      ]
+    },
+    {
+      "expected": "> page JmushMortal JmushWiz=hi both\nstranger| You paged (JmushMortal, JmushWiz) with 'hi both'.\nmortal| To (JmushMortal, JmushWiz), JmushStranger pages: hi both\nwiz| To (JmushMortal, JmushWiz), JmushStranger pages: hi both",
+      "as": "stranger",
+      "commands": [
+        "page JmushMortal JmushWiz=hi both"
+      ]
+    },
+    {
+      "expected": "> page JmushMortal,JmushWiz=:waves at both\nstranger| Long distance to (JmushMortal, JmushWiz): JmushStranger waves at both\nmortal| From afar, to (JmushMortal, JmushWiz): JmushStranger waves at both\nwiz| From afar, to (JmushMortal, JmushWiz): JmushStranger waves at both",
+      "as": "stranger",
+      "commands": [
+        "page JmushMortal,JmushWiz=:waves at both"
+      ]
+    },
+    {
+      "expected": "> page JmushMortal, JmushWiz=;'s grin\nstranger| Long distance to (JmushMortal, JmushWiz): JmushStranger's grin\nmortal| From afar, to (JmushMortal, JmushWiz): JmushStranger's grin\nwiz| From afar, to (JmushMortal, JmushWiz): JmushStranger's grin",
+      "as": "stranger",
+      "commands": [
+        "page JmushMortal, JmushWiz=;'s grin"
+      ]
+    },
+    {
+      "expected": "> page JmushNobody=hi\nstranger| I don't recognize JmushNobody.\nstranger| No one to page.",
+      "as": "stranger",
+      "commands": [
+        "page JmushNobody=hi"
+      ]
+    },
+    {
+      "expected": "> page JmushMortal JmushNobody=hi\nstranger| I don't recognize JmushNobody.\nstranger| You paged JmushMortal with 'hi'.\nmortal| JmushStranger pages: hi",
+      "as": "stranger",
+      "commands": [
+        "page JmushMortal JmushNobody=hi"
+      ]
+    },
+    {
+      "expected": "> page JmushMortal=first\nstranger| You paged JmushMortal with 'first'.\nmortal| JmushStranger pages: first\n> page second\nstranger| You paged JmushMortal with 'second'.\nmortal| JmushStranger pages: second\n> page\nstranger| You last paged JmushMortal.",
+      "as": "stranger",
+      "commands": [
+        "page JmushMortal=first",
+        "page second",
+        "page"
+      ]
+    },
+    {
+      "expected": "> page JmushMortal JmushWiz=first\nstranger| You paged (JmushMortal, JmushWiz) with 'first'.\nmortal| To (JmushMortal, JmushWiz), JmushStranger pages: first\nwiz| To (JmushMortal, JmushWiz), JmushStranger pages: first\n> page :again\nstranger| Long distance to (JmushMortal, JmushWiz): JmushStranger again\nmortal| From afar, to (JmushMortal, JmushWiz): JmushStranger again\nwiz| From afar, to (JmushMortal, JmushWiz): JmushStranger again",
+      "as": "stranger",
+      "commands": [
+        "page JmushMortal JmushWiz=first",
+        "page :again"
+      ]
+    },
+    {
+      "expected": "> page me=self\nstranger| JmushStranger pages: self\nstranger| You paged JmushStranger with 'self'.",
+      "as": "stranger",
+      "commands": [
+        "page me=self"
+      ]
+    },
+    {
+      "expected": "> page <<widget>>=hi\nstranger| I don't recognize <<widget>>.\nstranger| No one to page.",
+      "as": "stranger",
+      "commands": [
+        "page <<widget>>=hi"
+      ]
+    },
+    {
+      "expected": "> page JmushMortal=from the wizard\nwiz| You paged JmushMortal with 'from the wizard'.\nmortal| JmushWiz pages: from the wizard",
+      "as": "wiz",
+      "commands": [
+        "page JmushMortal=from the wizard"
+      ]
+    },
+    {
+      "expected": "> @wall Hello everyone\nwiz| Announcement: JmushWiz shouts \"Hello everyone\"\nmortal| Announcement: JmushWiz shouts \"Hello everyone\"\nstranger| Announcement: JmushWiz shouts \"Hello everyone\"\ngod| Announcement: JmushWiz shouts \"Hello everyone\"",
+      "as": "wiz",
+      "commands": [
+        "@wall Hello everyone"
+      ]
+    },
+    {
+      "expected": "> @wall :waves to all\nwiz| Announcement: JmushWiz waves to all\nmortal| Announcement: JmushWiz waves to all\nstranger| Announcement: JmushWiz waves to all\ngod| Announcement: JmushWiz waves to all",
+      "as": "wiz",
+      "commands": [
+        "@wall :waves to all"
+      ]
+    },
+    {
+      "expected": "> @wall ;'s grin\nwiz| Announcement: JmushWiz's grin\nmortal| Announcement: JmushWiz's grin\nstranger| Announcement: JmushWiz's grin\ngod| Announcement: JmushWiz's grin",
+      "as": "wiz",
+      "commands": [
+        "@wall ;'s grin"
+      ]
+    },
+    {
+      "expected": "> @wall \"quoted shout\nwiz| Announcement: JmushWiz shouts \"quoted shout\"\nmortal| Announcement: JmushWiz shouts \"quoted shout\"\nstranger| Announcement: JmushWiz shouts \"quoted shout\"\ngod| Announcement: JmushWiz shouts \"quoted shout\"",
+      "as": "wiz",
+      "commands": [
+        "@wall \"quoted shout"
+      ]
+    },
+    {
+      "expected": "> @wall/emit The sky darkens.\nwiz| Announcement: The sky darkens.\nmortal| Announcement: The sky darkens.\nstranger| Announcement: The sky darkens.\ngod| Announcement: The sky darkens.",
+      "as": "wiz",
+      "commands": [
+        "@wall/emit The sky darkens."
+      ]
+    },
+    {
+      "expected": "> @wall/pose stretches.\nwiz| Announcement: JmushWiz stretches.\nmortal| Announcement: JmushWiz stretches.\nstranger| Announcement: JmushWiz stretches.\ngod| Announcement: JmushWiz stretches.",
+      "as": "wiz",
+      "commands": [
+        "@wall/pose stretches."
+      ]
+    },
+    {
+      "expected": "> @wall/no_prefix Plain shout\nwiz| JmushWiz shouts \"Plain shout\"\nmortal| JmushWiz shouts \"Plain shout\"\nstranger| JmushWiz shouts \"Plain shout\"\ngod| JmushWiz shouts \"Plain shout\"",
+      "as": "wiz",
+      "commands": [
+        "@wall/no_prefix Plain shout"
+      ]
+    },
+    {
+      "expected": "> @wall/wizard Wizards only\nwiz| Broadcast: JmushWiz says \"Wizards only\"\ngod| Broadcast: JmushWiz says \"Wizards only\"",
+      "as": "wiz",
+      "commands": [
+        "@wall/wizard Wizards only"
+      ]
+    },
+    {
+      "expected": "> @wall/wizard/pose nods.\nwiz| Broadcast: JmushWiz nods.\ngod| Broadcast: JmushWiz nods.",
+      "as": "wiz",
+      "commands": [
+        "@wall/wizard/pose nods."
+      ]
+    },
+    {
+      "expected": "> @wall/wizard/emit Psst.\nwiz| Broadcast: Psst.\ngod| Broadcast: Psst.",
+      "as": "wiz",
+      "commands": [
+        "@wall/wizard/emit Psst."
+      ]
+    },
+    {
+      "expected": "> @wall/wizard/no_prefix Untagged\nwiz| JmushWiz says \"Untagged\"\ngod| JmushWiz says \"Untagged\"",
+      "as": "wiz",
+      "commands": [
+        "@wall/wizard/no_prefix Untagged"
+      ]
+    },
+    {
+      "expected": "> @wall/admin Admins\nwiz| Admin: JmushWiz says \"Admins\"\ngod| Admin: JmushWiz says \"Admins\"",
+      "as": "wiz",
+      "commands": [
+        "@wall/admin Admins"
+      ]
+    },
+    {
+      "expected": "> @wall/emit/pose Both\nwiz| Illegal combination of switches.",
+      "as": "wiz",
+      "commands": [
+        "@wall/emit/pose Both"
+      ]
+    },
+    {
+      "expected": "> @wall Hi\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@wall Hi"
+      ]
+    },
+    {
+      "expected": "> @wall/admin Hi\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@wall/admin Hi"
+      ]
+    },
+    {
+      "expected": "> @fsay <<stone>>=Hello\nstranger| Stone says \"Hello\"\nmortal| Stone says \"Hello\"\nwiz| Stone says \"Hello\"",
+      "as": "stranger",
+      "commands": [
+        "@fsay <<stone>>=Hello"
+      ]
+    },
+    {
+      "expected": "> @fpose <<stone>>=rolls over.\nstranger| Stone rolls over.\nmortal| Stone rolls over.\nwiz| Stone rolls over.",
+      "as": "stranger",
+      "commands": [
+        "@fpose <<stone>>=rolls over."
+      ]
+    },
+    {
+      "expected": "> @fpose/nospace <<stone>>='s surface glints.\nstranger| Stone's surface glints.\nmortal| Stone's surface glints.\nwiz| Stone's surface glints.",
+      "as": "stranger",
+      "commands": [
+        "@fpose/nospace <<stone>>='s surface glints."
+      ]
+    },
+    {
+      "expected": "> @femit <<stone>>=A rumble.\nstranger| A rumble.\nmortal| A rumble.\nwiz| A rumble.",
+      "as": "stranger",
+      "commands": [
+        "@femit <<stone>>=A rumble."
+      ]
+    },
+    {
+      "expected": "> @fsay <<doll>>=Hi from the pocket\nstranger| Doll> You say \"Hi from the pocket\"\nstranger| Doll says \"Hi from the pocket\"",
+      "as": "stranger",
+      "commands": [
+        "@fsay <<doll>>=Hi from the pocket"
+      ]
+    },
+    {
+      "expected": "> @femit/room <<doll>>=Room emit\nstranger| Room emit\nmortal| Room emit\nwiz| Room emit",
+      "as": "stranger",
+      "commands": [
+        "@femit/room <<doll>>=Room emit"
+      ]
+    },
+    {
+      "expected": "> @femit/here/room <<doll>>=Both places\nstranger| Both places\nstranger| Both places\nmortal| Both places\nwiz| Both places",
+      "as": "stranger",
+      "commands": [
+        "@femit/here/room <<doll>>=Both places"
+      ]
+    },
+    {
+      "expected": "> @femit/here <<doll>>=Here only\nstranger| Here only",
+      "as": "stranger",
+      "commands": [
+        "@femit/here <<doll>>=Here only"
+      ]
+    },
+    {
+      "expected": "> @fsay <<relic>>=Mine\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@fsay <<relic>>=Mine"
+      ]
+    },
+    {
+      "expected": "> @fsay JmushNothing=hi\nstranger| I don't see that here.",
+      "as": "stranger",
+      "commands": [
+        "@fsay JmushNothing=hi"
+      ]
+    },
+    {
+      "expected": "> @fsay <<relic>>=Wizards can\nwiz| Relic says \"Wizards can\"\nmortal| Relic says \"Wizards can\"\nstranger| Relic says \"Wizards can\"",
+      "as": "wiz",
+      "commands": [
+        "@fsay <<relic>>=Wizards can"
+      ]
+    },
+    {
+      "expected": "> @fpose <<mortal>>=is forced.\nwiz| JmushMortal is forced.\nmortal| JmushMortal is forced.\nstranger| JmushMortal is forced.",
+      "as": "wiz",
+      "commands": [
+        "@fpose <<mortal>>=is forced."
+      ]
+    },
+    {
+      "expected": "> kill <<wiz>>=10\nstranger| Sorry.\n= 150",
+      "as": "stranger",
+      "commands": [
+        "kill <<wiz>>=10"
+      ],
+      "check": "[money(<<stranger>>)]"
+    },
+    {
+      "expected": "> kill JmushNobody\nstranger| I don't see that player here.",
+      "as": "stranger",
+      "commands": [
+        "kill JmushNobody"
+      ]
+    },
+    {
+      "expected": "> kill here\nstranger| Sorry, you can only kill players and things.",
+      "as": "stranger",
+      "commands": [
+        "kill here"
+      ]
+    },
+    {
+      "expected": "> kill <<dummy>>=100\nstranger| You killed Dummy!\nstranger| Dummy has left.\nmortal| JmushStranger killed Dummy!\nmortal| Dummy has left.\nwiz| JmushStranger killed Dummy!\nwiz| Dummy has left.\n= 50 200 #0",
+      "as": "stranger",
+      "commands": [
+        "kill <<dummy>>=100"
+      ],
+      "check": "[money(<<stranger>>)] [money(<<mortal>>)] [loc(<<dummy>>)]"
+    },
+    {
+      "expected": "> kill <<dummy>>=500\nstranger| You killed Dummy!\nstranger| Dummy has left.\nmortal| JmushStranger killed Dummy!\nmortal| Dummy has left.\nwiz| JmushStranger killed Dummy!\nwiz| Dummy has left.\n= 50 #0",
+      "as": "stranger",
+      "commands": [
+        "kill <<dummy>>=500"
+      ],
+      "check": "[money(<<stranger>>)] [loc(<<dummy>>)]"
+    },
+    {
+      "expected": "> slay <<dummy>>\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "slay <<dummy>>"
+      ]
+    },
+    {
+      "expected": "> slay <<dummy>>\nwiz| You killed Dummy!\nwiz| Dummy has left.\nmortal| JmushWiz killed Dummy!\nmortal| Dummy has left.\nstranger| JmushWiz killed Dummy!\nstranger| Dummy has left.\n= 150 #0",
+      "as": "wiz",
+      "commands": [
+        "slay <<dummy>>"
+      ],
+      "check": "[money(<<mortal>>)] [loc(<<dummy>>)]"
+    },
+    {
+      "expected": "> use Widget\nstranger| You wind up the widget.\nmortal| JmushStranger winds up a widget.\nwiz| JmushStranger winds up a widget.",
+      "as": "stranger",
+      "commands": [
+        "use Widget"
+      ]
+    },
+    {
+      "expected": "> use Stone\nstranger| You can't figure out how to use that.",
+      "as": "stranger",
+      "commands": [
+        "use Stone"
+      ]
+    },
+    {
+      "expected": "> use Lockbox\nstranger| It won't budge.\nmortal| JmushStranger struggles with the lockbox.\nwiz| JmushStranger struggles with the lockbox.",
+      "as": "stranger",
+      "commands": [
+        "use Lockbox"
+      ]
+    },
+    {
+      "expected": "> use Lockbox\nwiz| You can't figure out how to use that.",
+      "as": "wiz",
+      "commands": [
+        "use Lockbox"
+      ]
+    },
+    {
+      "expected": "> use JmushNothing\nstranger| I don't see that here.",
+      "as": "stranger",
+      "commands": [
+        "use JmushNothing"
+      ]
+    },
+    {
+      "expected": "> use <<relic>>\nstranger| You can't figure out how to use that.",
+      "as": "stranger",
+      "commands": [
+        "use <<relic>>"
+      ]
+    },
+    {
+      "expected": "> use <<widget>>\nwiz| You wind up the widget.\nmortal| JmushWiz winds up a widget.\nstranger| JmushWiz winds up a widget.",
+      "as": "wiz",
+      "commands": [
+        "use <<widget>>"
+      ]
+    },
+    {
+      "expected": "> @alias me=JmushAka\nstranger| Alias set.\n> think [num(*JmushAka)] [get(me/alias)]\nstranger| <<stranger>> JmushAka\n> page JmushAka=to myself\nstranger| JmushStranger pages: to myself\nstranger| You paged JmushStranger with 'to myself'.\n> @alias me=\nstranger| Alias removed.\n> think [num(*JmushAka)]\nstranger| I don't see that here.\nstranger| #-1",
+      "as": "stranger",
+      "commands": [
+        "@alias me=JmushAka",
+        "think [num(*JmushAka)] [get(me/alias)]",
+        "page JmushAka=to myself",
+        "@alias me=",
+        "think [num(*JmushAka)]"
+      ]
+    },
+    {
+      "expected": "> @alias me=JmushMortal\nstranger| That name is already in use.",
+      "as": "stranger",
+      "commands": [
+        "@alias me=JmushMortal"
+      ]
+    },
+    {
+      "expected": "> @alias me=JmushAka\nstranger| Alias set.\n> @alias me=JmushAka\nstranger| That name is already in use.\n> @alias me=\nstranger| Alias removed.",
+      "as": "stranger",
+      "commands": [
+        "@alias me=JmushAka",
+        "@alias me=JmushAka",
+        "@alias me="
+      ]
+    },
+    {
+      "expected": "> @alias me=  JmushAka   Two  \nstranger| Alias set.\n> think [get(me/alias)]\nstranger| JmushAka Two\n> @alias me=\nstranger| Alias removed.",
+      "as": "stranger",
+      "commands": [
+        "@alias me=  JmushAka   Two  ",
+        "think [get(me/alias)]",
+        "@alias me="
+      ]
+    },
+    {
+      "expected": "> @alias me=Jmush=Bad\nstranger| That's a silly name for a player!",
+      "as": "stranger",
+      "commands": [
+        "@alias me=Jmush=Bad"
+      ]
+    },
+    {
+      "expected": "> @alias <<widget>>=wid\nstranger| Permission denied.\n> think [get(<<widget>>/alias)]",
+      "as": "stranger",
+      "commands": [
+        "@alias <<widget>>=wid",
+        "think [get(<<widget>>/alias)]"
+      ]
+    },
+    {
+      "expected": "> @alias <<mortal>>=JmushX\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@alias <<mortal>>=JmushX"
+      ]
+    },
+    {
+      "expected": "> @alias me=\nstranger| Alias removed.",
+      "as": "stranger",
+      "commands": [
+        "@alias me="
+      ]
+    },
+    {
+      "expected": "> @alias <<mortal>>=JmushAka2\nwiz| Alias set.\n> think [num(*JmushAka2)]\nwiz| <<mortal>>\n> @alias <<mortal>>=\nwiz| Alias removed.",
+      "as": "wiz",
+      "commands": [
+        "@alias <<mortal>>=JmushAka2",
+        "think [num(*JmushAka2)]",
+        "@alias <<mortal>>="
+      ]
+    },
+    {
+      "expected": "> @chzone <<widget>>=<<zoner>>\nstranger| Zone changed.\n> think [zone(<<widget>>)]\nstranger| <<zoner>>\n> @chzone <<widget>>=none\nstranger| Zone changed.\n> think [zone(<<widget>>)]\nstranger| #-1",
+      "as": "stranger",
+      "commands": [
+        "@chzone <<widget>>=<<zoner>>",
+        "think [zone(<<widget>>)]",
+        "@chzone <<widget>>=none",
+        "think [zone(<<widget>>)]"
+      ]
+    },
+    {
+      "expected": "> @chzone <<widget>>=here\nstranger| You cannot move that object to that zone.",
+      "as": "stranger",
+      "commands": [
+        "@chzone <<widget>>=here"
+      ]
+    },
+    {
+      "expected": "> @chzone <<widget>>=me\nstranger| Invalid zone object type.",
+      "as": "stranger",
+      "commands": [
+        "@chzone <<widget>>=me"
+      ]
+    },
+    {
+      "expected": "> @chzone <<relic>>=<<zoner>>\nstranger| You don't have the power to shift reality.",
+      "as": "stranger",
+      "commands": [
+        "@chzone <<relic>>=<<zoner>>"
+      ]
+    },
+    {
+      "expected": "> @chzone <<widget>>=<<relic>>\nstranger| You cannot move that object to that zone.",
+      "as": "stranger",
+      "commands": [
+        "@chzone <<widget>>=<<relic>>"
+      ]
+    },
+    {
+      "expected": "> @chzone <<relic>>=<<zoner>>\nwiz| Zone changed.\n> think [zone(<<relic>>)]\nwiz| <<zoner>>\n> @chzone <<relic>>=\nwiz| Zone changed.",
+      "as": "wiz",
+      "commands": [
+        "@chzone <<relic>>=<<zoner>>",
+        "think [zone(<<relic>>)]",
+        "@chzone <<relic>>="
+      ]
+    },
+    {
+      "expected": "> @chzone JmushNothing=none\nstranger| I don't see that here.",
+      "as": "stranger",
+      "commands": [
+        "@chzone JmushNothing=none"
+      ]
+    },
+    {
+      "expected": "> @chzone <<doll>>=<<zoner>>\nstranger| Zone changed.\n> think [flags(<<doll>>)] [zone(<<doll>>)]\nstranger| hp <<zoner>>",
+      "as": "stranger",
+      "commands": [
+        "@chzone <<doll>>=<<zoner>>",
+        "think [flags(<<doll>>)] [zone(<<doll>>)]"
+      ]
+    },
+    {
+      "expected": "> @chzone/nostrip <<widget>>=<<zoner>>\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@chzone/nostrip <<widget>>=<<zoner>>"
+      ]
+    },
+    {
+      "expected": "> @chzone <<stranger>>=<<zoner>>\nwiz| Zone changed.\n> think [zone(me)] [zone(<<stranger>>)]\nwiz| #-1 <<zoner>>\n> @chzone <<stranger>>=\nwiz| Zone changed.",
+      "as": "wiz",
+      "commands": [
+        "@chzone <<stranger>>=<<zoner>>",
+        "think [zone(me)] [zone(<<stranger>>)]",
+        "@chzone <<stranger>>="
+      ]
+    },
+    {
+      "expected": "> @sweep/inventory\nstranger| Sweeping inventory...\nstranger|   Doll is listening. [commands puppet(JmushStranger) connected]\nstranger| Sweep complete.",
+      "as": "stranger",
+      "commands": [
+        "@sweep/inventory"
+      ]
+    },
+    {
+      "expected": "> @sweep/inventory/commands\nstranger| Sweeping inventory...\nstranger|   Doll is listening. [commands]\nstranger| Sweep complete.",
+      "as": "stranger",
+      "commands": [
+        "@sweep/inventory/commands"
+      ]
+    },
+    {
+      "expected": "> @sweep/inventory/players\nstranger| Sweeping inventory...\nstranger|   Doll is listening. [puppet(JmushStranger)]\nstranger| Sweep complete.",
+      "as": "stranger",
+      "commands": [
+        "@sweep/inventory/players"
+      ]
+    },
+    {
+      "expected": "> @sweep/inventory/connected\nstranger| Sweeping inventory...\nstranger|   Doll is listening. [puppet(JmushStranger) connected]\nstranger| Sweep complete.",
+      "as": "stranger",
+      "commands": [
+        "@sweep/inventory/connected"
+      ]
+    },
+    {
+      "expected": "> @sweep/inventory/listeners\nstranger| Sweeping inventory...\nstranger| Sweep complete.",
+      "as": "stranger",
+      "commands": [
+        "@sweep/inventory/listeners"
+      ]
+    },
+    {
+      "expected": "> @sweep/here\nstranger| Sweeping location...\nstranger|   JmushWiz is listening. [player connected]\nstranger|   JmushStranger is listening. [player connected]\nstranger|   JmushMortal is listening. [player connected]\nstranger| Sweep complete.",
+      "as": "stranger",
+      "commands": [
+        "@sweep/here"
+      ]
+    },
+    {
+      "expected": "> @sweep/here/players\nstranger| Sweeping location...\nstranger|   JmushWiz is listening. [player]\nstranger|   JmushStranger is listening. [player]\nstranger|   JmushMortal is listening. [player]\nstranger| Sweep complete.",
+      "as": "stranger",
+      "commands": [
+        "@sweep/here/players"
+      ]
+    },
+    {
+      "expected": "> @sweep <<widget>>\nstranger| Sweeping location...\nstranger|   JmushStranger is listening. [player connected]\nstranger|   Doll is listening. [commands puppet(JmushStranger) connected]\nstranger| Sweeping exits...\nstranger| Sweeping inventory...\nstranger| Sweeping carried exits...\nstranger| Sweep complete.",
+      "as": "stranger",
+      "commands": [
+        "@sweep <<widget>>"
+      ]
+    },
+    {
+      "expected": "> @sweep <<relic>>\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@sweep <<relic>>"
+      ]
+    },
+    {
+      "expected": "> @doing/poll\nstranger| Poll: Doing",
+      "as": "stranger",
+      "commands": [
+        "@doing/poll"
+      ]
+    },
+    {
+      "expected": "> @doing/header Mine\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@doing/header Mine"
+      ]
+    },
+    {
+      "expected": "> @doing/header Status\nwiz| Set.\n> @doing/poll\nwiz| Poll: Status\n> @doing/header\nwiz| Set.\n> @doing/poll\nwiz| Poll: Doing",
+      "as": "wiz",
+      "commands": [
+        "@doing/header Status",
+        "@doing/poll",
+        "@doing/header",
+        "@doing/poll"
+      ]
+    },
+    {
+      "expected": "> @doing/header abcdefghijabcdefghijabcdefghijabcdefghijXYZWV\nwiz| Warning: 5 characters lost.\nwiz| Set.\n> @doing/poll\nwiz| Poll: abcdefghijabcdefghijabcdefghijabcdefghij\n> @doing/header\nwiz| Set.",
+      "as": "wiz",
+      "commands": [
+        "@doing/header abcdefghijabcdefghijabcdefghijabcdefghijXYZWV",
+        "@doing/poll",
+        "@doing/header"
+      ]
+    },
+    {
+      "expected": "> think <[doing(<<mortal>>)]>\nstranger| <>",
+      "as": "stranger",
+      "commands": [
+        "think <[doing(<<mortal>>)]>"
+      ]
+    },
+    {
+      "expected": "> @last <<mortal>>\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@last <<mortal>>"
+      ]
+    },
+    {
+      "expected": "> @last JmushNobody\nstranger| I couldn't find that player.",
+      "as": "stranger",
+      "commands": [
+        "@last JmushNobody"
+      ]
+    },
+    {
+      "expected": "> @@ a comment = with [add(1,2)] stuff\n> think after\nstranger| after",
+      "as": "stranger",
+      "commands": [
+        "@@ a comment = with [add(1,2)] stuff",
+        "think after"
+      ]
+    }
+  ]
+}

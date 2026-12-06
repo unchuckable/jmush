@@ -23,7 +23,8 @@ import java.util.List;
 
 /**
  * Carrying things: {@code get} and {@code drop} ({@code move.c}), {@code give} ({@code rob.c}:
- * things and money) and {@code inventory}/{@code score} ({@code look.c}).
+ * things and money), {@code inventory}/{@code score} ({@code look.c}), {@code kill}/{@code slay}
+ * ({@code rob.c}) and {@code use} ({@code set.c}).
  */
 final class ItemCommands {
 
@@ -462,5 +463,205 @@ final class ItemCommands {
             + " "
             + (pennies == 1 ? db.config().moneyNameSingular() : db.config().moneyNamePlural())
             + ".");
+  }
+
+  // --- kill / slay ---
+
+  private static final int KILL_KILL = 1;
+  private static final int KILL_SLAY = 2;
+
+  /**
+   * {@code do_kill}: {@code kill <player>[=<cost>]} pays between {@code kill_min_cost} and {@code
+   * kill_max_cost} for a chance of cost in {@code kill_guarantee_cost}; {@code slay} (wizards)
+   * always works and is free. Never a wizard, nothing in a HAVEN room (but for a wizard), nothing
+   * that controls its location (unless one does too), nothing Unkillable. A killed thing's queue is
+   * halted; the victim (its {@code Kill}/{@code OKill}/{@code AKill} done) goes home, its owner
+   * insured for half the cost.
+   */
+  @MushCommand(
+      name = "kill",
+      perms = CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE,
+      key = KILL_KILL,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP)
+  @MushCommand(
+      name = "slay",
+      perms = CommandAccess.WIZARD,
+      key = KILL_SLAY,
+      callSequence = CallSequence.TWO_ARG | CallSequence.INTERP)
+  static void kill(
+      ExecutionContext ctx, MushObject player, Database db, int key, String what, String costText) {
+    ObjectMatching md = ObjectMatching.init(ctx, player, what, ObjectType.PLAYER);
+    md.matchNeighbor();
+    md.matchMe();
+    md.matchHere();
+    if (AttributeAccess.longFingers(db, player)) {
+      md.matchPlayer();
+      md.matchAbsolute();
+    }
+    MushObject victim = md.result();
+    if (victim == null) {
+      Notify.notify(
+          ctx,
+          player,
+          md.isAmbiguous() ? "I don't know who you mean!" : "I don't see that player here.");
+      return;
+    }
+    if (victim.getType() != ObjectType.PLAYER && victim.getType() != ObjectType.THING) {
+      Notify.notify(ctx, player, "Sorry, you can only kill players and things.");
+      return;
+    }
+    MushObject loc = db.get(victim.getLocation());
+    if ((loc != null && loc.hasFlag(Flag.HAVEN) && !AttributeAccess.isWizard(db, player))
+        || (loc != null
+            && AttributeAccess.controls(ctx, victim, loc)
+            && !AttributeAccess.controls(ctx, player, loc))
+        || unkillable(db, victim)) {
+      Notify.notify(ctx, player, "Sorry.");
+      return;
+    }
+    int cost = CNumbers.atoi(costText);
+    if (key == KILL_KILL) {
+      cost = Math.min(Math.max(cost, db.config().killMinCost()), db.config().killMaxCost());
+      if (!Money.payFor(db, player, cost)) {
+        Notify.notify(ctx, player, "You don't have enough " + db.config().moneyNamePlural() + ".");
+        return;
+      }
+    } else {
+      cost = 0;
+    }
+    int guarantee = db.config().killGuaranteeCost();
+    // C draws random() % guarantee whenever the guarantee isn't 0, slaying included
+    boolean lucky = guarantee != 0 && Math.floorMod(db.random().nextInt(), guarantee) < cost;
+    if (!(lucky || key == KILL_SLAY) || AttributeAccess.isWizard(db, victim)) {
+      Notify.notify(ctx, player, "Your murder attempt failed.");
+      Notify.notifyWithCause(ctx, victim, player, player.getName() + " tried to kill you!");
+      suspectBroadcast(ctx, player, victim, "tried to kill");
+      return;
+    }
+    suspectBroadcast(ctx, player, victim, "killed");
+    if (victim.getType() != ObjectType.PLAYER
+        && db.queue().halt(db, DbRef.NOTHING, victim.getDbRef()) > 0
+        && !victim.hasFlag(Flag.QUIET)) {
+      MushObject owner = db.get(victim.getOwner());
+      if (owner != null) {
+        Notify.notify(ctx, owner, "Halted.");
+      }
+    }
+    Verbs.perform(
+        ctx,
+        player,
+        victim,
+        BuiltinAttributes.KILL,
+        "You killed " + victim.getName() + "!",
+        BuiltinAttributes.OKILL,
+        "killed " + victim.getName() + "!",
+        BuiltinAttributes.AKILL);
+    Notify.notifyWithCause(ctx, victim, player, player.getName() + " killed you!");
+    if (key == KILL_KILL) {
+      cost /= 2; // the victim gets half
+      MushObject owner = db.get(victim.getOwner());
+      if (owner != null && owner.getPennies() < db.config().earnLimit()) {
+        Notify.notify(
+            ctx,
+            victim,
+            "Your insurance policy pays " + cost + " " + db.config().moneyNamePlural() + ".");
+        Money.giveTo(db, owner, cost);
+      } else {
+        Notify.notify(ctx, victim, "Your insurance policy has been revoked.");
+      }
+    }
+    Movement.viaGeneric(ctx, victim, DbRef.HOME, null, 0);
+    Movement.divest(ctx, victim);
+  }
+
+  /** {@code Unkillable}: the unkillable power, or Immortal. */
+  private static boolean unkillable(Database db, MushObject x) {
+    if (x.hasPower(Power.UNKILLABLE) || x.hasFlag(Flag.IMMORTAL)) {
+      return true;
+    }
+    MushObject owner = db.get(x.getOwner());
+    return owner != null && owner.hasFlag(Flag.IMMORTAL) && AttributeAccess.inherits(db, x);
+  }
+
+  /** A SUSPECT killer's deed, told to the wizards ({@code [Suspect] ...}). */
+  private static void suspectBroadcast(
+      ExecutionContext ctx, MushObject player, MushObject victim, String deed) {
+    if (!player.hasFlag(Flag.SUSPECT)) {
+      return;
+    }
+    Database db = ctx.database();
+    String victimText = victim.getName() + "(#" + victim.getDbRef().number() + ").";
+    MushObject owner = db.get(player.getOwner());
+    String message =
+        player.getOwner().equals(player.getDbRef()) || owner == null
+            ? "[Suspect] " + player.getName() + " " + deed + " " + victimText
+            : "[Suspect] "
+                + owner.getName()
+                + " <via "
+                + player.getName()
+                + "(#"
+                + player.getDbRef().number()
+                + ")> "
+                + deed
+                + " "
+                + victimText;
+    Notify.rawBroadcast(ctx, Flag.WIZARD, message);
+  }
+
+  // --- use ---
+
+  /**
+   * {@code do_use}: past its UseLock ({@code UFail}/{@code OUFail}/{@code AUFail} otherwise), a
+   * thing with any of {@code Use}/{@code OUse}/{@code AUse} is used.
+   */
+  @MushCommand(
+      name = "use",
+      perms = CommandAccess.NO_SLAVE | CommandAccess.GBL_INTERP,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP)
+  static void use(ExecutionContext ctx, MushObject player, Database db, String object) {
+    ObjectMatching md = ObjectMatching.init(ctx, player, object, null);
+    md.matchNeighbor();
+    md.matchPossession();
+    if (AttributeAccess.isWizard(db, player)) {
+      md.matchAbsolute();
+      md.matchPlayer();
+    }
+    md.matchMe();
+    md.matchHere();
+    MushObject thing = md.result();
+    if (thing == null) {
+      Notify.notifyQuiet(
+          ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
+      return;
+    }
+    if (!ctx.couldDoit(player, thing, BuiltinAttributes.LUSE)) {
+      Verbs.perform(
+          ctx,
+          player,
+          thing,
+          BuiltinAttributes.UFAIL,
+          "You can't figure out how to use that.",
+          BuiltinAttributes.OUFAIL,
+          null,
+          BuiltinAttributes.AUFAIL);
+      return;
+    }
+    boolean doit =
+        !AttributeAccess.getInherited(db, thing, BuiltinAttributes.USE).text().isEmpty()
+            || !AttributeAccess.getInherited(db, thing, BuiltinAttributes.OUSE).text().isEmpty()
+            || !AttributeAccess.getInherited(db, thing, BuiltinAttributes.AUSE).text().isEmpty();
+    if (doit) {
+      Verbs.perform(
+          ctx,
+          player,
+          thing,
+          BuiltinAttributes.USE,
+          "You use " + thing.getName(),
+          BuiltinAttributes.OUSE,
+          "uses " + thing.getName(),
+          BuiltinAttributes.AUSE);
+    } else {
+      Notify.notifyQuiet(ctx, player, "You can't figure out how to use that.");
+    }
   }
 }

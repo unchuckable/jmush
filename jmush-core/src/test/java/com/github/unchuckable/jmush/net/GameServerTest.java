@@ -41,6 +41,10 @@ class GameServerTest {
 
   @TempDir Path dir;
 
+  /** {@code record_login}'s report of the previous login, as a regular expression. */
+  private static final String LAST_CONNECT =
+      "Last connect was from 127\\.0\\.0\\.1 on [^\\r]+\\.\\r\\n";
+
   private GameServer server;
   private Thread thread;
   private Database db;
@@ -255,7 +259,8 @@ class GameServerTest {
     again.send("create newbie other");
     again.readUntil(GameServer.CREATE_FAIL);
     again.send("connect newbie secret");
-    assertEquals("MOTD FILE\r\n#2", again.command("think %#").trim());
+    String login = again.command("think %#").trim();
+    assertTrue(login.matches("MOTD FILE\r\n" + LAST_CONNECT + "#2"), login);
   }
 
   @Test
@@ -263,8 +268,10 @@ class GameServerTest {
     start();
     Client wizard = connectedAs("Wizard", "potrzebie");
     Client second = connectedAs("Wizard", "potrzebie");
-    // the reconnect is announced to the room, not to the player's own connections
-    assertEquals("", wizard.sync());
+    // the reconnect is announced to the room, not to the player's own connections -- but they all
+    // hear record_login's report of the previous login
+    String report = wizard.sync();
+    assertTrue(report.matches(LAST_CONNECT), report);
     Client c = client();
     c.readUntil("CONNECT SCREEN\r\n");
     c.send("create Talker pw");
@@ -312,7 +319,8 @@ class GameServerTest {
     c.readUntil("CONNECT SCREEN\r\n");
     assertFalse(db.get(1).hasFlag(Flag.CONNECTED));
     c.send("connect Wizard potrzebie");
-    assertEquals("MOTD FILE\r\n#1", c.command("think %#").trim());
+    String login = c.command("think %#").trim();
+    assertTrue(login.matches("MOTD FILE\r\n" + LAST_CONNECT + "#1"), login);
   }
 
   @Test
@@ -492,5 +500,115 @@ class GameServerTest {
     assertEquals("ac", d.nextLine());
     assertEquals("y", d.nextLine());
     assertNull(d.nextLine());
+  }
+
+  @Test
+  void doingSetsTheWhoTextOfEveryConnectionAndTheHeader() throws IOException {
+    start();
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    assertEquals("Set.\r\n", wizard.command("@doing Busy coding"));
+    assertEquals("Busy coding\r\n", wizard.command("think [doing(me)]"));
+    assertEquals("Set.\r\n", wizard.command("@doing/header Status"));
+    assertEquals("Poll: Status\r\n", wizard.command("@doing/poll"));
+    String doing = wizard.command("DOING");
+    assertTrue(doing.startsWith("Player Name        On For Idle   Status\r\n"), doing);
+    assertTrue(doing.contains("Busy coding\r\n"), doing);
+    // 40 characters fit; the rest is lost, with a warning
+    assertEquals(
+        "Warning: 5 characters lost.\r\nSet.\r\n", wizard.command("@doing " + "x".repeat(45)));
+    assertEquals("x".repeat(40) + "\r\n", wizard.command("think [doing(me)]"));
+    // only those who may poll set the header; an empty one restores Doing
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("create Mortal pw");
+    c.sync();
+    assertEquals("Permission denied.\r\n", c.command("@doing/header Mine"));
+    wizard.sync();
+    assertEquals("Set.\r\n", wizard.command("@doing/header"));
+    assertEquals("Poll: Doing\r\n", c.command("@doing/poll"));
+    assertEquals("x".repeat(40) + "\r\n", c.command("think [doing(Wizard)]"));
+    assertEquals("<>\r\n", c.command("think <[doing(Nobody)]>"));
+  }
+
+  @Test
+  void loginsAreRecordedAndShownByLast() throws IOException {
+    start();
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("connect Wizard wrong");
+    c.readUntil(GameServer.CONNECT_FAIL);
+    c.send("connect Wizard potrzebie");
+    String login = c.sync();
+    assertTrue(
+        login.contains(
+            "**** 1 failed connect since your last successful connect. ****\r\n"
+                + "Most recent attempt was from 127.0.0.1 on "),
+        login);
+    String last = c.command("@last");
+    assertTrue(
+        last.matches(
+            "Total successful connects: 1\r\n"
+                + "     From: 127\\.0\\.0\\.1   On: [^\r]+\r\n"
+                + "Total failed connects: 1\r\n"
+                + "     From: 127\\.0\\.0\\.1   On: [^\r]+\r\n"),
+        last);
+    assertEquals("127.0.0.1\r\n", c.command("think [get(me/lastsite)]"));
+    // the next login reports the last one, and no failures any more
+    Client again = client();
+    again.readUntil("CONNECT SCREEN\r\n");
+    again.send("connect Wizard potrzebie");
+    String second = again.sync();
+    assertTrue(second.matches("MOTD FILE\r\n" + LAST_CONNECT), second);
+    assertEquals("I couldn't find that player.\r\n", again.command("@last Nobody"));
+  }
+
+  @Test
+  void wallReachesEveryConnectedPlayer() throws IOException {
+    start();
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("create Listener pw");
+    c.sync();
+    wizard.sync();
+    assertEquals(
+        "Announcement: Wizard shouts \"Hello all\"\r\n", wizard.command("@wall Hello all"));
+    assertEquals("Announcement: Wizard shouts \"Hello all\"\r\n", c.sync());
+    wizard.command("@wall/wizard/emit Wizards only");
+    assertEquals("", c.sync());
+    assertEquals("Permission denied.\r\n", c.command("@wall Me too"));
+  }
+
+  @Test
+  void pagesReachConnectedPlayersAndAwayMessagesAnswerForOthers() throws IOException {
+    start(
+        "page_cost 0\n",
+        database -> {
+          MushObject sleeper = Players.create(database, "Sleeper", "pw", false, message -> {});
+          sleeper.setAttribute(BuiltinAttributes.AWAY, "Gone for [add(1,1)] days");
+        });
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("create Pager pw");
+    c.sync();
+    wizard.sync();
+    wizard.command("@idle me=Busy, %n");
+    // a page that reaches no one leaves no one to repage
+    assertEquals(
+        "Away message from Sleeper: Gone for 2 days\r\nNo one to page.\r\n",
+        c.command("page Sleeper=hi"));
+    assertEquals("You have not paged anyone.\r\n", c.command("page"));
+    assertEquals(
+        "Idle message from Wizard: Busy, Pager\r\nYou paged Wizard with 'hi'.\r\n",
+        c.command("page Wizard=hi"));
+    String heard = wizard.sync();
+    assertTrue(
+        heard.matches("Pager pages: hi\r\n\\[\\d+:\\d\\d\\] Idle message sent to Pager\\.\r\n"),
+        heard);
+    // a bare message repages the last ones; a bare page says who they were
+    assertEquals("You last paged Wizard.\r\n", c.command("page"));
+    assertTrue(c.command("page :waves").endsWith("Long distance to Wizard: Pager waves\r\n"));
+    assertTrue(wizard.sync().startsWith("From afar, Pager waves\r\n"));
   }
 }

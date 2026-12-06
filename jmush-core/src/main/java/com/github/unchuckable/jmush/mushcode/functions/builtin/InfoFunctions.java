@@ -3,15 +3,18 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 import com.github.unchuckable.jmush.config.ConfigDirective;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 
 /**
- * Server-information functions: {@code version}, {@code mudname}, {@code config}. (The server-time
- * ones, {@code starttime}/{@code restarttime}/{@code restarts}, are in {@link TimeFunctions}.)
+ * Server-information functions: {@code version}, {@code mudname}, {@code config}, {@code doing}.
+ * (The server-time ones, {@code starttime}/{@code restarttime}/{@code restarts}, are in {@link
+ * TimeFunctions}.)
  */
 public final class InfoFunctions {
 
@@ -25,6 +28,21 @@ public final class InfoFunctions {
 
   private InfoFunctions() {
     // static provider class, do not instantiate
+  }
+
+  /**
+   * {@code doing(player)}: the player's {@code @doing} text (its first connection's), empty for
+   * anyone not connected.
+   */
+  @MushFunction(name = "doing")
+  public static Value doing(ExecutionContext ctx, Value name) {
+    MushObject target =
+        ObjectMatching.lookupPlayer(ctx.database(), ctx.getExecutor(), name.asString());
+    if (!MushObject.isGood(target) || !target.hasFlag(Flag.CONNECTED)) {
+      return Value.of("");
+    }
+    String doing = ctx.database().connections().doing(target);
+    return Value.of(doing == null ? "" : doing);
   }
 
   /** {@code mudname()}: the {@code mud_name} directive. */

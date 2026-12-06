@@ -407,4 +407,10 @@ final class ControlCommands {
       Notify.notifyQuiet(ctx, player, "Function " + fname + " defined.");
     }
   }
+
+  /** {@code do_comment}: {@code @@} does nothing -- a comment. */
+  @MushCommand(name = "@@", perms = CommandAccess.PUBLIC, callSequence = CallSequence.NO_ARGS)
+  static void comment() {
+    // nothing at all
+  }
 }

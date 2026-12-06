@@ -80,8 +80,8 @@ class ConfigLoaderTest {
 
   @Test
   void classifiesUnknownAndNotYetHonoredDirectives() throws IOException {
-    MushConfig config = load("page_cost 5\nreed_remote_name yes\nRead_remote_name yes\n");
-    assertEquals("5", config.unhonoredValues().get("page_cost"));
+    MushConfig config = load("paycheck 5\nreed_remote_name yes\nRead_remote_name yes\n");
+    assertEquals("5", config.unhonoredValues().get("paycheck"));
     assertEquals(1, of(config, Kind.NOT_HONORED).size());
     // directive names are case-sensitive, as in C's cf_set
     assertEquals(2, of(config, Kind.UNKNOWN_DIRECTIVE).size());
