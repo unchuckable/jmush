@@ -52,7 +52,7 @@
               <goal>copy-resources</goal>
             </goals>
             <configuration>
-              <outputDirectory>${maven.multiModuleProjectDirectory}/game/modules</outputDirectory>
+              <outputDirectory>${project.basedir}/../game/modules</outputDirectory>
               <resources>
                 <resource>
                   <directory>${project.build.directory}</directory>

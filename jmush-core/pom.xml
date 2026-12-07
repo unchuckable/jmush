@@ -123,7 +123,7 @@
 		<!-- mvn -Prun -pl jmush-core compile exec:exec [-Djmush.conf=...]: a jmush server -->
 		<id>run</id>
 		<properties>
-			<jmush.conf>${maven.multiModuleProjectDirectory}/game/netmush.conf</jmush.conf>
+			<jmush.conf>${project.basedir}/../game/netmush.conf</jmush.conf>
 		</properties>
 		<build>
 			<plugins>
