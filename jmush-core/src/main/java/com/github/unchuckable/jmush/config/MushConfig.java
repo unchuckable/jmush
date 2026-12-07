@@ -326,6 +326,9 @@ public final class MushConfig {
 
   private static final Pattern ALIAS_SEPARATORS = Pattern.compile("[ \\t=,]+");
 
+  // C's SBUF_SIZE, the longest help file path add_helpfile takes
+  private static final int SBUF_SIZE = 64;
+
   /** int and bool settings by {@link Setting} ordinal (booleans as C's 0/1). */
   private final int[] ints = new int[Setting.values().length];
 
@@ -342,6 +345,12 @@ public final class MushConfig {
   private final Map<String, String> functionAliases = new LinkedHashMap<>();
   private final Map<String, String> commandAliases = new LinkedHashMap<>();
   private final List<AccessLine> commandAccess = new ArrayList<>();
+  // C's main() adds help and wizhelp (raw) before it reads the config
+  private final List<HelpFileLine> helpFiles =
+      new ArrayList<>(
+          List.of(
+              new HelpFileLine("help", "text/help", true, null),
+              new HelpFileLine("wizhelp", "text/wizhelp", true, null)));
   private final Map<String, Source> sources = new LinkedHashMap<>();
   private final Map<String, String> unhonoredValues = new LinkedHashMap<>();
 
@@ -1176,6 +1185,21 @@ public final class MushConfig {
     return Collections.unmodifiableList(commandAccess);
   }
 
+  /**
+   * A help-file command: {@code helpfile} or {@code raw_helpfile} ({@code add_helpfile}) -- {@code
+   * command} shows topics of {@code <path>.txt} (relative to the game directory), its lines
+   * evaluated unless {@code raw}. {@code source} is null for the two C's {@code main()} adds.
+   */
+  public record HelpFileLine(String command, String path, boolean raw, Source source) {}
+
+  /**
+   * The help files by number (C's {@code hfiletab}): {@code help} and {@code wizhelp} (both raw,
+   * {@code text/help} and {@code text/wizhelp}), then the config's lines in order.
+   */
+  public List<HelpFileLine> helpFiles() {
+    return Collections.unmodifiableList(helpFiles);
+  }
+
   /** Where a directive (or, for aliases, {@code "flag_alias <alias>"}) was last set. */
   public Optional<Source> sourceOf(String key) {
     return Optional.ofNullable(sources.get(key));
@@ -1382,6 +1406,8 @@ public final class MushConfig {
       case "function_alias" -> alias(functionAliases, name, value, source, false);
       case "alias" -> commandAlias(name, value, source);
       case "access" -> commandAccess.add(new AccessLine(value, source));
+      case "helpfile" -> helpFile(name, value, source, false);
+      case "raw_helpfile" -> helpFile(name, value, source, true);
       default -> {
         unhonoredValues.put(name, value);
         report(
@@ -1566,6 +1592,41 @@ public final class MushConfig {
   }
 
   /** {@code cf_cmd_alias}'s parsing; resolving against the command table is the table's job. */
+  /**
+   * {@code add_helpfile}: the first two words (split like {@code alias} lines) are the command and
+   * the path. C crashes on a line without a path and refuses one longer than an SBUF; a command
+   * that is already a help file keeps its first file in C (only the handler is repointed), so a
+   * repeat is reported and ignored. A built-in command's name is reported by the command table.
+   */
+  private void helpFile(String name, String value, Source source, boolean raw) {
+    String[] parts =
+        ALIAS_SEPARATORS.splitAsStream(value).filter(p -> !p.isEmpty()).toArray(String[]::new);
+    if (parts.length < 2) {
+      report(Diagnostic.Kind.INVALID_VALUE, name, "needs a command and a path: " + value, source);
+      return;
+    }
+    if (parts[1].length() > SBUF_SIZE) {
+      report(
+          Diagnostic.Kind.INVALID_VALUE,
+          name,
+          "path longer than " + SBUF_SIZE + " characters: " + parts[1],
+          source);
+      return;
+    }
+    for (HelpFileLine line : helpFiles) {
+      if (line.command().equals(parts[0])) {
+        report(
+            Diagnostic.Kind.INVALID_VALUE,
+            name,
+            parts[0] + " already shows " + line.path() + " (C keeps the first file)",
+            source);
+        return;
+      }
+    }
+    helpFiles.add(new HelpFileLine(parts[0], parts[1], raw, source));
+    sources.put(name + " " + parts[0], source);
+  }
+
   private void commandAlias(String name, String value, Source source) {
     String[] parts = aliasParts(name, value, source);
     if (parts == null) {

@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush;
 
+import com.github.unchuckable.jmush.command.HelpFiles;
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.Database;
@@ -55,6 +56,9 @@ public final class Main {
     }
     Game game = Game.assemble(db, ModuleLoader.enabled(config, gameDirectory));
     game.modules().sections().forEach(persistence::attach);
+    HelpFiles help = HelpFiles.load(config, gameDirectory);
+    help.problems().forEach(problem -> System.err.println("help: " + problem));
+    help.attach(db);
     db.setDumps(persistence);
     for (MushConfig.Diagnostic diagnostic : config.diagnostics()) {
       if (diagnostic.kind() != MushConfig.Diagnostic.Kind.NOT_HONORED) {

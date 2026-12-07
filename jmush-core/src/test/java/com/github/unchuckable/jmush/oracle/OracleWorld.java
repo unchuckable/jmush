@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.oracle;
 
+import com.github.unchuckable.jmush.command.HelpFiles;
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
@@ -245,6 +246,19 @@ final class OracleWorld {
    */
   static final MushConfig ORACLE_CONFIG = loadOracleConfig();
 
+  /** The oracle's help files (copies of its {@code text/*.txt}), read once, when first needed. */
+  private static final class OracleHelp {
+    static final HelpFiles FILES = load();
+
+    private static HelpFiles load() {
+      try {
+        return HelpFiles.load(ORACLE_CONFIG, OracleCorpus.classpathResource("/oracle"));
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
+  }
+
   private static MushConfig loadOracleConfig() {
     try {
       return ConfigLoader.load(OracleCorpus.classpathResource("/oracle/conf/netmush.conf"));
@@ -276,6 +290,7 @@ final class OracleWorld {
         new Database(ORACLE_CONFIG)
             .setClock(Clock.system(ORACLE_ZONE))
             .setRandom(new Random(RANDOM_SEED));
+    OracleHelp.FILES.attach(db);
     Map<String, MushObject> objects = new LinkedHashMap<>();
     Map<String, DbRef> refs = new LinkedHashMap<>();
     MushObject limbo =

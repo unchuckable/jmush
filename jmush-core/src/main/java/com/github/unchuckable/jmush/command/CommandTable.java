@@ -52,6 +52,22 @@ public final class CommandTable {
    */
   public static CommandTable of(List<CommandEntry> commands, MushConfig config) {
     Map<String, CommandEntry> byName = new HashMap<>(of(commands).byName);
+    List<MushConfig.HelpFileLine> helpFiles = config.helpFiles();
+    for (int i = 0; i < helpFiles.size(); i++) {
+      MushConfig.HelpFileLine line = helpFiles.get(i);
+      if (byName.containsKey(line.command())) {
+        // C repoints the built-in to do_help, with the built-in's key as the file number
+        config.report(
+            MushConfig.Diagnostic.builder()
+                .kind(MushConfig.Diagnostic.Kind.INVALID_VALUE)
+                .directive(line.raw() ? "raw_helpfile" : "helpfile")
+                .detail(line.command() + " is a built-in command (the built-in stays)")
+                .source(line.source())
+                .build());
+      } else {
+        byName.put(line.command(), HelpCommands.entry(line, i));
+      }
+    }
     for (MushConfig.AccessLine line : config.commandAccess()) {
       access(byName, line, config);
     }

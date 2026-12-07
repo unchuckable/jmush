@@ -1,0 +1,175 @@
+{
+  "world": {
+    "players": {
+      "mortal": {},
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> help\nmortal|  \nmortal|   This is the TinyMUSH 3.0 online help facility.\nmortal|  \nmortal|   Notes on help descriptions: \nmortal|         [text] - Text enclosed in []'s is optional.  The []'s are never typed\nmortal|                  in as part of the command.\nmortal|         <parameter> - Information parameter for a command.  The <>'s are\nmortal|                       never typed in as part of the command.\nmortal|  \nmortal|   Syntax of help command:\nmortal|     help [<command>]\nmortal|  \nmortal|   Some things to start with:\nmortal|      help topics\t\t(Main help topics)\nmortal|      help command list\t\t(List of commands) \t(@list commands)\nmortal|      help flag list\t\t(List of flags)\t\t(@list flags)\nmortal|      help function list\t\t(List of functions)\t(@list functions)\nmortal|  \nmortal|   Also see \"help About TinyMUSH\".\nmortal|  ",
+      "as": "mortal",
+      "commands": [
+        "help"
+      ]
+    },
+    {
+      "expected": "> help @dolist\nmortal|   Command: @dolist[/<switch>] [<delimiter>] <list>=<action>\nmortal|  \nmortal|   <list> is a list of strings, which can be object numbers, attributes, or\nmortal|   arbitrary words.  <action> is a command to perform once for each item in\nmortal|   <list>, replacing the special symbol ## with the corresponding item from\nmortal|   <list>, and the special symbol #@ with the position of the item in the\nmortal|   list. . By default, @dolist considers each item in <list> to be separated\nmortal|   with spaces. If you specify the /delimit switch, then each item is\nmortal|   considered to be separated by <delimiter>. <delimiter> must be a single\nmortal|   character.\nmortal|  \nmortal|   If present, <switch> can be any of:\nmortal|     /space   - (Default) List elements are separated by spaces.\nmortal|     /delimit - List elements are separated by <delimiter>.\nmortal|     /notify  - Queues a \"@notify me\" after all the @dolist'd commands.\nmortal|  \nmortal|   Continued in 'help @dolist2'.\nmortal|  ",
+      "as": "mortal",
+      "commands": [
+        "help @dolist"
+      ]
+    },
+    {
+      "expected": "> help @DOLI\nmortal|   Command: @dolist[/<switch>] [<delimiter>] <list>=<action>\nmortal|  \nmortal|   <list> is a list of strings, which can be object numbers, attributes, or\nmortal|   arbitrary words.  <action> is a command to perform once for each item in\nmortal|   <list>, replacing the special symbol ## with the corresponding item from\nmortal|   <list>, and the special symbol #@ with the position of the item in the\nmortal|   list. . By default, @dolist considers each item in <list> to be separated\nmortal|   with spaces. If you specify the /delimit switch, then each item is\nmortal|   considered to be separated by <delimiter>. <delimiter> must be a single\nmortal|   character.\nmortal|  \nmortal|   If present, <switch> can be any of:\nmortal|     /space   - (Default) List elements are separated by spaces.\nmortal|     /delimit - List elements are separated by <delimiter>.\nmortal|     /notify  - Queues a \"@notify me\" after all the @dolist'd commands.\nmortal|  \nmortal|   Continued in 'help @dolist2'.\nmortal|  ",
+      "as": "mortal",
+      "commands": [
+        "help @DOLI"
+      ]
+    },
+    {
+      "expected": "> help  @dolist\nmortal|   Command: @dolist[/<switch>] [<delimiter>] <list>=<action>\nmortal|  \nmortal|   <list> is a list of strings, which can be object numbers, attributes, or\nmortal|   arbitrary words.  <action> is a command to perform once for each item in\nmortal|   <list>, replacing the special symbol ## with the corresponding item from\nmortal|   <list>, and the special symbol #@ with the position of the item in the\nmortal|   list. . By default, @dolist considers each item in <list> to be separated\nmortal|   with spaces. If you specify the /delimit switch, then each item is\nmortal|   considered to be separated by <delimiter>. <delimiter> must be a single\nmortal|   character.\nmortal|  \nmortal|   If present, <switch> can be any of:\nmortal|     /space   - (Default) List elements are separated by spaces.\nmortal|     /delimit - List elements are separated by <delimiter>.\nmortal|     /notify  - Queues a \"@notify me\" after all the @dolist'd commands.\nmortal|  \nmortal|   Continued in 'help @dolist2'.\nmortal|  ",
+      "as": "mortal",
+      "commands": [
+        "help  @dolist"
+      ]
+    },
+    {
+      "expected": "> h @dolist\nmortal|   Command: @dolist[/<switch>] [<delimiter>] <list>=<action>\nmortal|  \nmortal|   <list> is a list of strings, which can be object numbers, attributes, or\nmortal|   arbitrary words.  <action> is a command to perform once for each item in\nmortal|   <list>, replacing the special symbol ## with the corresponding item from\nmortal|   <list>, and the special symbol #@ with the position of the item in the\nmortal|   list. . By default, @dolist considers each item in <list> to be separated\nmortal|   with spaces. If you specify the /delimit switch, then each item is\nmortal|   considered to be separated by <delimiter>. <delimiter> must be a single\nmortal|   character.\nmortal|  \nmortal|   If present, <switch> can be any of:\nmortal|     /space   - (Default) List elements are separated by spaces.\nmortal|     /delimit - List elements are separated by <delimiter>.\nmortal|     /notify  - Queues a \"@notify me\" after all the @dolist'd commands.\nmortal|  \nmortal|   Continued in 'help @dolist2'.\nmortal|  ",
+      "as": "mortal",
+      "commands": [
+        "h @dolist"
+      ]
+    },
+    {
+      "expected": "> help page\nmortal|   Command: page [<player-list>] [=<message>]\nmortal|  \nmortal|   This command sends <message> to a list of players. If you do not specify\nmortal|   a player list, it defaults to the players you last paged. You may use\nmortal|   any combination of player names, player aliases, or partial names (strings\nmortal|   that uniquely match the start of a connected player's name).\nmortal|  \nmortal|   You can format the message one of several ways by specifying ':', ';', or\nmortal|   '\"' as the first character of the message.  ':' and ';' format the message\nmortal|   as 'From afar, <player> <message>', with ';' omitting the space between\nmortal|   <player> and <message>.  '\"' formats the message in normal page format\nmortal|   (this is the default).\nmortal|  \nmortal| { 'help page2' for more }",
+      "as": "mortal",
+      "commands": [
+        "help page"
+      ]
+    },
+    {
+      "expected": "> help page2\nmortal|   If your Idle attribute is set to something, then it is sent to anyone\nmortal|   who successfully pages you.  This is useful for when you are away from\nmortal|   your terminal for a short while.\nmortal|  \nmortal|   You can selectively disable pages from certain players with the '@lock/page'\nmortal|   command (players must pass the lock in order to page you).  If someone\nmortal|   cannot page you, they will be sent a message including of your Reject\nmortal|   attribute if they try.  If someone pages you while you are not connected,\nmortal|   they are sent a message including your Away attribute.\nmortal|  \nmortal|   See also: pose, say, whisper, :, ;, \", @pemit, @away, @idle, @reject.\nmortal|  ",
+      "as": "mortal",
+      "commands": [
+        "help page2"
+      ]
+    },
+    {
+      "expected": "> help pag\nmortal|   Command: page [<player-list>] [=<message>]\nmortal|  \nmortal|   This command sends <message> to a list of players. If you do not specify\nmortal|   a player list, it defaults to the players you last paged. You may use\nmortal|   any combination of player names, player aliases, or partial names (strings\nmortal|   that uniquely match the start of a connected player's name).\nmortal|  \nmortal|   You can format the message one of several ways by specifying ':', ';', or\nmortal|   '\"' as the first character of the message.  ':' and ';' format the message\nmortal|   as 'From afar, <player> <message>', with ';' omitting the space between\nmortal|   <player> and <message>.  '\"' formats the message in normal page format\nmortal|   (this is the default).\nmortal|  \nmortal| { 'help page2' for more }",
+      "as": "mortal",
+      "commands": [
+        "help pag"
+      ]
+    },
+    {
+      "expected": "> help nosuchtopic\nmortal| No entry for 'nosuchtopic'.",
+      "as": "mortal",
+      "commands": [
+        "help nosuchtopic"
+      ]
+    },
+    {
+      "expected": "> help NoSuch*\nmortal| No entry for 'nosuch*'.",
+      "as": "mortal",
+      "commands": [
+        "help NoSuch*"
+      ]
+    },
+    {
+      "expected": "> help *olist2\nmortal| Here are the entries which match '*olist2':\nmortal| @dolist2  ",
+      "as": "mortal",
+      "commands": [
+        "help *olist2"
+      ]
+    },
+    {
+      "expected": "> help add()\nmortal|   Function: add(<number1>,<number2>[,<numberN>]...)\nmortal|  \nmortal|   Returns the result of adding its arguments together.\nmortal|   You may add up to 30 numbers in one add() call.\nmortal|   <numberN> may be a floating point number, and a floating point result\nmortal|   is returned.\nmortal|  \nmortal|   Example:\nmortal|     > say add(2,4)\nmortal|     You say \"6\"\nmortal|     > say add(5,3,7,-4)\nmortal|     You say \"11\"\nmortal|  \nmortal|   See also: ladd(), div(), mod(), mul(), sub().\nmortal|  ",
+      "as": "mortal",
+      "commands": [
+        "help add()"
+      ]
+    },
+    {
+      "expected": "> help [add(1,2)]\nmortal| No entry for '[add(1,2)]'.",
+      "as": "mortal",
+      "commands": [
+        "help [add(1,2)]"
+      ]
+    },
+    {
+      "expected": "> help %#\nmortal| No entry for '%#'.",
+      "as": "mortal",
+      "commands": [
+        "help %#"
+      ]
+    },
+    {
+      "expected": "> wizhelp\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "wizhelp"
+      ]
+    },
+    {
+      "expected": "> wizhelp @boot\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "wizhelp @boot"
+      ]
+    },
+    {
+      "expected": "> wizhelp @boot\nwiz|   Command: @boot[/<switches>] <player>\nwiz|   Severs the named player's connection to the game.  The player is given a\nwiz|   notice that they have been booted.  If the player is connected to the game\nwiz|   more than once, then all connections to that player are severed.\nwiz|  \nwiz|   The following switches are available:\nwiz|     /quiet - Don't give the booted player any special notice.\nwiz|     /port  - Disconnects only a specific port (port numbers may be obtained\nwiz|              from the SESSION command).  In this case <player> must be a\nwiz|              number.\nwiz|   See also: @destroy, @toad, SESSION.",
+      "as": "wiz",
+      "commands": [
+        "wizhelp @boot"
+      ]
+    },
+    {
+      "expected": "> wizhelp nosuchtopic\nwiz| No entry for 'nosuchtopic'.",
+      "as": "wiz",
+      "commands": [
+        "wizhelp nosuchtopic"
+      ]
+    },
+    {
+      "expected": "> news\nmortal|  \nmortal| Welcome to TinyMUSH 3.0's default news file.\nmortal|  \nmortal| Here is some information which you might find useful:\nmortal|  \nmortal| Code\t\t(last updated 6/16/99)\nmortal|  ",
+      "as": "mortal",
+      "commands": [
+        "news"
+      ]
+    },
+    {
+      "expected": "> news nosuchtopic\nmortal| No entry for 'nosuchtopic'.",
+      "as": "mortal",
+      "commands": [
+        "news nosuchtopic"
+      ]
+    },
+    {
+      "expected": "> man\nmortal|  \nmortal| This is the helpfile format of version 2.008 of Amberyl's MUSH Manual.\nmortal| Some very tiny edits have been made to correct information that is now\nmortal| egregiously out of date.\nmortal|  \nmortal| This manual is divided into five sections (labeled with Roman numerals),\nmortal| but there are around fifteen subsections total. This helpfile is divided\nmortal| by subsection. The Roman numerals themselves are only tables of contents\nmortal| and introductions to each major section.\nmortal|  \nmortal| Sections are accessed as follows:\nmortal|  \nmortal|  man 1       This shows the name of chapter 1 and any notes the author\nmortal|              included.\nmortal|  man 2.5     This accesses page 1 of what's in section 2, subsection 5.\nmortal|  man 3.4.2   This shows the second page of section 3, subsection 4.\nmortal|  \nmortal| For a list of sections, type 'man list'.\nmortal| For some caveats, type 'man caveats'.\nmortal| For credit information, type 'man credits'.\nmortal|  ",
+      "as": "mortal",
+      "commands": [
+        "man"
+      ]
+    },
+    {
+      "expected": "> man iter()\nmortal| No entry for 'iter()'.",
+      "as": "mortal",
+      "commands": [
+        "man iter()"
+      ]
+    },
+    {
+      "expected": "> @force me=help @emit\nmortal|   Command: @emit[/<switches>] <message>\nmortal|   Sends <message> to everyone in your current location without prefixing it by\nmortal|   your character name.  You can also send the message to everyone in the room\nmortal|   that contains the object you are inside with the /room switch.\nmortal|  \nmortal|   The following switches are available:\nmortal|      /here  - Sends the message to everyone in the same location as you.\nmortal|      /room  - Sends the message to everyone in the room that contains the\nmortal|              object you are in.  Starting from your location, this switch\nmortal|              'leaves' objects until it reaches a room, and @emits the message\nmortal|              there.\nmortal|   If both switches are specified, the message is sent to both places.  If\nmortal|   neither is specified, /here is assumed.\nmortal|   There is an also a '/html' switch, which sends the output in HTML\nmortal|   format. (Pueblo support only.)\nmortal|  \nmortal|   Some MUSHes may restrict the use of this command.\nmortal|   See also: @femit, @oemit, @pemit, SPOOFING, Pueblo.",
+      "as": "mortal",
+      "commands": [
+        "@force me=help @emit"
+      ]
+    }
+  ]
+}

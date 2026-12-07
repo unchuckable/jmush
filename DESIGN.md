@@ -412,6 +412,12 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
 - **A cron step of 0** (`@cron obj/attr=*/0 * * * *`): C's `parse_cronlist` loops forever
   adding nothing (`i += 0`), hanging the server; jmush sets just the range's first value.
 - **NaN in `sort()`** sorts last; C's comparator calls NaN equal to everything.
+- **Help files are indexed when read.** jmush builds `mkindx`'s index itself when it loads a help
+  file (no `.indx` files, no `mkindx` step) and keeps the text in memory; C reads the index at
+  startup but the `.txt` at every lookup, so a file edited in between shows text from stale
+  positions there. A wildcard `help` lists its matches alphabetically, not in hash order. A
+  `helpfile` line naming a built-in command is refused (C repoints the built-in to `do_help`
+  with a meaningless file number).
 - **TRACE quotes each scan's raw source.** C's trace lines show the text `exec()` was handed,
   after `parse_to` stripped escapes, braces and space runs; jmush shows the source as written
   (`TraceExpression`), so lines with escapes or extra spaces can read differently. Cosmetic by
@@ -1203,6 +1209,18 @@ handful of commands needed for a minimal experience, not the full command table.
 - [ ] Login-flow semantics beyond the connect screen: guest logins (`make_guest`,
       `guest_prefix`, per-site guest bans), create-at-login, registration/badsite handling
       (`netcommon.c`), and indexed help/news file serving (`help.c`).
+      **Help files built 2026-12-07:** `helpfile`/`raw_helpfile` (`add_helpfile`; `help` and
+      `wizhelp` built in, both raw, `wizhelp` for wizards), `command.HelpFile` (`mkindx` and
+      `helpindex_read` at load: fgets chunks, squeezed 30-character topics, prefixes first-come),
+      `HelpCommands` (`help_write`: prefix lookup, wildcard lists, evaluated files with
+      `EV_NO_COMPRESS | EV_FIGNORE`), `commands-help.json`, `HelpCommandsTest`. Not yet:
+      `@readcache` (reloading also needs the rest of `fcache`: the badsite/guest/register files).
+      **The help texts are TinyMUSH 3.0-p4's own, copied unchanged** (`game/text`, and the oracle's
+      in `jmush-core/src/test/resources/oracle/text`). They may need adjusting before cutover: for
+      jmush's deliberate divergences (e.g. no Tcl, see the list above) and for production's code,
+      whose patches (see "Production patches") and local functions likely came with edited
+      help/news files -- prefer production's own files once available, and keep the oracle's
+      copies vanilla.
 - [ ] Harden the Milestone 0 relay/backend usage into the real always-up front door (site
       bans, output buffering across backend restarts, CLOSE/RESTART-PENDING control-frame
       handling); wire `@restart` through it.
