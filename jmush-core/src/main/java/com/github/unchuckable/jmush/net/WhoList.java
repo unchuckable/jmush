@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.net;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.config.SiteRule;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.Connections.LoggedOutCommand;
 import com.github.unchuckable.jmush.model.Database;
@@ -103,7 +104,7 @@ final class WhoList {
                 flags,
                 p.getLocation().number(),
                 d.commandCount,
-                "", // site flags: no site lists yet
+                siteFlags(d.hostInfo),
                 site(d.address));
       } else if (key == LoggedOutCommand.SESSION) {
         line =
@@ -146,6 +147,26 @@ final class WhoList {
     return p.hasPower(Power.EXPANDED_WHO)
         || AttributeAccess.isWizard(db, p)
         || AttributeAccess.isRoyalty(p);
+  }
+
+  /**
+   * {@code dump_users}' site flags for wizards: F(orbidden), R(egistration), +(suspect), G(uest).
+   */
+  private static String siteFlags(int hostInfo) {
+    StringBuilder flags = new StringBuilder();
+    if ((hostInfo & SiteRule.FORBIDDEN) != 0) {
+      flags.append('F');
+    }
+    if ((hostInfo & SiteRule.REGISTRATION) != 0) {
+      flags.append('R');
+    }
+    if ((hostInfo & SiteRule.SUSPECT) != 0) {
+      flags.append('+');
+    }
+    if ((hostInfo & SiteRule.NO_GUEST) != 0) {
+      flags.append('G');
+    }
+    return flags.toString();
   }
 
   /** {@code trimmed_site}: at most {@code site_chars} characters (0: all). */

@@ -8,62 +8,97 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
- * {@code file_c.c}'s cached text files ({@code fcache}): the connect screen, MOTDs, the new-user
- * and quit texts, read once at startup from the config's {@code *_file} paths (relative to the game
- * directory). A file that can't be read shows nothing, as in C (which logs it).
+ * {@code file_c.c}'s cached text files ({@code fcache}): the connect screens, MOTDs, the new-user,
+ * guest and quit texts and the site screens, read at startup (and {@code @readcache}) from the
+ * config's {@code *_file} paths, relative to the game directory. A file that can't be read shows
+ * nothing, as in C (which logs it).
  */
 public final class TextFiles {
 
-  /** The files jmush shows so far (C's {@code FC_*}). */
+  /** The files, in C's {@code fcache} order, with the names {@code @readcache} reports. */
   public enum Kind {
-    CONNECT,
-    MOTD,
-    WIZMOTD,
-    NEWUSER,
-    QUIT,
-    DOWN,
-    FULL,
-    HTMLCONN
+    CONNECT("Conn", MushConfig::connectFile),
+    BADSITE("Conn/Badsite", MushConfig::badsiteFile),
+    DOWN("Conn/Down", MushConfig::downFile),
+    FULL("Conn/Full", MushConfig::fullFile),
+    GUEST("Conn/Guest", MushConfig::guestFile),
+    REGISTER("Conn/Reg", MushConfig::connectRegFile),
+    NEWUSER("Crea/Newuser", MushConfig::newuserFile),
+    CREATE_REGISTER("Crea/RegFail", MushConfig::registerCreateFile),
+    MOTD("Motd", MushConfig::motdFile),
+    WIZMOTD("Wizmotd", MushConfig::wizardMotdFile),
+    QUIT("Quit", MushConfig::quitFile),
+    HTMLCONN("Conn/Html", MushConfig::htmlConnectFile);
+
+    private final String description;
+    private final Function<MushConfig, String> path;
+
+    Kind(String description, Function<MushConfig, String> path) {
+      this.description = description;
+      this.path = path;
+    }
   }
 
   private static final byte[] NOTHING = new byte[0];
 
   private final Map<Kind, byte[]> files = new EnumMap<>(Kind.class);
+  private final Map<Kind, Integer> sizes = new EnumMap<>(Kind.class);
+  private final MushConfig config;
+  private final Path gameDirectory;
 
-  private TextFiles() {}
+  private TextFiles(MushConfig config, Path gameDirectory) {
+    this.config = config;
+    this.gameDirectory = gameDirectory;
+  }
 
   /** No files: every dump shows nothing. */
   public static TextFiles none() {
-    return new TextFiles();
+    return new TextFiles(null, null);
   }
 
   /** Reads the config's files relative to {@code gameDirectory}. */
   public static TextFiles load(MushConfig config, Path gameDirectory) {
-    TextFiles result = new TextFiles();
-    result.read(Kind.CONNECT, gameDirectory.resolve(config.connectFile()));
-    result.read(Kind.MOTD, gameDirectory.resolve(config.motdFile()));
-    result.read(Kind.WIZMOTD, gameDirectory.resolve(config.wizardMotdFile()));
-    result.read(Kind.NEWUSER, gameDirectory.resolve(config.newuserFile()));
-    result.read(Kind.QUIT, gameDirectory.resolve(config.quitFile()));
-    result.read(Kind.DOWN, gameDirectory.resolve(config.downFile()));
-    result.read(Kind.FULL, gameDirectory.resolve(config.fullFile()));
-    result.read(Kind.HTMLCONN, gameDirectory.resolve(config.htmlConnectFile()));
+    TextFiles result = new TextFiles(config, gameDirectory);
+    result.reload();
     return result;
+  }
+
+  /**
+   * {@code fcache_load}: reads every file again; C's report of what each holds ("File sizes:
+   * Conn...554 Conn/Badsite...130 ..."), -1 for a file it couldn't open.
+   */
+  public String reload() {
+    StringBuilder report = new StringBuilder();
+    for (Kind kind : Kind.values()) {
+      int size = gameDirectory == null ? sizes.getOrDefault(kind, -1) : read(kind);
+      report.append(report.isEmpty() ? "File sizes: " : "  ");
+      report.append(kind.description).append("...").append(size);
+    }
+    return report.toString();
   }
 
   /** Sets a file's text directly (tests), converted as if read from disk. */
   public TextFiles with(Kind kind, String text) {
-    files.put(kind, convert(text.getBytes(StandardCharsets.ISO_8859_1)));
+    byte[] converted = convert(text.getBytes(StandardCharsets.ISO_8859_1));
+    files.put(kind, converted);
+    sizes.put(kind, converted.length);
     return this;
   }
 
-  private void read(Kind kind, Path path) {
+  private int read(Kind kind) {
     try {
-      files.put(kind, convert(Files.readAllBytes(path)));
+      byte[] converted =
+          convert(Files.readAllBytes(gameDirectory.resolve(kind.path.apply(config))));
+      files.put(kind, converted);
+      sizes.put(kind, converted.length);
+      return converted.length;
     } catch (IOException e) {
       files.remove(kind);
+      sizes.remove(kind);
+      return -1;
     }
   }
 

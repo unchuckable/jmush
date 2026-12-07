@@ -64,6 +64,14 @@ public interface Connections {
   /** {@code @shutdown}: stops the server after this command (the final dump follows). */
   default void shutdown() {}
 
+  /**
+   * {@code fcache_load}: the server reads its text files again; C's "File sizes: ..." report, or
+   * null without a server.
+   */
+  default String reloadTextFiles() {
+    return null;
+  }
+
   default String doing(MushObject player) {
     return null;
   }

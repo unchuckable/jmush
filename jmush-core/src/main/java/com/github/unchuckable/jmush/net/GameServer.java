@@ -5,8 +5,10 @@ import com.github.unchuckable.jmush.command.CommandProcessor;
 import com.github.unchuckable.jmush.command.CronCommands;
 import com.github.unchuckable.jmush.command.Destruction;
 import com.github.unchuckable.jmush.command.DumpCommands;
+import com.github.unchuckable.jmush.command.Guests;
 import com.github.unchuckable.jmush.command.QueueRunner;
 import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.config.SiteRule;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeValue;
@@ -24,6 +26,7 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Players;
+import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
@@ -32,6 +35,7 @@ import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.Queue;
 import com.github.unchuckable.jmush.mushcode.Verbs;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
@@ -307,11 +311,30 @@ public final class GameServer implements Connections {
       return;
     }
     channel.configureBlocking(false);
+    InetAddress inetAddress =
+        channel.getRemoteAddress() instanceof InetSocketAddress inet ? inet.getAddress() : null;
     String address =
-        channel.getRemoteAddress() instanceof InetSocketAddress inet
-            ? inet.getAddress().getHostAddress()
+        inetAddress != null
+            ? inetAddress.getHostAddress()
             : String.valueOf(channel.getRemoteAddress());
+    if (inetAddress != null
+        && (SiteRule.check(config.accessSites(), inetAddress) & SiteRule.FORBIDDEN) != 0) {
+      // new_connection: fcache_rawdump of the badsite file, and the socket is closed
+      try (channel) {
+        ByteBuffer badsite = ByteBuffer.wrap(files.get(TextFiles.Kind.BADSITE));
+        for (int tries = 0; badsite.hasRemaining() && tries < 100; tries++) {
+          if (channel.write(badsite) < 0) {
+            break;
+          }
+        }
+      } catch (IOException e) {
+        // gone already
+      }
+      return;
+    }
     Descriptor d = new Descriptor(channel, address, nextNumber++, config.outputLimit());
+    d.inetAddress = inetAddress;
+    d.hostInfo = hostInfo(d);
     // initializesock
     d.startLogin(now(), config.retryLimit(), config.commandQuotaMax());
     d.key = channel.register(selector, SelectionKey.OP_READ, d);
@@ -479,7 +502,19 @@ public final class GameServer implements Connections {
    */
   private void welcome(Descriptor d) {
     d.queueRaw(PUEBLO_SUPPORT_MSG);
-    d.queueWrite(files.get(TextFiles.Kind.CONNECT));
+    boolean registration = (d.hostInfo & SiteRule.REGISTRATION) != 0;
+    d.queueWrite(files.get(registration ? TextFiles.Kind.REGISTER : TextFiles.Kind.CONNECT));
+  }
+
+  /** {@code site_check} over the access and suspect lists: the connection's {@code H_*} bits. */
+  private int hostInfo(Descriptor d) {
+    return d.inetAddress == null ? 0 : config.hostInfo(d.inetAddress);
+  }
+
+  /** {@code fcache_load}, for {@code @readcache}. */
+  @Override
+  public String reloadTextFiles() {
+    return files.reload();
   }
 
   /** {@code check_connect}: a line from a connection not logged in. */
@@ -491,8 +526,19 @@ public final class GameServer implements Connections {
     // maximum (nplayers < max), creating only past it (nplayers > max)
     int max = config.maxPlayers();
     if (command.startsWith("co") || command.startsWith("cd")) {
+      String user = line.user();
+      String password = line.password();
+      if (Guests.wanted(db, user) && db.isEnabled(ControlFlag.LOGINS)) {
+        String guest = Guests.make(processor, d::queueRaw);
+        if (guest == null) {
+          d.queueRaw("All guests are tied up, please try again later.\n");
+          return;
+        }
+        user = guest;
+        password = config.guestPrefix();
+      }
       boolean full = max >= 0 && connectedCount() >= max;
-      MushObject player = connectPlayer(d, line.user(), line.password());
+      MushObject player = connectPlayer(d, user, password);
       if (player == null) {
         d.queueRaw(CONNECT_FAIL);
         if (--d.retriesLeft <= 0) {
@@ -504,6 +550,14 @@ public final class GameServer implements Connections {
           || AttributeAccess.isGod(player)) {
         if (command.startsWith("cd") && AttributeAccess.isWizard(db, player)) {
           player.addFlag(Flag.DARK);
+        }
+        if (player.hasPower(Power.GUEST) && (d.hostInfo & SiteRule.NO_GUEST) != 0) {
+          failConnection(d, TextFiles.Kind.BADSITE, config.downMotdMessage(), Reason.GAMEDOWN);
+          return;
+        }
+        if (player.hasPower(Power.GUEST)) {
+          logIn(d, player, TextFiles.Kind.GUEST);
+          return;
         }
         AttributeValue last = player.getAttribute(BuiltinAttributes.LAST);
         boolean newUser = last == null || last.text().isEmpty();
@@ -525,6 +579,10 @@ public final class GameServer implements Connections {
       }
       if (max >= 0 && connectedCount() > max) {
         failConnection(d, TextFiles.Kind.FULL, config.fullMotdMessage(), Reason.GAMEFULL);
+        return;
+      }
+      if ((d.hostInfo & SiteRule.REGISTRATION) != 0) {
+        d.queueWrite(files.get(TextFiles.Kind.CREATE_REGISTER));
         return;
       }
       MushObject player = Players.create(db, line.user(), line.password(), false, message -> {});
@@ -697,6 +755,10 @@ public final class GameServer implements Connections {
     if (player.hasFlag(Flag.SUSPECT)) {
       broadcast(Flag.WIZARD, "[Suspect] " + player.getName() + " has connected.");
     }
+    if ((d.hostInfo & SiteRule.SUSPECT) != 0) {
+      broadcast(
+          Flag.WIZARD, "[Suspect site: " + d.address + "] " + player.getName() + " has connected.");
+    }
     connectActions(player, BuiltinAttributes.ACONNECT, List.of());
     recordLogin(player, d);
   }
@@ -821,9 +883,15 @@ public final class GameServer implements Connections {
   }
 
   /** {@code announce_disconnect}. */
-  private void announceDisconnect(MushObject player, String reason) {
+  private void announceDisconnect(Descriptor d, String reason) {
+    MushObject player = d.player;
     if (player.hasFlag(Flag.SUSPECT)) {
       broadcast(Flag.WIZARD, "[Suspect] " + player.getName() + " has disconnected.");
+    }
+    if ((d.hostInfo & SiteRule.SUSPECT) != 0) {
+      broadcast(
+          Flag.WIZARD,
+          "[Suspect site: " + d.address + "] " + player.getName() + " has disconnected.");
     }
     if (connectionsOf(player) < 2) {
       announce(player, player.getName() + " has disconnected.");
@@ -833,6 +901,9 @@ public final class GameServer implements Connections {
       player.removeFlag(Flag.HTML);
       processor.modules().disconnected(processor.context(player), player);
       connectActions(player, BuiltinAttributes.ADISCONNECT, List.of(reason));
+      if (player.hasPower(Power.GUEST)) {
+        player.addFlag(Flag.DARK);
+      }
     } else {
       announce(player, player.getName() + " has partially disconnected.");
       broadcast(Flag.WATCHER, "GAME: " + player.getName() + " has partially disconnected.");
@@ -867,17 +938,21 @@ public final class GameServer implements Connections {
     if (d.closed) {
       return;
     }
+    if (reason == Reason.LOGOUT && (hostInfo(d) & SiteRule.FORBIDDEN) != 0) {
+      reason = Reason.QUIT;
+    }
     if (d.isConnected()) {
       if (reason != Reason.LOGOUT && reason != Reason.SOCKDIED) {
         d.queueWrite(files.get(TextFiles.Kind.QUIT));
       }
-      announceDisconnect(d.player, reason.message);
+      announceDisconnect(d, reason.message);
     } else if (reason == Reason.LOGOUT) {
       reason = Reason.QUIT;
     }
     d.flush();
     if (reason == Reason.LOGOUT) {
       d.startLogin(now(), config.retryLimit(), config.commandQuotaMax());
+      d.hostInfo = hostInfo(d);
       welcome(d);
       return;
     }

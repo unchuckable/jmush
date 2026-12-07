@@ -15,14 +15,19 @@ import java.util.List;
  */
 public final class HelpFiles {
 
-  private static final HelpFiles NONE = new HelpFiles(List.of(), List.of());
+  private static final HelpFiles NONE = new HelpFiles(List.of(), List.of(), null, null);
 
   private final List<HelpFile> files;
   private final List<String> problems;
+  private final MushConfig config;
+  private final Path gameDirectory;
 
-  private HelpFiles(List<HelpFile> files, List<String> problems) {
+  private HelpFiles(
+      List<HelpFile> files, List<String> problems, MushConfig config, Path gameDirectory) {
     this.files = List.copyOf(files);
     this.problems = List.copyOf(problems);
+    this.config = config;
+    this.gameDirectory = gameDirectory;
   }
 
   /**
@@ -41,7 +46,15 @@ public final class HelpFiles {
         problems.add("can't read " + path + " for " + line.command());
       }
     }
-    return new HelpFiles(files, problems);
+    return new HelpFiles(files, problems, config, gameDirectory);
+  }
+
+  /**
+   * {@code helpindex_load}: the files read and indexed again, from where they were loaded (none
+   * stay none).
+   */
+  public HelpFiles reload() {
+    return config == null ? this : load(config, gameDirectory);
   }
 
   /** The help files {@code db} has, or none. */

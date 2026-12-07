@@ -256,6 +256,28 @@ final class WizardCommands {
         ctx, victim, Lbuf.cap("Your password has been changed by " + player.getName() + "."));
   }
 
+  /**
+   * {@code do_readcache}: the help files ({@code helpindex_load}) and the text files ({@code
+   * fcache_load}, through the server) read again, each reported unless the player is QUIET.
+   */
+  @MushCommand(name = "@readcache", perms = CommandAccess.WIZARD)
+  private static void readcache(ExecutionContext ctx, MushObject player, Database db) {
+    HelpFiles help = HelpFiles.of(db);
+    HelpFiles reloaded = help.reload();
+    if (reloaded != help) {
+      reloaded.attach(db);
+      reloaded.problems().forEach(problem -> System.err.println("help: " + problem));
+    }
+    boolean quiet = player.hasFlag(Flag.QUIET);
+    if (!quiet) {
+      Notify.notify(ctx, player, "Indexed file cache updated.");
+    }
+    String sizes = db.connections().reloadTextFiles();
+    if (sizes != null && !quiet) {
+      Notify.notify(ctx, player, sizes);
+    }
+  }
+
   /** {@code do_poor}: no player keeps more pennies than the number given. */
   @MushCommand(
       name = "@poor",

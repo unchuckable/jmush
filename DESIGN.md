@@ -412,6 +412,10 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
 - **A cron step of 0** (`@cron obj/attr=*/0 * * * *`): C's `parse_cronlist` loops forever
   adding nothing (`i += 0`), hanging the server; jmush sets just the range's first value.
 - **NaN in `sort()`** sorts last; C's comparator calls NaN equal to everything.
+- **Site rules only see IPv4.** C's site lists are IPv4-only; jmush reads an IPv4-mapped IPv6
+  address as its IPv4 address, and no rule matches any other IPv6 connection.
+- **A guest prototype that isn't a good object** (`guest_char_num` pointing at garbage) means no
+  guests; C would copy whatever memory it points at.
 - **Help files are indexed when read.** jmush builds `mkindx`'s index itself when it loads a help
   file (no `.indx` files, no `mkindx` step) and keeps the text in memory; C reads the index at
   startup but the `.txt` at every lookup, so a file edited in between shows text from stale
@@ -1213,8 +1217,18 @@ handful of commands needed for a minimal experience, not the full command table.
       `wizhelp` built in, both raw, `wizhelp` for wizards), `command.HelpFile` (`mkindx` and
       `helpindex_read` at load: fgets chunks, squeezed 30-character topics, prefixes first-come),
       `HelpCommands` (`help_write`: prefix lookup, wildcard lists, evaluated files with
-      `EV_NO_COMPRESS | EV_FIGNORE`), `commands-help.json`, `HelpCommandsTest`. Not yet:
-      `@readcache` (reloading also needs the rest of `fcache`: the badsite/guest/register files).
+      `EV_NO_COMPRESS | EV_FIGNORE`), `commands-help.json`, `HelpCommandsTest`.
+      **Login flow built 2026-12-07:** guests (`command.Guests` = `mguests.c`: `guest_char_num`,
+      `guest_prefix`, `number_guests`, `guest_nuker`, `guest_starting_room`; made at a `connect
+      <prefix...>`, disconnected ones destroyed at the next guest's login, DARK on disconnect, the
+      guest file instead of the MOTD), site rules (`config.SiteRule` = `cf_site`/`site_check`:
+      `forbid_site` refuses with the badsite file, `register_site` shows `connect_reg_file` and
+      answers `create` with `register_create_file`, `guest_site` refuses guests, `suspect_site`
+      tells wizards, `permit_site`/`trust_site` end a search; WHO's site flags) and `@readcache`
+      (help indexes and all twelve `fcache` files, C's size report -- format and counts checked
+      against the oracle by hand). Tests: `GameServerTest`, `SiteRuleTest` (the oracle's config has
+      neither guests nor site rules). Not yet: `@admin`'s runtime site changes, `@list
+      site_information`, `info`/`version`/`@list`.
       **The help texts are TinyMUSH 3.0-p4's own, copied unchanged** (`game/text`, and the oracle's
       in `jmush-core/src/test/resources/oracle/text`). They may need adjusting before cutover: for
       jmush's deliberate divergences (e.g. no Tcl, see the list above) and for production's code,

@@ -62,6 +62,12 @@ final class Descriptor {
   /** {@code output_limit}: the most bytes queued for this connection. */
   private final int outputLimit;
 
+  /** {@code host_info}: the site's {@code H_*} bits ({@code SiteRule}), from the site lists. */
+  int hostInfo;
+
+  /** The remote address the site lists are checked against; null in tests. */
+  java.net.InetAddress inetAddress;
+
   Descriptor(SocketChannel channel, String address, int number, int outputLimit) {
     this.channel = channel;
     this.address = address;

@@ -16,7 +16,9 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Players;
+import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.TestParsers;
 import com.github.unchuckable.jmush.persist.MemoryStore;
@@ -77,7 +79,11 @@ class GameServerTest {
             .with(TextFiles.Kind.QUIT, "BYE\n")
             .with(TextFiles.Kind.DOWN, "DOWN SCREEN\n")
             .with(TextFiles.Kind.FULL, "FULL SCREEN\n")
-            .with(TextFiles.Kind.HTMLCONN, "<HTML SCREEN>\n");
+            .with(TextFiles.Kind.HTMLCONN, "<HTML SCREEN>\n")
+            .with(TextFiles.Kind.BADSITE, "BADSITE SCREEN\n")
+            .with(TextFiles.Kind.GUEST, "GUEST FILE\n")
+            .with(TextFiles.Kind.REGISTER, "REGISTER SCREEN\n")
+            .with(TextFiles.Kind.CREATE_REGISTER, "CREATE REGISTER\n");
     server = new GameServer(processor, files);
     port = server.bind(new InetSocketAddress("127.0.0.1", 0));
     thread =
@@ -630,5 +636,137 @@ class GameServerTest {
         "GAME: Shutdown by Wizard\r\nGoing down - Bye\r\nBYE\r\n", wizard.readUntil("BYE\r\n"));
     thread.join(5000);
     assertFalse(thread.isAlive());
+  }
+
+  // --- guests and sites ------------------------------------------------------------------------
+
+  private static final String GUESTS = "guest_char_num 2\nguest_starting_room 3\nnumber_guests 2\n";
+
+  /** The prototype guest #2 (money, a kept and a stripped flag, a description) and room #3. */
+  private static void guestWorld(Database database) {
+    MushObject proto =
+        new MushObject()
+            .setDbRef(DbRef.of(2))
+            .setName("Proto")
+            .setType(ObjectType.PLAYER)
+            .setOwner(DbRef.of(2))
+            .setPennies(7)
+            .addFlag(Flag.TERSE)
+            .addFlag(Flag.WIZARD);
+    database.add(proto);
+    proto.setAttribute(BuiltinAttributes.DESC, "A guest.");
+    database.add(
+        new MushObject()
+            .setDbRef(DbRef.of(3))
+            .setName("Lobby")
+            .setType(ObjectType.ROOM)
+            .setOwner(DbRef.of(1)));
+  }
+
+  private Client guest(String expect) throws IOException {
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("connect guest");
+    c.readUntil(expect);
+    return c;
+  }
+
+  @Test
+  void guestsAreMadeFromThePrototypeAndRecycled() throws Exception {
+    start(GUESTS, GameServerTest::guestWorld);
+    Client first = guest("GUEST FILE\r\n");
+    first.sync();
+    MushObject guest1 = db.playerByName("Guest1");
+    assertTrue(guest1.hasPower(Power.GUEST));
+    assertEquals(DbRef.of(3), guest1.getLocation());
+    assertEquals(7, guest1.getPennies());
+    assertTrue(guest1.hasFlag(Flag.TERSE));
+    assertFalse(guest1.hasFlag(Flag.WIZARD));
+    assertEquals("A guest.", guest1.getAttribute(BuiltinAttributes.DESC).text());
+    String self = "#" + guest1.getDbRef().number();
+    assertTrue(guest1.getAttribute(BuiltinAttributes.LOCK).text().contains(self));
+    assertTrue(guest1.getAttribute(BuiltinAttributes.LENTER).text().contains(self));
+    assertTrue(Players.checkPassword(guest1, "Guest"));
+
+    Client second = guest("GUEST FILE\r\n");
+    second.sync();
+    assertTrue(db.playerByName("Guest2").hasPower(Power.GUEST));
+
+    first.send("QUIT");
+    assertTrue(first.closed());
+    assertTrue(guest1.hasFlag(Flag.DARK));
+    // the next guest's login destroys the disconnected one and takes its name
+    Client third = guest("GUEST FILE\r\n");
+    third.sync();
+    assertEquals(ObjectType.GARBAGE, guest1.getType());
+    MushObject again = db.playerByName("Guest1");
+    assertTrue(again != guest1 && again.hasPower(Power.GUEST));
+
+    Client fourth = client();
+    fourth.readUntil("CONNECT SCREEN\r\n");
+    fourth.send("connect Guest");
+    assertEquals(
+        "GAME: All guest ID's are busy, please try again later.\n"
+            + "All guests are tied up, please try again later.\n",
+        fourth.readUntil("again later.\n" + "All guests are tied up, please try again later.\n"));
+    assertFalse(fourth.closed());
+  }
+
+  @Test
+  void noGuestsFromAGuestSiteButPlayersStillConnect() throws Exception {
+    start(GUESTS + "guest_site 127.0.0.1/32\n", GameServerTest::guestWorld);
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("connect guest");
+    c.readUntil("BADSITE SCREEN\r\n");
+    assertTrue(c.closed());
+    Client wizard = connectedAs("Wizard", Players.MINIMAL_GOD_PASSWORD);
+    assertTrue(wizard.command("WHO").contains("G127.0.0.1"));
+  }
+
+  @Test
+  void aForbiddenSiteGetsTheBadsiteScreenAndIsClosed() throws Exception {
+    start("forbid_site 127.0.0.0/8\n");
+    Client c = client();
+    assertTrue(c.closed());
+    assertEquals("BADSITE SCREEN\r\n", c.rest());
+  }
+
+  @Test
+  void aRegistrationSiteCannotCreate() throws Exception {
+    start("register_site 127.0.0.1/32\n");
+    Client c = client();
+    c.readUntil("REGISTER SCREEN\r\n");
+    c.send("create Newbie secret");
+    c.readUntil("CREATE REGISTER\r\n");
+    assertNull(db.playerByName("Newbie"));
+    assertFalse(c.closed());
+  }
+
+  @Test
+  void wizardsHearOfSuspectSites() throws Exception {
+    start("suspect_site 127.0.0.1/32\n");
+    Client wizard = connectedAs("Wizard", Players.MINIMAL_GOD_PASSWORD);
+    Client newbie = client();
+    newbie.readUntil("CONNECT SCREEN\r\n");
+    newbie.send("create Newbie secret");
+    newbie.sync();
+    assertTrue(wizard.sync().contains("[Suspect site: 127.0.0.1] Newbie has connected.\r\n"));
+    assertTrue(wizard.command("WHO").contains("+127.0.0.1"));
+    newbie.send("QUIT");
+    assertTrue(newbie.closed());
+    assertTrue(wizard.sync().contains("[Suspect site: 127.0.0.1] Newbie has disconnected.\r\n"));
+  }
+
+  @Test
+  void readcacheReportsTheFiles() throws Exception {
+    start();
+    Client wizard = connectedAs("Wizard", Players.MINIMAL_GOD_PASSWORD);
+    assertEquals(
+        "Indexed file cache updated.\r\n"
+            + "File sizes: Conn...16  Conn/Badsite...16  Conn/Down...13  Conn/Full...13"
+            + "  Conn/Guest...12  Conn/Reg...17  Crea/Newuser...10  Crea/RegFail...17"
+            + "  Motd...11  Wizmotd...-1  Quit...5  Conn/Html...15\r\n",
+        wizard.command("@readcache"));
   }
 }

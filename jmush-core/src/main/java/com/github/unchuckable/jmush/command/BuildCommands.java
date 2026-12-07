@@ -862,7 +862,7 @@ final class BuildCommands {
    * {@code atr_cpy}: every attribute of {@code source} the clone's owner may write there ({@code
    * Write_attr}), owned by that owner unless the value is LOCKed.
    */
-  private static void copyAttributes(ExecutionContext ctx, MushObject dest, MushObject source) {
+  static void copyAttributes(ExecutionContext ctx, MushObject dest, MushObject source) {
     Database db = ctx.database();
     MushObject owner = db.get(dest.getOwner());
     if (owner == null) {

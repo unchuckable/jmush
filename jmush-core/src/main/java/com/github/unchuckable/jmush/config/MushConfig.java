@@ -214,6 +214,15 @@ public final class MushConfig {
     FULL_MOTD_MESSAGE("full_motd_message", Kind.STRING, ""),
     MOTD_MESSAGE("motd_message", Kind.STRING, ""),
     HTML_CONNECT_FILE("html_connect_file", Kind.STRING, "text/htmlconn.txt"),
+    BADSITE_FILE("badsite_file", Kind.STRING, "text/badsite.txt"),
+    CONNECT_REG_FILE("connect_reg_file", Kind.STRING, "text/register.txt"),
+    REGISTER_CREATE_FILE("register_create_file", Kind.STRING, "text/create_reg.txt"),
+    GUEST_FILE("guest_file", Kind.STRING, "text/guest.txt"),
+    GUEST_CHAR_NUM("guest_char_num", Kind.INT, "-1"),
+    GUEST_NUKER("guest_nuker", Kind.INT, "1"),
+    NUMBER_GUESTS("number_guests", Kind.INT, "30"),
+    GUEST_PREFIX("guest_prefix", Kind.STRING, "Guest"),
+    GUEST_STARTING_ROOM("guest_starting_room", Kind.INT, "-1"),
     PUEBLO_MESSAGE("pueblo_message", Kind.STRING, "</xch_mudtext><img xch_mode=html><tt>"),
     WIZARD_MOTD_MESSAGE("wizard_motd_message", Kind.STRING, ""),
     STARTING_MONEY("starting_money", Kind.INT, "0"),
@@ -345,6 +354,8 @@ public final class MushConfig {
   private final Map<String, String> functionAliases = new LinkedHashMap<>();
   private final Map<String, String> commandAliases = new LinkedHashMap<>();
   private final List<AccessLine> commandAccess = new ArrayList<>();
+  private final List<SiteRule> accessSites = new ArrayList<>();
+  private final List<SiteRule> suspectSites = new ArrayList<>();
   // C's main() adds help and wizhelp (raw) before it reads the config
   private final List<HelpFileLine> helpFiles =
       new ArrayList<>(
@@ -991,6 +1002,75 @@ public final class MushConfig {
     return strings[Setting.FULL_MOTD_MESSAGE.ordinal()];
   }
 
+  /**
+   * {@code badsite_file}: shown to a connection from a forbidden site, or a guest from a guest
+   * site.
+   */
+  public String badsiteFile() {
+    return strings[Setting.BADSITE_FILE.ordinal()];
+  }
+
+  /** {@code connect_reg_file}: the connect screen of a registration site. */
+  public String connectRegFile() {
+    return strings[Setting.CONNECT_REG_FILE.ordinal()];
+  }
+
+  /** {@code register_create_file}: what {@code create} shows on a registration site. */
+  public String registerCreateFile() {
+    return strings[Setting.REGISTER_CREATE_FILE.ordinal()];
+  }
+
+  /** {@code guest_file}: what a guest sees on connecting, instead of the MOTD. */
+  public String guestFile() {
+    return strings[Setting.GUEST_FILE.ordinal()];
+  }
+
+  /** {@code guest_char_num}: the prototype guest; NOTHING (-1, the default): no guests. */
+  public int guestCharNum() {
+    return integer(Setting.GUEST_CHAR_NUM);
+  }
+
+  /**
+   * {@code guest_nuker}: the wizard who creates and destroys guests (C uses #1 if it isn't one).
+   */
+  public int guestNuker() {
+    return integer(Setting.GUEST_NUKER);
+  }
+
+  /** {@code number_guests}: how many guests (named {@code <prefix>1} ...) may exist. Default 30. */
+  public int numberGuests() {
+    return integer(Setting.NUMBER_GUESTS);
+  }
+
+  /** {@code guest_prefix}: guests' names and password; connecting as a prefix of it makes one. */
+  public String guestPrefix() {
+    return strings[Setting.GUEST_PREFIX.ordinal()];
+  }
+
+  /** {@code guest_starting_room}: where guests start; NOTHING: {@code player_starting_room}. */
+  public int guestStartingRoom() {
+    return integer(Setting.GUEST_STARTING_ROOM);
+  }
+
+  /**
+   * The access list ({@code mudstate.access_list}: {@code forbid_site}, {@code register_site},
+   * {@code guest_site}, {@code permit_site}), in config order -- the first rule matching a site
+   * decides.
+   */
+  public List<SiteRule> accessSites() {
+    return Collections.unmodifiableList(accessSites);
+  }
+
+  /** The suspect list ({@code suspect_site}, {@code trust_site}), in config order. */
+  public List<SiteRule> suspectSites() {
+    return Collections.unmodifiableList(suspectSites);
+  }
+
+  /** {@code site_check} over both lists: a site's {@code H_*} bits. */
+  public int hostInfo(java.net.InetAddress address) {
+    return SiteRule.check(accessSites, address) | SiteRule.check(suspectSites, address);
+  }
+
   /** {@code html_connect_file}: the connect screen a Pueblo client gets. */
   public String htmlConnectFile() {
     return strings[Setting.HTML_CONNECT_FILE.ordinal()];
@@ -1406,6 +1486,12 @@ public final class MushConfig {
       case "function_alias" -> alias(functionAliases, name, value, source, false);
       case "alias" -> commandAlias(name, value, source);
       case "access" -> commandAccess.add(new AccessLine(value, source));
+      case "forbid_site" -> site(accessSites, name, value, source, SiteRule.FORBIDDEN);
+      case "register_site" -> site(accessSites, name, value, source, SiteRule.REGISTRATION);
+      case "guest_site" -> site(accessSites, name, value, source, SiteRule.NO_GUEST);
+      case "permit_site" -> site(accessSites, name, value, source, 0);
+      case "suspect_site" -> site(suspectSites, name, value, source, SiteRule.SUSPECT);
+      case "trust_site" -> site(suspectSites, name, value, source, 0);
       case "helpfile" -> helpFile(name, value, source, false);
       case "raw_helpfile" -> helpFile(name, value, source, true);
       default -> {
@@ -1598,6 +1684,16 @@ public final class MushConfig {
    * that is already a help file keeps its first file in C (only the handler is repointed), so a
    * repeat is reported and ignored. A built-in command's name is reported by the command table.
    */
+  /** {@code cf_site}: a rule at the end of its list (config lines apply in order). */
+  private void site(List<SiteRule> list, String name, String value, Source source, int flag) {
+    try {
+      list.add(SiteRule.parse(value, flag));
+      sources.put(name, source);
+    } catch (IllegalArgumentException e) {
+      report(Diagnostic.Kind.INVALID_VALUE, name, e.getMessage(), source);
+    }
+  }
+
   private void helpFile(String name, String value, Source source, boolean raw) {
     String[] parts =
         ALIAS_SEPARATORS.splitAsStream(value).filter(p -> !p.isEmpty()).toArray(String[]::new);
