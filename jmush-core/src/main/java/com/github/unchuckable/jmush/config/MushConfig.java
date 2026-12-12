@@ -1291,7 +1291,13 @@ public final class MushConfig {
           ? text.substring(1, text.length() - 1)
           : text;
     }
-    return Integer.toString(CNumbers.atoi(text));
+    // the few symbolic defaults: NOTHING, and udb_defs.h's cache sizes
+    return switch (text) {
+      case "NOTHING" -> "-1";
+      case "CACHE_DEPTH" -> "10";
+      case "CACHE_WIDTH" -> "20";
+      default -> Integer.toString(CNumbers.atoi(text));
+    };
   }
 
   /**
@@ -1563,6 +1569,25 @@ public final class MushConfig {
       case "trust_site" -> site(suspectSites, name, value, source, 0);
       case "helpfile" -> helpFile(name, value, source, false);
       case "raw_helpfile" -> helpFile(name, value, source, true);
+      case "bad_name" -> badName(value, false);
+      case "good_name" -> badName(value, true);
+      case "player_flags",
+              "room_flags",
+              "exit_flags",
+              "thing_flags",
+              "robot_flags",
+              "stripped_flags" ->
+          addLine(name, value, source);
+      case "log", "log_options" -> {
+        int[] bits = {name.equals("log") ? logEvents : logData};
+        LogOptions.modifyBits(
+            name.equals("log") ? LogOptions.EVENTS : LogOptions.DATA,
+            bits,
+            value,
+            detail -> report(Diagnostic.Kind.INVALID_VALUE, name, detail, source));
+        setLogBits(name, bits[0]);
+        sources.put(name, source);
+      }
       default -> {
         unhonoredValues.put(name, value);
         report(
@@ -1825,6 +1850,90 @@ public final class MushConfig {
     return parts;
   }
 
+  // --- bad names, and directives kept line by line ---
+
+  /**
+   * {@code mudstate.badname_head}: {@code bad_name} adds at the front, {@code good_name} removes.
+   */
+  private final List<String> badNames = new ArrayList<>();
+
+  /**
+   * The lines of directives whose value builds up over several lines and that something outside the
+   * configuration reads: the flag sets ({@code player_flags}, ...: resolved by the database, which
+   * knows the flag aliases) and {@code log}/{@code log_options} (shown by {@code @list logging}).
+   */
+  private final Map<String, List<AccessLine>> lines = new HashMap<>();
+
+  private void badName(String value, boolean remove) {
+    if (!remove) {
+      badNames.add(0, value); // badname_add links it in at the top
+      return;
+    }
+    // badname_remove: the first exact (string_compare) match
+    for (int i = 0; i < badNames.size(); i++) {
+      if (stringCompare(value, badNames.get(i))) {
+        badNames.remove(i);
+        return;
+      }
+    }
+  }
+
+  /**
+   * {@code string_compare} without a text mode (the configuration has none): case-insensitive
+   * (ASCII), runs of spaces counting as one with {@code space_compress}.
+   */
+  private boolean stringCompare(String a, String b) {
+    if (spaceCompress()) {
+      return CLocale.toLower(CLocale.compressSpaces(a))
+          .equals(CLocale.toLower(CLocale.compressSpaces(b)));
+    }
+    return CLocale.toLower(a).equals(CLocale.toLower(b));
+  }
+
+  /** The {@code bad_name}s ({@code badname_check}'s wildcard patterns), newest first. */
+  public List<String> badNames() {
+    return Collections.unmodifiableList(badNames);
+  }
+
+  private void addLine(String name, String value, Source source) {
+    lines.computeIfAbsent(name, k -> new ArrayList<>()).add(new AccessLine(value, source));
+    sources.put(name, source);
+  }
+
+  /** {@code name}'s lines, in order (see {@link #lines}); empty if it had none. */
+  public List<AccessLine> lines(String name) {
+    return Collections.unmodifiableList(lines.getOrDefault(name, List.of()));
+  }
+
+  /** {@code mudconf.log_options} (the {@code log} directive's bits, {@link LogOptions#EVENTS}). */
+  private int logEvents = LogOptions.DEFAULT_EVENTS;
+
+  /** {@code mudconf.log_info} (the {@code log_options} directive's, {@link LogOptions#DATA}). */
+  private int logData = LogOptions.DEFAULT_DATA;
+
+  private void setLogBits(String name, int bits) {
+    if (name.equals("log")) {
+      logEvents = bits;
+    } else {
+      logData = bits;
+    }
+  }
+
+  /** What would be logged ({@code log}): {@link LogOptions#EVENTS}' bits. */
+  public int logEvents() {
+    return logEvents;
+  }
+
+  /** What log entries would carry ({@code log_options}): {@link LogOptions#DATA}'s bits. */
+  public int logData() {
+    return logData;
+  }
+
+  /** A line given at runtime ({@code @admin}) to a directive kept line by line. */
+  public void addRuntimeLine(String name, String value, Source source) {
+    addLine(name, value, source);
+  }
+
   // --- permissions: conftable's flags and rperms (config_access, config_read_access) ---
 
   /** {@code config_access}/{@code config_read_access} changes, by directive. */
@@ -1947,6 +2056,20 @@ public final class MushConfig {
           return -1; // static
         }
       }
+      sources.put(name, source);
+      return status;
+    }
+    if (name.equals("bad_name") || name.equals("good_name")) {
+      badName(value, name.equals("good_name"));
+      sources.put(name, source);
+      return 0;
+    }
+    if (name.equals("log") || name.equals("log_options")) {
+      int[] bits = {name.equals("log") ? logEvents : logData};
+      int status =
+          LogOptions.modifyBits(
+              name.equals("log") ? LogOptions.EVENTS : LogOptions.DATA, bits, value, tell);
+      setLogBits(name, bits[0]);
       sources.put(name, source);
       return status;
     }

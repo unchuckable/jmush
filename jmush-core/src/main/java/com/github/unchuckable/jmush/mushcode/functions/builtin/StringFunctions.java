@@ -12,6 +12,7 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.clib.WildcardMatcher;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.mushcode.Ansi;
@@ -23,7 +24,6 @@ import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
-import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.nio.CharBuffer;
 import java.util.HexFormat;

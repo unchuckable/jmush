@@ -33,7 +33,8 @@ final class ConnectionCommands {
         entry("session", LoggedOutCommand.SESSION, CallSequence.ONE_ARG),
         entry("outputprefix", LoggedOutCommand.OUTPUTPREFIX, CallSequence.ONE_ARG),
         entry("outputsuffix", LoggedOutCommand.OUTPUTSUFFIX, CallSequence.ONE_ARG),
-        entry("puebloclient", LoggedOutCommand.PUEBLOCLIENT, CallSequence.ONE_ARG));
+        entry("puebloclient", LoggedOutCommand.PUEBLOCLIENT, CallSequence.ONE_ARG),
+        entry("info", LoggedOutCommand.INFO, CallSequence.NO_ARGS));
   }
 
   private static CommandEntry entry(String name, LoggedOutCommand command, int callSequence) {

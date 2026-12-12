@@ -1,8 +1,8 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
-import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;

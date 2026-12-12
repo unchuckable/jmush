@@ -15,10 +15,10 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.clib.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
-import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.Token;
 import java.util.List;

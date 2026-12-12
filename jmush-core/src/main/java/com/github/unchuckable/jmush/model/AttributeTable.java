@@ -115,6 +115,11 @@ public final class AttributeTable {
     return definition != null ? definition : aliases.get(key);
   }
 
+  /** {@code mudstate.attr_next}: the id the next new user attribute gets. */
+  public int nextId() {
+    return nextId;
+  }
+
   /** The user-defined attributes, by id; for persistence. */
   public List<AttributeDefinition> userDefinitions() {
     List<AttributeDefinition> all = new ArrayList<>(userByName.values());

@@ -1,0 +1,158 @@
+{
+  "world": {
+    "players": {
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "mortal": {}
+    },
+    "godReset": [
+      "@admin thing_flags=",
+      "@admin log=bugs",
+      "@admin log_options=!owner"
+    ]
+  },
+  "cases": [
+    {
+      "expected": "> @list costs\nmortal| Digging a room costs 10 Pennies.\nmortal| Opening a new exit costs 1 Penny.\nmortal| Linking an exit, home, or dropto costs 1 Penny.\nmortal| Creating a new thing costs between 10 and 505 Pennies.\nmortal| Creating a robot costs 1000 Pennies.\nmortal| Killing costs between 10 and 100 Pennies.\nmortal| You must spend 100 Pennies to guarantee success.\nmortal| Computationally expensive commands and functions (ie: @entrances, @find, @search, @stats (with an argument or switch), search(), and stats()) cost 100 Pennies.\nmortal| Each command run from the queue costs 1/64 Penny.\nmortal| A 10 Penny deposit is charged for putting a command on the queue.\nmortal| The deposit is refunded when the command is run or canceled.\nmortal| The value of an object is (<create cost> / 5) - 1.\nmortal| The default value of cloned objects is 10 Pennies.\n> @list default_flags\nmortal| Default flags: Players...P  Rooms...R  Exits...E  Things...  Robots...Pr  Stripped...RBIWZcgijw!?\n> @list flags\nmortal| Flags: ABODE(A) BLIND(B) CHOWN_OK(C) DARK(D) FLOATING(F) GOING(G) HAVEN(H) INHERIT(I) JUMP_OK(J) KEY(K) LINK_OK(L) MONITOR(M) OPAQUE(O) QUIET(Q) STICKY(S) TRACE(T) UNFINDABLE(U) VISUAL(V) WIZARD(W) ANSI(X) PARENT_OK(Y) ROYALTY(Z) AUDIBLE(a) BOUNCE(b) CONNECTED(c) DESTROY_OK(d) ENTER_OK(e) FIXED(f) UNINSPECTED(g) HALTED(h) IMMORTAL(i) GAGGED(j) CONSTANT(k) LIGHT(l) MYOPIC(m) AUDITORIUM(n) ZONE(o) PUPPET(p) TERSE(q) ROBOT(r) SAFE(s) TRANSPARENT(t) VERBOSE(v) STAFF(w) CONTROL_OK(z) STOP(!) COMMANDS($) NOBLEED(-) VACATION(|) HEAD(?) WATCHER(+) HTML(~) MARKER0(0) MARKER1(1) MARKER2(2) MARKER3(3) MARKER4(4) MARKER5(5) MARKER6(6) MARKER7(7) MARKER8(8) MARKER9(9)\n> @list bad_names\nmortal| Unknown option.  Use one of: attributes commands config_read_perms costs default_flags flags functions options params switches",
+      "as": "mortal",
+      "commands": [
+        "@list costs",
+        "@list default_flags",
+        "@list flags",
+        "@list bad_names"
+      ]
+    },
+    {
+      "expected": "> @list costs\nwiz| Digging a room costs 10 Pennies.\nwiz| Opening a new exit costs 1 Penny.\nwiz| Linking an exit, home, or dropto costs 1 Penny.\nwiz| Creating a new thing costs between 10 and 505 Pennies.\nwiz| Creating a robot costs 1000 Pennies.\nwiz| Killing costs between 10 and 100 Pennies.\nwiz| You must spend 100 Pennies to guarantee success.\nwiz| Computationally expensive commands and functions (ie: @entrances, @find, @search, @stats (with an argument or switch), search(), and stats()) cost 100 Pennies.\nwiz| Each command run from the queue costs 1/64 Penny.\nwiz| A 10 Penny deposit is charged for putting a command on the queue.\nwiz| The deposit is refunded when the command is run or canceled.\nwiz| The value of an object is (<create cost> / 5) - 1.\nwiz| The default value of cloned objects is 10 Pennies.\n> @list default\nwiz| Default flags: Players...P  Rooms...R  Exits...E  Things...  Robots...Pr  Stripped...RBIWZcgijuwx!?\n> @list flags\nwiz| Flags: ABODE(A) BLIND(B) CHOWN_OK(C) DARK(D) FLOATING(F) GOING(G) HAVEN(H) INHERIT(I) JUMP_OK(J) KEY(K) LINK_OK(L) MONITOR(M) NOSPOOF(N) OPAQUE(O) QUIET(Q) STICKY(S) TRACE(T) UNFINDABLE(U) VISUAL(V) WIZARD(W) ANSI(X) PARENT_OK(Y) ROYALTY(Z) AUDIBLE(a) BOUNCE(b) CONNECTED(c) DESTROY_OK(d) ENTER_OK(e) FIXED(f) UNINSPECTED(g) HALTED(h) IMMORTAL(i) GAGGED(j) CONSTANT(k) LIGHT(l) MYOPIC(m) AUDITORIUM(n) ZONE(o) PUPPET(p) TERSE(q) ROBOT(r) SAFE(s) TRANSPARENT(t) SUSPECT(u) VERBOSE(v) STAFF(w) SLAVE(x) CONTROL_OK(z) STOP(!) COMMANDS($) NOBLEED(-) VACATION(|) HEAD(?) WATCHER(+) HTML(~) MARKER0(0) MARKER1(1) MARKER2(2) MARKER3(3) MARKER4(4) MARKER5(5) MARKER6(6) MARKER7(7) MARKER8(8) MARKER9(9)\n> @list powers\nwiz| Powers: quota chown_anything announce boot halt control_all expanded_who see_all prog find_unfindable free_money free_quota hide idle search long_fingers comm_all see_queue see_hidden watch_logins poll no_destroy guest stat_any steal_money tel_anywhere tel_anything unkillable pass_locks builder link_variable link_to_anything open_anywhere use_sql\n> @list globals\nwiz| Global parameters: building...enabled; checkpointing...enabled; cleaning...enabled; dequeueing...enabled; god_monitoring...disabled; idlechecking...enabled; interpret...enabled; logins...enabled; eventchecking...enabled\n> @list site_information\nwiz| ----- Site Access -----\nwiz| IP Prefix         Mask              Status\nwiz| ----- Suspected Sites -----\nwiz| IP Prefix         Mask              Status\n> @list bad_names\nwiz| Disallowed names: penis cunt fuck shit you the me in home here from broadcast announcement an a",
+      "as": "wiz",
+      "commands": [
+        "@list costs",
+        "@list default",
+        "@list flags",
+        "@list powers",
+        "@list globals",
+        "@list site_information",
+        "@list bad_names"
+      ]
+    },
+    {
+      "expected": "> @list logging\ngod| Events Logged: accounting...disabled; all_commands...disabled; bad_commands...disabled; buffer_alloc...disabled; bugs...enabled; checkpoints...enabled; config_changes...enabled; create...enabled; keyboard_commands...disabled; killing...disabled; logins...enabled; network...enabled; problems...enabled; security...enabled; shouts...enabled; startup...enabled; suspect_commands...disabled; time_usage...enabled; wizard...enabled\ngod| Information Logged: flags...no; location...yes; owner...no; timestamp...yes\n> @list flags\ngod| Flags: ABODE(A) BLIND(B) CHOWN_OK(C) DARK(D) FLOATING(F) GOING(G) HAVEN(H) INHERIT(I) JUMP_OK(J) KEY(K) LINK_OK(L) MONITOR(M) NOSPOOF(N) OPAQUE(O) QUIET(Q) STICKY(S) TRACE(T) UNFINDABLE(U) VISUAL(V) WIZARD(W) ANSI(X) PARENT_OK(Y) ROYALTY(Z) AUDIBLE(a) BOUNCE(b) CONNECTED(c) DESTROY_OK(d) ENTER_OK(e) FIXED(f) UNINSPECTED(g) HALTED(h) IMMORTAL(i) GAGGED(j) CONSTANT(k) LIGHT(l) MYOPIC(m) AUDITORIUM(n) ZONE(o) PUPPET(p) TERSE(q) ROBOT(r) SAFE(s) TRANSPARENT(t) SUSPECT(u) VERBOSE(v) STAFF(w) SLAVE(x) CONTROL_OK(z) STOP(!) COMMANDS($) NOBLEED(-) VACATION(|) HEAD(?) WATCHER(+) HAS_DAILY(*) HAS_STARTUP(=) HAS_FORWARDLIST(&) HAS_LISTEN(@) PLAYER_MAILS(^) HTML(~) MARKER0(0) MARKER1(1) MARKER2(2) MARKER3(3) MARKER4(4) MARKER5(5) MARKER6(6) MARKER7(7) MARKER8(8) MARKER9(9)\n> @list default\ngod| Default flags: Players...P  Rooms...R  Exits...E  Things...  Robots...Pr  Stripped...RBIWZcgijuwx!?",
+      "commands": [
+        "@list logging",
+        "@list flags",
+        "@list default"
+      ]
+    },
+    {
+      "expected": "> @list\nmortal| Unknown option.  Use one of: attributes commands config_read_perms costs default_flags flags functions options params switches\n> @list nosuch\nmortal| Unknown option.  Use one of: attributes commands config_read_perms costs default_flags flags functions options params switches\n> @list co\nmortal| Unknown option.  Use one of: attributes commands config_read_perms costs default_flags flags functions options params switches\n> @list powers\nmortal| Unknown option.  Use one of: attributes commands config_read_perms costs default_flags flags functions options params switches\n> @list globals\nmortal| Unknown option.  Use one of: attributes commands config_read_perms costs default_flags flags functions options params switches",
+      "as": "mortal",
+      "commands": [
+        "@list",
+        "@list nosuch",
+        "@list co",
+        "@list powers",
+        "@list globals"
+      ]
+    },
+    {
+      "expected": "> @list\nwiz| Unknown option.  Use one of: allocations attr_permissions attributes bad_names buffers cache commands config_read_perms costs db_stats default_flags flags functions globals hashstats options params permissions powers process site_information switches textfiles user_attributes\n> @list nosuch\nwiz| Unknown option.  Use one of: allocations attr_permissions attributes bad_names buffers cache commands config_read_perms costs db_stats default_flags flags functions globals hashstats options params permissions powers process site_information switches textfiles user_attributes",
+      "as": "wiz",
+      "commands": [
+        "@list",
+        "@list nosuch"
+      ]
+    },
+    {
+      "expected": "> @list attributes\nmortal| Attributes: Aahear Aclone Aconnect Adesc Adfail Adisconnect Adrop Aefail Aenter Afail Agfail Ahear Akill Aleave Alfail Alias Amail Amhear Amove Apay Arfail Asucc Atfail Atport Atofail Aufail Ause Away Charges ConFormat Cost Daily Desc Dfail Drop Ealias Efail Enter ExitFormat ExitTo Fail Filter Forwardlist Gfail Idesc Idle Infilter Inprefix Kill Lalias Last Lastsite Leave Lfail Listen Mailsucc Move Odesc Odfail Odrop Oefail Oenter Ofail Ogfail Okill Oleave Olfail Omove Opay Orfail Osucc Otfail Otport Otofail Oufail Ouse Oxenter Oxleave Oxtport Pay Prefix Reject Rfail Runout Semaphore Sex Signature Startup Succ Tfail Tport Tofail Ufail Use VA VB VC VD VE VF VG VH VI VJ VK VL VM VN VO VP VQ VR VS VT VU VV VW VX VY VZ VRML_URL HTDesc",
+      "as": "mortal",
+      "commands": [
+        "@list attributes"
+      ]
+    },
+    {
+      "expected": "> @list attributes\nwiz| Attributes: Aahear Aclone Aconnect Adesc Adfail Adisconnect Adrop Aefail Aenter Afail Agfail Ahear Akill Aleave Alfail Alias Allowance Amail Amhear Amove Apay Arfail Asucc Atfail Atport Atofail Aufail Ause Away Charges Comment ConFormat Cost Daily Desc Destroyer Dfail Drop Ealias Efail Enter ExitFormat ExitTo Fail Filter Forwardlist Gfail Idesc Idle Infilter Inprefix Kill Lalias Last Lastsite Leave Lfail Listen Logindata Mailcurf Mailflags Mailfolders Mailsucc Move NewObjs Odesc Odfail Odrop Oefail Oenter Ofail Ogfail Okill Oleave Olfail Omove Opay Orfail Osucc Otfail Otport Otofail Oufail Ouse Oxenter Oxleave Oxtport Pay Prefix QueueMax Quota Reject Rfail Rquota Runout Semaphore Sex Signature Startup Succ Tfail Timeout Tport Tofail Ufail Use VA VB VC VD VE VF VG VH VI VJ VK VL VM VN VO VP VQ VR VS VT VU VV VW VX VY VZ VRML_URL HTDesc\n> @list attr_permissions\nwiz| Aahear: private\nwiz| Aclone: private\nwiz| Aconnect: private\nwiz| Adesc: private\nwiz| Adfail: no_command private\nwiz| Adisconnect: private\nwiz| Adrop: private\nwiz| Aefail: no_command private\nwiz| Aenter: private\nwiz| Afail: no_command private\nwiz| Agfail: no_command private\nwiz| Ahear: private\nwiz| Akill: private\nwiz| Aleave: private\nwiz| Alfail: no_command private\nwiz| Alias: const ignore no_clone no_command no_inherit\nwiz| Allowance: hidden no_command wizard\nwiz| Amail: no_command private\nwiz| Amhear: private\nwiz| Amove: private\nwiz| Apay: private\nwiz| Arfail: no_command private\nwiz| Asucc: private\nwiz| Atfail: no_command private\nwiz| Atport: no_command private\nwiz| Atofail: no_command private\nwiz| Aufail: no_command private\nwiz| Ause: private\nwiz| Away: no_command private\nwiz| Charges: no_command private\nwiz| ChownLock: ignore is_lock no_command private\nwiz| Comment: hidden wizard\nwiz| ConFormat: no_command private\nwiz| ControlLock: ignore is_lock no_command private\nwiz| Cost: private\nwiz| Daily: private\nwiz| Desc: no_command\nwiz| DefaultLock: ignore is_lock no_command private\nwiz| Destroyer: hidden no_command wizard\nwiz| Dfail: no_command private\nwiz| Drop: no_command private\nwiz| DropLock: ignore is_lock no_command private\nwiz| Ealias: no_command private\nwiz| Efail: no_command private\nwiz| Enter: private\nwiz| EnterLock: ignore is_lock no_command private\nwiz| ExitFormat: no_command private\nwiz| ExitTo: private\nwiz| Fail: no_command private\nwiz| Filter: no_command private\nwiz| Forwardlist: no_command private\nwiz| Gfail: no_command private\nwiz| GiveLock: ignore is_lock no_command private\nwiz| Idesc: no_command private\nwiz| Idle: no_command private\nwiz| Infilter: no_command private\nwiz| Inprefix: no_command private\nwiz| Kill: private\nwiz| Lalias: no_command private\nwiz| Last: ignore no_clone no_command wizard\nwiz| Lastsite: god ignore no_clone no_command private\nwiz| Leave: private\nwiz| LeaveLock: ignore is_lock no_command private\nwiz| Lfail: no_command private\nwiz| LinkLock: ignore is_lock no_command private\nwiz| Listen: private\nwiz| Logindata: const hidden ignore no_command\nwiz| Mailcurf: hidden no_clone no_command wizard\nwiz| Mailflags: hidden no_clone no_command wizard\nwiz| Mailfolders: hidden no_clone no_command wizard\nwiz| Mailsucc: no_command private\nwiz| Move: private\nwiz| NewObjs: god hidden ignore no_clone no_command\nwiz| Odesc: no_command private\nwiz| Odfail: no_command private\nwiz| Odrop: no_command private\nwiz| Oefail: no_command private\nwiz| Oenter: private\nwiz| Ofail: no_command private\nwiz| Ogfail: no_command private\nwiz| Okill: private\nwiz| Oleave: private\nwiz| Olfail: no_command private\nwiz| Omove: private\nwiz| Opay: private\nwiz| Orfail: no_command private\nwiz| Osucc: no_command private\nwiz| Otfail: no_command private\nwiz| Otport: no_command private\nwiz| Otofail: no_command private\nwiz| Oufail: no_command private\nwiz| Ouse: private\nwiz| Oxenter: private\nwiz| Oxleave: private\nwiz| Oxtport: no_command private\nwiz| PageLock: ignore is_lock no_command private\nwiz| ParentLock: ignore is_lock no_command private\nwiz| Pay: private\nwiz| Prefix: no_command private\nwiz| QueueMax: hidden no_command wizard\nwiz| Quota: god hidden ignore no_clone no_command\nwiz| ReceiveLock: ignore is_lock no_command private\nwiz| Reject: no_command private\nwiz| Rfail: no_command private\nwiz| Rquota: god hidden ignore no_clone no_command\nwiz| Runout: private\nwiz| Semaphore: ignore no_clone no_command private wizard\nwiz| Sex: no_command\nwiz| Signature: no_command private\nwiz| SpeechLock: ignore is_lock no_command private\nwiz| Startup: private\nwiz| Succ: no_command private\nwiz| TeloutLock: ignore is_lock no_command private\nwiz| Tfail: no_command private\nwiz| Timeout: hidden no_command wizard\nwiz| Tport: no_command private\nwiz| TportLock: ignore is_lock no_command private\nwiz| Tofail: no_command private\nwiz| Ufail: no_command private\nwiz| Use: private\nwiz| UseLock: ignore is_lock no_command private\nwiz| UserLock: ignore is_lock no_command private\nwiz| VA: private\nwiz| VB: private\nwiz| VC: private\nwiz| VD: private\nwiz| VE: private\nwiz| VF: private\nwiz| VG: private\nwiz| VH: private\nwiz| VI: private\nwiz| VJ: private\nwiz| VK: private\nwiz| VL: private\nwiz| VM: private\nwiz| VN: private\nwiz| VO: private\nwiz| VP: private\nwiz| VQ: private\nwiz| VR: private\nwiz| VS: private\nwiz| VT: private\nwiz| VU: private\nwiz| VV: private\nwiz| VW: private\nwiz| VX: private\nwiz| VY: private\nwiz| VZ: private\nwiz| VRML_URL: private\nwiz| HTDesc: no_command",
+      "as": "wiz",
+      "commands": [
+        "@list attributes",
+        "@list attr_permissions"
+      ]
+    },
+    {
+      "expected": "> @list config_read_perms\nmortal| ansi_colors:\nmortal| autozone:\nmortal| booleans_oldstyle:\nmortal| building_limit:\nmortal| clone_copies_cost:\nmortal| create_max_cost:\nmortal| create_min_cost:\nmortal| default_home:\nmortal| dig_cost:\nmortal| earn_limit:\nmortal| examine_flags:\nmortal| examine_public_attrs:\nmortal| exit_parent:\nmortal| exit_quota:\nmortal| events_daily_hour:\nmortal| fascist_teleport:\nmortal| fixed_home_message:\nmortal| fixed_tel_message:\nmortal| format_contents:\nmortal| format_exits:\nmortal| function_invocation_limit:\nmortal| function_recursion_limit:\nmortal| guest_prefix:\nmortal| guests_calias:\nmortal| guests_channel:\nmortal| have_comsys:\nmortal| have_mailer:\nmortal| have_pueblo:\nmortal| have_zones:\nmortal| idle_timeout:\nmortal| indent_desc:\nmortal| instance_limit:\nmortal| instant_recycle:\nmortal| kill_guarantee_cost:\nmortal| kill_max_cost:\nmortal| kill_min_cost:\nmortal| lag_check:\nmortal| lattr_default_oldstyle:\nmortal| link_cost:\nmortal| local_master_rooms:\nmortal| lock_recursion_limit:\nmortal| look_obey_terse:\nmortal| machine_command_cost:\nmortal| mail_expiration:\nmortal| match_own_commands:\nmortal| money_name_plural:\nmortal| money_name_singular:\nmortal| move_match_more:\nmortal| mud_name:\nmortal| no_ambiguous_match:\nmortal| notify_recursion_limit:\nmortal| objeval_requires_control:\nmortal| open_cost:\nmortal| page_cost:\nmortal| page_requires_equals:\nmortal| parent_recursion_limit:\nmortal| paycheck:\nmortal| pemit_far_players:\nmortal| pemit_any_object:\nmortal| player_listen:\nmortal| player_match_own_commands:\nmortal| player_name_spaces:\nmortal| player_parent:\nmortal| player_queue_limit:\nmortal| player_quota:\nmortal| player_starting_home:\nmortal| player_starting_room:\nmortal| public_calias:\nmortal| public_channel:\nmortal| port:\nmortal| public_flags:\nmortal| queue_active_chunk:\nmortal| queue_idle_chunk:\nmortal| quiet_look:\nmortal| quiet_whisper:\nmortal| quotas:\nmortal| read_remote_desc:\nmortal| read_remote_name:\nmortal| require_cmds_flag:\nmortal| robot_cost:\nmortal| robot_speech:\nmortal| room_parent:\nmortal| room_quota:\nmortal| sacrifice_adjust:\nmortal| sacrifice_factor:\nmortal| safer_passwords:\nmortal| search_cost:\nmortal| see_owned_dark:\nmortal| space_compress:\nmortal| stack_limit:\nmortal| starting_money:\nmortal| starting_quota:\nmortal| starting_exit_quota:\nmortal| starting_player_quota:\nmortal| starting_room_quota:\nmortal| starting_thing_quota:\nmortal| structure_limit:\nmortal| sweep_dark:\nmortal| switch_default_all:\nmortal| terse_shows_contents:\nmortal| terse_shows_exits:\nmortal| terse_shows_move_messages:\nmortal| thing_parent:\nmortal| thing_quota:\nmortal| timeslice:\nmortal| trace_output_limit:\nmortal| trace_topdown:\nmortal| typed_quotas:\nmortal| unowned_safe:\nmortal| use_global_aconn:\nmortal| variables_limit:\nmortal| wait_cost:\nmortal| wizard_obeys_linklock:\nmortal| zone_recursion_limit:",
+      "as": "mortal",
+      "commands": [
+        "@list config_read_perms"
+      ]
+    },
+    {
+      "expected": "> @list params\nmortal| Default Parents:  Room...#-1  Exit...#-1  Thing...#-1  Player...#-1\nmortal| Limits:\nmortal|   Output...16384  Queue...100  Recursion...50  Invocation...2500\nmortal|   Stacks...50  Variables...50  Structures...100  Instances...100\nmortal|   Objects...50000  Allowance...10000  Trace levels...200  Connect tries...3\nmortal| Nesting:  Locks...20  Parents...10  Messages...20  Zones...20\nmortal| Timeouts:  Idle...3600  Connect...120  Tries...3  Lag...120\nmortal| Money:  Start...150  Daily...50  Singular: Penny  Plural: Pennies\nmortal| Start Quotas:  Total...20  Rooms...20  Exits...20  Things...20  Players...20\nmortal| Dbrefs:\nmortal|   MasterRoom...#-1  StartRoom...#0  StartHome...#-1  DefaultHome...#-1",
+      "as": "mortal",
+      "commands": [
+        "@list params"
+      ]
+    },
+    {
+      "expected": "> @list_file\nwiz| Unknown file.  Use one of: badsite_connect connect create_register down full guest_motd html_connect motd newuser quit register_connect wizard_motd\n> @list_file nosuch\nwiz| Unknown file.  Use one of: badsite_connect connect create_register down full guest_motd html_connect motd newuser quit register_connect wizard_motd",
+      "as": "wiz",
+      "commands": [
+        "@list_file",
+        "@list_file nosuch"
+      ]
+    },
+    {
+      "expected": "> @list_file motd\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@list_file motd"
+      ]
+    },
+    {
+      "expected": "> @timecheck/screen/reset\nmortal| Permission denied.\n> @timecheck/log\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@timecheck/screen/reset",
+        "@timecheck/log"
+      ]
+    },
+    {
+      "expected": "> @pcreate shit=foobar\nwiz| That name is not allowed.\nwiz| Failure creating 'shit'\n> @pcreate SHIT=foobar\nwiz| That name is not allowed.\nwiz| Failure creating 'SHIT'\n> @alias me=fuck\nwiz| That's a silly name for a player!\n> @alias me=Penis\nwiz| That's a silly name for a player!",
+      "as": "wiz",
+      "commands": [
+        "@pcreate shit=foobar",
+        "@pcreate SHIT=foobar",
+        "@alias me=fuck",
+        "@alias me=Penis"
+      ]
+    },
+    {
+      "expected": "> @admin thing_flags=opaque nosuch\ngod| Entry nosuch not found\ngod| Set.\n> @list default\ngod| Default flags: Players...P  Rooms...R  Exits...E  Things...O  Robots...Pr  Stripped...RBIWZcgijuwx!?\n> @admin thing_flags=nosuch\ngod| Entry nosuch not found\n> @admin thing_flags=\ngod| Set.\n> @list default\ngod| Default flags: Players...P  Rooms...R  Exits...E  Things...  Robots...Pr  Stripped...RBIWZcgijuwx!?\n> @admin stripped_flags=\ngod| Set.\n> @list default\ngod| Default flags: Players...P  Rooms...R  Exits...E  Things...  Robots...Pr  Stripped...R\n> @admin stripped_flags=immortal inherit royalty wizard blind connected gagged head slave staff stop suspect uninspected\ngod| Set.\n> @list default\ngod| Default flags: Players...P  Rooms...R  Exits...E  Things...  Robots...Pr  Stripped...RBIWZcgijuwx!?",
+      "commands": [
+        "@admin thing_flags=opaque nosuch",
+        "@list default",
+        "@admin thing_flags=nosuch",
+        "@admin thing_flags=",
+        "@list default",
+        "@admin stripped_flags=",
+        "@list default",
+        "@admin stripped_flags=immortal inherit royalty wizard blind connected gagged head slave staff stop suspect uninspected",
+        "@list default"
+      ]
+    },
+    {
+      "expected": "> @admin log=!bugs\ngod| Set.\n> @list logging\ngod| Events Logged: accounting...disabled; all_commands...disabled; bad_commands...disabled; buffer_alloc...disabled; bugs...disabled; checkpoints...enabled; config_changes...enabled; create...enabled; keyboard_commands...disabled; killing...disabled; logins...enabled; network...enabled; problems...enabled; security...enabled; shouts...enabled; startup...enabled; suspect_commands...disabled; time_usage...enabled; wizard...enabled\ngod| Information Logged: flags...no; location...yes; owner...no; timestamp...yes\n> @admin log=bugs nosuch\ngod| Entry nosuch not found\ngod| Set.\n> @admin log=always\ngod| Entry always not found\n> @admin log=\ngod| Nothing to set\n> @admin log_options=owner\ngod| Set.\n> @list logging\ngod| Events Logged: accounting...disabled; all_commands...disabled; bad_commands...disabled; buffer_alloc...disabled; bugs...enabled; checkpoints...enabled; config_changes...enabled; create...enabled; keyboard_commands...disabled; killing...disabled; logins...enabled; network...enabled; problems...enabled; security...enabled; shouts...enabled; startup...enabled; suspect_commands...disabled; time_usage...enabled; wizard...enabled\ngod| Information Logged: flags...no; location...yes; owner...yes; timestamp...yes\n> @admin log_options=!owner\ngod| Set.",
+      "commands": [
+        "@admin log=!bugs",
+        "@list logging",
+        "@admin log=bugs nosuch",
+        "@admin log=always",
+        "@admin log=",
+        "@admin log_options=owner",
+        "@list logging",
+        "@admin log_options=!owner"
+      ]
+    }
+  ]
+}

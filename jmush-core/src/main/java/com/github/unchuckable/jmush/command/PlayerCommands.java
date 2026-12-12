@@ -240,7 +240,8 @@ final class PlayerCommands {
       }
     } else if (ObjectMatching.lookupPlayer(db, null, trimmed, false) != null) {
       Notify.notifyQuiet(ctx, player, "That name is already in use.");
-    } else if (!ObjectNames.okPlayerName(db.text(), trimmed, db.config().playerNameSpaces())) {
+    } else if (!Players.badNameCheck(db, trimmed)
+        || !ObjectNames.okPlayerName(db.text(), trimmed, db.config().playerNameSpaces())) {
       Notify.notifyQuiet(ctx, player, "That's a silly name for a player!");
     } else {
       db.removePlayerAlias(thing, old.text());

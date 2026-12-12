@@ -347,6 +347,30 @@ public final class AttributeAccess {
    * see, in table order. A dark wizard's CONNECTED is hidden from those without See_Hidden, and a
    * marker flag that would start the list is preceded by {@link Flag#MARK_FLAG_SEPARATOR}.
    */
+  /**
+   * {@code decode_flags} of a flag set and type that no object has ({@code @list default_flags}):
+   * the type letter, then the visible flags' letters. {@code type} {@code null} is a flag word
+   * without a type -- C's TYPE_ROOM bits, {@code 0}, so an {@code R}.
+   */
+  public static String flagString(
+      Database db, MushObject player, ObjectType type, java.util.Set<Flag> flags) {
+    StringBuilder out = new StringBuilder();
+    char letter = (type == null ? ObjectType.ROOM : type).letter();
+    if (letter != ' ') {
+      out.append(letter);
+    }
+    for (Flag flag : Flag.values()) {
+      if (!flags.contains(flag) || !flagVisible(db, player, flag)) {
+        continue;
+      }
+      if (out.length() == 0 && flag.isMarker()) {
+        out.append(Flag.MARK_FLAG_SEPARATOR);
+      }
+      out.append(flag.getSymbol());
+    }
+    return out.toString();
+  }
+
   public static String flagString(Database db, MushObject player, MushObject it) {
     StringBuilder out = new StringBuilder();
     if (it.getType().letter() != ' ') {

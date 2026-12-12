@@ -7,6 +7,7 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitList;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.clib.WildcardMatcher;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.CommandState;
@@ -16,7 +17,6 @@ import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.StringUtils;
 import com.github.unchuckable.jmush.mushcode.Value;
-import com.github.unchuckable.jmush.mushcode.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.expressions.RawArgument;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.util.ArrayList;

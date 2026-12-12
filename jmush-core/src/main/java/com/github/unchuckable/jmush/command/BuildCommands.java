@@ -9,6 +9,7 @@ import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
+import com.github.unchuckable.jmush.model.DefaultFlags;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.Money;
@@ -148,6 +149,7 @@ final class BuildCommands {
             .setName(CLocale.compressSpaces(name))
             .setOwner(owner.getDbRef())
             .setZone(db.config().autozone() ? player.getZone() : DbRef.NOTHING)
+            .setFlags(db.defaultFlags(DefaultFlags.forType(type)))
             .setPennies(value);
     db.add(made);
     updateNewObjects(player, made.getDbRef(), slot);
@@ -253,7 +255,8 @@ final class BuildCommands {
     String name = newName;
     if (thing.getType() == ObjectType.PLAYER) {
       name = CLocale.compressSpaces(newName); // trim_spaces
-      if (!ObjectNames.okPlayerName(db.text(), name, db.config().playerNameSpaces())) {
+      if (!ObjectNames.okPlayerName(db.text(), name, db.config().playerNameSpaces())
+          || !Players.badNameCheck(db, name)) {
         Notify.notifyQuiet(ctx, player, "You can't use that name.");
         return;
       }
@@ -803,7 +806,7 @@ final class BuildCommands {
         flags.remove(Flag.WIZARD);
       }
     } else {
-      Set<Flag> stripped = EnumSet.copyOf(ChownCommands.STRIPPED_FLAGS);
+      Set<Flag> stripped = EnumSet.copyOf(db.defaultFlags(DefaultFlags.STRIPPED));
       if ((key & CLONE_INHERIT) != 0 && AttributeAccess.inherits(db, player)) {
         stripped.remove(Flag.INHERIT);
       }

@@ -34,6 +34,7 @@ import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.Queue;
 import com.github.unchuckable.jmush.mushcode.Verbs;
+import com.github.unchuckable.jmush.mushcode.functions.builtin.InfoFunctions;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -409,6 +410,17 @@ public final class GameServer implements Connections {
     }
   }
 
+  @Override
+  public int timerRemaining(Timer timer) {
+    long now = now();
+    return switch (timer) {
+      case DUMP -> (int) (dumpCounter - now);
+      case CHECK -> (int) (checkCounter - now);
+      case EVENTS -> (int) (eventsCounter - now);
+      case IDLE -> 0; // no idle timeouts yet
+    };
+  }
+
   /** {@code logged_out}: the player's first connection that isn't idle does {@code command}. */
   @Override
   public void loggedOut(MushObject player, LoggedOutCommand command, String argument) {
@@ -475,7 +487,7 @@ public final class GameServer implements Connections {
 
   @Override
   public void sendFile(MushObject player, TextFile file) {
-    TextFiles.Kind kind = file == TextFile.MOTD ? TextFiles.Kind.MOTD : TextFiles.Kind.WIZMOTD;
+    TextFiles.Kind kind = TextFiles.Kind.valueOf(file.name());
     for (Descriptor d : descriptors) {
       if (d.player == player && !d.closed) {
         d.queueWrite(files.get(kind));
@@ -490,6 +502,7 @@ public final class GameServer implements Connections {
       case WHO, DOING, SESSION -> who.dump(d, argument, command);
       case OUTPUTPREFIX -> d.outputPrefix = userString(argument);
       case OUTPUTSUFFIX -> d.outputSuffix = userString(argument);
+      case INFO -> info(d);
       case PUEBLOCLIENT -> {
         d.puebloClient = true;
         if (d.player != null) {
@@ -499,6 +512,28 @@ public final class GameServer implements Connections {
         d.queueWrite(files.get(TextFiles.Kind.HTMLCONN));
       }
     }
+  }
+
+  /**
+   * {@code dump_info}: the machine-readable summary ({@code INFO}): the game's name, start time,
+   * how many players are connected (DARK ones only for a connected viewer who may see hidden
+   * players), the database size and the short version.
+   */
+  private void info(Descriptor d) {
+    d.queueRaw("### Begin INFO 1\r\n");
+    d.queueRaw("Name: " + config.mudName() + "\r\n");
+    d.queueRaw("Uptime: " + CTime.ctime(db.startTime(), db.clock().getZone()) + "\r\n");
+    boolean seeHidden = d.isConnected() && AttributeAccess.seeHidden(db, d.player);
+    int count = 0;
+    for (Descriptor e : descriptors) {
+      if (e.isConnected() && (!e.player.hasFlag(Flag.DARK) || seeHidden)) {
+        count++;
+      }
+    }
+    d.queueRaw("Connected: " + count + "\r\n");
+    d.queueRaw("Size: " + db.top() + "\r\n");
+    d.queueRaw("Version: " + InfoFunctions.SHORT_VERSION + "\r\n");
+    d.queueRaw("### End INFO\r\n");
   }
 
   /** {@code set_userstring}: leading whitespace cut; nothing left clears it. */

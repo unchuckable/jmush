@@ -21,6 +21,8 @@ public final class BuiltinCommands {
             SetCommands.class,
             AdminCommands.class,
             AttributeCommands.class,
+            ListCommands.class,
+            InfoCommands.class,
             BuildCommands.class,
             ChownCommands.class,
             ControlCommands.class,

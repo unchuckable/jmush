@@ -126,43 +126,51 @@ public final class CommandAccess {
     return owner != null && owner.hasFlag(Flag.IMMORTAL) && AttributeAccess.inherits(db, x);
   }
 
-  /** One {@code access_nametab} entry: name, minimum abbreviation, bits. */
-  private record Bits(String name, int minLength, int bits) {}
+  /**
+   * One {@code access_nametab} entry: name, minimum abbreviation, bits, and who may see the name
+   * listed.
+   */
+  public record Bits(String name, int minLength, int bits, int perms) {}
+
+  /** C's {@code access_nametab}, in table order. */
+  public static List<Bits> names() {
+    return ACCESS_NAMES;
+  }
 
   /** C's {@code access_nametab}, in table order ({@code search_nametab} takes the first match). */
   private static final List<Bits> ACCESS_NAMES =
       List.of(
-          new Bits("admin", 2, ADMIN),
-          new Bits("builder", 6, BUILDER),
-          new Bits("dark", 4, DARK),
-          new Bits("disabled", 4, DISABLED),
-          new Bits("global_build", 8, GBL_BUILD),
-          new Bits("global_interp", 8, GBL_INTERP),
-          new Bits("god", 2, GOD),
-          new Bits("head", 2, HEAD),
-          new Bits("immortal", 3, IMMORTAL),
-          new Bits("marker0", 7, MARKER0),
-          new Bits("marker1", 7, MARKER0 << 1),
-          new Bits("marker2", 7, MARKER0 << 2),
-          new Bits("marker3", 7, MARKER0 << 3),
-          new Bits("marker4", 7, MARKER0 << 4),
-          new Bits("marker5", 7, MARKER0 << 5),
-          new Bits("marker6", 7, MARKER0 << 6),
-          new Bits("marker7", 7, MARKER0 << 7),
-          new Bits("marker8", 7, MARKER0 << 8),
-          new Bits("marker9", 7, MARKER0 << 9),
-          new Bits("need_location", 6, LOCATION),
-          new Bits("need_contents", 6, CONTENTS),
-          new Bits("need_player", 6, PLAYER),
-          new Bits("no_haven", 4, NO_HAVEN),
-          new Bits("no_robot", 4, NO_ROBOT),
-          new Bits("no_slave", 5, NO_SLAVE),
-          new Bits("no_suspect", 5, NO_SUSPECT),
-          new Bits("no_guest", 5, NO_GUEST),
-          new Bits("sql", 2, SQL_OK),
-          new Bits("staff", 3, STAFF),
-          new Bits("static", 3, STATIC),
-          new Bits("wizard", 3, WIZARD));
+          new Bits("admin", 2, ADMIN, WIZARD),
+          new Bits("builder", 6, BUILDER, WIZARD),
+          new Bits("dark", 4, DARK, GOD),
+          new Bits("disabled", 4, DISABLED, GOD),
+          new Bits("global_build", 8, GBL_BUILD, PUBLIC),
+          new Bits("global_interp", 8, GBL_INTERP, PUBLIC),
+          new Bits("god", 2, GOD, GOD),
+          new Bits("head", 2, HEAD, WIZARD),
+          new Bits("immortal", 3, IMMORTAL, WIZARD),
+          new Bits("marker0", 7, MARKER0, WIZARD),
+          new Bits("marker1", 7, MARKER0 << 1, WIZARD),
+          new Bits("marker2", 7, MARKER0 << 2, WIZARD),
+          new Bits("marker3", 7, MARKER0 << 3, WIZARD),
+          new Bits("marker4", 7, MARKER0 << 4, WIZARD),
+          new Bits("marker5", 7, MARKER0 << 5, WIZARD),
+          new Bits("marker6", 7, MARKER0 << 6, WIZARD),
+          new Bits("marker7", 7, MARKER0 << 7, WIZARD),
+          new Bits("marker8", 7, MARKER0 << 8, WIZARD),
+          new Bits("marker9", 7, MARKER0 << 9, WIZARD),
+          new Bits("need_location", 6, LOCATION, PUBLIC),
+          new Bits("need_contents", 6, CONTENTS, PUBLIC),
+          new Bits("need_player", 6, PLAYER, PUBLIC),
+          new Bits("no_haven", 4, NO_HAVEN, PUBLIC),
+          new Bits("no_robot", 4, NO_ROBOT, WIZARD),
+          new Bits("no_slave", 5, NO_SLAVE, PUBLIC),
+          new Bits("no_suspect", 5, NO_SUSPECT, WIZARD),
+          new Bits("no_guest", 5, NO_GUEST, WIZARD),
+          new Bits("sql", 2, SQL_OK, GOD),
+          new Bits("staff", 3, STAFF, WIZARD),
+          new Bits("static", 3, STATIC, GOD),
+          new Bits("wizard", 3, WIZARD, WIZARD));
 
   /**
    * {@code cf_modify_bits} over {@code access_nametab}: {@code perms} with each space- or

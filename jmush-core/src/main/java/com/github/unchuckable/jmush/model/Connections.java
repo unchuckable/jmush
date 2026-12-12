@@ -13,6 +13,7 @@ public interface Connections {
     OUTPUTPREFIX,
     OUTPUTSUFFIX,
     PUEBLOCLIENT,
+    INFO,
     QUIT,
     SESSION,
     WHO
@@ -57,8 +58,18 @@ public interface Connections {
 
   /** The text files {@link #sendFile} sends. */
   enum TextFile {
+    CONNECT,
+    BADSITE,
+    DOWN,
+    FULL,
+    GUEST,
+    REGISTER,
+    NEWUSER,
+    CREATE_REGISTER,
     MOTD,
-    WIZMOTD
+    WIZMOTD,
+    QUIT,
+    HTMLCONN
   }
 
   /** {@code fcache_send}: the file, straight to each of {@code player}'s connections. */
@@ -78,6 +89,14 @@ public interface Connections {
 
   /** {@code @timewarp}: {@code timer} comes {@code seconds} sooner. */
   default void warpTimer(Timer timer, int seconds) {}
+
+  /**
+   * Seconds until {@code timer} next fires ({@code mudstate.*_counter - now}, {@code @list
+   * params}); 0 without a server.
+   */
+  default int timerRemaining(Timer timer) {
+    return 0;
+  }
 
   /**
    * {@code fcache_load}: the server reads its text files again; C's "File sizes: ..." report, or

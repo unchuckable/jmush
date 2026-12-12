@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Reflects over an explicit list of provider classes (for the builtins, {@code
@@ -118,12 +119,25 @@ public final class FunctionRegistry {
    */
   private final Map<String, FunctionEntry> userFunctions = new LinkedHashMap<>();
 
+  /** The built-in functions' own names (lowercase), aliases left out: C's {@code flist}. */
+  private final Set<String> names;
+
   private FunctionRegistry(
       Map<String, FunctionEntry> functions,
-      Map<ProductionPatch, Map<String, FunctionEntry>> patched) {
+      Map<ProductionPatch, Map<String, FunctionEntry>> patched,
+      Set<String> names) {
     // mutable for function_alias at runtime (@admin); read on the game thread only
     this.functions = new HashMap<>(functions);
     this.patched = patched;
+    this.names = Set.copyOf(names);
+  }
+
+  /**
+   * The built-in functions' names, lowercase, without aliases ({@code flist}, which {@code @list
+   * functions} shows): the vanilla ones and those of the production patches switched on.
+   */
+  public Set<String> builtinNames() {
+    return names;
   }
 
   /**
@@ -140,7 +154,7 @@ public final class FunctionRegistry {
           CLocale.toLower(entry.getKey()),
           new FunctionEntry(entry.getValue(), false, false, false));
     }
-    return new FunctionRegistry(functions, Map.of());
+    return new FunctionRegistry(functions, Map.of(), functions.keySet());
   }
 
   /**
@@ -190,7 +204,7 @@ public final class FunctionRegistry {
         }
       }
     }
-    return new FunctionRegistry(registry, patched);
+    return new FunctionRegistry(registry, patched, registry.keySet());
   }
 
   /**
@@ -208,6 +222,12 @@ public final class FunctionRegistry {
       }
     }
     Map<String, FunctionEntry> base = Map.copyOf(extended);
+    Set<String> builtins = new java.util.HashSet<>(names);
+    for (Map.Entry<ProductionPatch, Map<String, FunctionEntry>> patch : patched.entrySet()) {
+      if (config.patchEnabled(patch.getKey())) {
+        builtins.addAll(patch.getValue().keySet());
+      }
+    }
     for (Map.Entry<String, String> alias : config.functionAliases().entrySet()) {
       FunctionEntry target = base.get(alias.getValue());
       String problem =
@@ -226,7 +246,12 @@ public final class FunctionRegistry {
         extended.put(alias.getKey(), target);
       }
     }
-    return new FunctionRegistry(extended, patched);
+    return new FunctionRegistry(extended, patched, builtins);
+  }
+
+  /** How many names resolve to built-in functions ({@code func_htab}'s entries, aliases too). */
+  public int size() {
+    return functions.size();
   }
 
   /**

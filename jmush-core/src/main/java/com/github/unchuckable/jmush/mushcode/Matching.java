@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.clib.WildcardMatcher;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;

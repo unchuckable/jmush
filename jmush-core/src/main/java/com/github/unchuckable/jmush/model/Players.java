@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.model;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.WildcardMatcher;
 import com.github.unchuckable.jmush.config.MushConfig;
 import java.time.Instant;
 import java.util.function.BooleanSupplier;
@@ -49,11 +50,24 @@ public final class Players {
    * it). Refusals go to {@code complaints} with C's messages ({@code creator} {@code NOTHING} in C
    * sends them nowhere -- pass a no-op); {@code null} then.
    *
-   * <p>Not yet: {@code player_flags}, {@code player_parent}, bad-name lists, the free list.
+   * <p>Not yet: {@code player_parent}, the free list.
    */
   public static MushObject create(
       Database db, String name, String password, boolean guest, Consumer<String> complaints) {
     return create(db, name, password, guest, null, null, complaints);
+  }
+
+  /**
+   * {@code badname_check}: whether {@code name} matches none of the configured {@code bad_name}
+   * wildcard patterns.
+   */
+  public static boolean badNameCheck(Database db, String name) {
+    for (String pattern : db.config().badNames()) {
+      if (WildcardMatcher.matches(pattern, name)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**
@@ -84,6 +98,10 @@ public final class Players {
       }
     }
     String clean = CLocale.compressSpaces(name);
+    if (!badNameCheck(db, clean)) {
+      complaints.accept("That name is not allowed.");
+      return null;
+    }
     // as C: an empty name skips ok_player_name (and an empty name matches no player)
     if (!clean.isEmpty()
         && !ObjectNames.okPlayerName(db.text(), clean, db.config().playerNameSpaces())) {
@@ -103,9 +121,10 @@ public final class Players {
     if (robotOwner == null) {
       player.setOwner(player.getDbRef());
       player.setPennies(db.config().startingMoney());
+      player.setFlags(db.defaultFlags(DefaultFlags.PLAYER));
     } else {
       player.setOwner(robotOwner.getDbRef());
-      player.addFlag(Flag.ROBOT); // robot_flags' default
+      player.setFlags(db.defaultFlags(DefaultFlags.ROBOT));
     }
     db.add(player);
     Instant now = db.clock().instant();

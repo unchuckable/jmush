@@ -4,6 +4,7 @@ import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.DefaultFlags;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
@@ -72,6 +73,12 @@ public final class AdminCommands {
           case "logout_cmd_alias" -> logoutAlias(config, text, source, tell);
           case "config_access" -> configAccess(db, player, text, false, tell);
           case "config_read_access" -> configAccess(db, player, text, true, tell);
+          case "player_flags" -> db.setDefaultFlags(DefaultFlags.PLAYER, text, tell);
+          case "room_flags" -> db.setDefaultFlags(DefaultFlags.ROOM, text, tell);
+          case "exit_flags" -> db.setDefaultFlags(DefaultFlags.EXIT, text, tell);
+          case "thing_flags" -> db.setDefaultFlags(DefaultFlags.THING, text, tell);
+          case "robot_flags" -> db.setDefaultFlags(DefaultFlags.ROBOT, text, tell);
+          case "stripped_flags" -> db.setDefaultFlags(DefaultFlags.STRIPPED, text, tell);
           default -> config.setAtRuntime(name, text, source, tell);
         };
     if (status >= 0 && !player.hasFlag(Flag.QUIET)) {

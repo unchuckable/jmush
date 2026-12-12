@@ -13,7 +13,7 @@ attr_cmd_access	cf_acmd_access				CA_DISABLED	(long)access_nametab	CA_GOD
 autozone	cf_bool	autozone	1	New objects are @chzoned to their creator's zone	CA_PUBLIC		CA_GOD
 bad_name	cf_badname				CA_DISABLED	0	CA_GOD
 badsite_file	cf_string	site_file	"text/badsite.txt"		CA_GOD	64	CA_STATIC
-booleans_oldstyle	cf_bool	bools_oldstyle	0	Dbrefs #0 and #-1 are boolean false, all other \t\t\t\tdbrefs are boolean true	CA_PUBLIC		CA_GOD
+booleans_oldstyle	cf_bool	bools_oldstyle	0	Dbrefs #0 and #-1 are boolean false, all other\n\t\t\t\tdbrefs are boolean true	CA_PUBLIC		CA_GOD
 building_limit	cf_int	building_limit	50000		CA_PUBLIC	0	CA_GOD
 cache_depth	cf_int	cache_depth	CACHE_DEPTH		CA_GOD	0	CA_STATIC
 cache_names	cf_bool	cache_names	1	Names are cached separately	CA_GOD		CA_STATIC
@@ -127,7 +127,7 @@ money_name_plural	cf_string	many_coins	"pennies"		CA_PUBLIC	64	CA_GOD
 money_name_singular	cf_string	one_coin	"penny"		CA_PUBLIC	64	CA_GOD
 motd_file	cf_string	motd_file	"text/motd.txt"		CA_GOD	64	CA_STATIC
 motd_message	cf_string	motd_msg	""		CA_WIZARD	1024	CA_GOD
-move_match_more	cf_bool	move_match_more	0	Move command checks for global and zone exits, \t\t\t\tresolves ambiguity	CA_PUBLIC		CA_GOD
+move_match_more	cf_bool	move_match_more	0	Move command checks for global and zone exits,\n\t\t\t\tresolves ambiguity	CA_PUBLIC		CA_GOD
 mud_name	cf_string	mud_name	"TinyMUSH"		CA_PUBLIC	64	CA_GOD
 newuser_file	cf_string	crea_file	"text/newuser.txt"		CA_GOD	64	CA_STATIC
 no_ambiguous_match	cf_bool	no_ambiguous_match	0	Ambiguous matches resolve to the last match	CA_PUBLIC		CA_GOD
@@ -170,11 +170,11 @@ read_remote_desc	cf_bool	read_rem_desc	0	@Desc is public, even to players not ne
 read_remote_name	cf_bool	read_rem_name	0	Names are public, even to players not nearby	CA_PUBLIC		CA_GOD
 register_create_file	cf_string	regf_file	"text/create_reg.txt"		CA_GOD	64	CA_STATIC
 register_site	cf_site				CA_DISABLED	H_REGISTRATION	CA_GOD
-require_cmds_flag	cf_bool	req_cmds_flag	1	Only objects with COMMANDS flag are searched \t\t\t\tfor $-commands	CA_PUBLIC		CA_GOD
+require_cmds_flag	cf_bool	req_cmds_flag	1	Only objects with COMMANDS flag are searched\n\t\t\t\tfor $-commands	CA_PUBLIC		CA_GOD
 retry_limit	cf_int	retry_limit	3		CA_WIZARD	0	CA_GOD
 robot_cost	cf_int	robotcost	1000		CA_PUBLIC	0	CA_GOD
 robot_flags	cf_set_flags	robot_flags			CA_DISABLED	0	CA_GOD
-robot_speech	cf_bool	robot_speak	1	Robots can speak in locations their owners do not \t\t\t\tcontrol	CA_PUBLIC		CA_GOD
+robot_speech	cf_bool	robot_speak	1	Robots can speak in locations their owners do not\n\t\t\t\tcontrol	CA_PUBLIC		CA_GOD
 room_flags	cf_set_flags	room_flags			CA_DISABLED	0	CA_GOD
 room_parent	cf_int	room_parent	NOTHING		CA_PUBLIC	0	CA_GOD
 room_quota	cf_int	room_quota	1		CA_PUBLIC	0	CA_GOD

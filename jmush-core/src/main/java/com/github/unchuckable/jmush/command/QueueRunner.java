@@ -57,6 +57,7 @@ public final class QueueRunner {
             args.add(Value.of(arg == null ? "" : arg));
           }
           ParseTo cursor = new ParseTo(entry.command(), db.config().spaceCompress());
+          long begin = System.nanoTime();
           // C stops when the queue's head changes under it (a nested do_top)
           while (!cursor.done() && queue.top() == entry) {
             String command = cursor.next(';', 0);
@@ -91,6 +92,8 @@ public final class QueueRunner {
               ran.add(ctx);
             }
           }
+          // Time_Used: the wall time its queued commands took (@timecheck)
+          db.addTimeUsed(player.getDbRef(), System.nanoTime() - begin);
         }
       }
       queue.removeTop();

@@ -1,4 +1,4 @@
-package com.github.unchuckable.jmush.mushcode;
+package com.github.unchuckable.jmush.clib;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;

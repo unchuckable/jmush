@@ -1,6 +1,4 @@
-package com.github.unchuckable.jmush.mushcode;
-
-import com.github.unchuckable.jmush.clib.CLocale;
+package com.github.unchuckable.jmush.clib;
 
 /**
  * MUSH glob matching, equivalent to {@code wild.c}'s {@code quick_wild()} (used by {@code

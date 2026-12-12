@@ -91,7 +91,8 @@ public class GenerateConfigDirectives {
       String extra = clean(m.group(6));
       String description = "";
       if (extra.startsWith("(long)\"")) {
-        description = extra.substring(7, extra.lastIndexOf('"')).replace("\\n", " ");
+        // C's escapes stay escaped (the file is tab-separated); ConfigDirectives undoes them
+        description = extra.substring(7, extra.lastIndexOf('"'));
         extra = ""; // the description column has it
       } else {
         extra = resolve(extra, sizes);

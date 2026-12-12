@@ -28,7 +28,22 @@
     </dependency>
   </dependencies>
 
+  <properties>
+    <!-- maven.build.timestamp can't be filtered into a resource directly -->
+    <jmush.build.date>${maven.build.timestamp}</jmush.build.date>
+  </properties>
+
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <!-- the build date and version for the version command; nothing else is filtered -->
+      <resource>
+        <directory>src/main/resources-filtered</directory>
+        <filtering>true</filtering>
+      </resource>
+    </resources>
     <plugins>
       <!-- the tests as a test-jar too: modules run their oracle corpora with core's harness -->
       <plugin>

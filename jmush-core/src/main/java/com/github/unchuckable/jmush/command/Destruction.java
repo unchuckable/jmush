@@ -63,6 +63,7 @@ public final class Destruction {
     }
     MushObject owner = db.get(obj.getOwner());
     boolean goodOwner = goodOwner(owner);
+    db.clearTimeUsed(obj.getDbRef().number());
     if (db.queue().halt(db, DbRef.NOTHING, obj.getDbRef()) > 0
         && goodOwner
         && !quiet(obj)

@@ -1221,9 +1221,34 @@ handful of commands needed for a minimal experience, not the full command table.
       releases one per second, in their old order; timed semaphores move), `/dump`, `/check`,
       `/events` through `Connections.warpTimer` (`/idle`: no idle timeouts yet).
       `commands-timewarp.json` (9 cases, nested `do_top` quirks included), `KickCommandsTest`.
-      Left of `command_table`: `@list`/`@list_file`/
-      `@listcommands`/`info`/`version`/`@timecheck`,
-      `@hashresize`/`@readcache`/`@logrotate`, `@hook`/
+      **`@list`, `@list_file`, `version`, `info` and `@timecheck` built 2026-12-12:** every
+      `@list` option. The ones walking C's static tables (commands, switches, permissions,
+      functions, attributes) follow C's order from generated files
+      (`tools/GenerateTableOrder.java`: `command-order.txt`, `function-order.txt`,
+      `attribute-order.txt`), skipping what jmush hasn't ported; jmush-only commands aren't
+      listed. With them came three config pieces: the six flag sets (`player_flags` ...
+      `stripped_flags`, `cf_set_flags`; `Database.defaultFlags`, used by `create_obj`,
+      `create_player`, `@chown`, `@clone` and guests), `bad_name`/`good_name`
+      (`badname_check` in player creation, `@name` and `@alias`), and `log`/`log_options`
+      (`config.LogOptions`, kept for `@list logging`: jmush writes no log). The config catalog
+      keeps C's escapes in help texts (`@list options` shows the real newline), and symbolic
+      int defaults (`NOTHING`, the cache sizes) display as numbers. Listed divergences, where a
+      list describes C internals: `db_stats` says what C's memory-based build says, `cache`
+      "No cached objects.", `allocations` only its header, `buffers` nothing, `hashstats`
+      and `textfiles` jmush's tables with only the entry counts real, `process` the JVM's
+      pid, CPU time and heap; `user_attributes` shows persistence ids; `interp_nametab`
+      skips entries the player can't see (C loops forever there; no caller hits it).
+      `version`'s build date and info come from a Maven-filtered `jmush-build.properties`
+      (jmush's version and Java, where C shows its compiler and flags). `info` (logged-out,
+      `dump_info`) answers with `InfoFunctions.SHORT_VERSION`. `@timecheck` counts the wall
+      time of each queue entry for its object (`Database.addTimeUsed`; `/log` writes nothing).
+      `commands-list.json` (15 cases; `options` depends on which modules are loaded, so it's
+      `ListCommandsTest`'s, as are the lists of tables jmush hasn't fully ported, `version`
+      and `@timecheck`). `WildcardMatcher` moved to `clib`, since `model` (bad names) uses it.
+      The `commands-admin.json` case that changes `money_name_singular` now restores the
+      oracle's own `Penny`; it had set `penny`, which other recordings then picked up.
+      Left of `command_table`: `@listcommands`,
+      `@hashresize`/`@logrotate`, `@hook`/
       `@addcommand`/`@delcommand`, `@program`/`@quitprogram`, the persistence ones (`@restart`, `@dbclean`, `@fixdb`, `@freelist`), and the `@mail`/`@sql` modules.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave

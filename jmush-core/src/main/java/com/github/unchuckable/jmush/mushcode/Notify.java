@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.mushcode;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.clib.WildcardMatcher;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
@@ -428,6 +429,13 @@ public final class Notify {
         notifyCheck(ctx, obj, sender, buff, ME | F_DOWN | S_OUTSIDE);
       }
     }
+  }
+
+  /**
+   * {@code raw_notify(target, msg)}: straight to {@code target}'s connections, nothing forwarded.
+   */
+  public static void raw(ExecutionContext ctx, MushObject target, String msg) {
+    rawNotify(ctx.command(), target, msg);
   }
 
   /** {@code raw_notify}: what {@code target}'s connections receive. */

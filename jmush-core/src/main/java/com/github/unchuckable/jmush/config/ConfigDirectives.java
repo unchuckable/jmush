@@ -33,6 +33,16 @@ public final class ConfigDirectives {
   }
 
   /** All directives, in {@code conftable} order. */
+  /** The first directive (in {@code conftable} order) that sets {@code mudconf.<field>}. */
+  public static Optional<ConfigDirective> byField(String field) {
+    for (ConfigDirective directive : all()) {
+      if (directive.field().equals(field)) {
+        return Optional.of(directive);
+      }
+    }
+    return Optional.empty();
+  }
+
   public static Collection<ConfigDirective> all() {
     return Collections.unmodifiableCollection(BY_NAME.values());
   }
@@ -60,7 +70,7 @@ public final class ConfigDirectives {
                 .handler(ConfigDirective.Handler.of(parts[1]))
                 .field(parts[2])
                 .cDefault(parts[3])
-                .description(parts[4])
+                .description(unescape(parts[4]))
                 .readAccess(parts[5])
                 .limit(ConfigDirective.limitOf(parts[6]))
                 .setAccess(parts[7])
@@ -70,5 +80,28 @@ public final class ConfigDirectives {
       throw new UncheckedIOException(e);
     }
     return map;
+  }
+
+  /** The C string escapes the generator leaves in the description column. */
+  private static String unescape(String text) {
+    if (text.indexOf('\\') < 0) {
+      return text;
+    }
+    StringBuilder out = new StringBuilder(text.length());
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (c == '\\' && i + 1 < text.length()) {
+        char next = text.charAt(++i);
+        out.append(
+            switch (next) {
+              case 'n' -> '\n';
+              case 't' -> '\t';
+              default -> next;
+            });
+      } else {
+        out.append(c);
+      }
+    }
+    return out.toString();
   }
 }

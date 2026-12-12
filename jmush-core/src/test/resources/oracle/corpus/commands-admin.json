@@ -77,11 +77,11 @@
       ]
     },
     {
-      "expected": "> @admin money_name_singular=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ngod| String truncated\ngod| Set.\n> think [config(money_name_singular)]\ngod| xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n> @admin money_name_singular=penny\ngod| Set.\n> think [config(money_name_singular)]\ngod| penny",
+      "expected": "> @admin money_name_singular=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ngod| String truncated\ngod| Set.\n> think [config(money_name_singular)]\ngod| xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n> @admin money_name_singular=Penny\ngod| Set.\n> think [config(money_name_singular)]\ngod| Penny",
       "commands": [
         "@admin money_name_singular=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
         "think [config(money_name_singular)]",
-        "@admin money_name_singular=penny",
+        "@admin money_name_singular=Penny",
         "think [config(money_name_singular)]"
       ]
     },

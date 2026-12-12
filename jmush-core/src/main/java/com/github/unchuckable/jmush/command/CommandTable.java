@@ -308,6 +308,13 @@ public final class CommandTable {
     return new CommandTable(new HashMap<>(byName));
   }
 
+  /**
+   * How many names the table has ({@code command_htab}'s entries: aliases and {@code __} forms).
+   */
+  public int size() {
+    return byName.size();
+  }
+
   /** {@code hashfind(name, &command_htab)}: exact, case-sensitive (typed names are lowercased). */
   public CommandEntry lookup(String name) {
     return byName.get(name);

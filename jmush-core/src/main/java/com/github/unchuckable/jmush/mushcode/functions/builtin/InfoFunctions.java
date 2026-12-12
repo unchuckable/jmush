@@ -24,7 +24,9 @@ public final class InfoFunctions {
    * before. Production's string (likely different: it's not vanilla 3.0-p4) should replace it,
    * ideally via the configuration layer.
    */
-  static final String VERSION = "TinyMUSH version 3.0 patchlevel 4 #2 [05/08/2002]";
+  public static final String SHORT_VERSION = "TinyMUSH 3.0.p4";
+
+  public static final String VERSION = "TinyMUSH version 3.0 patchlevel 4 #2 [05/08/2002]";
 
   private InfoFunctions() {
     // static provider class, do not instantiate

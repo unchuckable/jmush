@@ -249,6 +249,20 @@ class GameServerTest {
   }
 
   @Test
+  void infoSummarizesTheGameBeforeAndAfterLogin() throws IOException {
+    start();
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("INFO");
+    String info = c.readUntil("### End INFO\r\n");
+    assertTrue(info.startsWith("### Begin INFO 1\r\nName: "), info);
+    assertTrue(info.contains("\r\nConnected: 0\r\nSize: 2\r\nVersion: TinyMUSH 3.0.p4\r\n"), info);
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    wizard.send("INFO");
+    assertTrue(wizard.readUntil("### End INFO\r\n").contains("\r\nConnected: 1\r\n"));
+  }
+
+  @Test
   void createMakesAPlayerInTheStartingRoomAndOthersHearIt() throws IOException {
     start();
     Client wizard = connectedAs("Wizard", "potrzebie");

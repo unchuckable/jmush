@@ -7,6 +7,7 @@ import com.github.unchuckable.jmush.model.Boolexp;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
+import com.github.unchuckable.jmush.model.DefaultFlags;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.Money;
@@ -135,7 +136,7 @@ public final class Guests {
     Locations.move(db, player, MushObject.isGood(start) ? start.getDbRef() : Players.startRoom(db));
     Set<Flag> flags = EnumSet.noneOf(Flag.class);
     flags.addAll(prototype.getFlags());
-    flags.removeAll(ChownCommands.STRIPPED_FLAGS);
+    flags.removeAll(db.defaultFlags(DefaultFlags.STRIPPED));
     player.setFlags(flags);
     player.setPennies(prototype.getPennies());
     player.setZone(prototype.getZone());

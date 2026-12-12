@@ -8,6 +8,7 @@ import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
+import com.github.unchuckable.jmush.model.DefaultFlags;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
@@ -36,26 +37,6 @@ final class ChownCommands {
   static final int CHOWN_ONE = 1;
   static final int CHOWN_ALL = 2;
   static final int CHOWN_NOSTRIP = 4;
-
-  /**
-   * {@code stripped_flags}' default ({@code cf_init}): what a change of owner takes off, besides
-   * CHOWN_OK. The directive itself isn't honored yet.
-   */
-  static final Set<Flag> STRIPPED_FLAGS =
-      EnumSet.of(
-          Flag.IMMORTAL,
-          Flag.INHERIT,
-          Flag.ROYALTY,
-          Flag.WIZARD,
-          Flag.BLIND,
-          Flag.CONNECTED,
-          Flag.GAGGED,
-          Flag.HEAD,
-          Flag.SLAVE,
-          Flag.STAFF,
-          Flag.STOP,
-          Flag.SUSPECT,
-          Flag.UNINSPECTED);
 
   private ChownCommands() {
     // static helpers, do not instantiate
@@ -145,7 +126,7 @@ final class ChownCommands {
         }
       } else {
         thing.removeFlag(Flag.CHOWN_OK);
-        for (Flag flag : STRIPPED_FLAGS) {
+        for (Flag flag : db.defaultFlags(DefaultFlags.STRIPPED)) {
           thing.removeFlag(flag);
         }
       }
@@ -354,7 +335,7 @@ final class ChownCommands {
         stripped = EnumSet.of(Flag.CHOWN_OK, Flag.WIZARD);
       }
     } else {
-      stripped = EnumSet.copyOf(STRIPPED_FLAGS);
+      stripped = EnumSet.copyOf(db.defaultFlags(DefaultFlags.STRIPPED));
       stripped.add(Flag.CHOWN_OK);
     }
     int count = 0;
@@ -481,7 +462,7 @@ final class ChownCommands {
           thing.removeFlag(Flag.WIZARD);
         }
       } else {
-        for (Flag flag : STRIPPED_FLAGS) {
+        for (Flag flag : db.defaultFlags(DefaultFlags.STRIPPED)) {
           thing.removeFlag(flag);
         }
       }

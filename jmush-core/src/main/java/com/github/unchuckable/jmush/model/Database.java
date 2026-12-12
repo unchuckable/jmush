@@ -14,6 +14,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.random.RandomGenerator;
 
 /**
@@ -49,6 +50,8 @@ public final class Database {
   private final MushConfig config;
   private final TextRules text;
   private final Map<String, Flag> flagAliases = new HashMap<>();
+  private final java.util.EnumMap<DefaultFlags, Set<Flag>> defaultFlags =
+      new java.util.EnumMap<>(DefaultFlags.class);
   // player_htab: lowercased name -> player; on a clash the lowest dbref holds the name
   private final Map<String, MushObject> playerNames = new HashMap<>();
   // the key each indexed player is filed under (identity: MushObject has no equals)
@@ -144,6 +147,22 @@ public final class Database {
                 .build());
       } else {
         flagAliases.put(alias.getKey(), target.get());
+      }
+    }
+    for (DefaultFlags which : DefaultFlags.values()) {
+      defaultFlags.put(which, which.cDefault());
+      for (MushConfig.AccessLine line : config.lines(which.directive())) {
+        setDefaultFlags(
+            which,
+            line.value(),
+            detail ->
+                config.report(
+                    Diagnostic.builder()
+                        .kind(Diagnostic.Kind.INVALID_VALUE)
+                        .directive(which.directive())
+                        .detail(line.value() + ": " + detail)
+                        .source(line.source())
+                        .build()));
       }
     }
   }
@@ -332,6 +351,86 @@ public final class Database {
 
   public MushConfig config() {
     return config;
+  }
+
+  /** {@code Time_Used}, in nanoseconds, by dbref number ({@code @timecheck}); never saved. */
+  private long[] timeUsed = new long[0];
+
+  /** {@code mudstate.cpu_count_from}: when the time counters were last cleared. */
+  private Instant timeCountFrom = clock.instant();
+
+  /** Adds {@code nanos} to what {@code object}'s queued commands took. */
+  public void addTimeUsed(DbRef object, long nanos) {
+    int n = object.number();
+    if (n < 0) {
+      return;
+    }
+    if (n >= timeUsed.length) {
+      timeUsed = java.util.Arrays.copyOf(timeUsed, Math.max(n + 1, timeUsed.length * 2));
+    }
+    timeUsed[n] += Math.max(0, nanos);
+  }
+
+  /** What object number {@code n}'s queued commands took, in nanoseconds. */
+  public long timeUsed(int n) {
+    return n >= 0 && n < timeUsed.length ? timeUsed[n] : 0;
+  }
+
+  /** Clears {@code n}'s counter (a destroyed object's, or {@code @timecheck/reset}'s). */
+  public void clearTimeUsed(int n) {
+    if (n >= 0 && n < timeUsed.length) {
+      timeUsed[n] = 0;
+    }
+  }
+
+  public Instant timeCountFrom() {
+    return timeCountFrom;
+  }
+
+  public void setTimeCountFrom(Instant from) {
+    this.timeCountFrom = from;
+  }
+
+  /** A configured flag set ({@code player_flags}, ..., {@code stripped_flags}). */
+  public Set<Flag> defaultFlags(DefaultFlags which) {
+    return Collections.unmodifiableSet(defaultFlags.get(which));
+  }
+
+  /**
+   * {@code cf_set_flags}: {@code value}'s space- or tab-separated flag names (aliases too) replace
+   * {@code which} -- at the first known name, so a line of unknown names keeps the old set; an
+   * empty line clears it. Unknown names go to {@code tell} as "Entry X not found". Returns C's
+   * status: 0, 1 (some unknown) or -1 (all unknown).
+   */
+  public int setDefaultFlags(DefaultFlags which, String value, Consumer<String> tell) {
+    int success = 0;
+    int failure = 0;
+    Set<Flag> set = defaultFlags.get(which);
+    for (String word : CLocale.toLower(value).split("[ \t]+")) {
+      if (word.isEmpty()) {
+        continue;
+      }
+      Optional<Flag> flag = flagByName(word);
+      if (flag.isPresent()) {
+        if (success == 0) {
+          set = EnumSet.noneOf(Flag.class);
+        }
+        set.add(flag.get());
+        success++;
+      } else {
+        tell.accept("Entry " + word + " not found");
+        failure++;
+      }
+    }
+    if (success == 0 && failure == 0) {
+      defaultFlags.put(which, EnumSet.noneOf(Flag.class));
+      return 0;
+    }
+    defaultFlags.put(which, set);
+    if (success > 0) {
+      return failure == 0 ? 0 : 1;
+    }
+    return -1;
   }
 
   /**
