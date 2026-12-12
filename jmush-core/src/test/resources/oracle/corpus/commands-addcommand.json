@@ -1,0 +1,365 @@
+{
+  "world": {
+    "players": {
+      "mortal": {}
+    },
+    "things": {
+      "cmds": {
+        "name": "Cmds",
+        "attributes": [
+          {
+            "name": "FOO",
+            "text": "$foo *:@pemit %#=foo got <%0> from %n"
+          },
+          {
+            "name": "FOO2",
+            "text": "$foo:@pemit %#=foo bare"
+          },
+          {
+            "name": "FOOSW",
+            "text": "$foo/* *:@pemit %#=switch <%0|%1>"
+          },
+          {
+            "name": "RX",
+            "text": "$^foo (b.*)$:@pemit %#=rx <%0|%1>",
+            "flags": [
+              "REGEXP"
+            ]
+          },
+          {
+            "name": "NOCOLON",
+            "text": "$foo bar"
+          },
+          {
+            "name": "LOOKC",
+            "text": "$look *:@pemit %#=my look <%0>"
+          },
+          {
+            "name": "LOOKB",
+            "text": "$look:@pemit %#=my look bare"
+          },
+          {
+            "name": "QUOTE",
+            "text": "$\"*:@pemit %#=quote <%0>"
+          },
+          {
+            "name": "PLAIN",
+            "text": "xfoo *:@pemit %#=plain <%0>"
+          },
+          {
+            "name": "HOOKB",
+            "text": "[setq(0,%q0B%!%n%0)]"
+          },
+          {
+            "name": "HOOKA",
+            "text": "[setq(0,%q0A)]"
+          },
+          {
+            "name": "HOOKR",
+            "text": "[setq(0,hooked)]"
+          },
+          {
+            "name": "HOOKF",
+            "text": "setq(0,notcalled)[setq(1,called)]"
+          }
+        ]
+      },
+      "other": {
+        "name": "Other",
+        "attributes": [
+          {
+            "name": "FOO",
+            "text": "$foo *:@pemit %#=other foo <%0>"
+          }
+        ]
+      }
+    },
+    "godReset": [
+      "@delcommand foo",
+      "@delcommand look",
+      "@delcommand \"",
+      "@delcommand zork",
+      "@hook/before look=",
+      "@hook/after look=",
+      "@hook/before think=",
+      "@hook/nopreserve think",
+      "@hook/nopreserve look",
+      "@admin addcommands_match_blindly=1",
+      "@delcommand say",
+      "@hook/before say="
+    ]
+  },
+  "cases": [
+    {
+      "expected": "> @addcommand\ngod| Sorry.\n> @addcommand foo\ngod| No such attribute.\n> @addcommand __foo=<<cmds>>/FOO\ngod| Sorry.\n> @addcommand foo=<<cmds>>/JMNEVERDEFINED\ngod| No such attribute.\n> @addcommand foo=nothing/FOO\ngod| No such attribute.\n> @addcommand foo=<<cmds>>\ngod| No such attribute.",
+      "commands": [
+        "@addcommand",
+        "@addcommand foo",
+        "@addcommand __foo=<<cmds>>/FOO",
+        "@addcommand foo=<<cmds>>/JMNEVERDEFINED",
+        "@addcommand foo=nothing/FOO",
+        "@addcommand foo=<<cmds>>"
+      ]
+    },
+    {
+      "expected": "> @addcommand foo=<<cmds>>/FOO\ngod| Command foo added.\n> @listcommands\ngod| foo: <<cmds>>/FOO\n> foo bar\ngod| foo got <bar> from Wizard\n> FOO Bar  baz\ngod| foo got <Bar baz> from Wizard\n> foo\n> @delcommand foo\ngod| Done.\n> @listcommands\ngod| No added commands found in command table.\n> foo bar\ngod| Huh?  (Type \"help\" for help.)",
+      "commands": [
+        "@addcommand foo=<<cmds>>/FOO",
+        "@listcommands",
+        "foo bar",
+        "FOO Bar  baz",
+        "foo",
+        "@delcommand foo",
+        "@listcommands",
+        "foo bar"
+      ]
+    },
+    {
+      "expected": "> @addcommand foo=<<cmds>>/FOO\ngod| Command foo added.\n> @addcommand foo=<<cmds>>/FOO2\ngod| Command foo added.\n> @addcommand FOO=<<cmds>>/FOO\ngod| foo already added.\n> @listcommands\ngod| foo: <<cmds>>/FOO2\ngod| foo: <<cmds>>/FOO\n> foo\ngod| foo bare\n> foo x\ngod| foo got <x> from Wizard\n> @delcommand foo=<<cmds>>/FOO\ngod| Done.\n> @listcommands\ngod| foo: <<cmds>>/FOO2\n> foo x\n> foo\ngod| foo bare\n> @delcommand foo=<<cmds>>/FOO2\ngod| Done.\n> @listcommands\ngod| No added commands found in command table.\n> foo\ngod| Huh?  (Type \"help\" for help.)",
+      "commands": [
+        "@addcommand foo=<<cmds>>/FOO",
+        "@addcommand foo=<<cmds>>/FOO2",
+        "@addcommand FOO=<<cmds>>/FOO",
+        "@listcommands",
+        "foo",
+        "foo x",
+        "@delcommand foo=<<cmds>>/FOO",
+        "@listcommands",
+        "foo x",
+        "foo",
+        "@delcommand foo=<<cmds>>/FOO2",
+        "@listcommands",
+        "foo"
+      ]
+    },
+    {
+      "expected": "> @addcommand foo=<<cmds>>/FOO\ngod| Command foo added.\n> @addcommand foo=<<other>>/FOO\ngod| Command foo added.\n> foo both\ngod| other foo <both>\ngod| foo got <both> from Wizard\n> @delcommand foo=<<other>>/FOO\ngod| Done.\n> foo one\ngod| foo got <one> from Wizard\n> @delcommand foo\ngod| Done.",
+      "commands": [
+        "@addcommand foo=<<cmds>>/FOO",
+        "@addcommand foo=<<other>>/FOO",
+        "foo both",
+        "@delcommand foo=<<other>>/FOO",
+        "foo one",
+        "@delcommand foo"
+      ]
+    },
+    {
+      "expected": "> @addcommand foo=<<cmds>>/FOOSW\ngod| Command foo added.\n> foo/Sw arg\ngod| switch <sw|arg>\n> foo/a/b c d\ngod| switch <a/b|c d>\n> foo plain\n> @delcommand foo\ngod| Done.",
+      "commands": [
+        "@addcommand foo=<<cmds>>/FOOSW",
+        "foo/Sw arg",
+        "foo/a/b c d",
+        "foo plain",
+        "@delcommand foo"
+      ]
+    },
+    {
+      "expected": "> @addcommand foo=<<cmds>>/RX\ngod| Command foo added.\n> foo bar\ngod| rx <foo bar|bar>\n> foo baz qux\ngod| rx <foo baz qux|baz qux>\n> foo cat\n> @delcommand foo\ngod| Done.",
+      "commands": [
+        "@addcommand foo=<<cmds>>/RX",
+        "foo bar",
+        "foo baz qux",
+        "foo cat",
+        "@delcommand foo"
+      ]
+    },
+    {
+      "expected": "> @addcommand foo=<<cmds>>/FOO\ngod| Command foo added.\n> @addcommand foo=<<cmds>>/NOCOLON\ngod| Command foo added.\n> foo bar\n> @delcommand foo\ngod| Done.",
+      "commands": [
+        "@addcommand foo=<<cmds>>/FOO",
+        "@addcommand foo=<<cmds>>/NOCOLON",
+        "foo bar",
+        "@delcommand foo"
+      ]
+    },
+    {
+      "expected": "> @addcommand foo=<<cmds>>/PLAIN\ngod| Command foo added.\n> foo xyz\ngod| plain <xyz>\n> @delcommand foo\ngod| Done.",
+      "commands": [
+        "@addcommand foo=<<cmds>>/PLAIN",
+        "foo xyz",
+        "@delcommand foo"
+      ]
+    },
+    {
+      "expected": "> @addcommand foo=<<cmds>>/FOO\ngod| Command foo added.\n> foo [add(1,2)]\ngod| foo got <[add(1,2)]> from Wizard\n> foo %n\ngod| foo got <%n> from Wizard\n> @delcommand foo\ngod| Done.",
+      "commands": [
+        "@addcommand foo=<<cmds>>/FOO",
+        "foo [add(1,2)]",
+        "foo %n",
+        "@delcommand foo"
+      ]
+    },
+    {
+      "expected": "> @addcommand foo=<<cmds>>/FOO\ngod| Command foo added.\n> @admin addcommands_match_blindly=0\ngod| Set.\n> foo\ngod| Huh?  (Type \"help\" for help.)\n> foo x\ngod| foo got <x> from Wizard\n> @admin addcommands_match_blindly=1\ngod| Set.\n> foo\n> @delcommand foo\ngod| Done.",
+      "commands": [
+        "@addcommand foo=<<cmds>>/FOO",
+        "@admin addcommands_match_blindly=0",
+        "foo",
+        "foo x",
+        "@admin addcommands_match_blindly=1",
+        "foo",
+        "@delcommand foo"
+      ]
+    },
+    {
+      "expected": "> @addcommand look=<<cmds>>/LOOKC\ngod| Command look added.\n> @addcommand look=<<cmds>>/LOOKB\ngod| Command look added.\n> look <<cmds>>\ngod| my look <<<cmds>>>\n> l <<cmds>>\ngod| my look <<<cmds>>>\n> look\ngod| my look bare\n> @listcommands l\ngod| l: alias for look\n> @listcommands __look\ngod| __look not found in command table.\n> @listcommands nosuch\ngod| nosuch not found in command table.\n> __look <<cmds>>\ngod| Cmds(<<cmds>>)\ngod| You see nothing special.\n> @delcommand l\ngod| Done.\n> l <<cmds>>\ngod| Cmds(<<cmds>>)\ngod| You see nothing special.\n> @listcommands\ngod| No added commands found in command table.",
+      "commands": [
+        "@addcommand look=<<cmds>>/LOOKC",
+        "@addcommand look=<<cmds>>/LOOKB",
+        "look <<cmds>>",
+        "l <<cmds>>",
+        "look",
+        "@listcommands l",
+        "@listcommands __look",
+        "@listcommands nosuch",
+        "__look <<cmds>>",
+        "@delcommand l",
+        "l <<cmds>>",
+        "@listcommands"
+      ]
+    },
+    {
+      "expected": "> @addcommand look=<<cmds>>/LOOKC\ngod| Command look added.\n> @delcommand look=<<cmds>>/LOOKC\ngod| Done.\n> look <<cmds>>\ngod| Cmds(<<cmds>>)\ngod| You see nothing special.",
+      "commands": [
+        "@addcommand look=<<cmds>>/LOOKC",
+        "@delcommand look=<<cmds>>/LOOKC",
+        "look <<cmds>>"
+      ]
+    },
+    {
+      "expected": "> @addcommand \"=<<cmds>>/QUOTE\ngod| Command \" added.\n> \"hello there\ngod| quote <hello there>\n> \"\ngod| quote <>\n> @delcommand \"\ngod| Done.\n> \"hi\ngod| You say \"hi\"\nmortal| Wizard says \"hi\"",
+      "commands": [
+        "@addcommand \"=<<cmds>>/QUOTE",
+        "\"hello there",
+        "\"",
+        "@delcommand \"",
+        "\"hi"
+      ]
+    },
+    {
+      "expected": "> @addcommand zork=<<cmds>>/FOO\ngod| Command zork added.\n> zork\n> @delcommand zork\ngod| Done.\n> zork\ngod| Huh?  (Type \"help\" for help.)",
+      "commands": [
+        "@addcommand zork=<<cmds>>/FOO",
+        "zork",
+        "@delcommand zork",
+        "zork"
+      ]
+    },
+    {
+      "expected": "> @delcommand\ngod| Sorry.\n> @delcommand nosuch\ngod| Command not found in command table.\n> @delcommand look\ngod| Command not found in command table.\n> @delcommand foo=<<cmds>>/JMNEVERDEFINED\ngod| No such attribute.\n> @addcommand foo=<<cmds>>/FOO\ngod| Command foo added.\n> @delcommand foo=<<cmds>>/FOO2\ngod| Command not found in command table.\n> @delcommand foo=<<other>>/FOO\ngod| Command not found in command table.\n> @delcommand FOO\ngod| Done.\n> @delcommand foo\ngod| Command not found in command table.",
+      "commands": [
+        "@delcommand",
+        "@delcommand nosuch",
+        "@delcommand look",
+        "@delcommand foo=<<cmds>>/JMNEVERDEFINED",
+        "@addcommand foo=<<cmds>>/FOO",
+        "@delcommand foo=<<cmds>>/FOO2",
+        "@delcommand foo=<<other>>/FOO",
+        "@delcommand FOO",
+        "@delcommand foo"
+      ]
+    },
+    {
+      "expected": "> @addcommand foo=<<cmds>>/FOO\ngod| Command foo added.\n> foo mortal\ngod| foo got <mortal> from Wizard",
+      "commands": [
+        "@addcommand foo=<<cmds>>/FOO",
+        "foo mortal"
+      ]
+    },
+    {
+      "expected": "> @addcommand foo=<<cmds>>/FOO\nmortal| Permission denied.\n> @delcommand foo\nmortal| Permission denied.\n> @listcommands\nmortal| Permission denied.\n> @hook look\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@addcommand foo=<<cmds>>/FOO",
+        "@delcommand foo",
+        "@listcommands",
+        "@hook look"
+      ]
+    },
+    {
+      "expected": "> @hook nosuch\ngod| That is not a valid built-in command.\n> @hook\ngod| That is not a valid built-in command.\n> @hook think\ngod| Before Hook: none\ngod| After Hook: none\n> @hook/before think=<<cmds>>/HOOKB\ngod| Hook added.\n> @hook think\ngod| Before Hook: <<cmds>>/HOOKB\ngod| After Hook: none\n> think [r(0)]\ngod| B<<cmds>>Wizard\n> @hook/after think=<<cmds>>/HOOKA\ngod| Hook added.\n> @hook think\ngod| Before Hook: <<cmds>>/HOOKB\ngod| After Hook: <<cmds>>/HOOKA\n> think [r(0)]\ngod| B<<cmds>>Wizard\n> think [r(0)]\ngod| B<<cmds>>Wizard\n> @hook/before think=\ngod| Hook removed.\n> @hook/after think=\ngod| Hook removed.\n> @hook think\ngod| Before Hook: none\ngod| After Hook: none\n> think [setq(0,)]\n> think [r(0)]",
+      "commands": [
+        "@hook nosuch",
+        "@hook",
+        "@hook think",
+        "@hook/before think=<<cmds>>/HOOKB",
+        "@hook think",
+        "think [r(0)]",
+        "@hook/after think=<<cmds>>/HOOKA",
+        "@hook think",
+        "think [r(0)]",
+        "think [r(0)]",
+        "@hook/before think=",
+        "@hook/after think=",
+        "@hook think",
+        "think [setq(0,)]",
+        "think [r(0)]"
+      ]
+    },
+    {
+      "expected": "> @hook/before look=nothing/HOOKB\ngod| I don't see that here.\n> @hook/before look=<<cmds>>/JMNEVERDEFINED\ngod| No such attribute.\n> @hook/before look=<<cmds>>\ngod| I don't see that here.\n> @hook/before/after look=<<cmds>>/HOOKB\ngod| Illegal combination of switches.\n> @hook/bogus look\ngod| Unrecognized switch 'bogus' for command '@hook'.\n> @hook/preserve look\ngod| Hooks will preserve the state of the global registers.\n> @hook/nopreserve look\ngod| Hooks will not preserve the state of the global registers.\n> @hook/before/preserve look\ngod| Illegal combination of switches.\n> @hook look\ngod| Before Hook: none\ngod| After Hook: none",
+      "commands": [
+        "@hook/before look=nothing/HOOKB",
+        "@hook/before look=<<cmds>>/JMNEVERDEFINED",
+        "@hook/before look=<<cmds>>",
+        "@hook/before/after look=<<cmds>>/HOOKB",
+        "@hook/bogus look",
+        "@hook/preserve look",
+        "@hook/nopreserve look",
+        "@hook/before/preserve look",
+        "@hook look"
+      ]
+    },
+    {
+      "expected": "> @hook/before think=<<cmds>>/HOOKR\ngod| Hook added.\n> think [r(0)]\ngod| hooked\n> @hook/preserve think\ngod| Hooks will preserve the state of the global registers.\n> think [setq(0,)]\n> think [r(0)]\n> @hook/nopreserve think\ngod| Hooks will not preserve the state of the global registers.\n> @hook/before think=\ngod| Hook removed.\n> think [r(0)]",
+      "commands": [
+        "@hook/before think=<<cmds>>/HOOKR",
+        "think [r(0)]",
+        "@hook/preserve think",
+        "think [setq(0,)]",
+        "think [r(0)]",
+        "@hook/nopreserve think",
+        "@hook/before think=",
+        "think [r(0)]"
+      ]
+    },
+    {
+      "expected": "> @hook/before think=<<cmds>>/HOOKF\ngod| Hook added.\n> think [r(0)]-[r(1)]\ngod| -called\n> @hook/before think=\ngod| Hook removed.",
+      "commands": [
+        "@hook/before think=<<cmds>>/HOOKF",
+        "think [r(0)]-[r(1)]",
+        "@hook/before think="
+      ]
+    },
+    {
+      "expected": "> @hook/before say=<<cmds>>/HOOKB\ngod| Hook added.\n> @addcommand say=<<cmds>>/FOO\ngod| Command say added.\n> @hook say\ngod| That is not a valid built-in command.\n> @hook __say\ngod| Before Hook: <<cmds>>/HOOKB\ngod| After Hook: none\n> say [r(0)]\n> __say [r(0)]\ngod| You say \"B<<cmds>>Wizard\"\nmortal| Wizard says \"B<<cmds>>Wizard\"\n> @delcommand say\ngod| Done.\n> say [r(0)]\ngod| You say \"B<<cmds>>Wizard\"\nmortal| Wizard says \"B<<cmds>>Wizard\"\n> @hook/before say=\ngod| Hook removed.",
+      "commands": [
+        "@hook/before say=<<cmds>>/HOOKB",
+        "@addcommand say=<<cmds>>/FOO",
+        "@hook say",
+        "@hook __say",
+        "say [r(0)]",
+        "__say [r(0)]",
+        "@delcommand say",
+        "say [r(0)]",
+        "@hook/before say="
+      ]
+    },
+    {
+      "expected": "> @addcommand foo=<<cmds>>/FOO\ngod| Command foo added.\n> @hook foo\ngod| That is not a valid built-in command.\n> @delcommand foo\ngod| Done.",
+      "commands": [
+        "@addcommand foo=<<cmds>>/FOO",
+        "@hook foo",
+        "@delcommand foo"
+      ]
+    },
+    {
+      "expected": "> @hook/before \"=<<cmds>>/HOOKB\ngod| Hook added.\n> \"quoted [r(0)]\ngod| You say \"quoted B<<cmds>>Wizard\"\nmortal| Wizard says \"quoted B<<cmds>>Wizard\"\n> @hook/before \"=\ngod| Hook removed.",
+      "commands": [
+        "@hook/before \"=<<cmds>>/HOOKB",
+        "\"quoted [r(0)]",
+        "@hook/before \"="
+      ]
+    }
+  ]
+}

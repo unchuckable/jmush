@@ -149,6 +149,40 @@ public final class CommandPatterns {
     return false;
   }
 
+  /**
+   * One pattern matched as {@code atr_match1} matches it, outside an object's index (for the
+   * attributes of an {@code @addcommand}): {@code wild()} (case-insensitive wildcards) or, with
+   * {@code regexp}, {@code regexp_match} (a broken expression matches nothing). {@code %0}-{@code
+   * %9} on a match, else {@code null}.
+   */
+  public static String[] matchArgs(String pattern, boolean regexp, String subject) {
+    if (regexp) {
+      Regexp compiled;
+      try {
+        compiled = Regexp.compile(pattern);
+      } catch (Regexp.RegexpException e) {
+        return null;
+      }
+      Regexp.Match match = compiled.exec(subject);
+      if (match == null) {
+        return null;
+      }
+      String[] args = new String[ARGS];
+      for (int i = 0; i < ARGS; i++) {
+        String group = match.group(i);
+        if (group == null) {
+          break;
+        }
+        args[i] = group;
+      }
+      return args;
+    }
+    if (!WildcardMatcher.matches(pattern, subject)) {
+      return null;
+    }
+    return WildcardMatcher.capture(pattern, subject, ARGS);
+  }
+
   /** {@code object}'s pattern index, built if it has none or attribute names changed since. */
   private static Index index(Database db, MushObject object) {
     int version = db.attributes().version();

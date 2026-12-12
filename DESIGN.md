@@ -409,6 +409,10 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   the equally good candidates at random; jmush takes the last one offered.
 - **Commands jmush hasn't ported** aren't in its command table, so they fall through to
   `Huh?` (later, to `$`-commands) where C would run them. Temporary, shrinking as commands land.
+- **`@listcommands` lists alphabetically, and `@listcommands <name>` starts each line with
+  the name.** C walks its command hash table (hash order) and, for a single command, prints an
+  uninitialized pointer where the name goes (garbage or a crash). The corpus only lists single
+  names, or nothing.
 - **A cron step of 0** (`@cron obj/attr=*/0 * * * *`): C's `parse_cronlist` loops forever
   adding nothing (`i += 0`), hanging the server; jmush sets just the range's first value.
 - **NaN in `sort()`** sorts last; C's comparator calls NaN equal to everything.
@@ -1247,9 +1251,34 @@ handful of commands needed for a minimal experience, not the full command table.
       and `@timecheck`). `WildcardMatcher` moved to `clib`, since `model` (bad names) uses it.
       The `commands-admin.json` case that changes `money_name_singular` now restores the
       oracle's own `Penny`; it had set `penny`, which other recordings then picked up.
-      Left of `command_table`: `@listcommands`,
-      `@hashresize`/`@logrotate`, `@hook`/
-      `@addcommand`/`@delcommand`, `@program`/`@quitprogram`, the persistence ones (`@restart`, `@dbclean`, `@fixdb`, `@freelist`), and the `@mail`/`@sql` modules.
+      **Command-table batch built 2026-12-12** (`TableCommands`, `predicates.c`):
+      `@addcommand`/`@delcommand`/`@listcommands` and `@hook`. An added command is a
+      `CS_ADDED|CS_ONE_ARG` table entry (a lead-in stays one) whose handler, `AddedCommand`,
+      holds C's `ADDENT` list (newest first); it takes the name over, the built-in's aliases
+      follow it when the name was the built-in's own, and `__<name>` keeps the built-in
+      (`@delcommand` gives the names back). `process_cmdent` matches it as C does: the line
+      rebuilt from the command's own name, its switches and the rest, against each attribute's
+      text past its *first character, whatever it is*, up to the first unescaped `:` (a text
+      without one ends the search), no evaluation of the line, queued for the attribute's
+      object with the player as enactor; `addcommands_match_blindly`/`_obey_stop`/
+      `_obey_uselocks` honored. Hooks (`CommandHooks`: before, after, `CS_PRESERVE`) are kept by
+      the `CommandTable` per entry (every name of a command shares them; `@admin access`'s
+      replacement entry takes them over; a `cmd/switch` alias has none, C's "known problem";
+      copies of the table copy them), evaluated by the hook's object with the player as enactor,
+      the command's `%0`-`%9` and `EV_FIGNORE`, before the arguments are evaluated and after
+      the handler -- never for added commands. Exits, zone exits and enter/leave aliases run the
+      hooks of the *original* `goto`/`enter`/`leave` (C's `goto_cmdp` etc.; `CommandTable.builtin`
+      = the `__` form), whose permissions they also check. `@list commands`/`switches`/
+      `permissions` walk the built-ins (`__` forms) as C walks its static table. Nothing is
+      saved, as in C. `commands-addcommand.json` (24 cases; hooks observed through `%q` in the
+      same command, since the oracle clears registers between typed commands -- `pemit()` and the
+      other side-effect functions aren't ported yet), `TableCommandsTest` (after hooks,
+      `/preserve`, arguments, exits and aliases, the three directives, table copies). Never
+      `@addcommand think` on the oracle: the harness frames every response with `think`, so
+      every later login times out (repair it over a raw connection with `@delcommand think`).
+      `exit_calls_move` isn't honored yet.
+      Left of `command_table`: `@hashresize`/`@logrotate`, `@program`/`@quitprogram`, the
+      persistence ones (`@restart`, `@fixdb`, `@freelist`), and the `@sql` module.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone

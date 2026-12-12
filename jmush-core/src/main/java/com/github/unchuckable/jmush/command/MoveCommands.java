@@ -74,14 +74,20 @@ final class MoveCommands {
     md.matchExitWithParents();
     MushObject exit = md.lastResult();
     if (exit != null) {
+      CommandHooks hooks = CommandHooks.ofBuiltin(db, "goto");
+      CommandHooks.run(ctx, hooks, true);
       Movement.moveExit(ctx, player, exit, false, Movement.NOGO_MESSAGE, 0);
+      CommandHooks.run(ctx, hooks, false);
       return true;
     }
     md = ObjectMatching.initCheckKeys(ctx, player, line, ObjectType.EXIT);
     md.matchMasterExit();
     exit = md.lastResult();
     if (exit != null) {
+      CommandHooks hooks = CommandHooks.ofBuiltin(db, "goto");
+      CommandHooks.run(ctx, hooks, true);
       Movement.moveExit(ctx, player, exit, true, Movement.NOGO_MESSAGE, 0);
+      CommandHooks.run(ctx, hooks, false);
       return true;
     }
     return false;
@@ -113,7 +119,10 @@ final class MoveCommands {
     if (exit == null) {
       return false;
     }
+    CommandHooks hooks = CommandHooks.ofBuiltin(db, "goto");
+    CommandHooks.run(ctx, hooks, true);
     Movement.moveExit(ctx, player, exit, true, Movement.NOGO_MESSAGE, 0);
+    CommandHooks.run(ctx, hooks, false);
     return true;
   }
 
@@ -290,7 +299,10 @@ final class MoveCommands {
     if (leaveEntry != null && CommandAccess.check(db, player, leaveEntry.perms())) {
       String aliases = AttributeAccess.getInherited(db, loc, BuiltinAttributes.LALIAS).text();
       if (!aliases.isEmpty() && NameMatching.matchesExitFromList(db.text(), line, aliases)) {
+        CommandHooks hooks = CommandHooks.ofBuiltin(db, "leave");
+        CommandHooks.run(ctx, hooks, true);
         leave(ctx, player, db, 0);
+        CommandHooks.run(ctx, hooks, false);
         return true;
       }
     }
@@ -298,7 +310,10 @@ final class MoveCommands {
       for (MushObject thing : Locations.contents(db, loc)) {
         String aliases = AttributeAccess.getInherited(db, thing, BuiltinAttributes.EALIAS).text();
         if (!aliases.isEmpty() && NameMatching.matchesExitFromList(db.text(), line, aliases)) {
+          CommandHooks hooks = CommandHooks.ofBuiltin(db, "enter");
+          CommandHooks.run(ctx, hooks, true);
           enterInternal(ctx, player, thing, false);
+          CommandHooks.run(ctx, hooks, false);
           return true;
         }
       }

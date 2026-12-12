@@ -203,6 +203,11 @@ public final class ExecutionContext implements Perspective {
     return index >= 0 && index < arguments.size() ? arguments.get(index) : Value.of("");
   }
 
+  /** The arguments {@code %0}-{@code %9} (C's {@code cargs}), unmodifiable. */
+  public List<Value> getArguments() {
+    return arguments;
+  }
+
   public int argumentCount() {
     return arguments.size();
   }

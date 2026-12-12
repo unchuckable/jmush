@@ -4,8 +4,11 @@ import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.config.MushConfig;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -16,6 +19,10 @@ import java.util.regex.Pattern;
  * prefix_cmds}). Only ported commands are in it, so a C built-in jmush lacks falls through to
  * whatever comes after the table in {@code process_command} (a listed divergence until it's
  * ported).
+ *
+ * <p>It changes at runtime: {@code @admin}'s {@code access}/{@code alias}, {@code @addcommand} and
+ * {@code @delcommand} (an added command takes a name over; its built-in stays reachable as {@code
+ * __<name>}), and {@code @hook}, whose hooks the table keeps per command.
  */
 public final class CommandTable {
 
@@ -28,8 +35,16 @@ public final class CommandTable {
   private final Map<String, CommandEntry> byName;
   private final CommandEntry[] prefixes = new CommandEntry[256];
 
+  /** Each hooked command's hooks (C keeps them in the {@code CMDENT}), by entry identity. */
+  private final Map<CommandEntry, CommandHooks> hooks;
+
   private CommandTable(Map<String, CommandEntry> byName) {
+    this(byName, new IdentityHashMap<>());
+  }
+
+  private CommandTable(Map<String, CommandEntry> byName, Map<CommandEntry, CommandHooks> hooks) {
     this.byName = byName;
+    this.hooks = hooks;
     refreshPrefixes();
   }
 
@@ -75,7 +90,7 @@ public final class CommandTable {
       }
     }
     for (MushConfig.AccessLine line : config.commandAccess()) {
-      access(byName, line.value(), detail -> reportAccess(config, line, detail));
+      access(byName, line.value(), detail -> reportAccess(config, line, detail), null);
     }
     for (Map.Entry<String, String> alias : config.commandAliases().entrySet()) {
       String original = alias.getValue();
@@ -114,7 +129,17 @@ public final class CommandTable {
    * {@code tell}. Returns C's status: 0, 1 (some names unknown) or -1.
    */
   public int access(String value, Consumer<String> tell) {
-    int status = access(byName, value, tell);
+    int status =
+        access(
+            byName,
+            value,
+            tell,
+            (target, changed) -> {
+              CommandHooks hooked = hooks.remove(target);
+              if (hooked != null) {
+                hooks.put(changed, hooked);
+              }
+            });
     refreshPrefixes();
     return status;
   }
@@ -196,9 +221,14 @@ public final class CommandTable {
    * {@code cf_access}: changes a command's permissions -- or, for {@code cmd/switch}, the switch's
    * ({@code cf_ntab_access}) -- everywhere the table holds that command. Commands and names not
    * found go to {@code tell}, with C's messages; the names found are applied all the same. Returns
-   * C's status ({@code cf_status_from_succfail}).
+   * C's status ({@code cf_status_from_succfail}). C changes the entry in place; here the changed
+   * copy replaces it, reported to {@code replaced} (if not null) so its hooks can follow.
    */
-  private static int access(Map<String, CommandEntry> byName, String value, Consumer<String> tell) {
+  private static int access(
+      Map<String, CommandEntry> byName,
+      String value,
+      Consumer<String> tell,
+      BiConsumer<CommandEntry, CommandEntry> replaced) {
     int i = 0;
     while (i < value.length() && !CLocale.isSpace(value.charAt(i)) && value.charAt(i) != '/') {
       i++;
@@ -266,6 +296,9 @@ public final class CommandTable {
               target.handler());
     }
     byName.replaceAll((key, entry) -> entry == target ? changed : entry);
+    if (replaced != null) {
+      replaced.accept(target, changed);
+    }
     int successes = tokens(bits) - failures[0];
     if (successes > 0) {
       return failures[0] == 0 ? 0 : 1;
@@ -305,7 +338,114 @@ public final class CommandTable {
    * this one (for a test's game of its own).
    */
   public CommandTable copy() {
-    return new CommandTable(new HashMap<>(byName));
+    Map<CommandEntry, CommandEntry> copies = new IdentityHashMap<>();
+    Map<String, CommandEntry> names = new HashMap<>();
+    for (Map.Entry<String, CommandEntry> name : byName.entrySet()) {
+      names.put(
+          name.getKey(),
+          copies.computeIfAbsent(
+              name.getValue(),
+              entry ->
+                  entry.handler() instanceof AddedCommand added
+                      ? new CommandEntry(
+                          entry.name(),
+                          entry.switches(),
+                          entry.perms(),
+                          entry.key(),
+                          entry.callSequence(),
+                          added.copy())
+                      : entry));
+    }
+    Map<CommandEntry, CommandHooks> hooked = new IdentityHashMap<>();
+    hooks.forEach((entry, h) -> hooked.put(copies.getOrDefault(entry, entry), h.copy()));
+    return new CommandTable(names, hooked);
+  }
+
+  /**
+   * The built-in {@code name} as C's startup pointers ({@code goto_cmdp} and friends) see it: its
+   * {@code __} form, which an {@code @addcommand} never takes; null if there's none.
+   */
+  public CommandEntry builtin(String name) {
+    CommandEntry entry = byName.get("__" + name);
+    return entry != null ? entry : byName.get(name);
+  }
+
+  /** {@code entry}'s hooks, or null if it has none. */
+  CommandHooks hooks(CommandEntry entry) {
+    return entry == null || hooks.isEmpty() ? null : hooks.get(entry);
+  }
+
+  /** {@code entry}'s hooks, made empty if it had none ({@code @hook} changing them). */
+  CommandHooks hooksFor(CommandEntry entry) {
+    return hooks.computeIfAbsent(entry, e -> new CommandHooks());
+  }
+
+  /** Every name and its command, by name ({@code @listcommands}; C walks its hash order). */
+  Map<String, CommandEntry> sortedNames() {
+    return new TreeMap<>(byName);
+  }
+
+  /**
+   * {@code do_addcommand} once its arguments are checked: {@code name} (lowercase) runs {@code
+   * source} -- tacked onto the name's added command if it is one, else a new {@code CS_ADDED}
+   * command taking the name over (a lead-in staying a lead-in). If the name was the built-in's own,
+   * its aliases follow the new command, its {@code __} form keeps the built-in. Returns C's
+   * message.
+   */
+  String addCommand(String name, AddedCommand.Source source) {
+    CommandEntry old = byName.get(name);
+    if (old != null && old.handler() instanceof AddedCommand added) {
+      if (added.has(source)) {
+        return name + " already added.";
+      }
+      added.addFirst(source);
+    } else {
+      if (old != null) {
+        byName.remove(name);
+      }
+      int callSequence = CallSequence.ADDED | CallSequence.ONE_ARG;
+      if (old != null && old.has(CallSequence.LEADIN)) {
+        callSequence |= CallSequence.LEADIN;
+      }
+      AddedCommand added = new AddedCommand();
+      added.addFirst(source);
+      CommandEntry command = new CommandEntry(name, List.of(), 0, 0, callSequence, added);
+      byName.put(name, command);
+      if (old != null && name.equals(old.name())) {
+        byName.remove("__" + name);
+        byName.replaceAll((key, entry) -> entry == old ? command : entry);
+        byName.put("__" + name, old);
+      }
+    }
+    refreshPrefixes();
+    return "Command " + name + " added.";
+  }
+
+  /**
+   * {@code do_delcommand} once its arguments are checked: {@code source} out of the added command
+   * {@code name} (lowercase), or with {@code source} null the whole command -- also when it was the
+   * last one. A removed command gives its names back to its built-in ({@code __<name>}), or they're
+   * gone. Returns C's message.
+   */
+  String deleteCommand(String name, AddedCommand.Source source) {
+    CommandEntry old = byName.get(name);
+    if (old == null || !(old.handler() instanceof AddedCommand added)) {
+      return "Command not found in command table.";
+    }
+    if (source == null || (added.size() == 1 && added.has(source))) {
+      byName.remove(name);
+      CommandEntry builtin = byName.get("__" + old.name());
+      if (builtin != null && builtin != old) {
+        byName.put(name, builtin);
+        byName.replaceAll((key, entry) -> entry == old ? builtin : entry);
+      } else {
+        byName.values().removeIf(entry -> entry == old);
+      }
+    } else if (!added.remove(source)) {
+      return "Command not found in command table.";
+    }
+    refreshPrefixes();
+    return "Done.";
   }
 
   /**

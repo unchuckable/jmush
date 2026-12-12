@@ -321,7 +321,8 @@ public final class ListCommands {
       return entries;
     }
     for (String name : COMMAND_ORDER) {
-      CommandEntry entry = processor.table().lookup(name);
+      // C walks its static command_table: an @addcommand doesn't replace anything here
+      CommandEntry entry = processor.table().builtin(name);
       if (entry != null) {
         entries.add(entry);
       }

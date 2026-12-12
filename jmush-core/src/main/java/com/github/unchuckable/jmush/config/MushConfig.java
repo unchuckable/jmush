@@ -152,6 +152,9 @@ public final class MushConfig {
     READ_REMOTE_NAME("read_remote_name", Kind.BOOL, "0"),
     READ_REMOTE_DESC("read_remote_desc", Kind.BOOL, "0"),
     SWITCH_DEFAULT_ALL("switch_default_all", Kind.BOOL, "1"),
+    ADDCOMMANDS_MATCH_BLINDLY("addcommands_match_blindly", Kind.BOOL, "1"),
+    ADDCOMMANDS_OBEY_STOP("addcommands_obey_stop", Kind.BOOL, "0"),
+    ADDCOMMANDS_OBEY_USELOCKS("addcommands_obey_uselocks", Kind.BOOL, "0"),
     PUBLIC_FLAGS("public_flags", Kind.BOOL, "1"),
     LATTR_DEFAULT_OLDSTYLE("lattr_default_oldstyle", Kind.BOOL, "0"),
     FUNCTION_INVOCATION_LIMIT("function_invocation_limit", Kind.INT, "2500"),
@@ -730,6 +733,27 @@ public final class MushConfig {
   /** {@code switch_default_all}: {@code @switch} runs every matching case, not the first. On. */
   public boolean switchDefaultAll() {
     return bool(Setting.SWITCH_DEFAULT_ALL);
+  }
+
+  /**
+   * {@code addcommands_match_blindly}: an {@code @addcommand} none of whose patterns matched stays
+   * silent (off: {@code Huh?}). Default on.
+   */
+  public boolean addcommandsMatchBlindly() {
+    return bool(Setting.ADDCOMMANDS_MATCH_BLINDLY);
+  }
+
+  /**
+   * {@code addcommands_obey_stop}: an {@code @addcommand}'s match on a STOP object ends its search.
+   * Default off.
+   */
+  public boolean addcommandsObeyStop() {
+    return bool(Setting.ADDCOMMANDS_OBEY_STOP);
+  }
+
+  /** {@code addcommands_obey_uselocks}: an {@code @addcommand} checks UseLocks. Default off. */
+  public boolean addcommandsObeyUselocks() {
+    return bool(Setting.ADDCOMMANDS_OBEY_USELOCKS);
   }
 
   /** {@code public_flags}: flag information is public. Default on. */

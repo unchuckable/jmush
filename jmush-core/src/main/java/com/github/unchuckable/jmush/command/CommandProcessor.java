@@ -200,7 +200,7 @@ public final class CommandProcessor {
 
     // home and exit names come before the table; C allows no hooks on them
     if (MoveCommands.typedHome(ctx, line)
-        || MoveCommands.typedExit(ctx, line, table.lookup("goto"))) {
+        || MoveCommands.typedExit(ctx, line, table.builtin("goto"))) {
       return;
     }
 
@@ -228,7 +228,7 @@ public final class CommandProcessor {
     // the evaluated line is what enter/leave aliases and $-commands match (its side effects
     // stand); NOPARSE $-commands get it as typed
     String evaluated = evaluateStripped(ctx, line);
-    if (MoveCommands.typedAlias(ctx, evaluated, table.lookup("enter"), table.lookup("leave"))) {
+    if (MoveCommands.typedAlias(ctx, evaluated, table.builtin("enter"), table.builtin("leave"))) {
       return;
     }
     if (UserCommands.search(ctx, player, evaluated, preserved, line)) {
@@ -298,10 +298,27 @@ public final class CommandProcessor {
         }
         key |= sw.bits();
       }
-    } else if (switches != null) {
+    } else if (switches != null && !entry.has(CallSequence.ADDED)) {
       Notify.notify(ctx, player, "Command " + entry.name() + " does not take switches.");
       return;
     }
+
+    // from here on something runs: the hooks around it (never an added command's)
+    CommandHooks hooks = entry.has(CallSequence.ADDED) ? null : table.hooks(entry);
+    CommandHooks.run(ctx, hooks, true);
+    dispatch(ctx, entry, switches, key, interactive, arg, unparsed);
+    CommandHooks.run(ctx, hooks, false);
+  }
+
+  /** {@code process_cmdent} past the checks: the arguments prepared, the handler called. */
+  private void dispatch(
+      ExecutionContext ctx,
+      CommandEntry entry,
+      String switches,
+      int key,
+      boolean interactive,
+      String arg,
+      String unparsed) {
 
     // C's interp: EV_EVAL (evaluate, always with EV_STRIP) or a ParseTo mask for unevaluated text
     boolean eval = false;
@@ -328,6 +345,11 @@ public final class CommandProcessor {
       case CallSequence.ONE_ARG -> {
         if (entry.has(CallSequence.UNPARSE)) {
           entry.handler().handle(call(ctx, key, unparsed, "", List.of(), unparsed));
+          return;
+        }
+        if (entry.handler() instanceof AddedCommand added) {
+          // C cuts the argument with parse_to, which changes nothing it uses, and evaluates none
+          added.run(ctx, entry, switches, unparsed);
           return;
         }
         String buf1 =
