@@ -351,7 +351,7 @@ final class BuildCommands {
       name = "@link",
       perms = CommandAccess.NO_SLAVE | CommandAccess.GBL_BUILD | CommandAccess.NO_GUEST,
       callSequence = CallSequence.TWO_ARG | CallSequence.INTERP | CallSequence.FUNCTION)
-  private static void link(ExecutionContext ctx, MushObject player, String what, String where) {
+  static void link(ExecutionContext ctx, MushObject player, String what, String where) {
     MushObject thing = noisyMatch(ctx, what, ObjectType.EXIT, NONE);
     if (thing == null) {
       return;

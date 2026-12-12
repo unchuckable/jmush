@@ -642,7 +642,7 @@ final class SpeechCommands {
   }
 
   /** {@code do_pemit_list}: the message to each space-separated name or dbref. */
-  private static void pemitList(
+  static void pemitList(
       ExecutionContext ctx, MushObject player, String list, String message, boolean doContents) {
     if (message.isEmpty() || list.isEmpty()) {
       return;

@@ -180,7 +180,7 @@ final class QueueCommands {
       perms = CommandAccess.GBL_INTERP,
       callSequence = CallSequence.TWO_ARG | CallSequence.ARGV,
       switches = @CommandSwitch(name = "quiet", minLength = 1, key = TRIG_QUIET))
-  private static void trigger(
+  static void trigger(
       ExecutionContext ctx, MushObject player, int key, String what, List<String> args) {
     Matching.Target target = Matching.parseAttrib(ctx, what);
     if (target == null || target.attribute() == null) {
@@ -212,7 +212,7 @@ final class QueueCommands {
               | CallSequence.CMDARG
               | CallSequence.NOINTERP
               | CallSequence.STRIP_AROUND)
-  private static void waitCommand(
+  static void waitCommand(
       ExecutionContext ctx, MushObject player, Database db, String event, String command) {
     List<String> cargs = new ArrayList<>();
     for (int i = 0; i < ctx.argumentCount(); i++) {

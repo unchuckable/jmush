@@ -551,7 +551,7 @@ final class MoveCommands {
         @CommandSwitch(name = "loud", minLength = 1, key = TELEPORT_DEFAULT),
         @CommandSwitch(name = "quiet", minLength = 1, key = TELEPORT_QUIET)
       })
-  private static void teleport(
+  static void teleport(
       ExecutionContext ctx, MushObject player, Database db, int key, String first, String second) {
     if (isFixed(db, player) && !telAnywhere(db, player)) {
       Notify.notify(ctx, player, db.config().fixedTelMessage());

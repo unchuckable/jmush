@@ -36,6 +36,7 @@ public record Game(
     AdminCommands.applyConfigAccess(db);
     Modules installed = Modules.install(config, db, modules);
     List<Class<?>> providers = new ArrayList<>(BuiltinFunctions.providers());
+    providers.addAll(BuiltinCommands.functionProviders());
     providers.addAll(installed.functionProviders());
     FunctionRegistry registry = FunctionRegistry.build(providers).forConfig(config);
     MushcodeParser parser = new MushcodeParser(registry, config);

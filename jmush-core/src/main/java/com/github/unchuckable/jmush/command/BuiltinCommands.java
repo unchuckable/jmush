@@ -11,6 +11,14 @@ public final class BuiltinCommands {
   }
 
   /**
+   * The function providers that live with the commands (the side-effect functions, which call
+   * command bodies), for the function registry next to the built-in functions.
+   */
+  public static List<Class<?>> functionProviders() {
+    return List.of(SideEffectFunctions.class);
+  }
+
+  /**
    * Every ported command, the attribute-setting {@code @<attr>} commands first: C adds those before
    * the built-in table, and the first name wins.
    */

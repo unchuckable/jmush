@@ -1270,13 +1270,26 @@ handful of commands needed for a minimal experience, not the full command table.
       hooks of the *original* `goto`/`enter`/`leave` (C's `goto_cmdp` etc.; `CommandTable.builtin`
       = the `__` form), whose permissions they also check. `@list commands`/`switches`/
       `permissions` walk the built-ins (`__` forms) as C walks its static table. Nothing is
-      saved, as in C. `commands-addcommand.json` (24 cases; hooks observed through `%q` in the
-      same command, since the oracle clears registers between typed commands -- `pemit()` and the
-      other side-effect functions aren't ported yet), `TableCommandsTest` (after hooks,
+      saved, as in C. `commands-addcommand.json` (25 cases; most hooks observed through `%q` in
+      the same command, since the oracle clears registers between typed commands; one with
+      `pemit()`), `TableCommandsTest` (after hooks,
       `/preserve`, arguments, exits and aliases, the three directives, table copies). Never
       `@addcommand think` on the oracle: the harness frames every response with `think`, so
       every later login times out (repair it over a raw connection with `@delcommand think`).
       `exit_calls_move` isn't honored yet.
+      **Side-effect functions built 2026-12-12** (`command.SideEffectFunctions`, `funceval.c`):
+      `link`, `tel`, `wipe`, `pemit`, `remit`, `force`, `trigger`, `wait`, `command`, `create`,
+      `set`. They call the commands' own bodies, so they live in the `command` package and reach the
+      registry through `BuiltinCommands.functionProviders()` (`Game.assemble`, `TestParsers`).
+      `check_command` is C's: invoker type, the command's current permissions (an `@addcommand`
+      over the name has none) and the building switch -- not the interpret switch, no hooks;
+      `wait()` checks nothing. `command()` runs a `CS_FUNCTION` built-in by its exact name with
+      its key, switch bits removed. `set()` keeps `fun_set`'s slips (an empty attribute flag
+      answers `#-1 UNSPECIFIED PARAMETER#-1 CAN NOT SET`; flags set silently; `_obj/attr`
+      copying checks the destination definition, an unknown source copies `""`).
+      `functions-side-effects.json` (15 cases), `SideEffectFunctionsTest` (switches, changed
+      permissions). The JMH benchmarks still build their registries from the built-in functions
+      only.
       Left of `command_table`: `@hashresize`/`@logrotate`, `@program`/`@quitprogram`, the
       persistence ones (`@restart`, `@fixdb`, `@freelist`), and the `@sql` module.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix

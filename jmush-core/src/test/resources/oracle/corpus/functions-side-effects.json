@@ -1,0 +1,219 @@
+{
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall"
+      },
+      "other": {
+        "location": "hall"
+      }
+    },
+    "things": {
+      "widget": {
+        "owner": "mortal",
+        "location": "hall",
+        "name": "Widget",
+        "attributes": [
+          {
+            "name": "SRC",
+            "text": "source text"
+          },
+          {
+            "name": "TR",
+            "text": "@pemit %#=trig <%0|%1> by %n"
+          },
+          {
+            "name": "XA",
+            "text": "one"
+          },
+          {
+            "name": "XB",
+            "text": "two"
+          },
+          {
+            "name": "KEEP",
+            "text": "kept"
+          }
+        ]
+      },
+      "godthing": {
+        "flags": [
+          "COMMANDS"
+        ],
+        "location": "hall",
+        "name": "GodThing",
+        "attributes": [
+          {
+            "name": "SECRET",
+            "text": "s"
+          },
+          {
+            "name": "DO",
+            "text": "$dothis *:think [pemit(%#,did %0 [setq(0,x)])]%q0"
+          }
+        ]
+      }
+    },
+    "rooms": {
+      "hall": {
+        "name": "Hall"
+      },
+      "attic": {
+        "name": "Attic"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> think [pemit(me,hi)]x\nmortal| hi\nmortal| x\n> think pemit(me <<other>>,both)\nmortal| both\nother| both\n> think pemit(nosuch,hi)\nmortal| Emit to whom?\n> think pemit(me,)\n> think pemit(,hi)\n> think pemit(#1,far away)\ngod| far away",
+      "as": "mortal",
+      "commands": [
+        "think [pemit(me,hi)]x",
+        "think pemit(me <<other>>,both)",
+        "think pemit(nosuch,hi)",
+        "think pemit(me,)",
+        "think pemit(,hi)",
+        "think pemit(#1,far away)"
+      ]
+    },
+    {
+      "expected": "> think pemit(<<mortal>>,from god)\nmortal| from god\n> think remit(<<hall>>,to the hall)\nmortal| to the hall\nother| to the hall\n> think remit(<<mortal>>,inside mortal)\nmortal| inside mortal",
+      "commands": [
+        "think pemit(<<mortal>>,from god)",
+        "think remit(<<hall>>,to the hall)",
+        "think remit(<<mortal>>,inside mortal)"
+      ]
+    },
+    {
+      "expected": "> think remit(here,room message)\nmortal| room message\nother| room message",
+      "as": "mortal",
+      "commands": [
+        "think remit(here,room message)"
+      ]
+    },
+    {
+      "expected": "> think [setq(0,create(Gizmo,10))][loc(%q0)] [owner(%q0)] [home(%q0)] [type(%q0)] [money(me)]\nmortal| <<mortal>> <<mortal>> #0 THING 140\n> think create(Gizmo)\nmortal| #-1 FUNCTION (CREATE) EXPECTS 2 OR 3 ARGUMENTS\n> think create(,10)\nmortal| #-1 ILLEGAL NAME\n> think create(Gizmo,5)\nmortal| #-1 COST OUT OF RANGE\n> think create(Gizmo,100000)\nmortal| #-1 COST OUT OF RANGE\n> think create(Gizmo,,xx)\nmortal| #-1 SEPARATOR MUST BE ONE CHARACTER\n> think create(Gizmo,,)\nmortal| <<new1>>",
+      "as": "mortal",
+      "commands": [
+        "think [setq(0,create(Gizmo,10))][loc(%q0)] [owner(%q0)] [home(%q0)] [type(%q0)] [money(me)]",
+        "think create(Gizmo)",
+        "think create(,10)",
+        "think create(Gizmo,5)",
+        "think create(Gizmo,100000)",
+        "think create(Gizmo,,xx)",
+        "think create(Gizmo,,)"
+      ]
+    },
+    {
+      "expected": "> think [setq(0,create(Cellar,,r))][type(%q0)] [loc(%q0)] [owner(%q0)]\nmortal| ROOM #-1 <<mortal>>\n> think [setq(0,create(Out;o,,e))][type(%q0)] [lexits(me)] [loc(%q0)] [home(%q0)]\nmortal| EXIT <<new1>> #-1 <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "think [setq(0,create(Cellar,,r))][type(%q0)] [loc(%q0)] [owner(%q0)]",
+        "think [setq(0,create(Out;o,,e))][type(%q0)] [lexits(me)] [loc(%q0)] [home(%q0)]"
+      ]
+    },
+    {
+      "expected": "> think [set(me,FOOBAR:baz)]-[get(me/FOOBAR)]\nmortal| Set.\nmortal| -baz\n> think set(me/FOOBAR,visual)-[flags(me/FOOBAR)]\nmortal| I don't see that here.\nmortal| -#-1\n> think set(me/FOOBAR,!visual)-[flags(me/FOOBAR)]\nmortal| I don't see that here.\nmortal| -#-1\n> think set(me/FOOBAR,!nosuch)\nmortal| #-1 CAN NOT SET\n> think set(me/FOOBAR,)\nmortal| #-1 UNSPECIFIED PARAMETER#-1 CAN NOT SET\n> think set(me/DESC,visual)\nmortal| #-1 ATTRIBUTE NOT PRESENT ON OBJECT\n> think set(me,FOOBAR:)-[hasattr(me,FOOBAR)]\nmortal| Set.\nmortal| -0",
+      "as": "mortal",
+      "commands": [
+        "think [set(me,FOOBAR:baz)]-[get(me/FOOBAR)]",
+        "think set(me/FOOBAR,visual)-[flags(me/FOOBAR)]",
+        "think set(me/FOOBAR,!visual)-[flags(me/FOOBAR)]",
+        "think set(me/FOOBAR,!nosuch)",
+        "think set(me/FOOBAR,)",
+        "think set(me/DESC,visual)",
+        "think set(me,FOOBAR:)-[hasattr(me,FOOBAR)]"
+      ]
+    },
+    {
+      "expected": "> think set(<<widget>>,COPY:_<<widget>>/SRC)[get(<<widget>>/COPY)]\nmortal| Set.\nmortal| source text\n> think set(<<widget>>,COPY:_<<widget>>/JMNEVERDEFINED)-[get(<<widget>>/COPY)]\nmortal| Set.\nmortal| -\n> think set(<<widget>>,COPY:_nosuch/SRC)\nmortal| #-1 NO MATCH\n> think set(<<widget>>,dark)-[hasflag(<<widget>>,dark)]\nmortal| Set.\nmortal| -1\n> think set(<<widget>>,!dark)-[hasflag(<<widget>>,dark)]\nmortal| Cleared.\nmortal| -0\n> think set(<<godthing>>,FOO:bar)\nmortal| Permission denied.\nmortal| #-1\n> think set(<<godthing>>/SECRET,visual)\nmortal| I don't see that here.\nmortal| #-1\n> think set(nosuch,FOO:bar)\nmortal| I don't see that here.\nmortal| #-1",
+      "as": "mortal",
+      "commands": [
+        "think set(<<widget>>,COPY:_<<widget>>/SRC)[get(<<widget>>/COPY)]",
+        "think set(<<widget>>,COPY:_<<widget>>/JMNEVERDEFINED)-[get(<<widget>>/COPY)]",
+        "think set(<<widget>>,COPY:_nosuch/SRC)",
+        "think set(<<widget>>,dark)-[hasflag(<<widget>>,dark)]",
+        "think set(<<widget>>,!dark)-[hasflag(<<widget>>,dark)]",
+        "think set(<<godthing>>,FOO:bar)",
+        "think set(<<godthing>>/SECRET,visual)",
+        "think set(nosuch,FOO:bar)"
+      ]
+    },
+    {
+      "expected": "> @set me=quiet\n> think set(<<widget>>,FOOBAR:quiet)-[get(<<widget>>/FOOBAR)]\ngod| -quiet\n> @set me=!quiet\ngod| Cleared.",
+      "commands": [
+        "@set me=quiet",
+        "think set(<<widget>>,FOOBAR:quiet)-[get(<<widget>>/FOOBAR)]",
+        "@set me=!quiet"
+      ]
+    },
+    {
+      "expected": "> think tel(<<widget>>,<<attic>>)[loc(<<widget>>)]\nmortal| Permission denied.\nmortal| <<hall>>\n> think tel(<<widget>>,here)[loc(<<widget>>)]\nmortal| Permission denied.\nmortal| <<hall>>\n> think link(<<widget>>,<<attic>>)[home(<<widget>>)]\nmortal| Permission denied.\nmortal| #0\n> think link(<<widget>>,here)[home(<<widget>>)]\nmortal| Permission denied.\nmortal| #0\n> think tel(<<godthing>>,me)\nmortal| Permission denied.\n> think link(nosuch,here)\nmortal| I don't see that here.",
+      "as": "mortal",
+      "commands": [
+        "think tel(<<widget>>,<<attic>>)[loc(<<widget>>)]",
+        "think tel(<<widget>>,here)[loc(<<widget>>)]",
+        "think link(<<widget>>,<<attic>>)[home(<<widget>>)]",
+        "think link(<<widget>>,here)[home(<<widget>>)]",
+        "think tel(<<godthing>>,me)",
+        "think link(nosuch,here)"
+      ]
+    },
+    {
+      "expected": "> think wipe(<<widget>>/X*)[lattr(<<widget>>)]\nmortal| Wiped.\nmortal| SRC TR KEEP\n> think wipe(<<godthing>>)\nmortal| No matching attributes.",
+      "as": "mortal",
+      "commands": [
+        "think wipe(<<widget>>/X*)[lattr(<<widget>>)]",
+        "think wipe(<<godthing>>)"
+      ]
+    },
+    {
+      "expected": "> think trigger(<<widget>>/TR,a,b)\nmortal| Triggered.\n> think trigger()\nmortal| #-1 TOO FEW ARGUMENTS\n> think trigger(<<widget>>/NOSUCHATTRX)\nmortal| No match.\n> think trigger(<<godthing>>/SECRET)\nmortal| No match.",
+      "as": "mortal",
+      "commands": [
+        "think trigger(<<widget>>/TR,a,b)",
+        "think trigger()",
+        "think trigger(<<widget>>/NOSUCHATTRX)",
+        "think trigger(<<godthing>>/SECRET)"
+      ]
+    },
+    {
+      "expected": "> think force(<<widget>>,@pemit <<mortal>>=forced %0)\n> think force(<<godthing>>,@pemit <<mortal>>=no)\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "think force(<<widget>>,@pemit <<mortal>>=forced %0)",
+        "think force(<<godthing>>,@pemit <<mortal>>=no)"
+      ]
+    },
+    {
+      "expected": "> think wait(0,@pemit me=waited)x\nmortal| x\nmortal| waited\n> think wait(<<widget>>,@pemit me=semaphore)\n> @notify <<widget>>\nmortal| Notified.\nmortal| semaphore",
+      "as": "mortal",
+      "commands": [
+        "think wait(0,@pemit me=waited)x",
+        "think wait(<<widget>>,@pemit me=semaphore)",
+        "@notify <<widget>>"
+      ]
+    },
+    {
+      "expected": "> think command(@name,<<widget>>,Gadget)[name(<<widget>>)]\nmortal| Name set.\nmortal| Gadget\n> think command(@name,<<widget>>,Widget)\nmortal| Name set.\n> think command(say,hi)\nmortal| Cannot call that command.\n> think command(nosuch)\nmortal| Command not found.\n> think command(@NAME,<<widget>>,X)\nmortal| Command not found.\n> think command()-\nmortal| -\n> think command(@wipe,<<widget>>/K*)[lattr(<<widget>>)]\nmortal| Wiped.\nmortal| SRC TR XA XB\n> think command(@pemit,me,x)\nmortal| Cannot call that command.",
+      "as": "mortal",
+      "commands": [
+        "think command(@name,<<widget>>,Gadget)[name(<<widget>>)]",
+        "think command(@name,<<widget>>,Widget)",
+        "think command(say,hi)",
+        "think command(nosuch)",
+        "think command(@NAME,<<widget>>,X)",
+        "think command()-",
+        "think command(@wipe,<<widget>>/K*)[lattr(<<widget>>)]",
+        "think command(@pemit,me,x)"
+      ]
+    },
+    {
+      "expected": "> dothis it\nmortal| did it ",
+      "as": "mortal",
+      "commands": [
+        "dothis it"
+      ]
+    }
+  ]
+}

@@ -176,7 +176,7 @@ final class SetCommands {
    * {@code search_nametab}: the first entry {@code name} abbreviates; {@code null} if none does or
    * {@code player} may not use it (C's -1 and -2, which every caller treats alike).
    */
-  private static AttributeFlag searchNametab(
+  static AttributeFlag searchNametab(
       Database db, MushObject player, List<Switch> table, String name) {
     for (Switch entry : table) {
       if (entry.matches(name)) {
@@ -256,7 +256,7 @@ final class SetCommands {
    * that keeps nothing, but its test reads the already-rewritten (empty) text, so that just clears
    * the attribute.
    */
-  private static String checkForwardList(ExecutionContext ctx, MushObject player, String text) {
+  static String checkForwardList(ExecutionContext ctx, MushObject player, String text) {
     Database db = ctx.database();
     StringBuilder kept = new StringBuilder();
     int i = 0;
@@ -287,8 +287,7 @@ final class SetCommands {
   }
 
   /** {@code atr_set_flags}: the value's text and owner, with new instance flags. */
-  private static void setFlags(
-      MushObject thing, AttributeDefinition attribute, Set<AttributeFlag> flags) {
+  static void setFlags(MushObject thing, AttributeDefinition attribute, Set<AttributeFlag> flags) {
     Resolved own = AttributeAccess.get(thing, attribute);
     thing.setAttribute(
         attribute,
@@ -303,7 +302,7 @@ final class SetCommands {
   // --- flags ---
 
   /** {@code flag_set}: {@code [!]flag}, by its handler's rules ({@link Flag.Setter}). */
-  private static void setFlag(ExecutionContext ctx, int key, MushObject target, String text) {
+  static void setFlag(ExecutionContext ctx, int key, MushObject target, String text) {
     MushObject player = ctx.getExecutor();
     int i = CLocale.skipSpace(text, 0);
     boolean negate = i < text.length() && text.charAt(i) == '!';
@@ -444,7 +443,7 @@ final class SetCommands {
       name = "@wipe",
       perms = CommandAccess.NO_SLAVE | CommandAccess.GBL_BUILD | CommandAccess.NO_GUEST,
       callSequence = CallSequence.ONE_ARG | CallSequence.INTERP | CallSequence.FUNCTION)
-  private static void wipe(ExecutionContext ctx, MushObject player, String it) {
+  static void wipe(ExecutionContext ctx, MushObject player, String it) {
     MushObject thing = null;
     String pattern = "*";
     if (!it.isEmpty()) {

@@ -61,6 +61,14 @@
           {
             "name": "HOOKF",
             "text": "setq(0,notcalled)[setq(1,called)]"
+          },
+          {
+            "name": "HOOKPB",
+            "text": "[pemit(%#,before hook by %! for %n)]"
+          },
+          {
+            "name": "HOOKPA",
+            "text": "[pemit(%#,after hook)]"
           }
         ]
       },
@@ -359,6 +367,17 @@
         "@hook/before \"=<<cmds>>/HOOKB",
         "\"quoted [r(0)]",
         "@hook/before \"="
+      ]
+    },
+    {
+      "expected": "> @hook/before look=<<cmds>>/HOOKPB\ngod| Hook added.\n> @hook/after look=<<cmds>>/HOOKPA\ngod| Hook added.\n> look <<cmds>>\ngod| before hook by <<cmds>> for Wizard\ngod| Cmds(<<cmds>>)\ngod| You see nothing special.\ngod| after hook\n> l <<cmds>>\ngod| before hook by <<cmds>> for Wizard\ngod| Cmds(<<cmds>>)\ngod| You see nothing special.\ngod| after hook\n> @hook/before look=\ngod| Hook removed.\n> @hook/after look=\ngod| Hook removed.",
+      "commands": [
+        "@hook/before look=<<cmds>>/HOOKPB",
+        "@hook/after look=<<cmds>>/HOOKPA",
+        "look <<cmds>>",
+        "l <<cmds>>",
+        "@hook/before look=",
+        "@hook/after look="
       ]
     }
   ]
