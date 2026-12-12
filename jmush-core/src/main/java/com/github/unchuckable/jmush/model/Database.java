@@ -334,6 +334,22 @@ public final class Database {
     return config;
   }
 
+  /**
+   * {@code flag_alias} at runtime ({@code cf_alias} into {@code flags_htab}): {@code alias}
+   * (lowercased) becomes another name for {@code flag} -- unless it already names a flag or an
+   * alias, as C's {@code hashadd} refuses.
+   *
+   * @return whether it was added
+   */
+  public boolean addFlagAlias(String alias, Flag flag) {
+    String key = CLocale.toLower(alias);
+    if (flagByName(key).isPresent()) {
+      return false;
+    }
+    flagAliases.put(key, flag);
+    return true;
+  }
+
   /** {@code find_flag}: a flag by exact C name or {@code flag_alias}, case-insensitive. */
   public Optional<Flag> flagByName(String name) {
     Optional<Flag> flag = Flag.forName(name);

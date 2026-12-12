@@ -78,7 +78,8 @@ class CompatibilityOracleTest {
 
   /** The command processor a case runs in, on its freshly built world. */
   protected CommandProcessor processor(OracleWorld.Built built) {
-    return new CommandProcessor(COMMANDS, PARSER, built.database());
+    // a table of its own, as @admin changes it
+    return new CommandProcessor(COMMANDS.copy(), PARSER, built.database());
   }
 
   @TestFactory

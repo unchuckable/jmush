@@ -2,8 +2,8 @@ package com.github.unchuckable.jmush.model;
 
 /**
  * {@code predicates.c}'s money: who pays ({@code payfor}, {@code giveto}: an object's owner;
- * wizards, the immortal and {@code FREE_MONEY} holders never) and {@code OBJECT_ENDOWMENT}. Not
- * yet: quotas ({@code quotas} is off by default and not honored).
+ * wizards, the immortal and {@code FREE_MONEY} holders never), {@code payfees} (money and {@link
+ * Quotas}) and {@code OBJECT_ENDOWMENT}.
  */
 public final class Money {
 
@@ -60,6 +60,19 @@ public final class Money {
     }
     owner.setPennies(owner.getPennies() - cost);
     return true;
+  }
+
+  /**
+   * {@code payfees(who, pennies, quota, objtype)}: with {@code quotas} on, {@code who}'s owner uses
+   * up {@code quota} of its {@code type}'s quota; then {@link #payFor} {@code pennies}. Negative
+   * amounts refund. Check first ({@code canpayfees}): this charges regardless.
+   */
+  public static boolean payFees(
+      Database db, MushObject who, int pennies, int quota, ObjectType type) {
+    if (db.config().quotas()) {
+      Quotas.pay(db, who, quota, type);
+    }
+    return payFor(db, who, pennies);
   }
 
   /** {@code giveto}: {@code who}'s owner gets {@code pennies}, unless free. */

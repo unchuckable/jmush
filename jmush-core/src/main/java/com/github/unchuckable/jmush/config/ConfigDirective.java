@@ -15,6 +15,8 @@ import java.util.Objects;
  * @param limit the entry's {@code extra} argument where C passes a number there (the buffer size
  *     {@code cf_string} truncates to, the cap {@code cf_int} checks), resolved from {@code
  *     alloc.h}'s buffer sizes; {@code 0} -- C's "no limit" -- where it is anything else
+ * @param setAccess C's {@code flags}, who may change it with {@code @admin} ({@code CA_GOD}, {@code
+ *     CA_WIZARD} or {@code CA_STATIC}: never at runtime)
  */
 public record ConfigDirective(
     String name,
@@ -23,7 +25,8 @@ public record ConfigDirective(
     String cDefault,
     String description,
     String readAccess,
-    int limit) {
+    int limit,
+    String setAccess) {
 
   /** C's parse routine for a directive: the ones jmush reads values with, else {@link #OTHER}. */
   public enum Handler {
@@ -66,19 +69,50 @@ public record ConfigDirective(
     GOD,
     RESTRICTED;
 
-    static ReadAccess of(String cPermissions) {
-      return switch (cPermissions) {
-        case "CA_PUBLIC" -> PUBLIC;
-        case "CA_WIZARD" -> WIZARD;
-        case "CA_GOD" -> GOD;
+    /** The level of {@code CA_*} bits: one of the plain ranks, else restricted. */
+    public static ReadAccess of(int bits) {
+      return switch (bits) {
+        case 0 -> PUBLIC;
+        case CA_WIZARD -> WIZARD;
+        case CA_GOD -> GOD;
         default -> RESTRICTED;
       };
     }
   }
 
-  /** {@link #readAccess} as a {@link ReadAccess}. */
-  public ReadAccess readLevel() {
-    return ReadAccess.of(readAccess);
+  // command.h's CA_* bits, as far as conftable names them
+  static final int CA_GOD = 0x00000001;
+  static final int CA_WIZARD = 0x00000002;
+  static final int CA_DISABLED = 0x02000000;
+  static final int CA_STATIC = 0x04000000;
+
+  /**
+   * {@code CA_*} names, {@code |}-combined as {@code conftable} writes them, as their bits: {@code
+   * CA_PUBLIC} (or nothing) is 0; an unknown name counts as {@code CA_DISABLED}.
+   */
+  static int accessBits(String cPermissions) {
+    int bits = 0;
+    for (String part : cPermissions.split("\\|")) {
+      bits |=
+          switch (part.trim()) {
+            case "", "CA_PUBLIC" -> 0;
+            case "CA_GOD" -> CA_GOD;
+            case "CA_WIZARD" -> CA_WIZARD;
+            case "CA_STATIC" -> CA_STATIC;
+            default -> CA_DISABLED;
+          };
+    }
+    return bits;
+  }
+
+  /** {@link #readAccess} as {@code CA_*} bits. */
+  public int readBits() {
+    return accessBits(readAccess);
+  }
+
+  /** {@link #setAccess} as {@code CA_*} bits. */
+  public int setBits() {
+    return accessBits(setAccess);
   }
 
   /** A catalog {@code extra} column as a {@link #limit}: its digits, {@code 0} if it isn't one. */
@@ -110,6 +144,7 @@ public record ConfigDirective(
     private String description = "";
     private String readAccess = "";
     private int limit;
+    private String setAccess = "";
 
     private Builder() {}
 
@@ -148,6 +183,11 @@ public record ConfigDirective(
       return this;
     }
 
+    public Builder setAccess(String setAccess) {
+      this.setAccess = setAccess;
+      return this;
+    }
+
     public ConfigDirective build() {
       return new ConfigDirective(
           Objects.requireNonNull(name, "name"),
@@ -156,7 +196,8 @@ public record ConfigDirective(
           cDefault,
           description,
           readAccess,
-          limit);
+          limit,
+          setAccess);
     }
   }
 }

@@ -397,6 +397,18 @@ public final class GameServer implements Connections {
     }
   }
 
+  @Override
+  public void warpTimer(Timer timer, int seconds) {
+    switch (timer) {
+      case DUMP -> dumpCounter -= seconds;
+      case CHECK -> checkCounter -= seconds;
+      case EVENTS -> eventsCounter -= seconds;
+      case IDLE -> {
+        // no idle timeouts yet
+      }
+    }
+  }
+
   /** {@code logged_out}: the player's first connection that isn't idle does {@code command}. */
   @Override
   public void loggedOut(MushObject player, LoggedOutCommand command, String argument) {

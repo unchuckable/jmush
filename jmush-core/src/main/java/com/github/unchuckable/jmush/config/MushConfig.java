@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /**
@@ -250,6 +251,17 @@ public final class MushConfig {
         "jmush only: the database file the server loads at startup and dumps into (relative to"
             + " the game directory); C flatfiles go through the jmush-flatfile tool"),
     ROBOT_COST("robot_cost", Kind.INT, "1000"),
+    QUOTAS("quotas", Kind.BOOL, "0"),
+    TYPED_QUOTAS("typed_quotas", Kind.BOOL, "0"),
+    ROOM_QUOTA("room_quota", Kind.INT, "1"),
+    EXIT_QUOTA("exit_quota", Kind.INT, "1"),
+    THING_QUOTA("thing_quota", Kind.INT, "1"),
+    PLAYER_QUOTA("player_quota", Kind.INT, "1"),
+    STARTING_QUOTA("starting_quota", Kind.INT, "20"),
+    STARTING_ROOM_QUOTA("starting_room_quota", Kind.INT, "20"),
+    STARTING_EXIT_QUOTA("starting_exit_quota", Kind.INT, "20"),
+    STARTING_THING_QUOTA("starting_thing_quota", Kind.INT, "20"),
+    STARTING_PLAYER_QUOTA("starting_player_quota", Kind.INT, "20"),
     MONEY_NAME_PLURAL("money_name_plural", Kind.STRING, "pennies"),
     MONEY_NAME_SINGULAR("money_name_singular", Kind.STRING, "penny"),
     BUILDING_LIMIT("building_limit", Kind.INT, "50000"),
@@ -515,6 +527,61 @@ public final class MushConfig {
   /** {@code robot_cost}: what a robot costs (and is refunded on destroying it). Default 1000. */
   public int robotCost() {
     return integer(Setting.ROBOT_COST);
+  }
+
+  /** {@code quotas}: building quotas are enforced. Default off. */
+  public boolean quotas() {
+    return bool(Setting.QUOTAS);
+  }
+
+  /** {@code typed_quotas}: quotas are also enforced per object type. Default off. */
+  public boolean typedQuotas() {
+    return bool(Setting.TYPED_QUOTAS);
+  }
+
+  /** {@code room_quota}: quota a room uses. Default 1. */
+  public int roomQuota() {
+    return integer(Setting.ROOM_QUOTA);
+  }
+
+  /** {@code exit_quota}: quota an exit uses. Default 1. */
+  public int exitQuota() {
+    return integer(Setting.EXIT_QUOTA);
+  }
+
+  /** {@code thing_quota}: quota a thing uses. Default 1. */
+  public int thingQuota() {
+    return integer(Setting.THING_QUOTA);
+  }
+
+  /** {@code player_quota}: quota a player (or robot) uses. Default 1. */
+  public int playerQuota() {
+    return integer(Setting.PLAYER_QUOTA);
+  }
+
+  /** {@code starting_quota} ({@code start_quota}): a new player's total quota. Default 20. */
+  public int startingQuota() {
+    return integer(Setting.STARTING_QUOTA);
+  }
+
+  /** {@code starting_room_quota}: a new player's room quota. Default 20. */
+  public int startingRoomQuota() {
+    return integer(Setting.STARTING_ROOM_QUOTA);
+  }
+
+  /** {@code starting_exit_quota}: a new player's exit quota. Default 20. */
+  public int startingExitQuota() {
+    return integer(Setting.STARTING_EXIT_QUOTA);
+  }
+
+  /** {@code starting_thing_quota}: a new player's thing quota. Default 20. */
+  public int startingThingQuota() {
+    return integer(Setting.STARTING_THING_QUOTA);
+  }
+
+  /** {@code starting_player_quota}: a new player's player (robot) quota. Default 20. */
+  public int startingPlayerQuota() {
+    return integer(Setting.STARTING_PLAYER_QUOTA);
   }
 
   /** {@code earn_limit} ({@code paylimit}): no one is given more money than this. 10000. */
@@ -1486,6 +1553,8 @@ public final class MushConfig {
       case "function_alias" -> alias(functionAliases, name, value, source, false);
       case "alias" -> commandAlias(name, value, source);
       case "access" -> commandAccess.add(new AccessLine(value, source));
+      case "config_access" -> configAccess.add(new ConfigAccessLine(value, false, source));
+      case "config_read_access" -> configAccess.add(new ConfigAccessLine(value, true, source));
       case "forbid_site" -> site(accessSites, name, value, source, SiteRule.FORBIDDEN);
       case "register_site" -> site(accessSites, name, value, source, SiteRule.REGISTRATION);
       case "guest_site" -> site(accessSites, name, value, source, SiteRule.NO_GUEST);
@@ -1754,6 +1823,253 @@ public final class MushConfig {
       return null;
     }
     return parts;
+  }
+
+  // --- permissions: conftable's flags and rperms (config_access, config_read_access) ---
+
+  /** {@code config_access}/{@code config_read_access} changes, by directive. */
+  private final Map<String, Integer> setPermissionChanges = new HashMap<>();
+
+  private final Map<String, Integer> readPermissionChanges = new HashMap<>();
+
+  private final List<ConfigAccessLine> configAccess = new ArrayList<>();
+
+  /** A {@code config_access} ({@code read} false) or {@code config_read_access} line. */
+  public record ConfigAccessLine(String value, boolean read, Source source) {}
+
+  /**
+   * The file's {@code config_access} and {@code config_read_access} lines, in order. Their
+   * permission names are {@code access_nametab}'s, which the command layer reads: it applies them
+   * through {@link #changePermissions}.
+   */
+  public List<ConfigAccessLine> configAccess() {
+    return Collections.unmodifiableList(configAccess);
+  }
+
+  /**
+   * Whether {@code cf_set} knows {@code name} (exactly, as C's {@code strcmp}): C's directives,
+   * jmush's own, and those modules claimed.
+   */
+  public boolean isDirective(String name) {
+    return ConfigDirectives.byName(name).isPresent()
+        || Setting.BY_NAME.containsKey(name)
+        || ProductionPatch.byDirective(name) != null
+        || name.equals("module")
+        || claimed.containsKey(name);
+  }
+
+  /**
+   * Who may set {@code name} at runtime ({@code @admin}): C's {@code flags}, as {@code CA_*} bits
+   * ({@code CA_STATIC}: nobody). jmush's own directives are static -- but {@code
+   * isolated_registers}, which God may switch -- and a module's own directives are God's.
+   */
+  public int setPermissions(String name) {
+    Integer changed = setPermissionChanges.get(name);
+    if (changed != null) {
+      return changed;
+    }
+    Optional<ConfigDirective> directive = ConfigDirectives.byName(name);
+    if (directive.isPresent()) {
+      return directive.get().setBits();
+    }
+    if (name.equals(Setting.ISOLATED_REGISTERS.directive) || claimed.containsKey(name)) {
+      return ConfigDirective.CA_GOD;
+    }
+    return ConfigDirective.CA_STATIC;
+  }
+
+  /** Who may read {@code name} with {@code config()}: C's {@code rperms}, as {@code CA_*} bits. */
+  public int readPermissions(String name) {
+    Integer changed = readPermissionChanges.get(name);
+    if (changed != null) {
+      return changed;
+    }
+    return ConfigDirectives.byName(name).map(ConfigDirective::readBits).orElse(0);
+  }
+
+  /** Replaces {@code name}'s set ({@code read} false) or read permission bits. */
+  public void changePermissions(String name, boolean read, int bits) {
+    (read ? readPermissionChanges : setPermissionChanges).put(name, bits);
+  }
+
+  // --- cf_set at runtime (@admin) ---
+
+  /**
+   * {@code cf_set} while running ({@code @admin}), after the caller has found {@code name} ({@link
+   * #isDirective}) and checked {@link #setPermissions}: C's handler for the directive with its
+   * runtime behaviour, its messages told to the setter. Returns C's status: {@code 0} set, {@code
+   * 1} partly ({@code String truncated}), {@code -1} refused. A site rule goes to the front of its
+   * list, as C links runtime entries first; {@code include} and the help files only work at
+   * startup. Directives jmush doesn't honor keep their value for {@code config()} only, and their
+   * handlers' own checks aren't made. The directives whose tables live elsewhere ({@code access},
+   * {@code alias}, {@code flag_alias}, {@code attr_alias}, {@code function_alias}, {@code
+   * config_access}, {@code config_read_access}) are the caller's.
+   */
+  public int setAtRuntime(String name, String value, Source source, Consumer<String> tell) {
+    ProductionPatch patch = ProductionPatch.byDirective(name);
+    if (patch != null) {
+      if (runtimeBool(value) != 0) {
+        patches.add(patch);
+      } else {
+        patches.remove(patch);
+      }
+      sources.put(name, source);
+      return 0;
+    }
+    if (name.equals("module")) {
+      return -1; // modules are installed at startup
+    }
+    Setting setting = Setting.BY_NAME.get(name);
+    if (setting != null) {
+      int i = setting.ordinal();
+      int status = 0;
+      switch (setting.kind) {
+        case BOOL -> ints[i] = runtimeBool(value);
+        case INT -> {
+          OptionalInt read = runtimeInt(catalogEntry(name), value, tell);
+          if (read == null) {
+            return -1;
+          }
+          if (read.isPresent()) {
+            ints[i] = read.getAsInt();
+          }
+        }
+        case STRING -> {
+          if (setting.jmushDescription != null) {
+            strings[i] = value;
+          } else {
+            String[] cut = {value};
+            status = runtimeString(catalogEntry(name), cut, tell);
+            strings[i] = cut[0];
+          }
+        }
+        case TEXT_MODE -> {
+          return -1; // static
+        }
+      }
+      sources.put(name, source);
+      return status;
+    }
+    Optional<ConfigDirective> found = ConfigDirectives.byName(name);
+    if (found.isEmpty()) {
+      if (!claimed.containsKey(name)) {
+        return -1;
+      }
+      unknownValues.put(name, value);
+      sources.put(name, source);
+      return 0;
+    }
+    ConfigDirective directive = found.get();
+    switch (name) {
+      case "forbid_site" -> {
+        return runtimeSite(accessSites, value, SiteRule.FORBIDDEN, source, name, tell);
+      }
+      case "register_site" -> {
+        return runtimeSite(accessSites, value, SiteRule.REGISTRATION, source, name, tell);
+      }
+      case "guest_site" -> {
+        return runtimeSite(accessSites, value, SiteRule.NO_GUEST, source, name, tell);
+      }
+      case "permit_site" -> {
+        return runtimeSite(accessSites, value, 0, source, name, tell);
+      }
+      case "suspect_site" -> {
+        return runtimeSite(suspectSites, value, SiteRule.SUSPECT, source, name, tell);
+      }
+      case "trust_site" -> {
+        return runtimeSite(suspectSites, value, 0, source, name, tell);
+      }
+      case "include", "helpfile", "raw_helpfile" -> {
+        return -1; // only valid during startup
+      }
+      default -> {
+        // a directive jmush doesn't honor yet
+      }
+    }
+    int status = 0;
+    switch (directive.handler()) {
+      case BOOL -> unhonoredDisplay.put(name, Integer.toString(runtimeBool(value)));
+      case INT -> {
+        OptionalInt read = runtimeInt(directive, value, tell);
+        if (read == null) {
+          return -1;
+        }
+        if (read.isPresent()) {
+          unhonoredDisplay.put(name, Integer.toString(read.getAsInt()));
+        }
+      }
+      case STRING -> {
+        String[] cut = {value};
+        status = runtimeString(directive, cut, tell);
+        unhonoredDisplay.put(name, cut[0]);
+      }
+      case CONST -> {
+        return -1; // cf_const refuses any change
+      }
+      case OTHER -> {
+        // recorded only
+      }
+    }
+    unhonoredValues.put(name, value);
+    sources.put(name, source);
+    return status;
+  }
+
+  /** {@code cf_bool} at runtime: like {@link #cfBool}, but nothing to report (C says nothing). */
+  private static int runtimeBool(String value) {
+    String v = CLocale.toLower(value);
+    if (!v.isEmpty()) {
+      for (BoolWord word : BOOL_WORDS) {
+        if (word.word().startsWith(v)) {
+          return word.value();
+        }
+      }
+    }
+    return 0;
+  }
+
+  /**
+   * {@code cf_int} at runtime: {@code null} (refused, told) over the cap; else what {@code sscanf}
+   * read, empty if nothing (the value stays, and C still counts it a success).
+   */
+  private static OptionalInt runtimeInt(
+      ConfigDirective directive, String value, Consumer<String> tell) {
+    int cap = directive.limit();
+    if (cap > 0 && CNumbers.atoi(value) > cap) {
+      tell.accept("Value exceeds limit of " + cap);
+      return null;
+    }
+    return CNumbers.scanInt(value);
+  }
+
+  /** {@code cf_string} at runtime: cuts {@code value[0]} to its buffer, telling so (status 1). */
+  private static int runtimeString(
+      ConfigDirective directive, String[] value, Consumer<String> tell) {
+    int size = directive.limit();
+    if (size > 0 && value[0].length() >= size) {
+      value[0] = value[0].substring(0, size - 1);
+      tell.accept("String truncated");
+      return 1;
+    }
+    return 0;
+  }
+
+  /** {@code cf_site} at runtime: the rule goes first, ahead of the file's. */
+  private int runtimeSite(
+      List<SiteRule> list,
+      String value,
+      int flag,
+      Source source,
+      String name,
+      Consumer<String> tell) {
+    try {
+      list.add(0, SiteRule.parse(value, flag));
+      sources.put(name, source);
+      return 0;
+    } catch (IllegalArgumentException e) {
+      tell.accept(e.getMessage());
+      return -1;
+    }
   }
 
   /** The honored directives' names and C defaults, for tests checking them against the catalog. */

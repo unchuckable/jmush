@@ -287,7 +287,8 @@ final class OracleWorld {
 
   static Built build(OracleCorpus.World world) {
     Database db =
-        new Database(ORACLE_CONFIG)
+        // a configuration of its own per case: @admin changes it at runtime
+        new Database(loadOracleConfig())
             .setClock(Clock.system(ORACLE_ZONE))
             .setRandom(new Random(RANDOM_SEED));
     OracleHelp.FILES.attach(db);

@@ -1,0 +1,85 @@
+{
+  "world": {
+    "players": {
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "mortal": {}
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @kick 5\nwiz| 0 commands processed.\n> @kick\nwiz| 0 commands processed.\n> @timewarp 0\nwiz| Object queue appended to player queue.\n> @timewarp/dump/check/idle/events 10",
+      "as": "wiz",
+      "commands": [
+        "@kick 5",
+        "@kick",
+        "@timewarp 0",
+        "@timewarp/dump/check/idle/events 10"
+      ]
+    },
+    {
+      "expected": "> @kick 5\nmortal| Permission denied.\n> @timewarp 5\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@kick 5",
+        "@timewarp 5"
+      ]
+    },
+    {
+      "expected": "> @wait 0=@wait 100=think waited;@timewarp 5\nwiz| WaitQ timer advanced 5 seconds.\nwiz| waited",
+      "as": "wiz",
+      "commands": [
+        "@wait 0=@wait 100=think waited;@timewarp 5"
+      ]
+    },
+    {
+      "expected": "> @wait 0=@wait 100=think a;@wait 50=think b;@timewarp -3\nwiz| WaitQ timer set back -3 seconds.\nwiz| b\nwiz| a",
+      "as": "wiz",
+      "commands": [
+        "@wait 0=@wait 100=think a;@wait 50=think b;@timewarp -3"
+      ]
+    },
+    {
+      "expected": "> @wait 0=@wait me/100=think sem;@timewarp 99\nwiz| WaitQ timer advanced 99 seconds.\nwiz| sem",
+      "as": "wiz",
+      "commands": [
+        "@wait 0=@wait me/100=think sem;@timewarp 99"
+      ]
+    },
+    {
+      "expected": "> @wait 0=@wait me/100=think sem;@wait me=think untimed;@timewarp/queue 200;@notify me\nwiz| WaitQ timer advanced 200 seconds.\nwiz| Notified.\nwiz| sem\nwiz| untimed",
+      "as": "wiz",
+      "commands": [
+        "@wait 0=@wait me/100=think sem;@wait me=think untimed;@timewarp/queue 200;@notify me"
+      ]
+    },
+    {
+      "expected": "> &cmd me=think kicked\nwiz| Set.\n> @wait 0=@trigger me/cmd;@kick 5\nwiz| Triggered.\nwiz| kicked\nwiz| 2 commands processed.",
+      "as": "wiz",
+      "commands": [
+        "&cmd me=think kicked",
+        "@wait 0=@trigger me/cmd;@kick 5"
+      ]
+    },
+    {
+      "expected": "> &cmd me=think one;think two\nwiz| Set.\n> @wait 0=@trigger me/cmd;@trigger me/cmd;@kick 1;think after\nwiz| Triggered.\nwiz| Triggered.\nwiz| 1 commands processed.\nwiz| one\nwiz| two",
+      "as": "wiz",
+      "commands": [
+        "&cmd me=think one;think two",
+        "@wait 0=@trigger me/cmd;@trigger me/cmd;@kick 1;think after"
+      ]
+    },
+    {
+      "expected": "> @set me=quiet\n> @wait 0=@wait 100=think quietly;@timewarp 5;@kick 0\nwiz| quietly\n> @set me=!quiet\nwiz| Cleared.",
+      "as": "wiz",
+      "commands": [
+        "@set me=quiet",
+        "@wait 0=@wait 100=think quietly;@timewarp 5;@kick 0",
+        "@set me=!quiet"
+      ]
+    }
+  ]
+}

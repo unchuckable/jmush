@@ -19,6 +19,8 @@ public final class BuiltinCommands {
     all.addAll(
         CommandScanner.scan(
             SetCommands.class,
+            AdminCommands.class,
+            AttributeCommands.class,
             BuildCommands.class,
             ChownCommands.class,
             ControlCommands.class,
@@ -30,6 +32,7 @@ public final class BuiltinCommands {
             ExamineCommands.class,
             MoveCommands.class,
             QueueCommands.class,
+            QuotaCommands.class,
             SearchCommands.class,
             PlayerCommands.class,
             SpeechCommands.class,

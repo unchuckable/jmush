@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush;
 
+import com.github.unchuckable.jmush.command.AdminCommands;
 import com.github.unchuckable.jmush.command.BuiltinCommands;
 import com.github.unchuckable.jmush.command.CommandEntry;
 import com.github.unchuckable.jmush.command.CommandProcessor;
@@ -32,6 +33,7 @@ public record Game(
   /** Assembles a game on {@code db} (with {@code db.config()}) with {@code modules} installed. */
   public static Game assemble(Database db, List<MushModule> modules) {
     MushConfig config = db.config();
+    AdminCommands.applyConfigAccess(db);
     Modules installed = Modules.install(config, db, modules);
     List<Class<?>> providers = new ArrayList<>(BuiltinFunctions.providers());
     providers.addAll(installed.functionProviders());

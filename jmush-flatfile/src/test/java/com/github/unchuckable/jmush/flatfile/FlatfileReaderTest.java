@@ -197,6 +197,32 @@ class FlatfileReaderTest {
   }
 
   @Test
+  void quotasWithoutTypedQuotasAreSpreadOverTheTypes() {
+    int flags = 1 | FlatfileReader.V_ATRNAME | FlatfileReader.V_ATRKEY | FlatfileReader.V_ATRMONEY;
+    Snapshot s =
+        read(
+            lines(
+                "+T" + flags,
+                "!0",
+                "-1", // location
+                "-1", // contents
+                "-1", // exits
+                "-1", // next
+                "0", // owner
+                "3", // flags: a player
+                ">5",
+                "Old",
+                ">49",
+                "7",
+                "<",
+                "***END OF DUMP***"));
+    ObjectRecord old = s.objects().get(0);
+    assertEquals("7 7 7 7 7", value(old, BuiltinAttributes.QUOTA.id()).text());
+    assertEquals("0 0 0 0 0", value(old, BuiltinAttributes.RQUOTA.id()).text());
+    assertEquals(List.of(), warnings);
+  }
+
+  @Test
   void otherFormatsAndDamageAreRefused() {
     assertThrows(
         FlatfileException.class,

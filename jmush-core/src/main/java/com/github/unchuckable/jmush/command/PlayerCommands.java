@@ -72,18 +72,23 @@ final class PlayerCommands {
             false,
             owner,
             () -> {
-              if (!MushObject.isGood(owner)) {
+              int cost = 0;
+              int quota = db.config().startingQuota();
+              if (robot) {
+                if (!MushObject.isGood(owner)) {
+                  return false;
+                }
+                if (!AttributeAccess.inherits(db, player)) {
+                  Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
+                  return false;
+                }
+                cost = db.config().robotCost();
+                quota = db.config().playerQuota();
+              }
+              if (!ChownCommands.canPayFees(ctx, player, player, cost, quota, ObjectType.PLAYER)) {
                 return false;
               }
-              if (!AttributeAccess.inherits(db, player)) {
-                Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
-                return false;
-              }
-              int cost = db.config().robotCost();
-              if (!ChownCommands.canPayFees(ctx, player, player, cost)) {
-                return false;
-              }
-              Money.payFor(db, player, cost);
+              Money.payFees(db, player, cost, quota, ObjectType.PLAYER);
               return true;
             },
             message -> Notify.notify(ctx, player, message));

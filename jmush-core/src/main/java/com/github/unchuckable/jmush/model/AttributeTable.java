@@ -105,6 +105,16 @@ public final class AttributeTable {
     return true;
   }
 
+  /**
+   * A built-in attribute or an {@code attr_alias} by name (C's {@code attr_name_htab}, which
+   * user-defined names aren't in); {@code null} if neither.
+   */
+  public AttributeDefinition builtinOrAlias(String name) {
+    String key = normalize(name);
+    AttributeDefinition definition = BUILTIN_BY_NAME.get(key);
+    return definition != null ? definition : aliases.get(key);
+  }
+
   /** The user-defined attributes, by id; for persistence. */
   public List<AttributeDefinition> userDefinitions() {
     List<AttributeDefinition> all = new ArrayList<>(userByName.values());
@@ -163,6 +173,28 @@ public final class AttributeTable {
     byId.put(id, definition);
     nextId = Math.max(nextId, id + 1);
     return Optional.of(definition);
+  }
+
+  /**
+   * {@code vattr_find}: a user-defined attribute by name (uppercased, cut to {@link
+   * #MAX_NAME_LENGTH}) -- never a built-in or an alias; {@code null} if none.
+   */
+  public AttributeDefinition userDefined(String name) {
+    return userByName.get(normalize(name));
+  }
+
+  /**
+   * {@code @attribute/access}: replaces a user-defined attribute's definition flags (every value
+   * stored under it sees them, as C's value points at the same {@code VATTR}).
+   *
+   * @throws IllegalArgumentException if {@code definition} isn't one of this table's user ones
+   */
+  public void setFlags(AttributeDefinition definition, Set<AttributeFlag> flags) {
+    if (userByName.get(definition.name()) != definition) {
+      throw new IllegalArgumentException("not a user-defined attribute: " + definition);
+    }
+    definition.setFlags(flags);
+    version++;
   }
 
   /**

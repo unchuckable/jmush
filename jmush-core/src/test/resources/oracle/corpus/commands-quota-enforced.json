@@ -1,0 +1,95 @@
+{
+  "world": {
+    "players": {
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "mortal": {},
+      "stranger": {}
+    },
+    "things": {
+      "box": {
+        "owner": "stranger",
+        "name": "Box"
+      }
+    },
+    "godReset": [
+      "@admin quotas=no",
+      "@admin typed_quotas=no"
+    ],
+    "setup": [
+      {
+        "command": "@admin quotas=yes"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "expected": "> @quota/set JmushStranger=3\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   3\n> @force *JmushStranger=@create Hat\nstranger| Hat created as object <<new1>>\n> @force *JmushStranger=@create Cap\nstranger| Cap created as object <<new2>>\n= 1 0 0 0 0",
+      "commands": [
+        "@quota/set JmushStranger=3",
+        "@force *JmushStranger=@create Hat",
+        "@force *JmushStranger=@create Cap"
+      ],
+      "check": "[get(*JmushStranger/rquota)]"
+    },
+    {
+      "expected": "> @create Hat\nwiz| Hat created as object <<new1>>\n= -1 0 0 0 0",
+      "as": "wiz",
+      "commands": [
+        "@create Hat"
+      ],
+      "check": "[get(*JmushWiz/rquota)]"
+    },
+    {
+      "expected": "> @create Hat\nmortal| Sorry, your building contract has run out.\n> @dig Den\nmortal| Sorry, your building contract has run out.\n> @open Door\nmortal| Permission denied.\n= ",
+      "as": "mortal",
+      "commands": [
+        "@create Hat",
+        "@dig Den",
+        "@open Door"
+      ],
+      "check": "[get(*JmushMortal/rquota)]"
+    },
+    {
+      "expected": "> @chown Box=JmushMortal\ngod| Sorry, that player's building contract has run out.\n= <<stranger>>",
+      "commands": [
+        "@chown Box=JmushMortal"
+      ],
+      "check": "[owner(<<box>>)]"
+    },
+    {
+      "expected": "> @create Hat\nwiz| Hat created as object <<new1>>\n> @quota/set JmushStranger=3\nwiz| Name            : Quot - Lim\nwiz| JmushStranger   :    0 -   3\n> @chown Hat=JmushStranger\nwiz| Owner changed.\n= 2 0 0 0 0 0 0 0 0 0",
+      "as": "wiz",
+      "commands": [
+        "@create Hat",
+        "@quota/set JmushStranger=3",
+        "@chown Hat=JmushStranger"
+      ],
+      "check": "[get(*JmushStranger/rquota)] [get(*JmushWiz/rquota)]"
+    },
+    {
+      "expected": "> @admin typed_quotas=yes\ngod| Set.\n> @quota/set JmushStranger=5\ngod| Name            : Quot - Lim  Room - Lim  Exit - Lim  Thin - Lim  Play - Lim\ngod| JmushStranger   :    0 -   5     0 -   0     0 -   0     0 -   0     0 -   0\n> @force *JmushStranger=@create Hat\nstranger| Sorry, your building contract has run out.\n> @quota/set/thing JmushStranger=3\ngod| Name            : Quot - Lim  Room - Lim  Exit - Lim  Thin - Lim  Play - Lim\ngod| JmushStranger   :    0 -   5     0 -   0     0 -   0     0 -   3     0 -   0\n> @force *JmushStranger=@create Cap\nstranger| Cap created as object <<new1>>\n> @quota JmushStranger\ngod| Name            : Quot - Lim  Room - Lim  Exit - Lim  Thin - Lim  Play - Lim\ngod| JmushStranger   :    1 -   5     0 -   0     0 -   0     1 -   3     0 -   0\n> @admin typed_quotas=no\ngod| Set.\n= 4 0 0 2 0",
+      "commands": [
+        "@admin typed_quotas=yes",
+        "@quota/set JmushStranger=5",
+        "@force *JmushStranger=@create Hat",
+        "@quota/set/thing JmushStranger=3",
+        "@force *JmushStranger=@create Cap",
+        "@quota JmushStranger",
+        "@admin typed_quotas=no"
+      ],
+      "check": "[get(*JmushStranger/rquota)]"
+    },
+    {
+      "expected": "> @quota/set JmushStranger=3\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   3\n> @force *JmushStranger=@dig Den=In,Out\nstranger| Den created with room number <<new1>>.\nstranger| Permission denied.\nstranger| Opened.\nstranger| You can't link to that.\n= 1 0 0 0 0",
+      "commands": [
+        "@quota/set JmushStranger=3",
+        "@force *JmushStranger=@dig Den=In,Out"
+      ],
+      "check": "[get(*JmushStranger/rquota)]"
+    }
+  ]
+}

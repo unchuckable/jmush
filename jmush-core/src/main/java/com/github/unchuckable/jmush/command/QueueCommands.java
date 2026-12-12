@@ -5,6 +5,8 @@ import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.CommandQueue;
+import com.github.unchuckable.jmush.model.Connections;
+import com.github.unchuckable.jmush.model.ControlFlag;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
@@ -12,6 +14,7 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
+import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
@@ -25,7 +28,7 @@ import java.util.Set;
 
 /**
  * The queue commands: {@code @trigger}, {@code @wait}, {@code @notify}, {@code @drain}, {@code
- * @halt} and {@code @ps}.
+ * @halt}, {@code @ps}, {@code @kick} and {@code @timewarp}.
  */
 final class QueueCommands {
 
@@ -35,9 +38,138 @@ final class QueueCommands {
   private static final int PS_SUMM = 2;
   private static final int PS_ALL = 4;
   private static final int TRIG_QUIET = 1;
+  private static final int TWARP_QUEUE = 1;
+  private static final int TWARP_DUMP = 2;
+  private static final int TWARP_CLEAN = 4;
+  private static final int TWARP_IDLE = 8;
+  private static final int TWARP_EVENTS = 32;
 
   private QueueCommands() {
     // static helpers, do not instantiate
+  }
+
+  // --- @kick, @timewarp ---
+
+  /**
+   * {@code do_queue(QUEUE_KICK)}: runs up to {@code n} player-queue entries now ({@code do_top}),
+   * dequeueing switched on for it if it's off (with a warning). What they say is part of this
+   * command's output.
+   */
+  @MushCommand(
+      name = "@kick",
+      perms = CommandAccess.WIZARD,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP)
+  private static void kick(ExecutionContext ctx, MushObject player, Database db, String arg) {
+    int n = CNumbers.atoi(arg == null ? "" : arg);
+    boolean wasDisabled = enableDequeueing(ctx, player, db);
+    List<ExecutionContext> ran = new ArrayList<>();
+    int count = new QueueRunner(db.extension(CommandProcessor.class)).runTop(n, ran);
+    if (wasDisabled) {
+      db.setEnabled(ControlFlag.DEQUEUEING, false);
+    }
+    // without a server these commands' messages are kept in their own contexts: they arrived
+    // while this command ran
+    for (ExecutionContext each : ran) {
+      for (CommandState.Notification n2 : each.command().notifications()) {
+        ctx.command().notify(n2.target(), n2.message());
+      }
+    }
+    if (!player.hasFlag(Flag.QUIET)) {
+      Notify.notify(ctx, player, count + " commands processed.");
+    }
+  }
+
+  /** C's warning (and switch) when dequeueing is off; whether it was. */
+  private static boolean enableDequeueing(ExecutionContext ctx, MushObject player, Database db) {
+    if (db.isEnabled(ControlFlag.DEQUEUEING)) {
+      return false;
+    }
+    db.setEnabled(ControlFlag.DEQUEUEING, true);
+    Notify.notify(ctx, player, "Warning: automatic dequeueing is disabled.");
+    return true;
+  }
+
+  /**
+   * {@code do_timewarp}: {@code /queue} (also without a switch) warps the wait and semaphore queues
+   * ({@code do_queue(QUEUE_WARP)}, then a {@code do_second}); {@code /dump}, {@code /check}, {@code
+   * /idle}, {@code /events} bring the server's timers that many seconds closer.
+   */
+  @MushCommand(
+      name = "@timewarp",
+      perms = CommandAccess.WIZARD,
+      callSequence = CallSequence.ONE_ARG | CallSequence.INTERP,
+      switches = {
+        @CommandSwitch(
+            name = "check",
+            minLength = 1,
+            perms = CommandAccess.WIZARD,
+            key = TWARP_CLEAN,
+            multiple = true),
+        @CommandSwitch(
+            name = "dump",
+            minLength = 1,
+            perms = CommandAccess.WIZARD,
+            key = TWARP_DUMP,
+            multiple = true),
+        @CommandSwitch(
+            name = "idle",
+            minLength = 1,
+            perms = CommandAccess.WIZARD,
+            key = TWARP_IDLE,
+            multiple = true),
+        @CommandSwitch(
+            name = "queue",
+            minLength = 1,
+            perms = CommandAccess.WIZARD,
+            key = TWARP_QUEUE,
+            multiple = true),
+        @CommandSwitch(
+            name = "events",
+            minLength = 1,
+            perms = CommandAccess.WIZARD,
+            key = TWARP_EVENTS,
+            multiple = true)
+      })
+  private static void timewarp(
+      ExecutionContext ctx, MushObject player, Database db, int key, String arg) {
+    String text = arg == null ? "" : arg;
+    int seconds = CNumbers.atoi(text);
+    if (key == 0 || (key & TWARP_QUEUE) != 0) {
+      warpQueue(ctx, player, db, seconds);
+    }
+    Connections connections = db.connections();
+    if ((key & TWARP_DUMP) != 0) {
+      connections.warpTimer(Connections.Timer.DUMP, seconds);
+    }
+    if ((key & TWARP_CLEAN) != 0) {
+      connections.warpTimer(Connections.Timer.CHECK, seconds);
+    }
+    if ((key & TWARP_IDLE) != 0) {
+      connections.warpTimer(Connections.Timer.IDLE, seconds);
+    }
+    if ((key & TWARP_EVENTS) != 0) {
+      connections.warpTimer(Connections.Timer.EVENTS, seconds);
+    }
+  }
+
+  /** {@code do_queue(QUEUE_WARP)}. */
+  private static void warpQueue(ExecutionContext ctx, MushObject player, Database db, int seconds) {
+    boolean wasDisabled = enableDequeueing(ctx, player, db);
+    db.queue().warp(seconds);
+    db.queue().second(db, db.clock().instant().getEpochSecond());
+    if (wasDisabled) {
+      db.setEnabled(ControlFlag.DEQUEUEING, false);
+    }
+    if (player.hasFlag(Flag.QUIET)) {
+      return;
+    }
+    if (seconds > 0) {
+      Notify.notify(ctx, player, "WaitQ timer advanced " + seconds + " seconds.");
+    } else if (seconds < 0) {
+      Notify.notify(ctx, player, "WaitQ timer set back " + seconds + " seconds.");
+    } else {
+      Notify.notify(ctx, player, "Object queue appended to player queue.");
+    }
   }
 
   // --- @trigger ---

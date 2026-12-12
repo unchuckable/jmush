@@ -1188,9 +1188,42 @@ handful of commands needed for a minimal experience, not the full command table.
       **Cron built 2026-12-06:** `@cron`/`@crondel`/`@crontab` over `model.CronTable`, `@daily` entries
       at `events_daily_hour` (inherited ones found at startup), `check_cron` every minute in
       `GameServer` (`eventchecking`). `commands-cron.json` (53 cases), `CronCommandsTest`.
+      **Quotas built 2026-12-12:** `model.Quotas` (`quota.c`/`predicates.c`: `Quota`/`RQuota`, typed
+      slots, `canpayquota`, `add_quota`), charged through `Money.payFees` at every `payfees` call site
+      (creation, exit takeover, `@chown`, `chown_all`, destruction), `@quota` with all switches, the
+      eleven quota directives, `fix_typed_quotas` in the flatfile import. The oracle runs with
+      quotas off, so `commands-quota.json` (40 cases) covers display and setting; checks
+      and charges are in `commands-quota-enforced.json` (7 cases, quotas switched on by `@admin` in
+      its setup) and `QuotaCommandsTest`. (The config catalog generator now reads `cf_init`'s
+      chained assignments: the `starting_*_quota` defaults are 20.)
+      **`@admin` built 2026-12-12:** `cf_set` at runtime: exact names, conftable's set permissions
+      (a new catalog column; `CA_STATIC` refuses even God; jmush's own directives are static but
+      `isolated_registers`, God's), each handler's runtime messages (`cf_int`'s cap, `cf_string`'s
+      truncation, `cf_site`'s complaints, with runtime rules put first), `access`/`alias` on the
+      live command table, `flag_alias`/`attr_alias`/`function_alias` (the parse cache dropped),
+      `config_access`/`config_read_access` (also as file lines; `config()` reads the changed read
+      permissions). Listed divergences: a directive jmush doesn't honor only keeps its value for
+      `config()` (an `OTHER` handler's checks aren't made, so it says "Set."); `logout_cmd_alias`
+      checks its original but the logged-out table doesn't change; modules read their settings at
+      install, so changing one has no effect until a restart; `access cmd/switch` changes that
+      command's switch only, where C changes the switch table shared by every command using it.
+      `commands-admin.json` (15 cases: refusals, messages, and sets each case undoes -- an alias
+      can't be undone on the oracle, so those are `AdminCommandsTest`'s). The oracle harness now
+      gives every case its own configuration and command table.
+      **`@attribute` built 2026-12-12:** `/access` (`attraccess_nametab`, changing a user
+      definition's flags in place -- `AttributeTable.setFlags`), `/rename`, `/delete`, `/info`
+      (the number is the definition's persistence id, which counts from 256 like C's; the oracle's
+      differ, so `/info` is `AttributeCommandsTest`'s). `commands-attribute.json` (7 cases, each
+      deleting the attributes it defines -- they're global on the oracle).
+      **`@kick` and `@timewarp` built 2026-12-12:** `do_queue`'s `QUEUE_KICK` (a nested `do_top`,
+      dequeueing switched on for it with C's warning; the commands' messages join `@kick`'s) and
+      `QUEUE_WARP` (C *sets* every wait's due time to `-secs`, so all are due and `do_second`
+      releases one per second, in their old order; timed semaphores move), `/dump`, `/check`,
+      `/events` through `Connections.warpTimer` (`/idle`: no idle timeouts yet).
+      `commands-timewarp.json` (9 cases, nested `do_top` quirks included), `KickCommandsTest`.
       Left of `command_table`: `@list`/`@list_file`/
-      `@listcommands`/`info`/`version`/`@timecheck`, `@admin`/
-      `@attribute`/`@quota`/`@kick`/`@hashresize`/`@readcache`/`@logrotate`/`@timewarp`, `@hook`/
+      `@listcommands`/`info`/`version`/`@timecheck`,
+      `@hashresize`/`@readcache`/`@logrotate`, `@hook`/
       `@addcommand`/`@delcommand`, `@program`/`@quitprogram`, the persistence ones (`@restart`, `@dbclean`, `@fixdb`, `@freelist`), and the `@mail`/`@sql` modules.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
@@ -1227,7 +1260,7 @@ handful of commands needed for a minimal experience, not the full command table.
       tells wizards, `permit_site`/`trust_site` end a search; WHO's site flags) and `@readcache`
       (help indexes and all twelve `fcache` files, C's size report -- format and counts checked
       against the oracle by hand). Tests: `GameServerTest`, `SiteRuleTest` (the oracle's config has
-      neither guests nor site rules). Not yet: `@admin`'s runtime site changes, `@list
+      neither guests nor site rules). Not yet: `@list
       site_information`, `info`/`version`/`@list`.
       **The help texts are TinyMUSH 3.0-p4's own, copied unchanged** (`game/text`, and the oracle's
       in `jmush-core/src/test/resources/oracle/text`). They may need adjusting before cutover: for

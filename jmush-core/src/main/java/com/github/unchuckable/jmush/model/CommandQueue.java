@@ -311,6 +311,32 @@ public final class CommandQueue {
   }
 
   /**
+   * {@code do_queue}'s {@code QUEUE_WARP} part: every wait entry's due time becomes {@code
+   * -seconds} (C sets it, not moves it: whatever the amount, all are due -- and {@link #second}
+   * still releases one per second, in the order they were due); every timed semaphore wait moves
+   * {@code seconds} earlier, to {@code -1} if that reaches the epoch.
+   */
+  public void warp(int seconds) {
+    List<Entry> waits = new ArrayList<>(waitQueue.size());
+    while (!waitQueue.isEmpty()) {
+      waits.add(waitQueue.poll());
+    }
+    for (Entry entry : waits) {
+      entry.waitUntil = -(long) seconds;
+      entry.sequence = nextSequence++;
+      waitQueue.add(entry);
+    }
+    for (Entry entry : semaphoreQueue) {
+      if (entry.waitUntil > 0) {
+        entry.waitUntil -= seconds;
+        if (entry.waitUntil <= 0) {
+          entry.waitUntil = -1;
+        }
+      }
+    }
+  }
+
+  /**
    * {@code que_next}: seconds until something is due -- 0 with the player queue busy, 1 with the
    * object queue busy or something due within 2 seconds, else the soonest less one (at most 999).
    */

@@ -121,7 +121,8 @@ public final class FunctionRegistry {
   private FunctionRegistry(
       Map<String, FunctionEntry> functions,
       Map<ProductionPatch, Map<String, FunctionEntry>> patched) {
-    this.functions = Map.copyOf(functions);
+    // mutable for function_alias at runtime (@admin); read on the game thread only
+    this.functions = new HashMap<>(functions);
     this.patched = patched;
   }
 
@@ -250,6 +251,26 @@ public final class FunctionRegistry {
   public UserFunction userFunction(String name) {
     FunctionEntry entry = userFunctions.get(CLocale.toLower(name));
     return entry == null ? null : entry.userFunction();
+  }
+
+  /**
+   * A built-in function (or {@code function_alias}) by name, never an {@code @function}: C's {@code
+   * func_htab}. {@code null} if none.
+   */
+  public FunctionEntry builtin(String name) {
+    return functions.get(CLocale.toLower(name));
+  }
+
+  /**
+   * {@code function_alias} at runtime ({@code cf_alias} into {@code func_htab}): {@code alias}
+   * (lowercased) becomes another name for {@code target} -- unless a built-in or alias has that
+   * name already ({@code hashadd}). A parser using this registry must drop its cache ({@code
+   * MushcodeParser.clearCache}), as for {@link #define}.
+   *
+   * @return whether it was added
+   */
+  public boolean addAlias(String alias, FunctionEntry target) {
+    return functions.putIfAbsent(CLocale.toLower(alias), target) == null;
   }
 
   /**

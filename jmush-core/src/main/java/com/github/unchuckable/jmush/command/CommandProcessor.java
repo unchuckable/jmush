@@ -69,6 +69,13 @@ public final class CommandProcessor {
     this.modules = modules;
     // for code that runs without the processor at hand, such as object destruction
     db.setExtension(Modules.class, modules);
+    // for commands that need the processor itself (@admin's table changes, @kick's queue run)
+    db.setExtension(CommandProcessor.class, this);
+  }
+
+  /** The built-in command table ({@code @admin} changes it). */
+  public CommandTable table() {
+    return table;
   }
 
   /** The game's installed modules. */

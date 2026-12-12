@@ -1,0 +1,308 @@
+{
+  "notes": "Quotas (quota.c): @quota with every switch. The oracle runs with quotas and typed_quotas off, so only what wizards see and set is recorded here; checks and charges are unit-tested (QuotaCommandsTest). The world reset @wipes the world players' Quota/RQuota, so each case starts with both empty. Never use /all as God: it lists every player on the oracle. /fix counts what the player owns, so it's only used on stranger, who owns itself and the world's Box. Quota texts in cases always hold five numbers: C reads uninitialized memory for missing ones (jmush: 0).",
+  "world": {
+    "players": {
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "mortal": {},
+      "stranger": {}
+    },
+    "things": {
+      "box": {
+        "owner": "stranger",
+        "name": "Box"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @quota\nmortal| Quotas are not enabled.",
+      "as": "mortal",
+      "commands": [
+        "@quota"
+      ]
+    },
+    {
+      "expected": "> @quota JmushStranger\nmortal| Quotas are not enabled.",
+      "as": "mortal",
+      "commands": [
+        "@quota JmushStranger"
+      ]
+    },
+    {
+      "expected": "> @quota\nwiz| Name            : Quot - Lim\nwiz| JmushWiz        :    0 - N/A",
+      "as": "wiz",
+      "commands": [
+        "@quota"
+      ]
+    },
+    {
+      "expected": "> @quota JmushStranger\nwiz| Name            : Quot - Lim\nwiz| JmushStranger   :    0 -   0",
+      "as": "wiz",
+      "commands": [
+        "@quota JmushStranger"
+      ]
+    },
+    {
+      "expected": "> @quota/all\nwiz| Permission denied.",
+      "as": "wiz",
+      "commands": [
+        "@quota/all"
+      ]
+    },
+    {
+      "expected": "> @quota/tot/rem JmushStranger=5\nwiz| Illegal combination of switches.",
+      "as": "wiz",
+      "commands": [
+        "@quota/tot/rem JmushStranger=5"
+      ]
+    },
+    {
+      "expected": "> @quota\ngod| Name            : Quot - Lim\ngod| Wizard          :    0 - N/A",
+      "commands": [
+        "@quota"
+      ]
+    },
+    {
+      "expected": "> @quota me\ngod| Name            : Quot - Lim\ngod| Wizard          :    0 - N/A",
+      "commands": [
+        "@quota me"
+      ]
+    },
+    {
+      "expected": "> @quota JmushStranger\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   0\n= |",
+      "commands": [
+        "@quota JmushStranger"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota nobody\ngod| Not found.",
+      "commands": [
+        "@quota nobody"
+      ]
+    },
+    {
+      "expected": "> @quota *JmushStranger\ngod| Not found.",
+      "commands": [
+        "@quota *JmushStranger"
+      ]
+    },
+    {
+      "expected": "> @quota <<stranger>>\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   0",
+      "commands": [
+        "@quota <<stranger>>"
+      ]
+    },
+    {
+      "expected": "> @quota JmushStr\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   0",
+      "commands": [
+        "@quota JmushStr"
+      ]
+    },
+    {
+      "expected": "> @quota JmushStranger=5\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   5\n= 5 0 0 0 0|5 0 0 0 0",
+      "commands": [
+        "@quota JmushStranger=5"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota JmushStranger=5\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   5\n> @quota JmushStranger=8\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   8\n= 8 0 0 0 0|8 0 0 0 0",
+      "commands": [
+        "@quota JmushStranger=5",
+        "@quota JmushStranger=8"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota JmushStranger=-1\ngod| Illegal quota value.\n= |",
+      "commands": [
+        "@quota JmushStranger=-1"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota JmushStranger=abc\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   0\n= 0 0 0 0 0|0 0 0 0 0",
+      "commands": [
+        "@quota JmushStranger=abc"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota JmushStranger= 12xyz\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -  12\n= 12 0 0 0 0|12 0 0 0 0",
+      "commands": [
+        "@quota JmushStranger= 12xyz"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota/set JmushStranger\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   0\n= |",
+      "commands": [
+        "@quota/set JmushStranger"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota/remaining JmushStranger=3\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   3\n= 3 0 0 0 0|3 0 0 0 0",
+      "commands": [
+        "@quota/remaining JmushStranger=3"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota JmushStranger=10\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -  10\n> @quota/remaining JmushStranger=4\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   4\n= 4 0 0 0 0|4 0 0 0 0",
+      "commands": [
+        "@quota JmushStranger=10",
+        "@quota/remaining JmushStranger=4"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota/room JmushStranger=4\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   0\n= 0 4 0 0 0|0 4 0 0 0",
+      "commands": [
+        "@quota/room JmushStranger=4"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota/exit JmushStranger=4\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   0\n> @quota/thing JmushStranger=5\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   0\n> @quota/player JmushStranger=6\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   0\n= 0 0 4 5 6|0 0 4 5 6",
+      "commands": [
+        "@quota/exit JmushStranger=4",
+        "@quota/thing JmushStranger=5",
+        "@quota/player JmushStranger=6"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota/room/exit JmushStranger=4\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   0\n= 0 4 0 0 0|0 4 0 0 0",
+      "commands": [
+        "@quota/room/exit JmushStranger=4"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota/room/remaining JmushStranger=2\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   0\n= 0 2 0 0 0|0 2 0 0 0",
+      "commands": [
+        "@quota/room/remaining JmushStranger=2"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota/fix JmushStranger\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    2 -   0\n= |-2 0 0 -1 -1",
+      "commands": [
+        "@quota/fix JmushStranger"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota JmushStranger=10\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -  10\n> @quota/fix JmushStranger\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    2 -  10\n= 10 0 0 0 0|8 0 0 -1 -1",
+      "commands": [
+        "@quota JmushStranger=10",
+        "@quota/fix JmushStranger"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota JmushStranger=10\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -  10\n> @quota/fix/total JmushStranger\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    2 -  12\n= 12 0 0 0 0|10 0 0 0 0",
+      "commands": [
+        "@quota JmushStranger=10",
+        "@quota/fix/total JmushStranger"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota/fix/total JmushStranger\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    2 -   2\n= 2 0 0 0 0|",
+      "commands": [
+        "@quota/fix/total JmushStranger"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota/fix JmushStranger=7\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    2 -   0\n= |-2 0 0 -1 -1",
+      "commands": [
+        "@quota/fix JmushStranger=7"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota/total JmushStranger=7\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   7\n= 7 0 0 0 0|7 0 0 0 0",
+      "commands": [
+        "@quota/total JmushStranger=7"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @quota/total/remaining JmushStranger=7\ngod| Illegal combination of switches.",
+      "commands": [
+        "@quota/total/remaining JmushStranger=7"
+      ]
+    },
+    {
+      "expected": "> @set <<stranger>>=quota:7 3 1 1 1\ngod| Set.\n> @quota JmushStranger\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    7 -   7\n> @quota/room JmushStranger=2\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    7 -   7\n= 7 2 1 1 1|0 -1 0 0 0",
+      "commands": [
+        "@set <<stranger>>=quota:7 3 1 1 1",
+        "@quota JmushStranger",
+        "@quota/room JmushStranger=2"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @set <<stranger>>=rquota:  -4  x 9 1 2\ngod| Set.\n> @quota JmushStranger\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    4 -   0\n> @quota/fix/total JmushStranger\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    2 -  -2\n= -2 0 9 1 2| -4 x 9 1 2",
+      "commands": [
+        "@set <<stranger>>=rquota:  -4  x 9 1 2",
+        "@quota JmushStranger",
+        "@quota/fix/total JmushStranger"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    },
+    {
+      "expected": "> @pcreate JmushQuoted=secret1\ngod| New player 'JmushQuoted' (<<new1>>) created with password 'secret1'\n> @quota JmushQuoted\ngod| Name            : Quot - Lim\ngod| JmushQuoted     :    0 -  20\n= 20 20 20 20 20|20 20 20 20 20",
+      "commands": [
+        "@pcreate JmushQuoted=secret1",
+        "@quota JmushQuoted"
+      ],
+      "check": "[get(*JmushQuoted/quota)]|[get(*JmushQuoted/rquota)]"
+    },
+    {
+      "expected": "> @robot JmushQBot=secret1\nwiz| New robot 'JmushQBot' (<<new1>>) created with password 'secret1'\nwiz| Your robot has arrived.\n> @quota\nwiz| Name            : Quot - Lim\nwiz| JmushWiz        :    0 - N/A\n= 1 20 20 20 20|1 20 20 20 20|",
+      "as": "wiz",
+      "commands": [
+        "@robot JmushQBot=secret1",
+        "@quota"
+      ],
+      "check": "[get(*JmushQBot/quota)]|[get(*JmushQBot/rquota)]|[get(<<wiz>>/rquota)]"
+    },
+    {
+      "expected": "> @quota JmushWiz\ngod| Name            : Quot - Lim\ngod| JmushWiz        :    0 - N/A",
+      "commands": [
+        "@quota JmushWiz"
+      ]
+    },
+    {
+      "expected": "> @power <<stranger>>=free_quota\ngod| Set.\n> @quota JmushStranger\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 - N/A\n> @power <<stranger>>=!free_quota\ngod| Cleared.",
+      "commands": [
+        "@power <<stranger>>=free_quota",
+        "@quota JmushStranger",
+        "@power <<stranger>>=!free_quota"
+      ]
+    },
+    {
+      "expected": "> @quota/thing JmushStranger\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   0\n> @quota/room JmushStranger=\ngod| Name            : Quot - Lim\ngod| JmushStranger   :    0 -   0",
+      "commands": [
+        "@quota/thing JmushStranger",
+        "@quota/room JmushStranger="
+      ]
+    },
+    {
+      "expected": "> @quota JmushStranger=2147483648\ngod| Illegal quota value.\n= |",
+      "commands": [
+        "@quota JmushStranger=2147483648"
+      ],
+      "check": "[get(<<stranger>>/quota)]|[get(<<stranger>>/rquota)]"
+    }
+  ]
+}

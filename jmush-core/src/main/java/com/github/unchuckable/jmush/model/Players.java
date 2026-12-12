@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.model;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.config.MushConfig;
 import java.time.Instant;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -48,8 +49,7 @@ public final class Players {
    * it). Refusals go to {@code complaints} with C's messages ({@code creator} {@code NOTHING} in C
    * sends them nowhere -- pass a no-op); {@code null} then.
    *
-   * <p>Not yet: {@code player_flags}, {@code player_parent}, bad-name lists, quotas beyond the
-   * {@code Quota}/{@code RQuota} text, the free list.
+   * <p>Not yet: {@code player_flags}, {@code player_parent}, bad-name lists, the free list.
    */
   public static MushObject create(
       Database db, String name, String password, boolean guest, Consumer<String> complaints) {
@@ -59,9 +59,13 @@ public final class Players {
   /**
    * {@code create_player(name, password, creator, isrobot, isguest)}: as {@link #create(Database,
    * String, String, boolean, Consumer)}, or -- for a non-null {@code robotOwner} -- {@code
-   * create_obj}'s robot: owned by {@code robotOwner}, no pennies, the ROBOT flag, and {@code
-   * robotAllowed} asked after the name checks (C's {@code Inherits} and {@code canpayfees}/{@code
-   * payfees} for {@code robot_cost}; it tells why not itself).
+   * create_obj}'s robot: owned by {@code robotOwner}, no pennies, the ROBOT flag. {@code
+   * creatorPays}, when there is a creator (C's {@code creator} isn't {@code NOTHING}), is asked
+   * after the name checks: a robot's {@code Inherits} check and {@code canpayfees}/{@code payfees}
+   * -- {@code robot_cost} and {@code player_quota} for a robot, nothing and {@code starting_quota}
+   * for a player; it tells why not itself. A new player's quotas start at {@code starting_quota}
+   * and the typed {@code starting_*_quota}s (a robot's total at {@code player_quota}); a player
+   * (not a robot) then pays its own {@code player_quota}.
    */
   public static MushObject create(
       Database db,
@@ -69,7 +73,7 @@ public final class Players {
       String password,
       boolean guest,
       MushObject robotOwner,
-      BooleanSupplier robotAllowed,
+      BooleanSupplier creatorPays,
       Consumer<String> complaints) {
     String pass = CLocale.compressSpaces(password); // C's trim_spaces
     if (!guest) {
@@ -91,7 +95,7 @@ public final class Players {
       complaints.accept("The name " + name + " is already taken.");
       return null;
     }
-    if (robotOwner != null && !robotAllowed.getAsBoolean()) {
+    if (creatorPays != null && !creatorPays.getAsBoolean()) {
       return null;
     }
     MushObject player =
@@ -106,9 +110,19 @@ public final class Players {
     db.add(player);
     Instant now = db.clock().instant();
     player.setAttribute(BuiltinAttributes.LAST, CTime.ctime(now, db.clock().getZone()));
-    String quota = "20 20 20 20 20";
+    MushConfig config = db.config();
+    String quota =
+        Quotas.format(
+            robotOwner == null ? config.startingQuota() : config.playerQuota(),
+            config.startingRoomQuota(),
+            config.startingExitQuota(),
+            config.startingThingQuota(),
+            config.startingPlayerQuota());
     player.setAttribute(BuiltinAttributes.QUOTA, quota);
     player.setAttribute(BuiltinAttributes.RQUOTA, quota);
+    if (robotOwner == null) {
+      Money.payFees(db, player, 0, config.playerQuota(), ObjectType.PLAYER);
+    }
     setPassword(player, pass);
     player.setLink(startHome(db));
     return player;

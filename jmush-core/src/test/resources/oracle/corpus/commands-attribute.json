@@ -1,0 +1,95 @@
+{
+  "world": {
+    "players": {
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "mortal": {}
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "name": "Box"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @attribute desc\ngod| No such user-named attribute.\n> @attribute/info desc\ngod| No such user-named attribute.\n> @attribute/access nosuchattrjm=wizard\ngod| No such user-named attribute.\n> @attribute/rename nosuchattrjm=x\ngod| No such user-named attribute.\n> @attribute/delete nosuchattrjm\ngod| No such user-named attribute.",
+      "commands": [
+        "@attribute desc",
+        "@attribute/info desc",
+        "@attribute/access nosuchattrjm=wizard",
+        "@attribute/rename nosuchattrjm=x",
+        "@attribute/delete nosuchattrjm"
+      ]
+    },
+    {
+      "expected": "> &JMATTR_A <<box>>=hi\ngod| Set.\n> @attribute JMATTR_A\n> @attribute/access jmattr_a=wizard !private bogus !alsobogus\ngod| Unknown permission: BOGUS.\ngod| Unknown permission: ALSOBOGUS.\ngod| Attribute access changed.\n> @attribute/access jmattr_a=\n> @attribute/access jmattr_a=no_com hid\ngod| Attribute access changed.\n> @force *JmushMortal=think [get(<<box>>/jmattr_a)]\nmortal| hi\n> @force *JmushMortal=&jmattr_a <<box>>=changed\nmortal| Permission denied.\n> @attribute/access jmattr_a=!hidden !wizard\ngod| Attribute access changed.\n> @force *JmushMortal=think [get(<<box>>/jmattr_a)]\nmortal| hi\n> @attribute/delete JMATTR_A\ngod| Attribute deleted.",
+      "commands": [
+        "&JMATTR_A <<box>>=hi",
+        "@attribute JMATTR_A",
+        "@attribute/access jmattr_a=wizard !private bogus !alsobogus",
+        "@attribute/access jmattr_a=",
+        "@attribute/access jmattr_a=no_com hid",
+        "@force *JmushMortal=think [get(<<box>>/jmattr_a)]",
+        "@force *JmushMortal=&jmattr_a <<box>>=changed",
+        "@attribute/access jmattr_a=!hidden !wizard",
+        "@force *JmushMortal=think [get(<<box>>/jmattr_a)]",
+        "@attribute/delete JMATTR_A"
+      ]
+    },
+    {
+      "expected": "> &JMATTR_B <<box>>=hi\ngod| Set.\n> @attribute/rename jmattr_b=desc\ngod| An attribute with that name already exists.\n> @attribute/rename jmattr_b=1bad\ngod| Attribute rename failed.\n> @attribute/rename jmattr_b=\ngod| Attribute rename failed.\n> @attribute/rename jmattr_b=jmattr_c\ngod| Attribute renamed.\n> think [get(<<box>>/jmattr_c)]|[get(<<box>>/jmattr_b)]|[lattr(<<box>>)]\ngod| hi||JMATTR_C\n> @attribute/delete jmattr_c\ngod| Attribute deleted.\n= ",
+      "commands": [
+        "&JMATTR_B <<box>>=hi",
+        "@attribute/rename jmattr_b=desc",
+        "@attribute/rename jmattr_b=1bad",
+        "@attribute/rename jmattr_b=",
+        "@attribute/rename jmattr_b=jmattr_c",
+        "think [get(<<box>>/jmattr_c)]|[get(<<box>>/jmattr_b)]|[lattr(<<box>>)]",
+        "@attribute/delete jmattr_c"
+      ],
+      "check": "[lattr(<<box>>)]"
+    },
+    {
+      "expected": "> &JMATTR_D <<box>>=hi\ngod| Set.\n> @attribute/delete jmattr_d\ngod| Attribute deleted.\n> think [get(<<box>>/jmattr_d)]|[lattr(<<box>>)]\ngod| |\n> &JMATTR_D <<box>>=again\ngod| Set.\n> think [get(<<box>>/jmattr_d)]|[lattr(<<box>>)]\ngod| again|JMATTR_D\n> @attribute/delete jmattr_d\ngod| Attribute deleted.",
+      "commands": [
+        "&JMATTR_D <<box>>=hi",
+        "@attribute/delete jmattr_d",
+        "think [get(<<box>>/jmattr_d)]|[lattr(<<box>>)]",
+        "&JMATTR_D <<box>>=again",
+        "think [get(<<box>>/jmattr_d)]|[lattr(<<box>>)]",
+        "@attribute/delete jmattr_d"
+      ]
+    },
+    {
+      "expected": "> @attribute/access desc=wizard\nwiz| Permission denied.\n> @attribute/delete desc\nwiz| Permission denied.\n> @attribute/info desc\nwiz| No such user-named attribute.",
+      "as": "wiz",
+      "commands": [
+        "@attribute/access desc=wizard",
+        "@attribute/delete desc",
+        "@attribute/info desc"
+      ]
+    },
+    {
+      "expected": "> @attribute/info desc\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@attribute/info desc"
+      ]
+    },
+    {
+      "expected": "> @set me=quiet\n> &JMATTR_E <<box>>=hi\n> @attribute/access jmattr_e=wizard\n> @set me=!quiet\ngod| Cleared.\n> @attribute/delete jmattr_e\ngod| Attribute deleted.",
+      "commands": [
+        "@set me=quiet",
+        "&JMATTR_E <<box>>=hi",
+        "@attribute/access jmattr_e=wizard",
+        "@set me=!quiet",
+        "@attribute/delete jmattr_e"
+      ]
+    }
+  ]
+}

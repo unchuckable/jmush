@@ -49,7 +49,7 @@ public final class ConfigDirectives {
         if (line.isEmpty() || line.startsWith("#")) {
           continue;
         }
-        String[] parts = Arrays.copyOf(line.split("\t", -1), 7);
+        String[] parts = Arrays.copyOf(line.split("\t", -1), 8);
         for (int i = 0; i < parts.length; i++) {
           parts[i] = parts[i] == null ? "" : parts[i];
         }
@@ -63,6 +63,7 @@ public final class ConfigDirectives {
                 .description(parts[4])
                 .readAccess(parts[5])
                 .limit(ConfigDirective.limitOf(parts[6]))
+                .setAccess(parts[7])
                 .build());
       }
     } catch (IOException e) {

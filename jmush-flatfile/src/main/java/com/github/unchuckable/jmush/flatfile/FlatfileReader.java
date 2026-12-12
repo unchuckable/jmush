@@ -50,6 +50,7 @@ public final class FlatfileReader {
   static final int V_POWERS = 0x00020000;
   static final int V_3FLAGS = 0x00040000;
   static final int V_QUOTED = 0x00080000;
+  static final int V_TQUOTAS = 0x00100000;
   static final int V_TIMESTAMPS = 0x00200000;
   static final int V_VISUALATTRS = 0x00400000;
 
@@ -78,6 +79,7 @@ public final class FlatfileReader {
   private boolean quoted;
   private boolean readTimestamps;
   private boolean visualAttrs;
+  private boolean typedQuotas;
 
   private FlatfileReader(String text, Consumer<String> warnings) {
     this.in = new FlatfileInput(text);
@@ -189,6 +191,7 @@ public final class FlatfileReader {
         quoted = (flags & V_QUOTED) != 0;
         readTimestamps = (flags & V_TIMESTAMPS) != 0;
         visualAttrs = (flags & V_VISUALATTRS) != 0;
+        typedQuotas = (flags & V_TQUOTAS) != 0;
       }
       case 'V', 'X' ->
           throw error(
@@ -318,6 +321,9 @@ public final class FlatfileReader {
     int[] money = {pennies};
     String[] attrName = {null};
     attributeList(ref, attributes, money, attrName);
+    if (!typedQuotas && type == ObjectType.PLAYER) {
+      fixTypedQuotas(attributes);
+    }
     record.pennies(money[0]);
     if (!readName) {
       name = attrName[0];
@@ -327,6 +333,32 @@ public final class FlatfileReader {
     if (objects.put(number, record.build()) != null) {
       warnings.accept(ref + " appears twice: the later one kept");
     }
+  }
+
+  /**
+   * {@code fix_typed_quotas}, which {@code dbconvert} runs on a file without typed quotas: a
+   * player's {@code Quota} (default 1) and {@code RQuota} (default 0) become five copies of
+   * themselves, one per slot. ({@code RQuota}'s typed slots come out wrong, as in C; {@code
+   * @quota/fix} repairs them.)
+   */
+  private static void fixTypedQuotas(List<AttributeRecord> attributes) {
+    explode(attributes, BuiltinAttributes.QUOTA.id(), "1");
+    explode(attributes, BuiltinAttributes.RQUOTA.id(), "0");
+  }
+
+  /** {@code atr_add_raw(i, attr, "<v> <v> <v> <v> <v>")}: in place, else appended. */
+  private static void explode(List<AttributeRecord> attributes, int attribute, String fallback) {
+    for (int i = 0; i < attributes.size(); i++) {
+      AttributeRecord a = attributes.get(i);
+      if (a.attribute() == attribute) {
+        String v = a.text().isEmpty() ? fallback : a.text();
+        attributes.set(
+            i, new AttributeRecord(attribute, String.join(" ", v, v, v, v, v), null, Set.of()));
+        return;
+      }
+    }
+    String v = fallback;
+    attributes.add(new AttributeRecord(attribute, String.join(" ", v, v, v, v, v), null, Set.of()));
   }
 
   /** {@code get_list}: {@code >number} and the value, up to {@code <}. */

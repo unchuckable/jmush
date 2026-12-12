@@ -18,7 +18,7 @@ public final class AttributeDefinition {
 
   private final int id;
   private String name;
-  private final Set<AttributeFlag> flags;
+  private Set<AttributeFlag> flags;
 
   AttributeDefinition(int id, String name, Set<AttributeFlag> flags) {
     this.id = id;
@@ -41,6 +41,11 @@ public final class AttributeDefinition {
 
   void rename(String newName) {
     this.name = newName;
+  }
+
+  /** {@code @attribute/access}: through {@link AttributeTable#setFlags}, user definitions only. */
+  void setFlags(Set<AttributeFlag> flags) {
+    this.flags = Collections.unmodifiableSet(EnumSet.copyOf(withNone(flags)));
   }
 
   public Set<AttributeFlag> flags() {

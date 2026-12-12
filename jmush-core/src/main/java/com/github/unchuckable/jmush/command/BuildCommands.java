@@ -19,6 +19,7 @@ import com.github.unchuckable.jmush.model.ObjectNames;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.model.Power;
+import com.github.unchuckable.jmush.model.Quotas;
 import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Locks;
@@ -135,10 +136,11 @@ final class BuildCommands {
     if (!MushObject.isGood(owner)) {
       return null;
     }
-    if (!ChownCommands.canPayFees(ctx, player, player, price)) {
+    int quota = Quotas.cost(db, type);
+    if (!ChownCommands.canPayFees(ctx, player, player, price, quota, type)) {
       return null;
     }
-    Money.payFor(db, player, price);
+    Money.payFees(db, player, price, quota, type);
     MushObject made =
         new MushObject()
             .setDbRef(db.newObjectRef())
@@ -413,16 +415,15 @@ final class BuildCommands {
     }
     boolean takeover = !exit.getOwner().equals(player.getOwner());
     int cost = db.config().linkCost() + (takeover ? db.config().openCost() : 0);
-    if (!Money.canPay(db, player, cost)) {
-      Notify.notify(
-          ctx, player, "Sorry, you don't have enough " + db.config().moneyNamePlural() + ".");
+    int quota = takeover ? db.config().exitQuota() : 0;
+    if (!ChownCommands.canPayFees(ctx, player, player, cost, quota, ObjectType.EXIT)) {
       return;
     }
-    Money.payFor(db, player, cost);
+    Money.payFees(db, player, cost, quota, ObjectType.EXIT);
     if (takeover) {
       MushObject oldOwner = db.get(exit.getOwner());
       if (oldOwner != null) {
-        Money.payFor(db, oldOwner, -db.config().openCost());
+        Money.payFees(db, oldOwner, -db.config().openCost(), -quota, ObjectType.EXIT);
       }
       exit.setOwner(player.getOwner());
       exit.removeFlag(Flag.INHERIT);

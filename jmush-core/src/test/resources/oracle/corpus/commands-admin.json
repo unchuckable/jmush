@@ -1,0 +1,159 @@
+{
+  "world": {
+    "players": {
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "mortal": {}
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @admin\ngod| Config directive  not found\n> @admin nosuch=1\ngod| Config directive nosuch not found\n> @admin QUOTAS=1\ngod| Config directive QUOTAS not found",
+      "commands": [
+        "@admin",
+        "@admin nosuch=1",
+        "@admin QUOTAS=1"
+      ]
+    },
+    {
+      "expected": "> @admin port=4000\ngod| Permission denied.\n> @admin include=foo\ngod| Permission denied.\n> @admin have_pueblo=0\ngod| Permission denied.\n> @admin helpfile=x y\ngod| Permission denied.\n> @admin raw_helpfile=x y\ngod| Permission denied.\n> @admin lag_check=1\ngod| Permission denied.",
+      "commands": [
+        "@admin port=4000",
+        "@admin include=foo",
+        "@admin have_pueblo=0",
+        "@admin helpfile=x y",
+        "@admin raw_helpfile=x y",
+        "@admin lag_check=1"
+      ]
+    },
+    {
+      "expected": "> @admin quotas=yes\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@admin quotas=yes"
+      ]
+    },
+    {
+      "expected": "> @admin quotas=yes\nwiz| Permission denied.\n> @admin lock_recursion_limit=[config(lock_recursion_limit)]\nwiz| Set.",
+      "as": "wiz",
+      "commands": [
+        "@admin quotas=yes",
+        "@admin lock_recursion_limit=[config(lock_recursion_limit)]"
+      ]
+    },
+    {
+      "expected": "> @set me=quiet\n> @admin lock_recursion_limit=[config(lock_recursion_limit)]\n> @set me=!quiet\nwiz| Cleared.",
+      "as": "wiz",
+      "commands": [
+        "@set me=quiet",
+        "@admin lock_recursion_limit=[config(lock_recursion_limit)]",
+        "@set me=!quiet"
+      ]
+    },
+    {
+      "expected": "> @admin site_chars=999\ngod| Value exceeds limit of 398\n> @admin site_chars=abc\ngod| Set.\n> @admin site_chars=30\ngod| Set.\n> @admin site_chars=25\ngod| Set.\n= 25",
+      "commands": [
+        "@admin site_chars=999",
+        "@admin site_chars=abc",
+        "@admin site_chars=30",
+        "@admin site_chars=25"
+      ],
+      "check": "[config(site_chars)]"
+    },
+    {
+      "expected": "> @admin quotas\ngod| Set.\n> @admin quotas=yes\ngod| Set.\n> think [config(quotas)]\ngod| 1\n> @admin quotas=maybe\ngod| Set.\n> think [config(quotas)]\ngod| 0\n> @admin quotas=yes\ngod| Set.\n> @admin quotas=n\ngod| Set.\n> think [config(quotas)]\ngod| 0",
+      "commands": [
+        "@admin quotas",
+        "@admin quotas=yes",
+        "think [config(quotas)]",
+        "@admin quotas=maybe",
+        "think [config(quotas)]",
+        "@admin quotas=yes",
+        "@admin quotas=n",
+        "think [config(quotas)]"
+      ]
+    },
+    {
+      "expected": "> @admin money_name_singular=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ngod| String truncated\ngod| Set.\n> think [config(money_name_singular)]\ngod| xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n> @admin money_name_singular=penny\ngod| Set.\n> think [config(money_name_singular)]\ngod| penny",
+      "commands": [
+        "@admin money_name_singular=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "think [config(money_name_singular)]",
+        "@admin money_name_singular=penny",
+        "think [config(money_name_singular)]"
+      ]
+    },
+    {
+      "expected": "> @admin flag_alias=\ngod| Invalid original for alias (null)\n> @admin flag_alias=jmfoo\ngod| Invalid original for alias jmfoo\n> @admin flag_alias=jmfoo nosuchflag\ngod| Flag NOSUCHFLAG not found\n> @admin flag_alias=wizard dark",
+      "commands": [
+        "@admin flag_alias=",
+        "@admin flag_alias=jmfoo",
+        "@admin flag_alias=jmfoo nosuchflag",
+        "@admin flag_alias=wizard dark"
+      ]
+    },
+    {
+      "expected": "> @admin attr_alias=jmfoo nosuchattr\ngod| Attribute NOSUCHATTR not found\n> @admin attr_alias=desc succ\n> @admin function_alias=jmfoo nosuchfn\ngod| Function NOSUCHFN not found\n> @admin function_alias=add sub\n> think add(1,2)\ngod| 3",
+      "commands": [
+        "@admin attr_alias=jmfoo nosuchattr",
+        "@admin attr_alias=desc succ",
+        "@admin function_alias=jmfoo nosuchfn",
+        "@admin function_alias=add sub",
+        "think add(1,2)"
+      ]
+    },
+    {
+      "expected": "> @admin access=nosuchcmd wizard\ngod| Command nosuchcmd not found\n> @admin access=@pemit nosuchperm\ngod| Entry nosuchperm not found\n> @admin access=@pemit\ngod| Nothing to set\n> @admin access=@pemit/nosw god\ngod| Entry nosw not found\n> @admin access=@pemit/contents\ngod| Nothing to set",
+      "commands": [
+        "@admin access=nosuchcmd wizard",
+        "@admin access=@pemit nosuchperm",
+        "@admin access=@pemit",
+        "@admin access=@pemit/nosw god",
+        "@admin access=@pemit/contents"
+      ]
+    },
+    {
+      "expected": "> @admin alias=jmx\ngod| Invalid original for alias jmx\n> @admin alias=__jmx @pemit\ngod| Alias __jmx would cause @addcommand conflict\n> @admin alias=jmx nosuchcmd\ngod| Entry nosuchcmd not found\n> @admin alias=jmx nosuchcmd/sw\ngod| Command nosuchcmd not found\n> @admin alias=jmx @pemit/nosw\ngod| Switch nosw not found\n> @admin alias=@pemit @emit\ngod| Set.",
+      "commands": [
+        "@admin alias=jmx",
+        "@admin alias=__jmx @pemit",
+        "@admin alias=jmx nosuchcmd",
+        "@admin alias=jmx nosuchcmd/sw",
+        "@admin alias=jmx @pemit/nosw",
+        "@admin alias=@pemit @emit"
+      ]
+    },
+    {
+      "expected": "> @admin config_access=nosuch god\ngod| Config directive nosuch not found\n> @admin config_access=port god\ngod| Permission denied.\n> @admin config_access=quotas nosuchperm\ngod| Entry nosuchperm not found\n> @admin config_access=quotas\ngod| Nothing to set\n> @admin config_read_access=quotas\ngod| Nothing to set\n> @admin config_read_access=include god\ngod| Permission denied.",
+      "commands": [
+        "@admin config_access=nosuch god",
+        "@admin config_access=port god",
+        "@admin config_access=quotas nosuchperm",
+        "@admin config_access=quotas",
+        "@admin config_read_access=quotas",
+        "@admin config_read_access=include god"
+      ]
+    },
+    {
+      "expected": "> @admin forbid_site=\ngod| Missing host address or mask.\n> @admin forbid_site=1.2.3\ngod| Missing host address or mask.\n> @admin forbid_site=1.2.3.4 255.255\ngod| Malformed mask address: 255.255\n> @admin forbid_site=1.2.3.4/33\ngod| Mask bits (33) in CIDR IP prefix out of range.\n> @admin forbid_site=x.y.z.w/8\ngod| Malformed host address: x.y.z.w\n> @admin permit_site=1.2.3.4\ngod| Missing host address or mask.\n> @admin suspect_site=1.2.3.4/-1\ngod| Mask bits (-1) in CIDR IP prefix out of range.",
+      "commands": [
+        "@admin forbid_site=",
+        "@admin forbid_site=1.2.3",
+        "@admin forbid_site=1.2.3.4 255.255",
+        "@admin forbid_site=1.2.3.4/33",
+        "@admin forbid_site=x.y.z.w/8",
+        "@admin permit_site=1.2.3.4",
+        "@admin suspect_site=1.2.3.4/-1"
+      ]
+    },
+    {
+      "expected": "> @admin logout_cmd_alias=jmq nosuch\ngod| Logged-out command NOSUCH not found\n> @admin logout_cmd_alias=jmq\ngod| Invalid original for alias jmq",
+      "commands": [
+        "@admin logout_cmd_alias=jmq nosuch",
+        "@admin logout_cmd_alias=jmq"
+      ]
+    }
+  ]
+}

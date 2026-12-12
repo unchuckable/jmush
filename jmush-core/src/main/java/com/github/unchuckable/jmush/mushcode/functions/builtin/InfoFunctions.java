@@ -64,7 +64,10 @@ public final class InfoFunctions {
     if (value == null) {
       return Value.of(MushErrors.NO_MATCH);
     }
-    if (!mayRead(ctx, value.directive().readLevel()) || value.value() == null) {
+    MushConfig config = ctx.database().config();
+    ConfigDirective.ReadAccess access =
+        ConfigDirective.ReadAccess.of(config.readPermissions(value.directive().name()));
+    if (!mayRead(ctx, access) || value.value() == null) {
       return Value.of(MushErrors.PERMISSION_DENIED);
     }
     return Value.of(value.value());

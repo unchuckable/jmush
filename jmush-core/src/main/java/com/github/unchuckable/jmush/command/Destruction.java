@@ -12,6 +12,7 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.Quotas;
 import com.github.unchuckable.jmush.module.Modules;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Notify;
@@ -81,7 +82,7 @@ public final class Destruction {
             case PLAYER -> obj.hasFlag(Flag.ROBOT) ? db.config().robotCost() : 0;
             default -> 1;
           };
-      Money.payFor(db, owner, -value);
+      Money.payFees(db, owner, -value, -Quotas.cost(db, obj.getType()), obj.getType());
       if (!quiet(owner) && !quiet(obj)) {
         Notify.notify(
             ctx,

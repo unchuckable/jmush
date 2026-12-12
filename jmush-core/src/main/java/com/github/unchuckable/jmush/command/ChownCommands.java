@@ -15,6 +15,7 @@ import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
+import com.github.unchuckable.jmush.model.Quotas;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Matching;
@@ -114,6 +115,7 @@ final class ChownCommands {
           case PLAYER -> db.config().robotCost();
           default -> 1;
         };
+    int quota = Quotas.cost(db, thing.getType());
     if (owner == null) {
       Notify.notifyQuiet(ctx, player, "I couldn't find that player.");
     } else if (thing.getType() == ObjectType.PLAYER && !AttributeAccess.isGod(player)) {
@@ -127,11 +129,11 @@ final class ChownCommands {
             && !chownAny(db, player))
         || (!AttributeAccess.controls(ctx, player, owner) && !chownAny(db, player))) {
       Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
-    } else if (canPayFees(ctx, player, owner, cost)) {
-      Money.payFor(db, owner, cost);
+    } else if (canPayFees(ctx, player, owner, cost, quota, thing.getType())) {
+      Money.payFees(db, owner, cost, quota, thing.getType());
       MushObject oldOwner = db.get(thing.getOwner());
       if (oldOwner != null) {
-        Money.payFor(db, oldOwner, -cost);
+        Money.payFees(db, oldOwner, -cost, -quota, thing.getType());
       }
       thing.setOwner(AttributeAccess.isGod(player) ? owner.getDbRef() : owner.getOwner());
       chownAttributes(thing);
@@ -254,22 +256,38 @@ final class ChownCommands {
   }
 
   /**
-   * {@code canpayfees(player, who, pennies, ...)}'s money check, with its messages (quotas aren't
-   * honored).
+   * {@code canpayfees(player, who, pennies, quota, objtype)}: whether {@code who} can pay {@code
+   * pennies} and (with {@code quotas} on) {@code quota} of its {@code type}'s quota, telling {@code
+   * player} why not.
    */
-  static boolean canPayFees(ExecutionContext ctx, MushObject player, MushObject who, int cost) {
+  static boolean canPayFees(
+      ExecutionContext ctx,
+      MushObject player,
+      MushObject who,
+      int pennies,
+      int quota,
+      ObjectType type) {
     Database db = ctx.database();
-    if (Money.canPay(db, who, cost)) {
-      return true;
+    if (!Money.canPay(db, who, pennies)) {
+      String coins = db.config().moneyNamePlural();
+      Notify.notify(
+          ctx,
+          player,
+          player == who
+              ? "Sorry, you don't have enough " + coins + "."
+              : "Sorry, that player doesn't have enough " + coins + ".");
+      return false;
     }
-    String coins = db.config().moneyNamePlural();
-    Notify.notify(
-        ctx,
-        player,
-        player == who
-            ? "Sorry, you don't have enough " + coins + "."
-            : "Sorry, that player doesn't have enough " + coins + ".");
-    return false;
+    if (db.config().quotas() && !Quotas.canPay(db, player, who, quota, type)) {
+      Notify.notify(
+          ctx,
+          player,
+          player == who
+              ? "Sorry, your building contract has run out."
+              : "Sorry, that player's building contract has run out.");
+      return false;
+    }
+    return true;
   }
 
   /** {@code do_chownall}: everything {@code from} owns goes to {@code to} (default: the wizard). */
@@ -340,18 +358,31 @@ final class ChownCommands {
       stripped.add(Flag.CHOWN_OK);
     }
     int count = 0;
+    int[] quota = new int[Quotas.SLOTS];
     for (int i = 0; i < db.top(); i++) {
       MushObject x = db.get(i);
       if (x == null || !x.getOwner().equals(fromPlayer) || x.getOwner().equals(x.getDbRef())) {
         continue;
       }
       switch (x.getType()) {
-        case PLAYER -> x.setOwner(x.getDbRef());
+        case PLAYER -> {
+          x.setOwner(x.getDbRef());
+          quota[Quotas.PLAYER] += db.config().playerQuota();
+        }
         case THING -> {
-          // a GOING thing keeps its owner, but is stripped and counted all the same
+          // a GOING thing keeps its owner (and its quota), but is stripped and counted all the same
           if (!x.hasFlag(Flag.GOING)) {
             x.setOwner(toPlayer);
+            quota[Quotas.THING] += db.config().thingQuota();
           }
+        }
+        case ROOM -> {
+          x.setOwner(toPlayer);
+          quota[Quotas.ROOM] += db.config().roomQuota();
+        }
+        case EXIT -> {
+          x.setOwner(toPlayer);
+          quota[Quotas.EXIT] += db.config().exitQuota();
         }
         default -> x.setOwner(toPlayer);
       }
@@ -363,6 +394,18 @@ final class ChownCommands {
         x.setPowers(Set.of());
       }
       count++;
+    }
+    MushObject toObject = db.get(toPlayer);
+    MushObject fromObject = db.get(fromPlayer);
+    ObjectType[] order = {ObjectType.PLAYER, ObjectType.ROOM, ObjectType.EXIT, ObjectType.THING};
+    for (ObjectType type : order) {
+      int q = quota[Quotas.slot(type)];
+      if (toObject != null) {
+        Money.payFees(db, toObject, 0, q, type);
+      }
+      if (fromObject != null) {
+        Money.payFees(db, fromObject, 0, -q, type);
+      }
     }
     return count;
   }

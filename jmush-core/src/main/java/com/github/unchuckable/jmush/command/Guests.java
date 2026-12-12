@@ -9,9 +9,11 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
+import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.model.ObjectMatching;
+import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.module.Modules;
@@ -106,11 +108,27 @@ public final class Guests {
     Database db = processor.database();
     MushConfig config = db.config();
     MushObject prototype = db.get(config.guestCharNum());
-    MushObject player = Players.create(db, name, config.guestPrefix(), true, message -> {});
+    ExecutionContext ctx = processor.context(nuker);
+    // create_player(name, prefix, guest_nuker, 0, 1): the nuker is the creator, paying the quota
+    MushObject player =
+        Players.create(
+            db,
+            name,
+            config.guestPrefix(),
+            true,
+            null,
+            () -> {
+              int quota = config.startingQuota();
+              if (!ChownCommands.canPayFees(ctx, nuker, nuker, 0, quota, ObjectType.PLAYER)) {
+                return false;
+              }
+              Money.payFees(db, nuker, 0, quota, ObjectType.PLAYER);
+              return true;
+            },
+            message -> {});
     if (player == null) {
       return null;
     }
-    ExecutionContext ctx = processor.context(nuker);
     Modules.of(db).playerCreated(processor.context(player), player, true);
     player.addPower(Power.GUEST);
     MushObject start = db.get(config.guestStartingRoom());

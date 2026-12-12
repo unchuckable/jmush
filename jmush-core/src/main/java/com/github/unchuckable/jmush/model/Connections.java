@@ -18,6 +18,18 @@ public interface Connections {
     WHO
   }
 
+  /** {@code @timewarp}'s server timers ({@code mudstate.*_counter}). */
+  enum Timer {
+    /** {@code dump_counter}: the next checkpoint. */
+    DUMP,
+    /** {@code check_counter}: the next automatic {@code @dbck}. */
+    CHECK,
+    /** {@code idle_counter}: the next idle check (jmush has no idle timeouts yet). */
+    IDLE,
+    /** {@code events_counter}: the next minute {@code @cron} looks at. */
+    EVENTS
+  }
+
   /** No server: nothing happens. */
   Connections NONE = (player, command, argument) -> {};
 
@@ -63,6 +75,9 @@ public interface Connections {
   /** {@code get_doing}: the {@code @doing} of {@code player}'s first connection, or null. */
   /** {@code @shutdown}: stops the server after this command (the final dump follows). */
   default void shutdown() {}
+
+  /** {@code @timewarp}: {@code timer} comes {@code seconds} sooner. */
+  default void warpTimer(Timer timer, int seconds) {}
 
   /**
    * {@code fcache_load}: the server reads its text files again; C's "File sizes: ..." report, or

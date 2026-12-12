@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 /**
  * The built-in commands by name: C's {@code command_htab} -- every command also as {@code
@@ -28,6 +30,10 @@ public final class CommandTable {
 
   private CommandTable(Map<String, CommandEntry> byName) {
     this.byName = byName;
+    refreshPrefixes();
+  }
+
+  private void refreshPrefixes() {
     for (int i = 0; i < LEADINS.length(); i++) {
       char c = LEADINS.charAt(i);
       prefixes[c] = byName.get(String.valueOf(c));
@@ -69,7 +75,7 @@ public final class CommandTable {
       }
     }
     for (MushConfig.AccessLine line : config.commandAccess()) {
-      access(byName, line, config);
+      access(byName, line.value(), detail -> reportAccess(config, line, detail));
     }
     for (Map.Entry<String, String> alias : config.commandAliases().entrySet()) {
       String original = alias.getValue();
@@ -85,18 +91,7 @@ public final class CommandTable {
         if (sw == null) {
           problem = "no switch " + switchName;
         } else {
-          int key = (target.key() | sw.bits()) & ~Switch.MULTIPLE;
-          if (!sw.isMultiple()) {
-            key |= Switch.GOT_UNIQUE;
-          }
-          added =
-              new CommandEntry(
-                  alias.getKey(),
-                  target.switches(),
-                  target.perms() | sw.perms(),
-                  key,
-                  target.callSequence(),
-                  target.handler());
+          added = switchAlias(alias.getKey(), target, sw);
         }
       }
       if (problem != null) {
@@ -115,13 +110,95 @@ public final class CommandTable {
   }
 
   /**
+   * {@code cf_access} while running ({@code @admin access}): as at startup, C's messages told to
+   * {@code tell}. Returns C's status: 0, 1 (some names unknown) or -1.
+   */
+  public int access(String value, Consumer<String> tell) {
+    int status = access(byName, value, tell);
+    refreshPrefixes();
+    return status;
+  }
+
+  /**
+   * {@code cf_cmd_alias} while running ({@code @admin alias}): {@code <alias> <command>} or {@code
+   * <alias> <command>/<switch>} (the switch one the setter may use), split on spaces, tabs, {@code
+   * =} and {@code ,}; a name already in the table stays as it is (C's {@code hashadd}). C's
+   * messages told to {@code tell}; C's status.
+   */
+  public int alias(String value, Predicate<Switch> mayUse, Consumer<String> tell) {
+    List<String> words = new ArrayList<>();
+    for (String part : ALIAS_SEPARATORS.split(value)) {
+      if (!part.isEmpty()) {
+        words.add(part);
+      }
+    }
+    String alias = words.isEmpty() ? "(null)" : words.get(0);
+    if (words.size() < 2) {
+      tell.accept("Invalid original for alias " + alias);
+      return -1;
+    }
+    if (alias.startsWith("__")) {
+      tell.accept("Alias " + alias + " would cause @addcommand conflict");
+      return -1;
+    }
+    String original = words.get(1);
+    int slash = original.indexOf('/');
+    if (slash < 0) {
+      CommandEntry target = byName.get(original);
+      if (target == null) {
+        tell.accept("Entry " + original + " not found");
+        return -1;
+      }
+      byName.putIfAbsent(alias, target);
+    } else {
+      String name = original.substring(0, slash);
+      String switchName = original.substring(slash + 1);
+      CommandEntry target = byName.get(name);
+      if (target == null) {
+        tell.accept("Command " + name + " not found");
+        return -1;
+      }
+      Switch sw = null;
+      for (Switch candidate : target.switches()) {
+        if (candidate.matches(switchName) && mayUse.test(candidate)) {
+          sw = candidate;
+          break;
+        }
+      }
+      if (sw == null) {
+        tell.accept("Switch " + switchName + " not found");
+        return -1;
+      }
+      byName.putIfAbsent(alias, switchAlias(alias, target, sw));
+    }
+    refreshPrefixes();
+    return 0;
+  }
+
+  /** {@code cf_cmd_alias}'s switch form: a command that always has {@code sw}. */
+  private static CommandEntry switchAlias(String alias, CommandEntry target, Switch sw) {
+    int key = (target.key() | sw.bits()) & ~Switch.MULTIPLE;
+    if (!sw.isMultiple()) {
+      key |= Switch.GOT_UNIQUE;
+    }
+    return new CommandEntry(
+        alias,
+        target.switches(),
+        target.perms() | sw.perms(),
+        key,
+        target.callSequence(),
+        target.handler());
+  }
+
+  private static final Pattern ALIAS_SEPARATORS = Pattern.compile("[ \\t=,]+");
+
+  /**
    * {@code cf_access}: changes a command's permissions -- or, for {@code cmd/switch}, the switch's
    * ({@code cf_ntab_access}) -- everywhere the table holds that command. Commands and names not
-   * found are reported, as C logs them.
+   * found go to {@code tell}, with C's messages; the names found are applied all the same. Returns
+   * C's status ({@code cf_status_from_succfail}).
    */
-  private static void access(
-      Map<String, CommandEntry> byName, MushConfig.AccessLine line, MushConfig config) {
-    String value = line.value();
+  private static int access(Map<String, CommandEntry> byName, String value, Consumer<String> tell) {
     int i = 0;
     while (i < value.length() && !CLocale.isSpace(value.charAt(i)) && value.charAt(i) != '/') {
       i++;
@@ -131,18 +208,24 @@ public final class CommandTable {
     String rest = i < value.length() ? value.substring(i + 1) : "";
     CommandEntry target = byName.get(name);
     if (target == null) {
-      reportAccess(config, line, "Command " + name + " not found");
-      return;
+      tell.accept("Command " + name + " not found");
+      return -1;
     }
-    Consumer<String> unknown = entry -> reportAccess(config, line, "Entry " + entry + " not found");
+    int[] failures = {0};
+    Consumer<String> unknown =
+        entry -> {
+          failures[0]++;
+          tell.accept("Entry " + entry + " not found");
+        };
     CommandEntry changed;
+    String bits;
     if (forSwitch) {
       int end = 0;
       while (end < rest.length() && !CLocale.isSpace(rest.charAt(end))) {
         end++;
       }
       String switchName = rest.substring(0, end);
-      String bits = rest.substring(CLocale.skipSpace(rest, end));
+      bits = rest.substring(CLocale.skipSpace(rest, end));
       List<Switch> switches = new ArrayList<>(target.switches());
       int found = -1;
       for (int k = 0; k < switches.size() && found < 0; k++) {
@@ -152,8 +235,8 @@ public final class CommandTable {
         }
       }
       if (found < 0) {
-        unknown.accept(switchName);
-        return;
+        tell.accept("Entry " + switchName + " not found");
+        return -1;
       }
       Switch sw = switches.get(found);
       switches.set(
@@ -172,7 +255,7 @@ public final class CommandTable {
               target.callSequence(),
               target.handler());
     } else {
-      String bits = rest.substring(CLocale.skipSpace(rest, 0));
+      bits = rest.substring(CLocale.skipSpace(rest, 0));
       changed =
           new CommandEntry(
               target.name(),
@@ -183,6 +266,28 @@ public final class CommandTable {
               target.handler());
     }
     byName.replaceAll((key, entry) -> entry == target ? changed : entry);
+    int successes = tokens(bits) - failures[0];
+    if (successes > 0) {
+      return failures[0] == 0 ? 0 : 1;
+    }
+    if (failures[0] == 0) {
+      tell.accept("Nothing to set");
+    }
+    return -1;
+  }
+
+  /** How many space- or tab-separated words {@code text} has ({@code strtok(" \t")}). */
+  private static int tokens(String text) {
+    int count = 0;
+    boolean in = false;
+    for (int i = 0; i < text.length(); i++) {
+      boolean separator = text.charAt(i) == ' ' || text.charAt(i) == '\t';
+      if (!separator && !in) {
+        count++;
+      }
+      in = !separator;
+    }
+    return count;
   }
 
   private static void reportAccess(MushConfig config, MushConfig.AccessLine line, String detail) {
@@ -193,6 +298,14 @@ public final class CommandTable {
             .detail(line.value() + ": " + detail)
             .source(line.source())
             .build());
+  }
+
+  /**
+   * A table with the same commands that {@link #access} and {@link #alias} change independently of
+   * this one (for a test's game of its own).
+   */
+  public CommandTable copy() {
+    return new CommandTable(new HashMap<>(byName));
   }
 
   /** {@code hashfind(name, &command_htab)}: exact, case-sensitive (typed names are lowercased). */
