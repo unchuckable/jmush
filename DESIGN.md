@@ -442,8 +442,9 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   fatal signal under `signal_action default` (log and `report()`, broadcast, crash dump,
   restart with the previous database, connections kept). jmush: `Main` writes `<dump>.CRASH`
   for inspection only and logs the last command started; behind a relay the sessions go to the
-  next server as after `@restart` (a session stays logged in only if its dbref is still a player
-  of the same name, since the rollback may have reused the number) and the process exits 1, so the
+  next server as after `@restart` (a session survives only if its dbref is still a player of the
+  same name, since the rollback may have reused the number; otherwise it's disconnected, as C's
+  `load_restart_db` closes it -- C checks only that the dbref is a player) and the process exits 1, so the
   relay restarts it with its back-off -- a failure that recurs at once doesn't spin. Without a
   relay, or with `signal_action exit`, everyone is disconnected. Commands aren't caught one by
   one. The broadcast names no signal ("GAME: Fatal error caught, restarting with previous
