@@ -91,7 +91,7 @@ public final class Players {
       Consumer<String> complaints) {
     String pass = CLocale.compressSpaces(password); // C's trim_spaces
     if (!guest) {
-      String problem = ObjectNames.passwordProblem(pass);
+      String problem = ObjectNames.passwordProblem(pass, db.config().saferPasswords());
       if (problem != null) {
         complaints.accept(problem);
         return null;

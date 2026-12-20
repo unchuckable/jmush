@@ -62,6 +62,17 @@ public final class AdminCommands {
     CommandTable table = processor == null ? null : processor.table();
     int status =
         switch (name) {
+          case "attr_access",
+                  "attr_cmd_access",
+                  "flag_access",
+                  "function_access",
+                  "list_access",
+                  "logout_cmd_access",
+                  "power_access",
+                  "user_attr_access" ->
+              table == null
+                  ? -1
+                  : AccessDirectives.apply(name, text, db, ctx.parser(), table, tell);
           case "access" -> table == null ? -1 : table.access(text, tell);
           case "alias" ->
               table == null
@@ -215,30 +226,10 @@ public final class AdminCommands {
       return -1;
     }
     int current = read ? config.readPermissions(name) : config.setPermissions(name);
-    int[] failures = {0};
-    int bits =
-        CommandAccess.modifyBits(
-            current,
-            names,
-            entry -> {
-              failures[0]++;
-              tell.accept("Entry " + entry + " not found");
-            });
-    config.changePermissions(name, read, bits);
-    int words = 0;
-    for (String part : names.split("[ \t]+")) {
-      if (!part.isEmpty()) {
-        words++;
-      }
-    }
-    int successes = words - failures[0];
-    if (successes > 0) {
-      return failures[0] == 0 ? 0 : 1;
-    }
-    if (failures[0] == 0) {
-      tell.accept("Nothing to set");
-    }
-    return -1;
+    int[] bits = {current};
+    int status = AccessDirectives.accessBits(bits, names, tell);
+    config.changePermissions(name, read, bits[0]);
+    return status;
   }
 
   /**

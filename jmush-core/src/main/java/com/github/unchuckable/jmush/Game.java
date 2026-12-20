@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush;
 
+import com.github.unchuckable.jmush.command.AccessDirectives;
 import com.github.unchuckable.jmush.command.AdminCommands;
 import com.github.unchuckable.jmush.command.BuiltinCommands;
 import com.github.unchuckable.jmush.command.CommandEntry;
@@ -58,6 +59,7 @@ public record Game(
     }
     CommandProcessor processor =
         new CommandProcessor(CommandTable.of(commands, config), parser, db, installed);
+    AccessDirectives.applyAll(db, parser, processor.table());
     return new Game(config, db, installed, registry, parser, processor);
   }
 }

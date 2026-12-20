@@ -7,6 +7,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
+import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.CommandState;
@@ -24,7 +25,7 @@ import java.util.List;
  * {@code move.c}'s movement: {@code move_object} (the move and the look around), {@code
  * move_via_generic}/{@code _exit}/{@code _teleport} with their leave/enter messages, {@code
  * move_exit}, droptos and {@code divest_object}. A {@code null} cause is C's NOTHING. Messages and
- * actions go through {@link Verbs}; {@code find_money_chance} (default 0) isn't modeled.
+ * actions go through {@link Verbs}.
  */
 final class Movement {
 
@@ -161,6 +162,21 @@ final class Movement {
     DbRef target = resolve(thing, dest);
     Locations.move(ctx.database(), thing, target);
     Looking.lookIn(ctx, thing, target, Looking.SHOW_EXITS | Looking.OBEY_TERSE);
+    findMoney(ctx, thing, ctx.database().get(target));
+  }
+
+  /** {@code move_object}'s penny check: wandering where one has no control may find a coin. */
+  private static void findMoney(ExecutionContext ctx, MushObject thing, MushObject dest) {
+    Database db = ctx.database();
+    int chance = db.config().findMoneyChance();
+    if (chance > 0
+        && thing.getType() == ObjectType.PLAYER
+        && thing.getPennies() < db.config().earnLimit()
+        && (dest == null || !AttributeAccess.controls(ctx, thing, dest))
+        && db.random().nextInt(chance) == 0) {
+      Money.giveTo(db, thing, 1);
+      Notify.notify(ctx, thing, "You found a " + db.config().moneyNameSingular() + "!");
+    }
   }
 
   /** {@code move_via_generic}: leave, move, {@code Move}, enter. */

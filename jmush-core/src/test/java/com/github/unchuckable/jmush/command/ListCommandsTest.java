@@ -115,8 +115,12 @@ class ListCommandsTest {
   @Test
   void cInternals() throws IOException {
     start("");
-    assertEquals(List.of("Database is memory based."), type(wiz, "@list db_stats"));
-    assertEquals(List.of("No cached objects."), type(wiz, "@list cache"));
+    List<String> stats = type(wiz, "@list db_stats");
+    assertEquals("Database is memory based.", stats.get(0));
+    assertEquals(String.format("Objects:     %10d", db.top()), stats.get(1));
+    assertTrue(stats.get(2).matches("Attributes: +\\d+ values +\\d+ characters"), stats.get(2));
+    String cache = type(wiz, "@list cache").get(0);
+    assertTrue(cache.matches("Parsed code: +\\d+ texts +\\d+ characters"), cache);
     assertEquals(List.of(), type(wiz, "@list buffers"));
     assertEquals(
         List.of("Buffer Stats     Size    InUse    Total   Allocs     Lost"),

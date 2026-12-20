@@ -1,0 +1,138 @@
+{
+  "notes": "logout_cmd_access: a command of the logged-out table that a connection may not use (SessionScript).",
+  "setup": [
+    {
+      "as": "g",
+      "open": true,
+      "line": "connect Wizard potrzebie",
+      "screen": true,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JAccSync=jmushtest",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set *JAccSync=dark",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "sync",
+      "open": true,
+      "line": "connect JAccSync jmushtest",
+      "screen": true,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin logout_cmd_access=WHO wizard",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin logout_cmd_access=SESSION no_guest",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin logout_cmd_access=DOING disabled",
+      "screen": false,
+      "wait": 0
+    }
+  ],
+  "steps": [
+    {
+      "as": "x",
+      "open": true,
+      "line": "OUTPUTSUFFIX",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "x": "<screen>"
+      }
+    },
+    {
+      "as": "x",
+      "open": false,
+      "line": "WHO",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "x": "Permission denied.\r\n"
+      }
+    },
+    {
+      "as": "x",
+      "open": false,
+      "line": "WHO J",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "x": "Permission denied.\r\n"
+      }
+    },
+    {
+      "as": "x",
+      "open": false,
+      "line": "DOING",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "x": "Permission denied.\r\n"
+      }
+    },
+    {
+      "as": "x",
+      "open": false,
+      "line": "OUTPUTPREFIX >>>",
+      "screen": false,
+      "wait": 0,
+      "expected": {}
+    },
+    {
+      "as": "x",
+      "open": false,
+      "line": "OUTPUTSUFFIX END",
+      "screen": false,
+      "wait": 0,
+      "expected": {}
+    },
+    {
+      "as": "x",
+      "open": false,
+      "line": "WHO",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "x": ">>>\r\nPermission denied.\r\nEND\r\n"
+      }
+    },
+    {
+      "as": "x",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "x": "<screen><closed>"
+      }
+    }
+  ],
+  "cleanup": [
+    "@admin logout_cmd_access=WHO !wizard",
+    "@admin logout_cmd_access=SESSION !no_guest",
+    "@admin logout_cmd_access=DOING !disabled",
+    "@destroy/override/instant *JAccSync"
+  ]
+}

@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -447,6 +448,29 @@ public final class Database {
     }
     flagAliases.put(key, flag);
     return true;
+  }
+
+  private final Map<Flag, Flag.Setter> flagSetters = new EnumMap<>(Flag.class);
+  private final Map<Power, Flag.Setter> powerSetters = new EnumMap<>(Power.class);
+
+  /** Who may set {@code flag}: its own rule, or {@code flag_access}'s. */
+  public Flag.Setter setterOf(Flag flag) {
+    return flagSetters.getOrDefault(flag, flag.setter());
+  }
+
+  /** {@code flag_access}. */
+  public void setSetter(Flag flag, Flag.Setter setter) {
+    flagSetters.put(flag, setter);
+  }
+
+  /** Who may give {@code power}: its own rule, or {@code power_access}'s. */
+  public Flag.Setter setterOf(Power power) {
+    return powerSetters.getOrDefault(power, power.setter());
+  }
+
+  /** {@code power_access}. */
+  public void setSetter(Power power, Flag.Setter setter) {
+    powerSetters.put(power, setter);
   }
 
   /** {@code find_flag}: a flag by exact C name or {@code flag_alias}, case-insensitive. */

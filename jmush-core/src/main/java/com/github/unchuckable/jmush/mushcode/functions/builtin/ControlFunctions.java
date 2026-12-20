@@ -134,13 +134,13 @@ public final class ControlFunctions {
   /**
    * {@code ifelse(condition, iftrue, iffalse)}. Evaluates {@code condition} once, then only the
    * winning branch (oracle-verified via {@code setr()} side effects: the losing branch never
-   * fires). Truthiness is {@link Value#isTruthy()} (functions.c's {@code xlate()}), not the {@code
+   * fires). Truthiness is {@link Value#isTruthy} (functions.c's {@code xlate()}), not the {@code
    * atoi}-truncating check {@code not()}/{@code and()}/{@code or()} use -- e.g. {@code
    * ifelse(abc,yes,no)} is {@code "yes"}, unlike {@code not(abc)} treating {@code "abc"} as falsy.
    */
   @MushFunction(name = "ifelse", lazy = true, minArgs = 3, maxArgs = 3)
   public static Value ifelseFunction(ExecutionContext context, List<Expression> args) {
-    boolean condition = args.get(0).evaluateExpression(context).isTruthy();
+    boolean condition = args.get(0).evaluateExpression(context).isTruthy(context);
     return args.get(condition ? 1 : 2).evaluateExpression(context);
   }
 
@@ -310,8 +310,7 @@ public final class ControlFunctions {
    * {@code objeval(object, expr)}: evaluates {@code expr} as {@code object} (the executor), keeping
    * the enactor and {@code %0}-{@code %9} -- if the executor owns the same as it, or is a Wizard,
    * and it isn't God; otherwise as the executor itself. Nothing if {@code object} is written empty.
-   * ({@code objeval_requires_control}, which C can set to demand control instead, isn't honored
-   * yet: C's default, the ownership rule, applies.)
+   * With {@code objeval_requires_control} the executor must control it instead.
    */
   @MushFunction(name = "objeval", lazy = true, rawArgs = true, minArgs = 2, maxArgs = 2)
   public static Value objeval(ExecutionContext context, List<Expression> args) {
@@ -329,14 +328,17 @@ public final class ControlFunctions {
 
   /**
    * Whom {@code objeval()} evaluates as: {@code obj} if the executor owns the same as it or is a
-   * Wizard, and it isn't God; otherwise the executor itself. Also production's {@code obju()}.
+   * Wizard (with {@code objeval_requires_control}: if it controls it), and it isn't God; otherwise
+   * the executor itself. Also production's {@code obju()}.
    */
   static MushObject evaluator(ExecutionContext context, MushObject obj) {
     MushObject player = context.getExecutor();
     if (obj == null
         || AttributeAccess.isGod(obj)
-        || (!obj.getOwner().equals(player.getOwner())
-            && !AttributeAccess.isWizard(context.database(), player))) {
+        || (context.database().config().objevalRequiresControl()
+            ? !AttributeAccess.controls(context, player, obj)
+            : !obj.getOwner().equals(player.getOwner())
+                && !AttributeAccess.isWizard(context.database(), player))) {
       return player;
     }
     return obj;

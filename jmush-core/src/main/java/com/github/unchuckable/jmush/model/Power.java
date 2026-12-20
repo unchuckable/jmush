@@ -46,6 +46,16 @@ public enum Power {
   OPEN_ANYWHERE,
   USE_SQL;
 
+  /**
+   * Who may give it, until {@code power_access} says otherwise ({@code ph_god}, {@code ph_wiz}).
+   */
+  public Flag.Setter setter() {
+    return switch (this) {
+      case CONTROL_ALL, GUEST, USE_SQL -> Flag.Setter.GOD;
+      default -> Flag.Setter.WIZARD;
+    };
+  }
+
   /** {@code find_power}: exact C name, case-insensitive. */
   public static Optional<Power> forName(String name) {
     return Optional.ofNullable(BY_NAME.get(CLocale.toUpper(name)));

@@ -19,7 +19,6 @@ import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
-import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
 
@@ -32,10 +31,6 @@ final class PlayerCommands {
 
   private static final int PCRE_PLAYER = 1;
   private static final int PCRE_ROBOT = 2;
-
-  /** The powers {@code gen_powers} gives {@code ph_god}; the rest are {@code ph_wiz}. */
-  private static final Set<Power> GOD_POWERS =
-      EnumSet.of(Power.CONTROL_ALL, Power.GUEST, Power.USE_SQL);
 
   private PlayerCommands() {
     // static helpers, do not instantiate
@@ -137,7 +132,7 @@ final class PlayerCommands {
       Notify.notify(ctx, player, "Sorry.");
       return;
     }
-    String problem = ObjectNames.passwordProblem(newPass);
+    String problem = ObjectNames.passwordProblem(newPass, ctx.database().config().saferPasswords());
     if (problem != null) {
       Notify.notify(ctx, player, problem);
       return;
@@ -181,11 +176,7 @@ final class PlayerCommands {
       return;
     }
     Power power = found.get();
-    boolean allowed =
-        GOD_POWERS.contains(power)
-            ? AttributeAccess.isGod(player)
-            : AttributeAccess.isWizard(db, player) || AttributeAccess.isGod(player);
-    if (!allowed) {
+    if (!mayGive(db, player, thing, power)) {
       Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
       return;
     }
@@ -197,6 +188,26 @@ final class PlayerCommands {
     if (!player.hasFlag(Flag.QUIET)) {
       Notify.notify(ctx, player, negate ? "Cleared." : "Set.");
     }
+  }
+
+  /** The {@code ph_*} handlers: whether {@code player} may give or take {@code power}. */
+  private static boolean mayGive(Database db, MushObject player, MushObject target, Power power) {
+    if (AttributeAccess.isGod(player)) {
+      return true;
+    }
+    boolean onPlayer = target.getType() == ObjectType.PLAYER;
+    return switch (db.setterOf(power)) {
+      case ANY -> true;
+      case WIZARD -> AttributeAccess.isWizard(db, player);
+      case WIZ_ROYALTY -> AttributeAccess.isWizRoy(db, player);
+      case RESTRICT_PLAYER -> !onPlayer || AttributeAccess.isWizard(db, player);
+      case PRIVILEGED ->
+          player.getType() == ObjectType.PLAYER
+              && player.getOwner().equals(player.getDbRef())
+              && !onPlayer
+              && player.hasPower(power);
+      default -> false; // God's
+    };
   }
 
   // --- @alias ---

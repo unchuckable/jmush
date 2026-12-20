@@ -240,7 +240,7 @@ final class WizardCommands {
       return;
     }
     if (!password.isEmpty()) {
-      String problem = ObjectNames.passwordProblem(password);
+      String problem = ObjectNames.passwordProblem(password, db.config().saferPasswords());
       if (problem != null) {
         Notify.notify(ctx, player, problem);
         return;

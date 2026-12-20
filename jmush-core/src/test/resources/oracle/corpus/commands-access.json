@@ -1,0 +1,245 @@
+{
+  "notes": "The *_access directives through @admin (attr_access, attr_cmd_access, flag_access, function_access, list_access, logout_cmd_access, power_access, user_attr_access); each case undoes its changes, godReset too. Never give flag_access or power_access a name without a permission: C strcmps a null pointer. attr_cmd_access only toggles bits no such command has (no_haven, no_suspect), since clearing wizard would lose the ones C set. Its names are split in place, so only the first attribute's command gets more than the first name.",
+  "world": {
+    "players": {
+      "mortal": {},
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "royal": {
+        "flags": [
+          "ROYALTY"
+        ]
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "name": "Box"
+      },
+      "rock": {
+        "name": "Rock"
+      }
+    },
+    "godReset": [
+      "@admin flag_access=ansi any",
+      "@admin flag_access=sticky any",
+      "@admin flag_access=jump_ok any",
+      "@admin flag_access=haven any",
+      "@admin power_access=idle wizard",
+      "@admin attr_access=Sex !wizard",
+      "@admin user_attr_access=!wizard !visual private",
+      "@admin function_access=add !wizard !disabled",
+      "@admin function_access=switch !wizard",
+      "@admin function_access=beep wizard",
+      "@admin attr_cmd_access=!no_haven",
+      "@admin attr_cmd_access=!no_suspect",
+      "@admin list_access=flags !wizard",
+      "@admin logout_cmd_access=WHO !wizard",
+      "@admin function_access=inc !wizard"
+    ]
+  },
+  "cases": [
+    {
+      "expected": "> @admin flag_access=nosuch wizard\ngod| No such flag nosuch not found\n> @admin flag_access=ansi nosuchperm\ngod| Flag access nosuchperm not found\n> @admin flag_access=dark any\n> @admin flag_access=puppet any\n> @admin flag_access=ansi Wizard\ngod| Flag access Wizard not found\n> @admin flag_access",
+      "commands": [
+        "@admin flag_access=nosuch wizard",
+        "@admin flag_access=ansi nosuchperm",
+        "@admin flag_access=dark any",
+        "@admin flag_access=puppet any",
+        "@admin flag_access=ansi Wizard",
+        "@admin flag_access"
+      ]
+    },
+    {
+      "expected": "> @admin flag_access=ansi wizard\ngod| Set.\n> @force *JmushMortal=@set me=ansi\nmortal| Permission denied.\n> @force *JmushRoyal=@set me=ansi\nroyal| Permission denied.\n> @force *JmushWiz=@set me=ansi\nwiz| Set.\n> @admin flag_access=ansi royalty\ngod| Set.\n> @force *JmushMortal=@set me=ansi\nmortal| Permission denied.\n> @force *JmushRoyal=@set me=ansi\nroyal| Set.\n> @force *JmushRoyal=@set me=!ansi\nroyal| Cleared.\n> @force *JmushWiz=@set me=!ansi\nwiz| Cleared.\n> @admin flag_access=ansi god\ngod| Set.\n> @force *JmushWiz=@set me=ansi\nwiz| Permission denied.\n> @set *JmushWiz=ansi\ngod| Set.\n> @set *JmushWiz=!ansi\ngod| Cleared.\n> @admin flag_access=ansi,any\ngod| Set.\n> @force *JmushMortal=@set me=ansi\nmortal| Set.\n> @force *JmushMortal=@set me=!ansi\nmortal| Cleared.",
+      "commands": [
+        "@admin flag_access=ansi wizard",
+        "@force *JmushMortal=@set me=ansi",
+        "@force *JmushRoyal=@set me=ansi",
+        "@force *JmushWiz=@set me=ansi",
+        "@admin flag_access=ansi royalty",
+        "@force *JmushMortal=@set me=ansi",
+        "@force *JmushRoyal=@set me=ansi",
+        "@force *JmushRoyal=@set me=!ansi",
+        "@force *JmushWiz=@set me=!ansi",
+        "@admin flag_access=ansi god",
+        "@force *JmushWiz=@set me=ansi",
+        "@set *JmushWiz=ansi",
+        "@set *JmushWiz=!ansi",
+        "@admin flag_access=ansi,any",
+        "@force *JmushMortal=@set me=ansi",
+        "@force *JmushMortal=@set me=!ansi"
+      ]
+    },
+    {
+      "expected": "> @admin flag_access=jump_ok restrict_player\ngod| Set.\n> @force *JmushMortal=@set me=jump_ok\nmortal| Permission denied.\n> @force *JmushMortal=@set <<box>>=jump_ok\nmortal| Set.\n> @force *JmushWiz=@set me=jump_ok\nwiz| Set.\n> @force *JmushWiz=@set me=!jump_ok\nwiz| Cleared.\n> @admin flag_access=jump_ok any\ngod| Set.\n> @admin flag_access=sticky privileged\ngod| Set.\n> @force *JmushMortal=@set <<box>>=sticky\nmortal| Permission denied.\n> @set *JmushMortal=sticky\ngod| Set.\n> @force *JmushMortal=@set <<box>>=sticky\nmortal| Set.\n> @force *JmushMortal=@set me=!sticky\nmortal| Permission denied.\n> @force *JmushWiz=@set <<box>>=!sticky\nwiz| Permission denied.\n> @set *JmushMortal=!sticky\ngod| Cleared.\n> @admin flag_access=sticky any\ngod| Set.",
+      "commands": [
+        "@admin flag_access=jump_ok restrict_player",
+        "@force *JmushMortal=@set me=jump_ok",
+        "@force *JmushMortal=@set <<box>>=jump_ok",
+        "@force *JmushWiz=@set me=jump_ok",
+        "@force *JmushWiz=@set me=!jump_ok",
+        "@admin flag_access=jump_ok any",
+        "@admin flag_access=sticky privileged",
+        "@force *JmushMortal=@set <<box>>=sticky",
+        "@set *JmushMortal=sticky",
+        "@force *JmushMortal=@set <<box>>=sticky",
+        "@force *JmushMortal=@set me=!sticky",
+        "@force *JmushWiz=@set <<box>>=!sticky",
+        "@set *JmushMortal=!sticky",
+        "@admin flag_access=sticky any"
+      ]
+    },
+    {
+      "expected": "> @admin power_access=nosuch wizard\ngod| No such power nosuch not found\n> @admin power_access=idle nosuchperm\ngod| Power access nosuchperm not found\n> @admin power_access=idle any\ngod| Set.\n> @force *JmushMortal=@power me=idle\nmortal| Set.\n> @force *JmushRoyal=@power me=idle\nroyal| Set.\n> @force *JmushWiz=@power me=idle\nwiz| Set.\n> @force *JmushWiz=@power me=!idle\nwiz| Cleared.\n> @admin power_access=idle royalty\ngod| Set.\n> @force *JmushRoyal=@power me=idle\nroyal| Set.\n> @force *JmushRoyal=@power me=!idle\nroyal| Cleared.\n> @admin power_access=idle god\ngod| Set.\n> @force *JmushWiz=@power me=idle\nwiz| Permission denied.\n> @admin power_access=idle restrict_player\ngod| Set.\n> @force *JmushRoyal=@power me=idle\nroyal| Permission denied.\n> @force *JmushWiz=@power <<box>>=idle\nwiz| Set.\n> @force *JmushWiz=@power <<box>>=!idle\nwiz| Cleared.\n> @admin power_access=idle privileged\ngod| Set.\n> @force *JmushWiz=@power <<box>>=idle\nwiz| Permission denied.\n> @power *JmushWiz=idle\ngod| Set.\n> @force *JmushWiz=@power <<box>>=idle\nwiz| Set.\n> @force *JmushWiz=@power me=!idle\nwiz| Permission denied.\n> @power *JmushWiz=!idle\ngod| Cleared.\n> @power <<box>>=!idle\ngod| Cleared.\n> @power *JmushMortal=!idle\ngod| Cleared.\n> @power *JmushRoyal=!idle\ngod| Cleared.\n> @admin power_access=idle wizard\ngod| Set.\n> @force *JmushRoyal=@power me=idle\nroyal| Permission denied.",
+      "commands": [
+        "@admin power_access=nosuch wizard",
+        "@admin power_access=idle nosuchperm",
+        "@admin power_access=idle any",
+        "@force *JmushMortal=@power me=idle",
+        "@force *JmushRoyal=@power me=idle",
+        "@force *JmushWiz=@power me=idle",
+        "@force *JmushWiz=@power me=!idle",
+        "@admin power_access=idle royalty",
+        "@force *JmushRoyal=@power me=idle",
+        "@force *JmushRoyal=@power me=!idle",
+        "@admin power_access=idle god",
+        "@force *JmushWiz=@power me=idle",
+        "@admin power_access=idle restrict_player",
+        "@force *JmushRoyal=@power me=idle",
+        "@force *JmushWiz=@power <<box>>=idle",
+        "@force *JmushWiz=@power <<box>>=!idle",
+        "@admin power_access=idle privileged",
+        "@force *JmushWiz=@power <<box>>=idle",
+        "@power *JmushWiz=idle",
+        "@force *JmushWiz=@power <<box>>=idle",
+        "@force *JmushWiz=@power me=!idle",
+        "@power *JmushWiz=!idle",
+        "@power <<box>>=!idle",
+        "@power *JmushMortal=!idle",
+        "@power *JmushRoyal=!idle",
+        "@admin power_access=idle wizard",
+        "@force *JmushRoyal=@power me=idle"
+      ]
+    },
+    {
+      "expected": "> @admin attr_access=nosuchjmattr wizard\ngod| Attribute nosuchjmattr not found\n> @admin attr_access=Sex nosuchperm\ngod| Entry nosuchperm not found\n> @admin attr_access=Sex\ngod| Nothing to set\n> @admin attr_access=sex wizard nosuchperm\ngod| Entry nosuchperm not found\ngod| Set.\n> @force *JmushMortal=@sex me=male\nmortal| Permission denied.\n> @force *JmushMortal=&sex <<box>>=male\nmortal| Permission denied.\n> @force *JmushWiz=@sex me=male\nwiz| Set.\n> @admin attr_access=SEX !wizard\ngod| Set.\n> @force *JmushMortal=@sex me=male\nmortal| Set.\n= male",
+      "commands": [
+        "@admin attr_access=nosuchjmattr wizard",
+        "@admin attr_access=Sex nosuchperm",
+        "@admin attr_access=Sex",
+        "@admin attr_access=sex wizard nosuchperm",
+        "@force *JmushMortal=@sex me=male",
+        "@force *JmushMortal=&sex <<box>>=male",
+        "@force *JmushWiz=@sex me=male",
+        "@admin attr_access=SEX !wizard",
+        "@force *JmushMortal=@sex me=male"
+      ],
+      "check": "[get(*JmushMortal/sex)]"
+    },
+    {
+      "expected": "> &JMACCESS0 <<box>>=x\ngod| Set.\n> @admin attr_access=JMACCESS0 wizard\ngod| Set.\n> @force *JmushMortal=&JMACCESS0 <<box>>=y\nmortal| Set.\n> @attribute/delete JMACCESS0\ngod| Attribute deleted.",
+      "commands": [
+        "&JMACCESS0 <<box>>=x",
+        "@admin attr_access=JMACCESS0 wizard",
+        "@force *JmushMortal=&JMACCESS0 <<box>>=y",
+        "@attribute/delete JMACCESS0"
+      ]
+    },
+    {
+      "expected": "> @admin user_attr_access=nosuchperm\ngod| Entry nosuchperm not found\n> @admin user_attr_access\ngod| Nothing to set\n> @admin user_attr_access=wizard\ngod| Set.\n> &JMACCESS1 <<box>>=x\ngod| Set.\n> @force *JmushMortal=&JMACCESS1 <<box>>=y\nmortal| Permission denied.\n> @attribute/delete JMACCESS1\ngod| Attribute deleted.\n> @admin user_attr_access=!wizard !private visual\ngod| Set.\n> &JMACCESS2 <<rock>>=two\ngod| Set.\n> @force *JmushMortal=think <\\[get\\(<<rock>>/JMACCESS2\\)\\]>\nmortal| <two>\n> @attribute/delete JMACCESS2\ngod| Attribute deleted.\n> @admin user_attr_access=!visual private\ngod| Set.\n> &JMACCESS3 <<rock>>=three\ngod| Set.\n> @force *JmushMortal=think <\\[get\\(<<rock>>/JMACCESS3\\)\\]>\nmortal| <>\n> @attribute/delete JMACCESS3\ngod| Attribute deleted.",
+      "commands": [
+        "@admin user_attr_access=nosuchperm",
+        "@admin user_attr_access",
+        "@admin user_attr_access=wizard",
+        "&JMACCESS1 <<box>>=x",
+        "@force *JmushMortal=&JMACCESS1 <<box>>=y",
+        "@attribute/delete JMACCESS1",
+        "@admin user_attr_access=!wizard !private visual",
+        "&JMACCESS2 <<rock>>=two",
+        "@force *JmushMortal=think <\\[get\\(<<rock>>/JMACCESS2\\)\\]>",
+        "@attribute/delete JMACCESS2",
+        "@admin user_attr_access=!visual private",
+        "&JMACCESS3 <<rock>>=three",
+        "@force *JmushMortal=think <\\[get\\(<<rock>>/JMACCESS3\\)\\]>",
+        "@attribute/delete JMACCESS3"
+      ]
+    },
+    {
+      "expected": "> @admin function_access=nosuchfn wizard\ngod| Function nosuchfn not found\n> @admin function_access=add nosuchperm\ngod| Entry nosuchperm not found\n> @admin function_access=add\ngod| Nothing to set\n> @admin function_access=Add wizard\ngod| Set.\n> @force *JmushMortal=think \\[add\\(1\\,2\\)\\] add\\(1\\,2\\) \\[add\\(1\\)\\] \\[add\\(\\)\\] \\[add\\(setq\\(0\\,x\\)\\,1\\)\\]\\%q0\nmortal| #-1 PERMISSION DENIED add(1,2) #-1 PERMISSION DENIED #-1 PERMISSION DENIED #-1 PERMISSION DENIEDx\n> @force *JmushMortal=think \\[setq\\(0\\,add\\)\\]\\[mul\\(2\\,3\\)\\] \\[add\\(1\\,2\\)\\]\nmortal| 6 #-1 PERMISSION DENIED\n> @force *JmushWiz=think \\[add\\(1\\,2\\)\\]\nwiz| 3\n> think [add(1,2)]\ngod| 3\n> @admin function_access=add !wizard disabled\ngod| Set.\n> think [add(1,2)] [add(1)]\ngod| #-1 PERMISSION DENIED #-1 PERMISSION DENIED\n> @admin function_access=ADD !disabled\ngod| Set.\n> @force *JmushMortal=think \\[add\\(1\\,2\\)\\]\nmortal| 3\n> @admin function_access=inc wizard\ngod| Set.\n> @force *JmushMortal=think \\[inc\\(1\\)\\] \\[inc\\(1\\,2\\)\\] \\[inc\\(\\)\\] \\[inc\\(setq\\(1\\,y\\)\\)\\]\\%q1\nmortal| #-1 PERMISSION DENIED #-1 FUNCTION (INC) EXPECTS 1 ARGUMENTS #-1 PERMISSION DENIED #-1 PERMISSION DENIEDy\n> @admin function_access=inc !wizard\ngod| Set.",
+      "commands": [
+        "@admin function_access=nosuchfn wizard",
+        "@admin function_access=add nosuchperm",
+        "@admin function_access=add",
+        "@admin function_access=Add wizard",
+        "@force *JmushMortal=think \\[add\\(1\\,2\\)\\] add\\(1\\,2\\) \\[add\\(1\\)\\] \\[add\\(\\)\\] \\[add\\(setq\\(0\\,x\\)\\,1\\)\\]\\%q0",
+        "@force *JmushMortal=think \\[setq\\(0\\,add\\)\\]\\[mul\\(2\\,3\\)\\] \\[add\\(1\\,2\\)\\]",
+        "@force *JmushWiz=think \\[add\\(1\\,2\\)\\]",
+        "think [add(1,2)]",
+        "@admin function_access=add !wizard disabled",
+        "think [add(1,2)] [add(1)]",
+        "@admin function_access=ADD !disabled",
+        "@force *JmushMortal=think \\[add\\(1\\,2\\)\\]",
+        "@admin function_access=inc wizard",
+        "@force *JmushMortal=think \\[inc\\(1\\)\\] \\[inc\\(1\\,2\\)\\] \\[inc\\(\\)\\] \\[inc\\(setq\\(1\\,y\\)\\)\\]\\%q1",
+        "@admin function_access=inc !wizard"
+      ]
+    },
+    {
+      "expected": "> @admin function_access=switch wizard\ngod| Set.\n> @force *JmushMortal=think \\[switch\\(1\\,1\\,\\[setq\\(0\\,z\\)\\]a\\)\\]<\\%q0> \\[switch\\(1\\)\\]\nmortal| #-1 PERMISSION DENIED<> #-1 PERMISSION DENIED\n> @force *JmushWiz=think \\[switch\\(1\\,1\\,\\[setq\\(0\\,z\\)\\]a\\)\\]<\\%q0>\nwiz| a<z>\n> @admin function_access=switch !wizard\ngod| Set.\n> @force *JmushMortal=think \\[beep\\(\\)\\] \\[beep\\(1\\)\\]\nmortal| #-1 PERMISSION DENIED #-1 FUNCTION (BEEP) EXPECTS 0 ARGUMENTS\n> @force *JmushMortal=think \\[setq\\(0\\,beep\\)\\]\\%q0\\(\\)\nmortal| #-1 PERMISSION DENIED\n> @admin function_access=beep !wizard\ngod| Set.\n> @force *JmushMortal=think \\[beep\\(1\\)\\] \\[strlen\\(beep\\(\\)\\)\\]\nmortal| #-1 FUNCTION (BEEP) EXPECTS 0 ARGUMENTS 1\n> @admin function_access=beep wizard\ngod| Set.\n> @force *JmushMortal=think \\[beep\\(\\)\\]\nmortal| #-1 PERMISSION DENIED",
+      "commands": [
+        "@admin function_access=switch wizard",
+        "@force *JmushMortal=think \\[switch\\(1\\,1\\,\\[setq\\(0\\,z\\)\\]a\\)\\]<\\%q0> \\[switch\\(1\\)\\]",
+        "@force *JmushWiz=think \\[switch\\(1\\,1\\,\\[setq\\(0\\,z\\)\\]a\\)\\]<\\%q0>",
+        "@admin function_access=switch !wizard",
+        "@force *JmushMortal=think \\[beep\\(\\)\\] \\[beep\\(1\\)\\]",
+        "@force *JmushMortal=think \\[setq\\(0\\,beep\\)\\]\\%q0\\(\\)",
+        "@admin function_access=beep !wizard",
+        "@force *JmushMortal=think \\[beep\\(1\\)\\] \\[strlen\\(beep\\(\\)\\)\\]",
+        "@admin function_access=beep wizard",
+        "@force *JmushMortal=think \\[beep\\(\\)\\]"
+      ]
+    },
+    {
+      "expected": "> @admin attr_cmd_access=nosuchperm\ngod| Entry nosuchperm not found\n> @admin attr_cmd_access=no_haven nosuchperm\ngod| Entry nosuchperm not found\n> @set *JmushMortal=haven\ngod| Set.\n> @force *JmushMortal=@desc me=one\nmortal| Set.\n> @admin attr_cmd_access=no_haven\ngod| Set.\n> @force *JmushMortal=@desc me=two\nmortal| Permission denied.\n> @force *JmushMortal=@sex me=two\nmortal| Permission denied.\n> @force *JmushWiz=@desc me=two\nwiz| Set.\n> @admin attr_cmd_access=!no_haven\ngod| Set.\n> @force *JmushMortal=@desc me=three\nmortal| Set.\n> @admin attr_cmd_access=no_suspect no_haven\ngod| Set.\n> @force *JmushMortal=@aahear me=four\nmortal| Permission denied.\n> @force *JmushMortal=@desc me=five\nmortal| Set.\n> @admin attr_cmd_access=!no_suspect\ngod| Set.\n> @admin attr_cmd_access=!no_haven\ngod| Set.\n> @force *JmushMortal=@aahear me=six\nmortal| Set.\n> @set *JmushMortal=!haven\ngod| Cleared.\n= five six",
+      "commands": [
+        "@admin attr_cmd_access=nosuchperm",
+        "@admin attr_cmd_access=no_haven nosuchperm",
+        "@set *JmushMortal=haven",
+        "@force *JmushMortal=@desc me=one",
+        "@admin attr_cmd_access=no_haven",
+        "@force *JmushMortal=@desc me=two",
+        "@force *JmushMortal=@sex me=two",
+        "@force *JmushWiz=@desc me=two",
+        "@admin attr_cmd_access=!no_haven",
+        "@force *JmushMortal=@desc me=three",
+        "@admin attr_cmd_access=no_suspect no_haven",
+        "@force *JmushMortal=@aahear me=four",
+        "@force *JmushMortal=@desc me=five",
+        "@admin attr_cmd_access=!no_suspect",
+        "@admin attr_cmd_access=!no_haven",
+        "@force *JmushMortal=@aahear me=six",
+        "@set *JmushMortal=!haven"
+      ],
+      "check": "[get(*JmushMortal/desc)] [get(*JmushMortal/aahear)]"
+    },
+    {
+      "expected": "> @admin list_access=nosuch wizard\ngod| Entry nosuch not found\n> @admin list_access=flags nosuchperm\ngod| Entry nosuchperm not found\n> @admin list_access=fl wizard\ngod| Set.\n> @force *JmushMortal=@list flags\nmortal| Unknown option.  Use one of: attributes commands config_read_perms costs default_flags functions options params switches\n> @admin list_access=flags !wizard\ngod| Set.\n> @force *JmushMortal=@list nosuch\nmortal| Unknown option.  Use one of: attributes commands config_read_perms costs default_flags flags functions options params switches\n> @admin logout_cmd_access=nosuch wizard\ngod| Entry nosuch not found\n> @admin logout_cmd_access=WH wizard\ngod| Entry WH not found\n> @admin logout_cmd_access=who nosuchperm\ngod| Entry nosuchperm not found\n> @admin logout_cmd_access=WHO\ngod| Nothing to set",
+      "commands": [
+        "@admin list_access=nosuch wizard",
+        "@admin list_access=flags nosuchperm",
+        "@admin list_access=fl wizard",
+        "@force *JmushMortal=@list flags",
+        "@admin list_access=flags !wizard",
+        "@force *JmushMortal=@list nosuch",
+        "@admin logout_cmd_access=nosuch wizard",
+        "@admin logout_cmd_access=WH wizard",
+        "@admin logout_cmd_access=who nosuchperm",
+        "@admin logout_cmd_access=WHO"
+      ]
+    }
+  ]
+}

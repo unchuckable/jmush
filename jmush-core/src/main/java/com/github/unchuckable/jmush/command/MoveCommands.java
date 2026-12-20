@@ -74,23 +74,38 @@ final class MoveCommands {
     md.matchExitWithParents();
     MushObject exit = md.lastResult();
     if (exit != null) {
-      CommandHooks hooks = CommandHooks.ofBuiltin(db, "goto");
-      CommandHooks.run(ctx, hooks, true);
-      Movement.moveExit(ctx, player, exit, false, Movement.NOGO_MESSAGE, 0);
-      CommandHooks.run(ctx, hooks, false);
+      takeExit(ctx, line, exit, false);
       return true;
     }
     md = ObjectMatching.initCheckKeys(ctx, player, line, ObjectType.EXIT);
     md.matchMasterExit();
     exit = md.lastResult();
     if (exit != null) {
-      CommandHooks hooks = CommandHooks.ofBuiltin(db, "goto");
-      CommandHooks.run(ctx, hooks, true);
-      Movement.moveExit(ctx, player, exit, true, Movement.NOGO_MESSAGE, 0);
-      CommandHooks.run(ctx, hooks, false);
+      takeExit(ctx, line, exit, true);
       return true;
     }
     return false;
+  }
+
+  /**
+   * Moves through a matched exit, between {@code goto}'s hooks; or, with {@code exit_calls_move},
+   * runs whatever command {@code goto} is now as if {@code goto <line>} had been typed (so an exit
+   * {@code goto} itself doesn't find needs {@code move_match_more}).
+   */
+  private static void takeExit(ExecutionContext ctx, String line, MushObject exit, boolean divest) {
+    Database db = ctx.database();
+    if (db.config().exitCallsMove()) {
+      CommandProcessor processor = db.extension(CommandProcessor.class);
+      CommandEntry entry = processor.table().lookup("goto");
+      if (entry != null) {
+        processor.processCmdent(ctx, entry, null, false, line, entry.name() + " " + line);
+      }
+      return;
+    }
+    CommandHooks hooks = CommandHooks.ofBuiltin(db, "goto");
+    CommandHooks.run(ctx, hooks, true);
+    Movement.moveExit(ctx, ctx.getExecutor(), exit, divest, Movement.NOGO_MESSAGE, 0);
+    CommandHooks.run(ctx, hooks, false);
   }
 
   /**
@@ -119,10 +134,7 @@ final class MoveCommands {
     if (exit == null) {
       return false;
     }
-    CommandHooks hooks = CommandHooks.ofBuiltin(db, "goto");
-    CommandHooks.run(ctx, hooks, true);
-    Movement.moveExit(ctx, player, exit, true, Movement.NOGO_MESSAGE, 0);
-    CommandHooks.run(ctx, hooks, false);
+    takeExit(ctx, line, exit, true);
     return true;
   }
 

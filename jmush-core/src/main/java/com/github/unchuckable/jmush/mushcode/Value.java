@@ -158,19 +158,25 @@ public class Value implements Expression {
    * true iff that integer is {@code >= 0} ({@code #99999999999999999999} wraps to {@code -1}:
    * false); other {@code #} text is true except {@code "#-1 ..."}, the usual failure result.
    * Otherwise surrounding spaces go; empty is false, an integer is true iff it isn't {@code 0}
-   * after wrapping ({@code 4294967296} is false), and anything else is true. ({@code
-   * bools_oldstyle} isn't honored; C's default rule applies.)
+   * after wrapping ({@code 4294967296} is false), and anything else is true. With {@code
+   * booleans_oldstyle} {@code #} text is true iff it's an integer other than {@code 0} and {@code
+   * -1}.
    */
-  public boolean isTruthy() {
-    return isTruthy(value);
+  public boolean isTruthy(ExecutionContext ctx) {
+    return isTruthy(ctx, value);
   }
 
-  /** {@link #isTruthy()} on plain text, for callers holding list elements rather than values. */
-  public static boolean isTruthy(String s) {
+  /** {@link #isTruthy} on plain text, for callers holding list elements rather than values. */
+  public static boolean isTruthy(ExecutionContext ctx, String s) {
     int n = s.length();
     if (n > 0 && s.charAt(0) == '#') {
+      boolean oldstyle = ctx.database().config().booleansOldstyle();
       if (CNumbers.isInteger(s, 1, n)) {
-        return CNumbers.atoi(s, 1, n) >= 0;
+        int number = CNumbers.atoi(s, 1, n);
+        return oldstyle ? number != 0 && number != -1 : number >= 0;
+      }
+      if (oldstyle) {
+        return false;
       }
       // "#-1 <message>", the usual failure result, is false
       return !(n >= 4 && s.charAt(1) == '-' && s.charAt(2) == '1' && s.charAt(3) == ' ');

@@ -15,7 +15,7 @@ import java.util.List;
  * Value#aton()} ({@code atof}, the floating-point functions), {@link Value#atoi()} (C {@code int}
  * truncation, wrapping at 32 bits -- {@code div}/{@code mod}/{@code inc}/the bitwise functions, all
  * of which therefore compute in Java {@code int} so overflow wraps exactly like the C server, e.g.
- * oracle-verified {@code inc(2147483647)} is {@code -2147483648}), and {@link Value#isTruthy()}
+ * oracle-verified {@code inc(2147483647)} is {@code -2147483648}), and {@link Value#isTruthy}
  * ({@code xlate()}, the {@code *bool} functions).
  */
 public final class MathFunctions {
@@ -347,7 +347,7 @@ public final class MathFunctions {
   }
 
   // and/or/xor/not truncate with atoi() (so "0.5" and "abc" are false); the *bool variants and t()
-  // use xlate() instead (so they're true). See Value#isTruthy().
+  // use xlate() instead (so they're true). See Value#isTruthy.
 
   @MushFunction(name = "and", minArgs = 2, arityMessage = TOO_FEW_ARGUMENTS)
   public static Value and(ExecutionContext ctx, List<Value> args) {
@@ -386,7 +386,7 @@ public final class MathFunctions {
   @MushFunction(name = "andbool", minArgs = 2, arityMessage = TOO_FEW_ARGUMENTS)
   public static Value andbool(ExecutionContext ctx, List<Value> args) {
     for (Value arg : args) {
-      if (!arg.isTruthy()) {
+      if (!arg.isTruthy(ctx)) {
         return Value.ofInt(0);
       }
     }
@@ -396,7 +396,7 @@ public final class MathFunctions {
   @MushFunction(name = "orbool", minArgs = 2, arityMessage = TOO_FEW_ARGUMENTS)
   public static Value orbool(ExecutionContext ctx, List<Value> args) {
     for (Value arg : args) {
-      if (arg.isTruthy()) {
+      if (arg.isTruthy(ctx)) {
         return Value.ofInt(1);
       }
     }
@@ -407,19 +407,19 @@ public final class MathFunctions {
   public static Value xorbool(ExecutionContext ctx, List<Value> args) {
     boolean result = false;
     for (Value arg : args) {
-      result ^= arg.isTruthy();
+      result ^= arg.isTruthy(ctx);
     }
     return Value.ofInt(result ? 1 : 0);
   }
 
   @MushFunction(name = "notbool")
   public static Value notbool(ExecutionContext ctx, Value a) {
-    return Value.ofInt(a.isTruthy() ? 0 : 1);
+    return Value.ofInt(a.isTruthy(ctx) ? 0 : 1);
   }
 
   @MushFunction(name = "t")
   public static Value t(ExecutionContext ctx, Value a) {
-    return Value.ofInt(a.isTruthy() ? 1 : 0);
+    return Value.ofInt(a.isTruthy(ctx) ? 1 : 0);
   }
 
   /**

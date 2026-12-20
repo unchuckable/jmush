@@ -50,7 +50,7 @@ public final class PatchFunctions {
       patch = ProductionPatch.BOOLFIX)
   public static Value andbool(ExecutionContext ctx, List<Expression> args) {
     for (Expression arg : args) {
-      if (!arg.evaluateExpression(ctx).isTruthy()) {
+      if (!arg.evaluateExpression(ctx).isTruthy(ctx)) {
         return Value.ofInt(0);
       }
     }
@@ -66,7 +66,7 @@ public final class PatchFunctions {
       patch = ProductionPatch.BOOLFIX)
   public static Value orbool(ExecutionContext ctx, List<Expression> args) {
     for (Expression arg : args) {
-      if (arg.evaluateExpression(ctx).isTruthy()) {
+      if (arg.evaluateExpression(ctx).isTruthy(ctx)) {
         return Value.ofInt(1);
       }
     }

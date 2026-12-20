@@ -9,6 +9,7 @@ import com.github.unchuckable.jmush.config.SiteRule;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
+import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Connections;
 import com.github.unchuckable.jmush.model.ControlFlag;
@@ -42,15 +43,16 @@ import java.util.TreeSet;
  *
  * <p>Listed divergences, for what describes C's internals: {@code hashstats} and {@code textfiles}
  * show jmush's own tables in C's format, with only the entry counts real; {@code allocations} shows
- * the header only and {@code buffers} nothing (jmush has no buffer pools); {@code db_stats} says
- * what C's memory-based build says; {@code process} shows the JVM's process id, CPU time and heap;
- * {@code user_attributes}' numbers are jmush's persistence ids; {@code params}' cache line shows
- * the {@code cache_width}/{@code cache_depth} directives, which mean nothing to jmush.
+ * the header only and {@code buffers} nothing (jmush has no buffer pools); {@code db_stats} counts
+ * objects and attribute values; {@code cache} shows the parsed code kept; {@code process} shows the
+ * JVM's process id, CPU time and heap; {@code user_attributes}' numbers are jmush's persistence
+ * ids; {@code params}' cache line shows the {@code cache_width}/{@code cache_depth} directives,
+ * which mean nothing to jmush.
  */
 public final class ListCommands {
 
   /** {@code list_names}, in C's order: name, {@code minmatch} length, permission. */
-  private static final List<Switch> OPTIONS =
+  static final List<Switch> OPTIONS =
       List.of(
           new Switch("allocations", 2, CommandAccess.WIZARD, 7),
           new Switch("attr_permissions", 5, CommandAccess.WIZARD, 11),
@@ -103,17 +105,10 @@ public final class ListCommands {
           new Switch(
               "wizard_motd", 1, CommandAccess.WIZARD, Connections.TextFile.WIZMOTD.ordinal()));
 
-  /** {@code logout_cmdtable}'s names, which players' command lists end with. */
-  private static final String LOGGED_OUT_COMMANDS =
-      " DOING LOGOUT OUTPUTPREFIX OUTPUTSUFFIX QUIT SESSION WHO PUEBLOCLIENT INFO";
-
-  /** {@code flist}'s functions that aren't {@code CA_PUBLIC}. */
-  private static final Set<String> WIZARD_FUNCTIONS = Set.of("beep");
-
   private static final List<String> COMMAND_ORDER = order("command-order.txt");
 
   /** The built-in attributes in {@code attr[]}'s order (mostly alphabetical, unlike their ids). */
-  private static final List<AttributeDefinition> ATTRIBUTE_ORDER = attributeOrder();
+  static final List<AttributeDefinition> ATTRIBUTE_ORDER = attributeOrder();
 
   private static final List<String> FUNCTION_ORDER =
       order("../mushcode/functions/function-order.txt");
@@ -161,9 +156,10 @@ public final class ListCommands {
   /** {@code @list <option>}: unknown (or forbidden) options list the ones the player may use. */
   @MushCommand(name = "@list", callSequence = CallSequence.ONE_ARG | CallSequence.INTERP)
   private static void list(ExecutionContext ctx, MushObject player, Database db, String arg) {
-    Switch option = search(db, player, OPTIONS, arg == null ? "" : arg);
+    Switch option = search(db, player, AccessDirectives.listOptions(db), arg == null ? "" : arg);
     if (option == null) {
-      displayNametab(ctx, player, db, OPTIONS, "Unknown option.  Use one of:", true);
+      displayNametab(
+          ctx, player, db, AccessDirectives.listOptions(db), "Unknown option.  Use one of:", true);
       return;
     }
     switch (option.name()) {
@@ -190,10 +186,16 @@ public final class ListCommands {
       case "attr_permissions" -> attributePermissions(ctx, player, db);
       case "user_attributes" -> userAttributes(ctx, player, db);
       case "logging" -> logging(ctx, player, db);
-      case "db_stats" -> Notify.raw(ctx, player, "Database is memory based.");
+      case "db_stats" -> databaseStats(ctx, player, db);
       case "process" -> process(ctx, player);
       case "bad_names" -> badNames(ctx, player, db, "Disallowed names:");
-      case "cache" -> Notify.raw(ctx, player, "No cached objects.");
+      case "cache" ->
+          Notify.raw(
+              ctx,
+              player,
+              String.format(
+                  "Parsed code: %10d texts  %10d characters",
+                  ctx.parser().cachedTexts(), ctx.parser().cachedChars()));
       case "textfiles" -> textfiles(ctx, player, db);
       case "params" -> params(ctx, player, db);
       default -> throw new IllegalStateException(option.name());
@@ -343,9 +345,10 @@ public final class ListCommands {
       }
     }
     if (player.getType() == ObjectType.PLAYER) {
-      out.append(LOGGED_OUT_COMMANDS);
+      displayNametab(ctx, player, db, AccessDirectives.loggedOutCommands(db), out.toString(), true);
+    } else {
+      Notify.notify(ctx, player, out.toString());
     }
-    Notify.notify(ctx, player, out.toString());
   }
 
   private static void switches(ExecutionContext ctx, MushObject player, Database db) {
@@ -385,25 +388,27 @@ public final class ListCommands {
     for (String name : FUNCTION_ORDER) {
       String key = CLocale.toLower(name);
       extra.remove(key);
-      if (builtins.contains(key) && mayCall(db, player, key)) {
+      if (builtins.contains(key) && mayCall(db, player, registry, key)) {
         out.append(' ').append(name);
       }
     }
     // a production patch's functions aren't in vanilla's flist
     for (String key : extra) {
-      if (mayCall(db, player, key)) {
+      if (mayCall(db, player, registry, key)) {
         out.append(' ').append(CLocale.toUpper(key));
       }
     }
     for (UserFunction function : registry.userFunctions()) {
-      out.append(' ').append(function.name());
+      if (mayCall(db, player, registry, function.name())) {
+        out.append(' ').append(function.name());
+      }
     }
     Notify.notify(ctx, player, out.toString());
   }
 
-  private static boolean mayCall(Database db, MushObject player, String name) {
-    return !WIZARD_FUNCTIONS.contains(name)
-        || CommandAccess.check(db, player, CommandAccess.WIZARD);
+  private static boolean mayCall(
+      Database db, MushObject player, FunctionRegistry registry, String name) {
+    return CommandAccess.check(db, player, registry.permissions(name, CommandAccess.WIZARD));
   }
 
   private static void flags(ExecutionContext ctx, MushObject player, Database db) {
@@ -974,6 +979,30 @@ public final class ListCommands {
     for (int i = 0; i < lines.size(); i++) {
       Notify.raw(ctx, player, hashLine(lines.get(i).command(), files.file(i).size()));
     }
+  }
+
+  /** What the database holds: its objects and their attribute values. */
+  private static void databaseStats(ExecutionContext ctx, MushObject player, Database db) {
+    int objects = 0;
+    long values = 0;
+    long characters = 0;
+    for (int i = 0; i < db.top(); i++) {
+      MushObject object = db.get(i);
+      if (object == null) {
+        continue;
+      }
+      objects++;
+      for (AttributeValue value : object.getAttributes().values()) {
+        values++;
+        characters += value.text().length();
+      }
+    }
+    Notify.raw(ctx, player, "Database is memory based.");
+    Notify.raw(ctx, player, String.format("Objects:     %10d", objects));
+    Notify.raw(
+        ctx, player, String.format("Attributes:  %10d values %10d characters", values, characters));
+    Notify.raw(
+        ctx, player, String.format("User-named:  %10d", db.attributes().userDefinitions().size()));
   }
 
   private static void process(ExecutionContext ctx, MushObject player) {

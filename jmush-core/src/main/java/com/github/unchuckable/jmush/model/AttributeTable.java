@@ -47,6 +47,27 @@ public final class AttributeTable {
   private final Map<Integer, AttributeDefinition> byId = new HashMap<>();
   private int nextId = FIRST_USER_ID;
 
+  /** {@code mudconf.vattr_flags}: what {@link #getOrCreate} gives a new attribute. */
+  private Set<AttributeFlag> newFlags = Set.of(AttributeFlag.ODARK);
+
+  /** {@code user_attr_access}: the flags new user-defined attributes get. */
+  public Set<AttributeFlag> newFlags() {
+    return newFlags;
+  }
+
+  public void setNewFlags(Set<AttributeFlag> flags) {
+    newFlags = Set.copyOf(flags);
+  }
+
+  /**
+   * {@code attr_access}: replaces a built-in attribute's definition flags. The built-in definitions
+   * are one table for the whole process, as C's {@code attr[]}, so every database in it sees this.
+   */
+  public void setBuiltinFlags(AttributeDefinition builtin, Set<AttributeFlag> flags) {
+    builtin.setFlags(flags);
+    version++;
+  }
+
   /** Counts the changes to which names resolve to which definitions (defines, deletes, renames). */
   private int version;
 
@@ -146,7 +167,7 @@ public final class AttributeTable {
     if (existing.isPresent()) {
       return existing;
     }
-    return define(name, nextId, Set.of(AttributeFlag.ODARK));
+    return define(name, nextId, newFlags);
   }
 
   /**

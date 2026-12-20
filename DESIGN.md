@@ -518,8 +518,10 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   when the list was set (refused ones are already gone from C's copy). `@destroy home`, which C
   passes on as the HOME pseudo-dbref (reading memory before its object array), says "I don't see
   that here.".
-- Not modeled at all (rather than divergent): player aliases in `*player` lookups, and
-  `objeval_requires_control` (C's default rule applies).
+- **`attr_access`** changes the built-in attribute table, which is one per process (as C's `attr[]`):
+  databases sharing a JVM, as tests do, share the change. `flag_access`/`power_access` without a
+  permission fail, where C crashes. A `privileged` power in C's second power word is looked up in
+  the first one there; jmush checks the power itself.
 - **`@program`'s undefined cases**: without a `/` in the attribute, or with an object that doesn't
   match, C tests an attribute number `parse_attrib` never set (the oracle answers "Attribute not
   present on object."); jmush says "No such attribute.". And a connection that LOGOUTs while
@@ -1145,8 +1147,7 @@ handful of commands needed for a minimal experience, not the full command table.
       messages, `move_exit`, divesting, sticky droptos), `MoveCommands` (`goto`/`home`, `look`
       with possessives, `@teleport`), `command.Looking` (`look.c`), `process_command`'s
       `home`, exit and zone-exit steps, `commands-movement.json`. `@create` now moves through
-      `move_via_generic`. Not yet: `enter`/`leave`/`get`/`drop`/`give`/`inventory`,
-      `indent_desc`, `find_money_chance`.
+      `move_via_generic`. Not yet: `enter`/`leave`/`get`/`drop`/`give`/`inventory`.
       **Queue step 1 built 2026-12-04:** `model.CommandQueue` (`cque.c`'s four queues, `halt_que`,
       `add_to`, `que_next`, the per-owner count), `mushcode.Queue.waitQue` (`setup_que`: HALTED,
       `wait_cost` deposit plus `machine_command_cost`, `QueueMax`/runaway halt; `wait_que`),
@@ -1248,8 +1249,9 @@ handful of commands needed for a minimal experience, not the full command table.
       (`config.LogOptions`, kept for `@list logging`: jmush writes no log). The config catalog
       keeps C's escapes in help texts (`@list options` shows the real newline), and symbolic
       int defaults (`NOTHING`, the cache sizes) display as numbers. Listed divergences, where a
-      list describes C internals: `db_stats` says what C's memory-based build says, `cache`
-      "No cached objects.", `allocations` only its header, `buffers` nothing, `hashstats`
+      list describes C internals: `db_stats` adds the counts of objects, attribute values (and
+      their characters) and user-defined names, `cache` shows the parsed code kept (both since
+      2026-12-20; `objmem()`/`playmem()` keep C's arithmetic), `allocations` only its header, `buffers` nothing, `hashstats`
       and `textfiles` jmush's tables with only the entry counts real, `process` the JVM's
       pid, CPU time and heap; `user_attributes` shows persistence ids; `interp_nametab`
       skips entries the player can't see (C loops forever there; no caller hits it).
@@ -1287,7 +1289,17 @@ handful of commands needed for a minimal experience, not the full command table.
       `/preserve`, arguments, exits and aliases, the three directives, table copies). Never
       `@addcommand think` on the oracle: the harness frames every response with `think`, so
       every later login times out (repair it over a raw connection with `@delcommand think`).
-      `exit_calls_move` isn't honored yet.
+      **Small config directives built 2026-12-20:** `booleans_oldstyle`, `exit_calls_move`,
+      `find_money_chance`, `indent_desc`, `objeval_requires_control`, `safer_passwords`
+      (`commands-options-on.json` runs with them on) and `examine_public_attrs`, which is only
+      accepted: C tests it with a zero bit, so it does nothing there either. The `*_access` ones
+      (`command.AccessDirectives`, from the file after the command table is built, or `@admin`):
+      `attr_access`, `attr_cmd_access` (C's `strtok` leaves commands after the first only the
+      first permission name), `flag_access`/`power_access` (who may set which), `function_access`
+      (a restricted function gets a guarded entry, so others pay nothing; denied calls keep C's
+      order: arguments, fixed count, limits, permission, and only then a body's own count check),
+      `list_access`, `logout_cmd_access`, `user_attr_access`. `commands-access.json`,
+      `sessions/access.json`, `AccessDirectivesTest`.
       **Side-effect functions built 2026-12-12** (`command.SideEffectFunctions`, `funceval.c`):
       `link`, `tel`, `wipe`, `pemit`, `remit`, `force`, `trigger`, `wait`, `command`, `create`,
       `set`. They call the commands' own bodies, so they live in the `command` package and reach the

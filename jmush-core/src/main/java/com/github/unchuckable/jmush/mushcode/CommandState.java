@@ -224,6 +224,9 @@ public final class CommandState {
     /** {@code raw_notify}: the message and a line ending. */
     void notify(DbRef target, String message);
 
+    /** {@code raw_notify_newline}: just a line ending. */
+    void notifyNewline(DbRef target);
+
     /** {@code raw_notify_html}: the message as it is, no line ending. */
     void notifyHtml(DbRef target, String message);
   }
@@ -248,6 +251,17 @@ public final class CommandState {
       sink.notifyHtml(target, message);
     } else {
       notify(target, message);
+    }
+  }
+
+  /** {@code raw_notify_newline}: an empty line (which {@link #notify} wouldn't send). */
+  public void notifyNewline(DbRef target) {
+    if (pipesFor(target)) {
+      Lbuf.appendTruncating(pipeOutput, "\r\n");
+    } else if (sink != null) {
+      sink.notifyNewline(target);
+    } else {
+      deliver(target, "");
     }
   }
 

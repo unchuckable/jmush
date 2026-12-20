@@ -68,21 +68,41 @@ public final class ObjectNames {
   }
 
   /**
-   * {@code ok_password} without {@code safer_passwords}: what's wrong with {@code password} (C's
-   * message), or {@code null} if it will do.
+   * {@code ok_password}: what's wrong with {@code password} (C's message), or {@code null} if it
+   * will do. {@code safer} ({@code safer_passwords}) asks for both cases and something else.
    */
-  public static String passwordProblem(String password) {
+  public static String passwordProblem(String password, boolean safer) {
     if (password.isEmpty()) {
       return "Null passwords are not allowed.";
     }
+    boolean upper = false;
+    boolean lower = false;
+    boolean special = false;
     for (int i = 0; i < password.length(); i++) {
       char c = password.charAt(i);
       if (c < '!' || c > '~') {
         return "Illegal character in password.";
       }
+      if (c >= 'A' && c <= 'Z') {
+        upper = true;
+      } else if (c >= 'a' && c <= 'z') {
+        lower = true;
+      } else if (c != '\'' && c != '-') {
+        special = true;
+      }
     }
     if (looksEncrypted(password)) {
       return "Please choose another password.";
+    }
+    if (safer && !upper) {
+      return "The password must contain at least one capital letter.";
+    }
+    if (safer && !lower) {
+      return "The password must contain at least one lowercase letter.";
+    }
+    if (safer && !special) {
+      return "The password must contain at least one number or a symbol other than the apostrophe or"
+          + " dash.";
     }
     return null;
   }

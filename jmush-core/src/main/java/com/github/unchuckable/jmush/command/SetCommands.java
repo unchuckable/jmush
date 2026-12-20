@@ -336,7 +336,7 @@ final class SetCommands {
     boolean god = AttributeAccess.isGod(player);
     boolean wizard = god || AttributeAccess.isWizard(db, player);
     boolean targetPlayer = target.getType() == ObjectType.PLAYER;
-    switch (flag.setter()) {
+    switch (db.setterOf(flag)) {
       case ANY -> {
         return any(ctx, target, player, flag, reset);
       }
@@ -352,6 +352,15 @@ final class SetCommands {
       }
       case RESTRICT_PLAYER -> {
         return (!targetPlayer || wizard) && any(ctx, target, player, flag, reset);
+      }
+      case PRIVILEGED -> {
+        boolean privileged =
+            god
+                || (player.getType() == ObjectType.PLAYER
+                    && player.getOwner().equals(player.getDbRef())
+                    && !targetPlayer
+                    && player.hasFlag(flag));
+        return privileged && any(ctx, target, player, flag, reset);
       }
       case INHERIT -> {
         return AttributeAccess.inherits(db, player) && any(ctx, target, player, flag, reset);
@@ -387,7 +396,7 @@ final class SetCommands {
                         && AttributeAccess.canWatch(db, player)));
         return allowed && any(ctx, target, player, flag, reset);
       }
-      default -> throw new IllegalStateException("unknown flag setter: " + flag.setter());
+      default -> throw new IllegalStateException("unknown flag setter: " + db.setterOf(flag));
     }
   }
 

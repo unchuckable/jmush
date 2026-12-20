@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.net;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.command.AccessDirectives;
 import com.github.unchuckable.jmush.command.CommandProcessor;
 import com.github.unchuckable.jmush.command.CronCommands;
 import com.github.unchuckable.jmush.command.Destruction;
@@ -33,6 +34,7 @@ import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Locks;
+import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.Queue;
 import com.github.unchuckable.jmush.mushcode.Verbs;
@@ -152,6 +154,16 @@ public final class GameServer implements Connections {
           @Override
           public void notify(DbRef target, String message) {
             rawNotify(target, message);
+          }
+
+          @Override
+          public void notifyNewline(DbRef target) {
+            MushObject player = db.get(target);
+            for (Descriptor d : descriptors) {
+              if (d.player != null && d.player == player) {
+                queueLine(d, "");
+              }
+            }
           }
 
           @Override
@@ -472,6 +484,8 @@ public final class GameServer implements Connections {
     }
     if (loggedOut == null) {
       processor.typed(d.player, command);
+    } else if (!AccessDirectives.mayUseLoggedOut(db, loggedOut.name())) {
+      queueLine(d, Matching.NOPERM_MESSAGE);
     } else {
       perform(d, loggedOut, space < command.length() ? command.substring(space + 1) : "");
     }

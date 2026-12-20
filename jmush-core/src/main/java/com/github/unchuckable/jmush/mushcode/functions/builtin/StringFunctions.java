@@ -13,7 +13,6 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.clib.WildcardMatcher;
-import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.AnsiWriter;
@@ -1205,11 +1204,8 @@ public final class StringFunctions {
   private static final Value BEL = Value.of(String.valueOf((char) 7));
 
   /** {@code beep()}: the BEL character. Wizards only ({@code CA_WIZARD}). */
-  @MushFunction(name = "beep")
+  @MushFunction(name = "beep", wizardOnly = true)
   public static Value beep(ExecutionContext ctx) {
-    if (!AttributeAccess.isWizard(ctx.database(), ctx.getExecutor())) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
-    }
     return BEL;
   }
 }

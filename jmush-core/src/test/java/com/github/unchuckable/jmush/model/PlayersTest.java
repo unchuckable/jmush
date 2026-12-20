@@ -75,8 +75,11 @@ class PlayersTest {
 
   @Test
   void passwordRules() {
-    assertNull(ObjectNames.passwordProblem("secret"));
-    assertEquals("Illegal character in password.", ObjectNames.passwordProblem("two words"));
-    assertEquals("Please choose another password.", ObjectNames.passwordProblem("XXabcdefghijk"));
+    assertNull(ObjectNames.passwordProblem("secret", false));
+    assertNull(ObjectNames.passwordProblem("Secret1", true));
+    assertNull(ObjectNames.passwordProblem("Secret!", true));
+    assertEquals("Illegal character in password.", ObjectNames.passwordProblem("two words", false));
+    assertEquals(
+        "Please choose another password.", ObjectNames.passwordProblem("XXabcdefghijk", false));
   }
 }

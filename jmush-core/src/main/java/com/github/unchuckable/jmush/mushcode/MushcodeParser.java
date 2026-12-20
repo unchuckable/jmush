@@ -173,6 +173,16 @@ public class MushcodeParser {
     cache.clear();
   }
 
+  /** How many parsed texts {@link #parseCached} holds. */
+  public int cachedTexts() {
+    return cache.values().stream().mapToInt(ParseCache::size).sum();
+  }
+
+  /** The total length of the texts {@link #parseCached} holds. */
+  public long cachedChars() {
+    return cache.values().stream().mapToLong(byText -> byText.chars).sum();
+  }
+
   /** The total length of the texts {@link #parseCached} holds for {@code flags} (for tests). */
   long cachedChars(EvalFlags flags) {
     ParseCache byText = cache.get(flags);

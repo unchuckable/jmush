@@ -1,0 +1,256 @@
+{
+  "notes": "Directives that are off by default (or not, as examine_public_attrs), switched on by the setup: booleans_oldstyle, objeval_requires_control, safer_passwords, indent_desc, exit_calls_move and find_money_chance=1 (every move where one has no control finds a penny).",
+  "world": {
+    "players": {
+      "mortal": {
+        "location": "hall",
+        "home": "den"
+      },
+      "stranger": {
+        "location": "den"
+      },
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ],
+        "location": "den"
+      }
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "location": "hall",
+        "name": "Box",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "A wooden box."
+          }
+        ]
+      },
+      "chest": {
+        "owner": "stranger",
+        "location": "hall",
+        "name": "Chest"
+      },
+      "cmds": {
+        "name": "Cmds",
+        "attributes": [
+          {
+            "name": "DO_GO",
+            "text": "$goto *:@pemit %#=went <%0>"
+          }
+        ]
+      }
+    },
+    "rooms": {
+      "hall": {
+        "name": "Hall",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "A long hall."
+          },
+          {
+            "name": "Succ",
+            "text": "You feel welcome."
+          }
+        ]
+      },
+      "den": {
+        "parent": "hall",
+        "name": "Den"
+      },
+      "study": {
+        "owner": "mortal",
+        "name": "Study",
+        "attributes": [
+          {
+            "name": "Desc",
+            "text": "Books."
+          }
+        ]
+      }
+    },
+    "exits": {
+      "north": {
+        "name": "North;n",
+        "source": "hall",
+        "destination": "den"
+      },
+      "toStudy": {
+        "name": "Study;s",
+        "source": "hall",
+        "destination": "study"
+      },
+      "shut": {
+        "name": "Shut",
+        "source": "hall",
+        "destination": "den",
+        "locks": {
+          "DefaultLock": "#1"
+        },
+        "attributes": [
+          {
+            "name": "Fail",
+            "text": "It is shut."
+          }
+        ]
+      },
+      "back": {
+        "name": "Back;b",
+        "source": "den",
+        "destination": "hall"
+      }
+    },
+    "godReset": [
+      "@delcommand goto",
+      "@hook/before goto=",
+      "@hook/nobefore goto",
+      "@admin find_money_chance=0",
+      "@admin examine_public_attrs=no",
+      "@admin booleans_oldstyle=no",
+      "@admin objeval_requires_control=no",
+      "@admin safer_passwords=no",
+      "@admin indent_desc=no",
+      "@admin exit_calls_move=no"
+    ],
+    "setup": [
+      {
+        "command": "@admin booleans_oldstyle=yes"
+      },
+      {
+        "command": "@admin objeval_requires_control=yes"
+      },
+      {
+        "command": "@admin safer_passwords=yes"
+      },
+      {
+        "command": "@admin indent_desc=yes"
+      },
+      {
+        "command": "@admin exit_calls_move=yes"
+      },
+      {
+        "command": "@admin find_money_chance=1"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "expected": "> think [ifelse(#0,t,f)] [ifelse(#-1,t,f)] [ifelse(#-2,t,f)] [ifelse(#5,t,f)] [ifelse(#abc,t,f)] [ifelse(#-1 X,t,f)] [ifelse(#,t,f)] [ifelse(abc,t,f)] [ifelse(0,t,f)] [ifelse( #0,t,f)]\nmortal| f f t t f f f t f f\n> think [notbool(#0)] [notbool(#-2)] [andbool(1,#x)] [orbool(0,#-1,#7)] [xorbool(#0,#1)] [landbool(#1 #0)] [lorbool(#0 #x #-2)]\nmortal| 1 0 0 1 1 0 1\n> &ID me=%0\nmortal| Set.\n> think <[filterbool(me/ID,#0 #1 #x #-2 a)]> [config(booleans_oldstyle)]\nmortal| <#1 #-2 a> 1",
+      "as": "mortal",
+      "commands": [
+        "think [ifelse(#0,t,f)] [ifelse(#-1,t,f)] [ifelse(#-2,t,f)] [ifelse(#5,t,f)] [ifelse(#abc,t,f)] [ifelse(#-1 X,t,f)] [ifelse(#,t,f)] [ifelse(abc,t,f)] [ifelse(0,t,f)] [ifelse( #0,t,f)]",
+        "think [notbool(#0)] [notbool(#-2)] [andbool(1,#x)] [orbool(0,#-1,#7)] [xorbool(#0,#1)] [landbool(#1 #0)] [lorbool(#0 #x #-2)]",
+        "&ID me=%0",
+        "think <[filterbool(me/ID,#0 #1 #x #-2 a)]> [config(booleans_oldstyle)]"
+      ]
+    },
+    {
+      "expected": "> think [objeval(me,%!)] [objeval(<<box>>,%!)] [objeval(<<chest>>,%!)] [objeval(#1,%!)]\nmortal| <<mortal>> <<box>> <<mortal>> <<mortal>>\n> @set <<box>>=!halted\nmortal| Cleared.\n> @force <<box>>=@pemit <<mortal>>=[objeval(<<mortal>>,%!)] [objeval(<<box>>,%!)]\nmortal| <<mortal>> <<box>>\n> @set <<box>>=inherit\nmortal| Set.\n> @force <<box>>=@pemit <<mortal>>=[objeval(<<mortal>>,%!)]\nmortal| <<mortal>>",
+      "as": "mortal",
+      "commands": [
+        "think [objeval(me,%!)] [objeval(<<box>>,%!)] [objeval(<<chest>>,%!)] [objeval(#1,%!)]",
+        "@set <<box>>=!halted",
+        "@force <<box>>=@pemit <<mortal>>=[objeval(<<mortal>>,%!)] [objeval(<<box>>,%!)]",
+        "@set <<box>>=inherit",
+        "@force <<box>>=@pemit <<mortal>>=[objeval(<<mortal>>,%!)]"
+      ]
+    },
+    {
+      "expected": "> think [objeval(<<mortal>>,%!)] [objeval(<<chest>>,%!)] [objeval(#1,%!)]\nwiz| <<mortal>> <<chest>> <<wiz>>\n> @pcreate JmushSafe=nocapital1\nwiz| The password must contain at least one capital letter.\nwiz| Failure creating 'JmushSafe'\n> @pcreate JmushSafe=NOLOWER1\nwiz| The password must contain at least one lowercase letter.\nwiz| Failure creating 'JmushSafe'\n> @pcreate JmushSafe=No'Digit-\nwiz| The password must contain at least one number or a symbol other than the apostrophe or dash.\nwiz| Failure creating 'JmushSafe'\n> @pcreate JmushSafe=\nwiz| Null passwords are not allowed.\nwiz| Failure creating 'JmushSafe'",
+      "as": "wiz",
+      "commands": [
+        "think [objeval(<<mortal>>,%!)] [objeval(<<chest>>,%!)] [objeval(#1,%!)]",
+        "@pcreate JmushSafe=nocapital1",
+        "@pcreate JmushSafe=NOLOWER1",
+        "@pcreate JmushSafe=No'Digit-",
+        "@pcreate JmushSafe="
+      ]
+    },
+    {
+      "expected": "> @password jmushtest=lower1\nmortal| The password must contain at least one capital letter.\n> @password jmushtest=UPPER1\nmortal| The password must contain at least one lowercase letter.\n> @password jmushtest=OnlyLetters\nmortal| The password must contain at least one number or a symbol other than the apostrophe or dash.\n> @password jmushtest=Only-Let'ters\nmortal| The password must contain at least one number or a symbol other than the apostrophe or dash.\n> @password wrong=lower\nmortal| Sorry.",
+      "as": "mortal",
+      "commands": [
+        "@password jmushtest=lower1",
+        "@password jmushtest=UPPER1",
+        "@password jmushtest=OnlyLetters",
+        "@password jmushtest=Only-Let'ters",
+        "@password wrong=lower"
+      ]
+    },
+    {
+      "expected": "> look\nmortal| Hall\nmortal| \nmortal| A long hall.\nmortal| \nmortal| You feel welcome.\nmortal| Contents:\nmortal| Chest\nmortal| Box(<<box>>h)\nmortal| Obvious exits:\nmortal| Shut  Study  North\n> look box\nmortal| Box(<<box>>h)\nmortal| A wooden box.\n> @set me=terse\nmortal| Set.\n> look\nmortal| Hall\nmortal| \nmortal| A long hall.\nmortal| \nmortal| You feel welcome.\nmortal| Contents:\nmortal| Chest\nmortal| Box(<<box>>h)\nmortal| Obvious exits:\nmortal| Shut  Study  North\n> @set me=!terse\nmortal| Cleared.\n> @wait 0=look;|think piped <%|>\nmortal| piped <Hall\nmortal| \nmortal| A long hall.\nmortal| \nmortal| You feel welcome.\nmortal| Contents:\nmortal| Chest\nmortal| Box(<<box>>h)\nmortal| Obvious exits:\nmortal| Shut Study North\nmortal| >",
+      "as": "mortal",
+      "commands": [
+        "look",
+        "look box",
+        "@set me=terse",
+        "look",
+        "@set me=!terse",
+        "@wait 0=look;|think piped <%|>"
+      ]
+    },
+    {
+      "expected": "> north\nmortal| Den\nmortal| A long hall.\nmortal| You feel welcome.\nmortal| Contents:\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| Back  Shut  Study  North\nmortal| You found a Penny!\nstranger| JmushMortal has arrived.\nwiz| JmushMortal has arrived.\n> look\nmortal| Den\nmortal| A long hall.\nmortal| You feel welcome.\nmortal| Contents:\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| Back  Shut  Study  North\n> back\nmortal| Hall\nmortal| \nmortal| A long hall.\nmortal| \nmortal| You feel welcome.\nmortal| Contents:\nmortal| Chest\nmortal| Box(<<box>>h)\nmortal| Obvious exits:\nmortal| Shut  Study  North\nmortal| You found a Penny!\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\n= 152",
+      "as": "mortal",
+      "commands": [
+        "north",
+        "look",
+        "back"
+      ],
+      "check": "money(*JmushMortal)"
+    },
+    {
+      "expected": "> shut\nmortal| It is shut.\n> goto study\nmortal| Study(<<study>>Rh)\nmortal| \nmortal| Books.\nmortal| \n> home\nmortal| There's no place like home...\nmortal| There's no place like home...\nmortal| There's no place like home...\nmortal| Den\nmortal| A long hall.\nmortal| You feel welcome.\nmortal| Contents:\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| Back  Shut  Study  North\nmortal| You found a Penny!\nstranger| JmushMortal has arrived.\nwiz| JmushMortal has arrived.\n> back\nmortal| Hall\nmortal| \nmortal| A long hall.\nmortal| \nmortal| You feel welcome.\nmortal| Contents:\nmortal| Chest\nmortal| Box(<<box>>h)\nmortal| Obvious exits:\nmortal| Shut  Study  North\nmortal| You found a Penny!\nstranger| JmushMortal has left.\nwiz| JmushMortal has left.\n> s\nmortal| Study(<<study>>Rh)\nmortal| \nmortal| Books.\nmortal| \n= 152",
+      "as": "mortal",
+      "commands": [
+        "shut",
+        "goto study",
+        "home",
+        "back",
+        "s"
+      ],
+      "check": "money(*JmushMortal)"
+    },
+    {
+      "expected": "> back\nwiz| Hall(<<hall>>R)\nwiz| \nwiz| A long hall.\nwiz| \nwiz| You feel welcome.\nwiz| Contents:\nwiz| Chest(<<chest>>h)\nwiz| Box(<<box>>h)\nwiz| JmushMortal(<<mortal>>Pc)\nwiz| Obvious exits:\nwiz| Shut  Study  North\nmortal| JmushWiz has arrived.\nstranger| JmushWiz has left.\n> north\nwiz| Den(<<den>>R)\nwiz| A long hall.\nwiz| You feel welcome.\nwiz| Contents:\nwiz| JmushStranger(<<stranger>>Pc)\nwiz| Obvious exits:\nwiz| Back  Shut  Study  North\nmortal| JmushWiz has left.\nstranger| JmushWiz has arrived.\n= 150",
+      "as": "wiz",
+      "commands": [
+        "back",
+        "north"
+      ],
+      "check": "money(*JmushWiz)"
+    },
+    {
+      "expected": "> @addcommand goto=<<cmds>>/DO_GO\ngod| Command goto added.\n> @force *JmushMortal=North\nmortal| went <North>\n> @force *JmushMortal=n\nmortal| went <n>\n> @force *JmushMortal=goto shut\nmortal| went <shut>\n> @delcommand goto\ngod| Done.\n> @force *JmushMortal=n\nmortal| Den\nmortal| A long hall.\nmortal| You feel welcome.\nmortal| Contents:\nmortal| JmushWiz\nmortal| JmushStranger\nmortal| Obvious exits:\nmortal| Back  Shut  Study  North\nmortal| You found a Penny!\nstranger| JmushMortal has arrived.\nwiz| JmushMortal has arrived.\n= <<den>>",
+      "commands": [
+        "@addcommand goto=<<cmds>>/DO_GO",
+        "@force *JmushMortal=North",
+        "@force *JmushMortal=n",
+        "@force *JmushMortal=goto shut",
+        "@delcommand goto",
+        "@force *JmushMortal=n"
+      ],
+      "check": "loc(*JmushMortal)"
+    },
+    {
+      "expected": "> @tel <<den>>\nmortal| You can't teleport there!\n> @tel <<den>>\nmortal| You can't teleport there!\n= 150",
+      "as": "mortal",
+      "commands": [
+        "@tel <<den>>",
+        "@tel <<den>>"
+      ],
+      "check": "money(*JmushMortal)"
+    },
+    {
+      "expected": "> examine <<chest>>\nmortal| Chest is owned by JmushStranger\n> examine/brief <<chest>>\nmortal| Chest is owned by JmushStranger",
+      "as": "mortal",
+      "commands": [
+        "examine <<chest>>",
+        "examine/brief <<chest>>"
+      ]
+    }
+  ]
+}

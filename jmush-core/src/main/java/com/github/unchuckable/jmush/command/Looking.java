@@ -22,8 +22,7 @@ import java.util.Map;
 /**
  * {@code look.c}'s looking: {@code look_in} (a location: name, description, success/fail messages,
  * contents, exits), {@code look_simple} (an object), {@code unparse_object} and {@code can_see},
- * with the Pueblo variants. Not yet: {@code indent_desc}, possessive looks ({@code look box's
- * coin}).
+ * with the Pueblo variants.
  */
 public final class Looking {
 
@@ -225,8 +224,20 @@ public final class Looking {
             .isEmpty()) {
       desc = BuiltinAttributes.HTDESC;
     }
+    // indent_desc: blank lines around a room's own description
+    boolean indent =
+        desc == BuiltinAttributes.DESC
+            && loc.getType() == ObjectType.ROOM
+            && ctx.database().config().indentDesc()
+            && loc.getAttribute(BuiltinAttributes.DESC) != null;
+    if (indent) {
+      ctx.command().notifyNewline(player.getDbRef());
+    }
     Verbs.perform(
         ctx, player, loc, desc, def, BuiltinAttributes.ODESC, null, BuiltinAttributes.ADESC);
+    if (indent) {
+      ctx.command().notifyNewline(player.getDbRef());
+    }
   }
 
   /**

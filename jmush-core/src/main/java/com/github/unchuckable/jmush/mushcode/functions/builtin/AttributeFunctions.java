@@ -434,7 +434,7 @@ public final class AttributeFunctions {
     StringBuilder out = new StringBuilder();
     for (String element : list2arr(args.get(1).asString(), sep)) {
       Value result = evaluateAsExecutor(ctx, code.resolved().text(), List.of(Value.of(element)));
-      boolean keep = bool ? result.isTruthy() : result.asString().startsWith("1");
+      boolean keep = bool ? result.isTruthy(ctx) : result.asString().startsWith("1");
       if (keep) {
         if (out.length() > 0) {
           appendSafeSep(out, osep);

@@ -91,6 +91,9 @@ public @interface MushFunction {
 
   ArityMessage arityMessage() default ArityMessage.FUNCTION_EXPECTS;
 
+  /** {@code CA_WIZARD}: for wizards only, until {@code function_access} says otherwise. */
+  boolean wizardOnly() default false;
+
   /**
    * The production patch this function belongs to -- none (vanilla) or one; {@link
    * FunctionRegistry#forConfig} includes it only when that patch's switch is on.

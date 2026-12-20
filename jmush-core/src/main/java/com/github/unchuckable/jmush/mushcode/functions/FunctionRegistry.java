@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.mushcode.functions;
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.config.ProductionPatch;
+import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
@@ -24,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Reflects over an explicit list of provider classes (for the builtins, {@code
@@ -86,12 +88,14 @@ public final class FunctionRegistry {
       boolean catenateArgs,
       boolean lazy,
       boolean rawArgs,
-      UserFunction userFunction) {
+      UserFunction userFunction,
+      int fixedArgs,
+      Predicate<ExecutionContext> guard) {
 
     /** A built-in function's entry. */
     public FunctionEntry(
         MushFunctionHandler handler, boolean catenateArgs, boolean lazy, boolean rawArgs) {
-      this(handler, catenateArgs, lazy, rawArgs, null);
+      this(handler, catenateArgs, lazy, rawArgs, null, VARIABLE_ARGS, null);
     }
 
     /**
@@ -100,11 +104,22 @@ public final class FunctionRegistry {
      * {@code eval} on to the body.
      */
     public MushFunctionHandler handlerFor(EvalFlags flags) {
-      return userFunction == null ? handler : userFunction.handler(flags);
+      return userFunction == null ? handler : userFunction.handler(flags, guard);
     }
   }
 
+  /** {@link FunctionEntry#fixedArgs} of a function whose body checks the count (C's varargs). */
+  private static final int VARIABLE_ARGS = -1;
+
+  private static final Value PERMISSION_DENIED = Value.of(MushErrors.PERMISSION_DENIED);
+
   private final Map<String, FunctionEntry> functions;
+
+  /** The unguarded entries of the functions that aren't for everyone, by name. */
+  private final Map<String, FunctionEntry> open;
+
+  /** The permissions {@link #setPermissions} gave, by name (built-ins and {@code @function}s). */
+  private final Map<String, Integer> permissions = new HashMap<>();
 
   /**
    * The functions production patches add or replace, by patch: not resolvable until {@link
@@ -125,11 +140,13 @@ public final class FunctionRegistry {
   private FunctionRegistry(
       Map<String, FunctionEntry> functions,
       Map<ProductionPatch, Map<String, FunctionEntry>> patched,
-      Set<String> names) {
+      Set<String> names,
+      Map<String, FunctionEntry> open) {
     // mutable for function_alias at runtime (@admin); read on the game thread only
     this.functions = new HashMap<>(functions);
     this.patched = patched;
     this.names = Set.copyOf(names);
+    this.open = new HashMap<>(open);
   }
 
   /**
@@ -154,7 +171,7 @@ public final class FunctionRegistry {
           CLocale.toLower(entry.getKey()),
           new FunctionEntry(entry.getValue(), false, false, false));
     }
-    return new FunctionRegistry(functions, Map.of(), functions.keySet());
+    return new FunctionRegistry(functions, Map.of(), functions.keySet(), Map.of());
   }
 
   /**
@@ -171,6 +188,7 @@ public final class FunctionRegistry {
     Map<String, FunctionEntry> registry = new HashMap<>();
     Map<ProductionPatch, Map<String, FunctionEntry>> patched = new EnumMap<>(ProductionPatch.class);
     Map<String, Method> registeredBy = new HashMap<>();
+    Map<String, FunctionEntry> open = new HashMap<>();
     for (Class<?> providerClass : providerClasses) {
       ProviderSupport.checkConvention(providerClass, "@MushFunction");
       MethodHandles.Lookup lookup = ProviderSupport.lookup(providerClass);
@@ -196,7 +214,19 @@ public final class FunctionRegistry {
         }
         FunctionEntry entry =
             new FunctionEntry(
-                handler, annotation.catenateArgs(), annotation.lazy(), annotation.rawArgs());
+                handler,
+                annotation.catenateArgs(),
+                annotation.lazy(),
+                annotation.rawArgs(),
+                null,
+                fixedArgs(method, annotation),
+                null);
+        if (annotation.wizardOnly()) {
+          open.put(name, entry);
+          entry =
+              guarded(
+                  name, entry, ctx -> AttributeAccess.isWizard(ctx.database(), ctx.getExecutor()));
+        }
         if (patch == null) {
           registry.put(name, entry);
         } else {
@@ -204,7 +234,7 @@ public final class FunctionRegistry {
         }
       }
     }
-    return new FunctionRegistry(registry, patched, registry.keySet());
+    return new FunctionRegistry(registry, patched, registry.keySet(), open);
   }
 
   /**
@@ -246,7 +276,7 @@ public final class FunctionRegistry {
         extended.put(alias.getKey(), target);
       }
     }
-    return new FunctionRegistry(extended, patched, builtins);
+    return new FunctionRegistry(extended, patched, builtins, open);
   }
 
   /** How many names resolve to built-in functions ({@code func_htab}'s entries, aliases too). */
@@ -304,10 +334,103 @@ public final class FunctionRegistry {
    * cached ({@code MushcodeParser.clearCache}).
    */
   public void define(UserFunction function) {
-    MushFunctionHandler handler = function.handler(EvalFlags.DEFAULT);
+    FunctionEntry old = userFunctions.get(CLocale.toLower(function.name()));
+    MushFunctionHandler handler = function.handler(EvalFlags.DEFAULT, null);
     userFunctions.put(
         CLocale.toLower(function.name()),
-        new FunctionEntry(handler, false, function.noEval(), function.noEval(), function));
+        new FunctionEntry(
+            handler,
+            false,
+            function.noEval(),
+            function.noEval(),
+            function,
+            VARIABLE_ARGS,
+            old == null ? null : old.guard()));
+  }
+
+  /**
+   * The permission bits a function has ({@code FUN.perms}, {@code UFUN.perms}): those {@link
+   * #setPermissions} gave it, else {@code wizard} for a {@link MushFunction#wizardOnly} one and 0
+   * for the rest. {@code null} if {@code name} is neither a built-in (aliases aren't: C searches
+   * {@code flist}) nor an {@code @function}.
+   */
+  public Integer permissions(String name, int wizard) {
+    String key = CLocale.toLower(name);
+    if (!names.contains(key) && !userFunctions.containsKey(key)) {
+      return null;
+    }
+    Integer changed = permissions.get(key);
+    return changed != null ? changed : open.containsKey(key) ? wizard : 0;
+  }
+
+  /**
+   * {@code function_access}: gives the function the permission bits {@code perms}, which {@code
+   * allowed} tests ({@code null}: anyone may call it). Only a restricted function's calls pay for
+   * the check. A parser using this registry must drop its cache ({@code
+   * MushcodeParser.clearCache}), since parsed texts hold the handlers.
+   */
+  public void setPermissions(String name, int perms, Predicate<ExecutionContext> allowed) {
+    String key = CLocale.toLower(name);
+    permissions.put(key, perms);
+    if (!names.contains(key)) {
+      FunctionEntry old = userFunctions.get(key);
+      userFunctions.put(
+          key,
+          new FunctionEntry(
+              old.handler(),
+              old.catenateArgs(),
+              old.lazy(),
+              old.rawArgs(),
+              old.userFunction(),
+              old.fixedArgs(),
+              allowed));
+      return;
+    }
+    FunctionEntry current = functions.get(key);
+    FunctionEntry original = open.computeIfAbsent(key, k -> current);
+    FunctionEntry changed = allowed == null ? original : guarded(key, original, allowed);
+    // aliases are the same FUN in C
+    functions.replaceAll((k, entry) -> entry == current ? changed : entry);
+  }
+
+  /**
+   * {@code entry} for callers {@code allowed} accepts only; the others get {@code #-1 PERMISSION
+   * DENIED} where {@code eval.c} gives it: after the arguments are evaluated (unless the function
+   * does that itself), a fixed argument count is checked and the call is counted -- but before the
+   * body, which is where a varying count is checked.
+   */
+  private static FunctionEntry guarded(
+      String name, FunctionEntry entry, Predicate<ExecutionContext> allowed) {
+    int fixed = entry.fixedArgs();
+    MushFunctionHandler handler =
+        (ctx, args) -> {
+          if (allowed.test(ctx)) {
+            return entry.handler().execute(ctx, args);
+          }
+          int count = args == null ? 0 : args.size();
+          if (count > 0 && !entry.lazy()) {
+            List<Value> values = evaluateAll(args, ctx);
+            count = fixed == 0 ? collapseLoneEmpty(values).size() : values.size();
+          }
+          if (fixed != VARIABLE_ARGS && count != fixed) {
+            return Value.of(arityError(name, fixed, fixed));
+          }
+          CommandState state = ctx.command();
+          Value limitError = state.enterFunction();
+          state.exitFunction();
+          return limitError != null ? limitError : PERMISSION_DENIED;
+        };
+    return new FunctionEntry(
+        handler, entry.catenateArgs(), entry.lazy(), entry.rawArgs(), null, fixed, null);
+  }
+
+  /** The argument count C's table fixes ({@code FUN.nargs} without {@code FN_VARARGS}). */
+  private static int fixedArgs(Method method, MushFunction annotation) {
+    Class<?>[] types = method.getParameterTypes();
+    if (types.length == 2 && types[1] == List.class) {
+      return annotation.minArgs() == annotation.maxArgs() ? annotation.minArgs() : VARIABLE_ARGS;
+    }
+    return types.length - 1;
   }
 
   /**

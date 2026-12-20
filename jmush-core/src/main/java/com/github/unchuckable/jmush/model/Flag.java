@@ -111,6 +111,8 @@ public enum Flag {
     WIZ_ROYALTY,
     /** {@code fh_restrict_player}: on players only wizards. */
     RESTRICT_PLAYER,
+    /** {@code fh_privileged}: God, or a player who has it, on anything but players. */
+    PRIVILEGED,
     /** {@code fh_inherit}: only those who {@code Inherits}. */
     INHERIT,
     /** {@code fh_dark_bit}: setting it on a player needs a wizard (or a self-hiding player). */

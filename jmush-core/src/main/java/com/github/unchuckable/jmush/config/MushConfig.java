@@ -243,6 +243,13 @@ public final class MushConfig {
     UNOWNED_SAFE("unowned_safe", Kind.BOOL, "0"),
     CHECK_INTERVAL("check_interval", Kind.INT, "600"),
     CHECK_OFFSET("check_offset", Kind.INT, "300"),
+    BOOLEANS_OLDSTYLE("booleans_oldstyle", Kind.BOOL, "0"),
+    EXAMINE_PUBLIC_ATTRS("examine_public_attrs", Kind.BOOL, "1"),
+    EXIT_CALLS_MOVE("exit_calls_move", Kind.BOOL, "0"),
+    FIND_MONEY_CHANCE("find_money_chance", Kind.INT, "0"),
+    INDENT_DESC("indent_desc", Kind.BOOL, "0"),
+    OBJEVAL_REQUIRES_CONTROL("objeval_requires_control", Kind.BOOL, "0"),
+    SAFER_PASSWORDS("safer_passwords", Kind.BOOL, "0"),
     IDLE_TIMEOUT("idle_timeout", Kind.INT, "3600"),
     CONN_TIMEOUT("conn_timeout", Kind.INT, "120"),
     IDLE_INTERVAL("idle_interval", Kind.INT, "60"),
@@ -880,6 +887,39 @@ public final class MushConfig {
   /** {@code events_daily_hour}: the hour {@code @daily} attributes run at. Default 7. */
   public int eventsDailyHour() {
     return integer(Setting.EVENTS_DAILY_HOUR);
+  }
+
+  /**
+   * {@code booleans_oldstyle}: for the {@code xlate()} functions only {@code #0}, {@code #-1} and
+   * {@code #} text that isn't a dbref are false, as in 2.x. Default off.
+   */
+  public boolean booleansOldstyle() {
+    return bool(Setting.BOOLEANS_OLDSTYLE);
+  }
+
+  /** {@code exit_calls_move}: typing an exit's name runs the {@code goto} command. Off. */
+  public boolean exitCallsMove() {
+    return bool(Setting.EXIT_CALLS_MOVE);
+  }
+
+  /** {@code find_money_chance}: one move in this many finds a penny; 0 (the default): none. */
+  public int findMoneyChance() {
+    return integer(Setting.FIND_MONEY_CHANCE);
+  }
+
+  /** {@code indent_desc}: a room's own description gets a blank line before and after. Off. */
+  public boolean indentDesc() {
+    return bool(Setting.INDENT_DESC);
+  }
+
+  /** {@code objeval_requires_control}: {@code objeval()} needs control of its object. Off. */
+  public boolean objevalRequiresControl() {
+    return bool(Setting.OBJEVAL_REQUIRES_CONTROL);
+  }
+
+  /** {@code safer_passwords}: new passwords need mixed case and a digit or symbol. Off. */
+  public boolean saferPasswords() {
+    return bool(Setting.SAFER_PASSWORDS);
   }
 
   /** {@code idle_timeout}: seconds of silence that end a connection. Default 3600. */
@@ -1607,6 +1647,15 @@ public final class MushConfig {
       case "function_alias" -> alias(functionAliases, name, value, source, false);
       case "alias" -> commandAlias(name, value, source);
       case "access" -> commandAccess.add(new AccessLine(value, source));
+      case "attr_access",
+              "attr_cmd_access",
+              "flag_access",
+              "function_access",
+              "list_access",
+              "logout_cmd_access",
+              "power_access",
+              "user_attr_access" ->
+          tableAccess.add(new TableAccessLine(name, value, source));
       case "config_access" -> configAccess.add(new ConfigAccessLine(value, false, source));
       case "config_read_access" -> configAccess.add(new ConfigAccessLine(value, true, source));
       case "forbid_site" -> site(accessSites, name, value, source, SiteRule.FORBIDDEN);
@@ -1990,6 +2039,28 @@ public final class MushConfig {
   private final Map<String, Integer> readPermissionChanges = new HashMap<>();
 
   private final List<ConfigAccessLine> configAccess = new ArrayList<>();
+
+  /** The directives kept as {@link #tableAccess} lines. */
+  public static final Set<String> TABLE_ACCESS_DIRECTIVES =
+      Set.of(
+          "attr_access",
+          "attr_cmd_access",
+          "flag_access",
+          "function_access",
+          "list_access",
+          "logout_cmd_access",
+          "power_access",
+          "user_attr_access");
+
+  private final List<TableAccessLine> tableAccess = new ArrayList<>();
+
+  /** A {@link #TABLE_ACCESS_DIRECTIVES} line. */
+  public record TableAccessLine(String directive, String value, Source source) {}
+
+  /** The lines that change permissions in the tables the command layer keeps, in order. */
+  public List<TableAccessLine> tableAccess() {
+    return Collections.unmodifiableList(tableAccess);
+  }
 
   /** A {@code config_access} ({@code read} false) or {@code config_read_access} line. */
   public record ConfigAccessLine(String value, boolean read, Source source) {}

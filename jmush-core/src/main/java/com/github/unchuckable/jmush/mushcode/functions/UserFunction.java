@@ -11,10 +11,12 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.MandatoryMatchException;
+import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.expressions.RawArgument;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * An {@code @function}: C's {@code UFUN}, a softcode function -- the text of {@code attribute} on
@@ -52,13 +54,20 @@ public record UserFunction(String name, DbRef object, AttributeDefinition attrib
     return (flags & NO_EVAL) != 0;
   }
 
-  /** A handler for calls parsed with {@code callFlags}. */
-  MushFunctionHandler handler(EvalFlags callFlags) {
+  /**
+   * A handler for calls parsed with {@code callFlags}; {@code guard} says who may call it ({@code
+   * null}: anyone).
+   */
+  MushFunctionHandler handler(EvalFlags callFlags, Predicate<ExecutionContext> guard) {
     EvalFlags bodyFlags = noEval() ? EvalFlags.DEFAULT : callFlags.withFunctionCheck(true);
-    return (ctx, args) -> call(ctx, args, bodyFlags);
+    return (ctx, args) -> call(ctx, args, bodyFlags, guard);
   }
 
-  private Value call(ExecutionContext ctx, List<Expression> args, EvalFlags bodyFlags) {
+  private Value call(
+      ExecutionContext ctx,
+      List<Expression> args,
+      EvalFlags bodyFlags,
+      Predicate<ExecutionContext> guard) {
     List<Value> values = new ArrayList<>(args.size());
     for (Expression arg : args) {
       values.add(
@@ -75,6 +84,9 @@ public record UserFunction(String name, DbRef object, AttributeDefinition attrib
       MushObject player = ctx.getExecutor();
       if (player.hasFlag(Flag.GOING)) {
         return BAD_INVOKER;
+      }
+      if (guard != null && !guard.test(ctx)) {
+        return Value.of(MushErrors.PERMISSION_DENIED);
       }
       MushObject holder = ctx.database().get(object);
       if (holder == null) {

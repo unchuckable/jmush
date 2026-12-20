@@ -416,7 +416,7 @@ public final class Search {
         String text = StringUtils.replaceString("##", thing.getDbRef().toString(), eval);
         // EV_NOTRACE: deliberately not MushcodeParser.evaluate, which would trace
         Value result = ctx.parser().parseCached(text, EvalFlags.DEFAULT).evaluateExpression(ctx);
-        if (result.asString().isEmpty() || !result.isTruthy()) {
+        if (result.asString().isEmpty() || !result.isTruthy(ctx)) {
           continue;
         }
       }

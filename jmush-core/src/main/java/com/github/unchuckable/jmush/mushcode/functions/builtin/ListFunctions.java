@@ -759,7 +759,7 @@ public final class ListFunctions {
   public static Value landbool(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     for (String element : list2arr(args.get(0).asString(), sep)) {
-      if (!Value.isTruthy(element)) {
+      if (!Value.isTruthy(ctx, element)) {
         return Value.ofInt(0);
       }
     }
@@ -771,7 +771,7 @@ public final class ListFunctions {
   public static Value lorbool(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     for (String element : list2arr(args.get(0).asString(), sep)) {
-      if (Value.isTruthy(element)) {
+      if (Value.isTruthy(ctx, element)) {
         return Value.ofInt(1);
       }
     }
