@@ -58,6 +58,9 @@ public final class CommandProcessor {
   private final Database db;
   private final Modules modules;
   private CommandState.Sink sink;
+  // for the crash report: the last command that started
+  private MushObject lastPlayer;
+  private String lastCommand;
 
   public CommandProcessor(CommandTable table, MushcodeParser parser, Database db) {
     this(table, parser, db, Modules.NONE);
@@ -183,6 +186,8 @@ public final class CommandProcessor {
     if (player.hasFlag(Flag.VERBOSE)) {
       Notify.notify(ctx, owner, player.getName() + "] " + command);
     }
+    lastPlayer = player;
+    lastCommand = command;
     LogCategory category =
         player.hasFlag(Flag.SUSPECT) ? LogCategory.SUSPECT_COMMANDS : LogCategory.ALL_COMMANDS;
     if (GameLog.enabled(db.config(), category)) {
@@ -248,6 +253,16 @@ public final class CommandProcessor {
   }
 
   /** A command entry: who, where and what (the command and suspect ones, and Huh?s). */
+  /**
+   * The command that started last and who ran it ({@code Name(#n): command}), {@code null} before
+   * any: for C's {@code report()} when the server fails, it is the failing command or its innermost
+   * nested one.
+   */
+  public String lastCommand() {
+    MushObject player = lastPlayer;
+    return player == null ? null : GameLog.object(player) + ": " + lastCommand;
+  }
+
   void logCommand(LogCategory category, MushObject player, String command) {
     GameLog.at(db.config(), category)
         .addKeyValue("player", GameLog.object(player))

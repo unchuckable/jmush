@@ -85,12 +85,6 @@ public final class DumpCommands {
   }
 
   /**
-   * {@code do_restart}: a new server takes over this one's connections, which the relay holds
-   * meanwhile. Everything but players' connections is as after any other start (the queue is gone,
-   * {@code @startup}s run), as in C. Unlike C, it refuses without a relay -- everyone would be
-   * disconnected -- and if the dump fails.
-   */
-  /**
    * {@code do_logrotate}: C closes and renames its log files; jmush's rolling is Logback's business
    * (its configuration's rolling policy), so this only answers and records the request.
    */
@@ -102,6 +96,12 @@ public final class DumpCommands {
         .log("@logrotate: rolling is the logging configuration's");
   }
 
+  /**
+   * {@code do_restart}: a new server takes over this one's connections, which the relay holds
+   * meanwhile. Everything but players' connections is as after any other start (the queue is gone,
+   * {@code @startup}s run), as in C. Unlike C, it refuses without a relay -- everyone would be
+   * disconnected -- and if the dump fails.
+   */
   @MushCommand(name = "@restart", perms = CommandAccess.WIZARD, callSequence = CallSequence.NO_ARGS)
   private static void restart(ExecutionContext ctx, MushObject player, Database db) {
     if (!db.connections().canRestart()) {

@@ -184,6 +184,7 @@ public final class GameServer implements Connections {
   private RestartState restored;
   private RestartState handedOver;
   private boolean restarting;
+  private boolean crashed;
 
   /** A signal asks for the next server ({@link #terminate}). */
   private volatile boolean terminating;
@@ -353,163 +354,199 @@ public final class GameServer implements Connections {
 
   /** {@code shovechars}: runs until {@link #shutdown}. Call {@link #bind} first. */
   public void run() throws IOException {
-    // game.c: a dbck before the startups, then every check_interval from check_offset on
-    automaticDbck();
-    long start = db.clock().instant().getEpochSecond();
-    checkCounter =
-        start + (config.checkOffset() == 0 ? config.checkInterval() : config.checkOffset());
-    dumpCounter = start + (config.dumpOffset() == 0 ? config.dumpInterval() : config.dumpOffset());
-    idleCounter = start + config.idleInterval();
-    // init_timer: the beginning of the next minute
-    eventsCounter = start + (60 - start % 60);
-    runStartups();
-    if (restored != null) {
-      broadcastAll("GAME: Restart finished.");
-      restored = null;
-    }
-    long lastSlice = System.nanoTime();
     try {
-      while (!shutdown) {
-        if (terminating) {
-          if (canRestart() && descriptors.stream().anyMatch(d -> d.session != null)) {
-            DumpCommands.restartOnSignal(processor.context(db.get(Database.GOD)));
-          } else {
-            shutdown();
+      // game.c: a dbck before the startups, then every check_interval from check_offset on
+      automaticDbck();
+      long start = db.clock().instant().getEpochSecond();
+      checkCounter =
+          start + (config.checkOffset() == 0 ? config.checkInterval() : config.checkOffset());
+      dumpCounter =
+          start + (config.dumpOffset() == 0 ? config.dumpInterval() : config.dumpOffset());
+      idleCounter = start + config.idleInterval();
+      // init_timer: the beginning of the next minute
+      eventsCounter = start + (60 - start % 60);
+      runStartups();
+      if (restored != null) {
+        broadcastAll("GAME: Restart finished.");
+        restored = null;
+      }
+      loop();
+    } catch (RuntimeException | Error e) {
+      failed(e);
+      throw e;
+    } finally {
+      closeDown();
+    }
+  }
+
+  /**
+   * C's {@code sighandler} for a fatal signal: whatever was running may have left the database half
+   * changed, so nothing of it is kept. With {@code signal_action default} and a relay the sessions
+   * go to the next server, which starts from the last checkpoint ({@code Main} doesn't dump);
+   * otherwise everyone is disconnected.
+   */
+  private void failed(Throwable e) {
+    if (canRestart() && !config.signalActionExit()) {
+      restarting = true;
+      crashed = true;
+      try {
+        broadcastAll("GAME: Fatal error caught, restarting with previous database.");
+      } catch (RuntimeException | Error ignored) {
+        // the restart matters more than the message
+      }
+    }
+  }
+
+  /** Whether {@link #run} failed and handed the sessions over for a restart from the checkpoint. */
+  public boolean crashed() {
+    return crashed;
+  }
+
+  private void loop() throws IOException {
+    long lastSlice = System.nanoTime();
+    while (!shutdown) {
+      if (terminating) {
+        if (canRestart() && descriptors.stream().anyMatch(d -> d.session != null)) {
+          DumpCommands.restartOnSignal(processor.context(db.get(Database.GOD)));
+        } else {
+          shutdown();
+        }
+      }
+      lastSlice = updateQuotas(lastSlice, System.nanoTime());
+      processCommands();
+      if (shutdown) {
+        break;
+      }
+      for (Descriptor d : List.copyOf(descriptors)) {
+        if (d.gone && d.input.isEmpty()) {
+          shutdownSocket(d, Reason.SOCKDIED);
+        }
+      }
+      boolean pendingInput = false;
+      for (Descriptor d : descriptors) {
+        if (d.key == null) {
+          continue; // the relay isn't back
+        }
+        int ops = (d.input.isEmpty() ? SelectionKey.OP_READ : 0);
+        if (ops == 0) {
+          d.lastHeard = millis(); // we aren't listening
+        }
+        if (d.gone) {
+          ops = 0;
+        }
+        if (d.hasOutput()) {
+          ops |= SelectionKey.OP_WRITE;
+        }
+        d.key.interestOps(ops);
+        pendingInput |= !d.input.isEmpty();
+      }
+      // dispatch(): do_second once a second
+      long now = db.clock().instant().getEpochSecond();
+      boolean tick = now != lastSecond;
+      if (tick) {
+        lastSecond = now;
+        db.queue().second(db, now);
+        if (db.isEnabled(ControlFlag.CLEANING) && checkCounter <= now) {
+          checkCounter = config.checkInterval() + now;
+          automaticDbck();
+        }
+        if (db.isEnabled(ControlFlag.CHECKPOINTING) && dumpCounter <= now) {
+          dumpCounter = config.dumpInterval() + now;
+          DumpCommands.checkpoint(processor.context(db.get(Database.GOD)));
+        }
+        if (db.isEnabled(ControlFlag.IDLECHECKING) && idleCounter <= now) {
+          idleCounter = config.idleInterval() + now;
+          checkIdle(now);
+        }
+        if (db.isEnabled(ControlFlag.EVENTCHECKING) && now >= eventsCounter) {
+          CronCommands.check(processor, eventsCounter);
+          eventsCounter += 60;
+        }
+      }
+      // que_next(), at most the second until C's next alarm (the timers above), and the next
+      // timeslice when throttled input is waiting
+      long timeout = Math.min(db.queue().nextTimeout(now), 1) * 1000L;
+      if (pendingInput) {
+        timeout =
+            Math.min(
+                timeout,
+                Math.max(
+                    1,
+                    (lastSlice + config.timeslice() * 1_000_000L - System.nanoTime())
+                        / 1_000_000L));
+      }
+      int found = timeout <= 0 ? selector.selectNow() : selector.select(timeout);
+      // do_top: a chunk of the queue, a bigger one when nothing arrived
+      if (found == 0) {
+        if (config.queueIdleChunk() != 0) {
+          queue.runTop(config.queueIdleChunk());
+        }
+      } else {
+        queue.runTop(config.queueActiveChunk());
+      }
+      Set<SelectionKey> ready = selector.selectedKeys();
+      if (ready.contains(listenerKey) && listenerKey.isAcceptable()) {
+        accept();
+      }
+      if (relayListenerKey != null && ready.contains(relayListenerKey)) {
+        acceptRelay();
+      }
+      for (Arrival arrival : List.copyOf(arrivals)) {
+        if (ready.contains(arrival.key)) {
+          greet(arrival);
+        }
+      }
+      readEndings(ready);
+      // in descriptor-list order, as C; a copy, since a failed socket leaves the list
+      for (Descriptor d : List.copyOf(descriptors)) {
+        SelectionKey key = d.key;
+        if (key == null || !ready.contains(key) || d.closed) {
+          continue;
+        }
+        if (d.session == null) {
+          if (key.isReadable()) {
+            undoAutoDark(d);
+            if (!read(d)) {
+              shutdownSocket(d, Reason.SOCKDIED);
+              continue;
+            }
           }
-        }
-        lastSlice = updateQuotas(lastSlice, System.nanoTime());
-        processCommands();
-        if (shutdown) {
-          break;
-        }
-        for (Descriptor d : List.copyOf(descriptors)) {
-          if (d.gone && d.input.isEmpty()) {
+          if (key.isValid() && key.isWritable() && !d.flush()) {
             shutdownSocket(d, Reason.SOCKDIED);
           }
-        }
-        boolean pendingInput = false;
-        for (Descriptor d : descriptors) {
-          if (d.key == null) {
-            continue; // the relay isn't back
-          }
-          int ops = (d.input.isEmpty() ? SelectionKey.OP_READ : 0);
-          if (ops == 0) {
-            d.lastHeard = millis(); // we aren't listening
-          }
-          if (d.gone) {
-            ops = 0;
-          }
-          if (d.hasOutput()) {
-            ops |= SelectionKey.OP_WRITE;
-          }
-          d.key.interestOps(ops);
-          pendingInput |= !d.input.isEmpty();
-        }
-        // dispatch(): do_second once a second
-        long now = db.clock().instant().getEpochSecond();
-        boolean tick = now != lastSecond;
-        if (tick) {
-          lastSecond = now;
-          db.queue().second(db, now);
-          if (db.isEnabled(ControlFlag.CLEANING) && checkCounter <= now) {
-            checkCounter = config.checkInterval() + now;
-            automaticDbck();
-          }
-          if (db.isEnabled(ControlFlag.CHECKPOINTING) && dumpCounter <= now) {
-            dumpCounter = config.dumpInterval() + now;
-            DumpCommands.checkpoint(processor.context(db.get(Database.GOD)));
-          }
-          if (db.isEnabled(ControlFlag.IDLECHECKING) && idleCounter <= now) {
-            idleCounter = config.idleInterval() + now;
-            checkIdle(now);
-          }
-          if (db.isEnabled(ControlFlag.EVENTCHECKING) && now >= eventsCounter) {
-            CronCommands.check(processor, eventsCounter);
-            eventsCounter += 60;
-          }
-        }
-        // que_next(), at most the second until C's next alarm (the timers above), and the next
-        // timeslice when throttled input is waiting
-        long timeout = Math.min(db.queue().nextTimeout(now), 1) * 1000L;
-        if (pendingInput) {
-          timeout =
-              Math.min(
-                  timeout,
-                  Math.max(
-                      1,
-                      (lastSlice + config.timeslice() * 1_000_000L - System.nanoTime())
-                          / 1_000_000L));
-        }
-        int found = timeout <= 0 ? selector.selectNow() : selector.select(timeout);
-        // do_top: a chunk of the queue, a bigger one when nothing arrived
-        if (found == 0) {
-          if (config.queueIdleChunk() != 0) {
-            queue.runTop(config.queueIdleChunk());
-          }
-        } else {
-          queue.runTop(config.queueActiveChunk());
-        }
-        Set<SelectionKey> ready = selector.selectedKeys();
-        if (ready.contains(listenerKey) && listenerKey.isAcceptable()) {
-          accept();
-        }
-        if (relayListenerKey != null && ready.contains(relayListenerKey)) {
-          acceptRelay();
-        }
-        for (Arrival arrival : List.copyOf(arrivals)) {
-          if (ready.contains(arrival.key)) {
-            greet(arrival);
-          }
-        }
-        readEndings(ready);
-        // in descriptor-list order, as C; a copy, since a failed socket leaves the list
-        for (Descriptor d : List.copyOf(descriptors)) {
-          SelectionKey key = d.key;
-          if (key == null || !ready.contains(key) || d.closed) {
-            continue;
-          }
-          if (d.session == null) {
-            if (key.isReadable()) {
-              undoAutoDark(d);
-              if (!read(d)) {
-                shutdownSocket(d, Reason.SOCKDIED);
-                continue;
-              }
-            }
-            if (key.isValid() && key.isWritable() && !d.flush()) {
-              shutdownSocket(d, Reason.SOCKDIED);
-            }
-          } else if ((key.isReadable() && !readSession(d)) || (key.isWritable() && !d.flush())) {
-            detach(d);
-          }
-        }
-        // after reading: what came while this thread was busy isn't silence
-        if (tick) {
-          checkRelay();
-        }
-        ready.clear();
-      }
-    } finally {
-      if (relayListener != null) {
-        // first, so the relay waits for the next server instead of coming back to this one
-        relayListener.close();
-        for (Arrival arrival : arrivals) {
-          arrival.channel.close();
+        } else if ((key.isReadable() && !readSession(d)) || (key.isWritable() && !d.flush())) {
+          detach(d);
         }
       }
-      // close_sockets(0, "Going down - Bye")
-      for (Descriptor d : List.copyOf(descriptors)) {
-        if (!restarting || d.session == null) {
-          queueLine(d, "Going down - Bye");
-          shutdownSocket(d, Reason.GOING_DOWN);
-        }
+      // after reading: what came while this thread was busy isn't silence
+      if (tick) {
+        checkRelay();
       }
-      handOver();
-      if (listener != null) {
-        listener.close();
-      }
-      selector.close();
+      ready.clear();
     }
+  }
+
+  /** {@code close_sockets}: the end of {@link #run}, however it ends. */
+  private void closeDown() throws IOException {
+    if (relayListener != null) {
+      // first, so the relay waits for the next server instead of coming back to this one
+      relayListener.close();
+      for (Arrival arrival : arrivals) {
+        arrival.channel.close();
+      }
+    }
+    // close_sockets(0, "Going down - Bye")
+    for (Descriptor d : List.copyOf(descriptors)) {
+      if (!restarting || d.session == null) {
+        queueLine(d, "Going down - Bye");
+        shutdownSocket(d, Reason.GOING_DOWN);
+      }
+    }
+    handOver();
+    if (listener != null) {
+      listener.close();
+    }
+    selector.close();
   }
 
   /**
@@ -566,6 +603,7 @@ public final class GameServer implements Connections {
               d.address,
               d.number,
               d.player == null ? -1 : d.player.getDbRef().number(),
+              d.player == null ? null : d.player.getName(),
               d.connectedAt,
               d.lastTime,
               d.commandCount,

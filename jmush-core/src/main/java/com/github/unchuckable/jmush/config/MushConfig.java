@@ -402,6 +402,7 @@ public final class MushConfig {
               new HelpFileLine("wizhelp", "text/wizhelp", true, null)));
   private final Map<String, Source> sources = new LinkedHashMap<>();
   private final Map<String, String> unhonoredValues = new LinkedHashMap<>();
+  private boolean signalActionExit;
 
   /** Values of directives neither C nor jmush knows -- unless a module claims them. */
   private final Map<String, String> unknownValues = new HashMap<>();
@@ -503,6 +504,15 @@ public final class MushConfig {
   }
 
   /** {@code check_interval}: seconds between automatic {@code @dbck}s. Default 600. */
+  /**
+   * {@code signal_action}: what an unexpected failure does (C: a fatal signal). {@code default}
+   * (false): back to the last checkpoint, keeping the relay's sessions, as C's restart with the
+   * previous database; {@code exit} (true): only exit, everyone disconnected.
+   */
+  public boolean signalActionExit() {
+    return signalActionExit;
+  }
+
   /** {@code dump_interval}: seconds between checkpoint dumps. Default 3600. */
   public int dumpInterval() {
     return integer(Setting.DUMP_INTERVAL);
@@ -1697,6 +1707,19 @@ public final class MushConfig {
               "robot_flags",
               "stripped_flags" ->
           addLine(name, value, source);
+      case "signal_action" -> {
+        // cf_option over sigactions_nametab: "exit" (at least "exi"), "default" (at least "d")
+        String v = CLocale.toLower(value.strip());
+        if (!v.isEmpty() && v.length() >= 3 && "exit".startsWith(v)) {
+          signalActionExit = true;
+        } else if (!v.isEmpty() && "default".startsWith(v)) {
+          signalActionExit = false;
+        } else {
+          report(Diagnostic.Kind.INVALID_VALUE, name, "Value not found: " + value, source);
+          return;
+        }
+        sources.put(name, source);
+      }
       case "log", "log_options" -> {
         int[] bits = {name.equals("log") ? logEvents : logData};
         LogOptions.modifyBits(

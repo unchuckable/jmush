@@ -7,10 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.Game;
+import com.github.unchuckable.jmush.command.CallSequence;
+import com.github.unchuckable.jmush.command.CommandAccess;
+import com.github.unchuckable.jmush.command.MushCommand;
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Players;
+import com.github.unchuckable.jmush.module.ModuleContext;
+import com.github.unchuckable.jmush.module.MushModule;
 import com.github.unchuckable.jmush.persist.Persistence;
 import com.github.unchuckable.jmush.persist.SqliteStore;
 import com.github.unchuckable.jmush.relay.Endpoint;
@@ -64,8 +69,32 @@ class RestartTest {
   private GameServer server;
   private Thread serverThread;
   private Database db;
+  private Game game;
   private Persistence persistence;
   private final List<Socket> sockets = new ArrayList<>();
+  private List<MushModule> modules = List.of(new Crasher());
+
+  /** A module whose {@code crash} command fails as a bug in jmush would. */
+  private static final class Crasher implements MushModule {
+    @Override
+    public String name() {
+      return "crasher";
+    }
+
+    @Override
+    public void install(ModuleContext context) {
+      context.commands(CrashCommand.class);
+    }
+  }
+
+  static final class CrashCommand {
+    private CrashCommand() {}
+
+    @MushCommand(name = "crash", perms = CommandAccess.WIZARD, callSequence = CallSequence.NO_ARGS)
+    private static void crash() {
+      throw new IllegalStateException("a bug");
+    }
+  }
 
   @BeforeEach
   void startRelay() throws IOException {
@@ -119,7 +148,7 @@ class RestartTest {
     }
     Optional<RestartState> state = RestartState.take(dir.resolve("restart"));
     state.ifPresent(s -> s.markConnected(db));
-    Game game = Game.assemble(db, List.of());
+    game = Game.assemble(db, modules);
     db.setDumps(persistence);
     server =
         new GameServer(
@@ -418,6 +447,79 @@ class RestartTest {
     wiz.until("CONNECT SCREEN\r\n");
     wiz.send("connect Wizard potrzebie\nthink again\n");
     wiz.until("again\r\n");
+  }
+
+  /**
+   * C's restart after a fatal signal: what changed since the checkpoint is gone, the players stay
+   * connected, and what they typed after the failing command runs on the next server.
+   */
+  @Test
+  void aFailureRestartsFromTheCheckpointAndKeepsTheSessions() throws Exception {
+    startServer();
+    Client wiz = wizard();
+    wiz.send("&A me=checkpointed\n@dump\n&A me=lost\nthink set\n");
+    wiz.until("set\r\n");
+    serverThread.setUncaughtExceptionHandler((t, e) -> {});
+    wiz.send("crash\nthink after [get(me/A)]\n");
+    wiz.until("GAME: Fatal error caught, restarting with previous database.\r\n");
+    serverThread.join(10_000);
+    assertFalse(serverThread.isAlive());
+    assertTrue(server.crashed());
+    assertEquals("Wizard(#1): crash", game.processor().lastCommand());
+    // what Main does: no dump, the sessions to the next server
+    server.handedOver().orElseThrow().write(dir.resolve("restart"));
+    startServer();
+    String back = wiz.until("after checkpointed\r\n");
+    assertTrue(back.contains("GAME: Restart finished.\r\n"), back);
+    assertFalse(back.contains("CONNECT SCREEN"), back);
+  }
+
+  @Test
+  void withSignalActionExitAFailureDisconnects() throws Exception {
+    startServer("output_limit 16384\nsignal_action exi\n");
+    Client wiz = wizard();
+    serverThread.setUncaughtExceptionHandler((t, e) -> {});
+    wiz.send("crash\n");
+    assertTrue(wiz.toTheEnd().contains("Going down - Bye"));
+    serverThread.join(10_000);
+    assertFalse(server.crashed());
+    assertTrue(server.handedOver().isEmpty());
+  }
+
+  /** A session's player must be the same after a rollback: same dbref, same name. */
+  @Test
+  void aSessionIsOnlyLoggedInAsThePlayerOfItsName() {
+    Database minimal = new Database();
+    Players.makeMinimal(minimal);
+    assertEquals(minimal.get(1), RestartState.playerOf(minimal, session(1, "Wizard")));
+    assertEquals(null, RestartState.playerOf(minimal, session(1, "Bob")));
+    assertEquals(null, RestartState.playerOf(minimal, session(0, "Limbo")));
+    assertEquals(null, RestartState.playerOf(minimal, session(7, "Wizard")));
+  }
+
+  private static RestartState.Session session(int player, String name) {
+    return new RestartState.Session(
+        "key",
+        "127.0.0.1",
+        1,
+        player,
+        name,
+        0,
+        0,
+        0,
+        0,
+        0,
+        false,
+        false,
+        false,
+        null,
+        null,
+        null,
+        0,
+        0,
+        null,
+        null,
+        null);
   }
 
   @Test

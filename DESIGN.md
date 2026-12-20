@@ -435,6 +435,20 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   kills, dumps, shutdown/restart, and the command categories (all/suspect/bad/keyboard, off by
   default as in C: hot paths check `GameLog.enabled` before building anything).
 
+- **An unexpected failure rolls back to the last checkpoint** (decided 2026-12-20). An exception
+  or `Error` escaping a command is a jmush bug, and the command may have stopped half done (an
+  object out of one contents list and not yet in the other); keeping that state is the path to
+  corrupt data, so nothing after the last checkpoint is kept -- the same choice C makes for a
+  fatal signal under `signal_action default` (log and `report()`, broadcast, crash dump,
+  restart with the previous database, connections kept). jmush: `Main` writes `<dump>.CRASH`
+  for inspection only and logs the last command started; behind a relay the sessions go to the
+  next server as after `@restart` (a session stays logged in only if its dbref is still a player
+  of the same name, since the rollback may have reused the number) and the process exits 1, so the
+  relay restarts it with its back-off -- a failure that recurs at once doesn't spin. Without a
+  relay, or with `signal_action exit`, everyone is disconnected. Commands aren't caught one by
+  one. The broadcast names no signal ("GAME: Fatal error caught, restarting with previous
+  database.").
+
 ## Known deliberate divergences
 
 Where jmush intentionally doesn't reproduce the C server, each one documented at its code too.

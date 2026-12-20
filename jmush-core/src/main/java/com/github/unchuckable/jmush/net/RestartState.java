@@ -36,14 +36,18 @@ public record RestartState(
     List<Session> sessions,
     List<String> closed) {
 
-  private static final int FORMAT = 2;
+  private static final int FORMAT = 3;
 
-  /** One connection; {@code player} is -1 if nobody is logged in on it. */
+  /**
+   * One connection; {@code player} is -1 if nobody is logged in on it, else the player's dbref and
+   * {@code playerName} its name then.
+   */
   record Session(
       String key,
       String address,
       int number,
       int player,
+      String playerName,
       long connectedAt,
       long lastTime,
       int commandCount,
@@ -74,9 +78,18 @@ public record RestartState(
     }
   }
 
+  /**
+   * The session's player in {@code db}: the same dbref, still a player, still of the same name. A
+   * server that failed restarts with the last checkpoint, where the dbref may be someone else's (or
+   * no one's): then the session isn't logged in.
+   */
   static MushObject playerOf(Database db, Session s) {
     MushObject player = db.get(s.player());
-    return player != null && player.getType() == ObjectType.PLAYER ? player : null;
+    return player != null
+            && player.getType() == ObjectType.PLAYER
+            && player.getName().equals(s.playerName())
+        ? player
+        : null;
   }
 
   public void write(Path file) throws IOException {
@@ -93,6 +106,7 @@ public record RestartState(
       text(out, s.address);
       out.writeInt(s.number);
       out.writeInt(s.player);
+      text(out, s.playerName);
       out.writeLong(s.connectedAt);
       out.writeLong(s.lastTime);
       out.writeInt(s.commandCount);
@@ -145,6 +159,7 @@ public record RestartState(
               text(in),
               in.readInt(),
               in.readInt(),
+              text(in),
               in.readLong(),
               in.readLong(),
               in.readInt(),

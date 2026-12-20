@@ -138,12 +138,21 @@ public final class Main {
     try {
       server.run();
     } catch (IOException | RuntimeException | Error e) {
+      // C's report(): what failed, and the last command that started
       Path crash = dumpFile.resolveSibling(dumpFile.getFileName() + ".CRASH");
       GameLog.at(config, LogCategory.SERVER, Level.ERROR)
           .addKeyValue("file", crash)
+          .addKeyValue("command", game.processor().lastCommand())
           .setCause(e)
           .log("server failed, writing a crash dump");
+      // the state as it was, for looking at; the next start loads the last checkpoint, never this
       persistence.dumpAll(new SqliteStore(crash));
+      if (server.crashed() && server.handedOver().isPresent()) {
+        server.handedOver().get().write(restartFile);
+        GameLog.at(config, LogCategory.SERVER, Level.ERROR)
+            .addKeyValue("file", dumpFile)
+            .log("restarting with the previous database");
+      }
       finished.countDown();
       throw e;
     }
