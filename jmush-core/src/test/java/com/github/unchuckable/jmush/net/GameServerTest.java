@@ -49,6 +49,11 @@ class GameServerTest {
   private static final String LAST_CONNECT =
       "Last connect was from 127\\.0\\.0\\.1 on [^\\r]+\\.\\r\\n";
 
+  /** The look at Limbo that ends a login: the Wizard's and a mortal's, alone or with Wizard. */
+  private static final String WIZARD_LOOK = "Limbo\\(#0\\w*\\)\\r\\n";
+
+  private static final String MORTAL_LOOK = "Limbo\r\nContents:\r\nWizard\r\n";
+
   private GameServer server;
   private Thread thread;
   private Database db;
@@ -69,7 +74,7 @@ class GameServerTest {
     CommandProcessor processor =
         new CommandProcessor(
             CommandTable.of(BuiltinCommands.all(), config),
-            new MushcodeParser(TestParsers.BUILTINS, config),
+            new MushcodeParser(TestParsers.BUILTINS.forConfig(config), config),
             db);
     TextFiles files =
         TextFiles.none()
@@ -219,7 +224,8 @@ class GameServerTest {
     Client c = client();
     c.readUntil("CONNECT SCREEN\r\n");
     c.send("connect Wizard potrzebie");
-    assertEquals("MOTD FILE\r\n#1 #0", c.command("think %# [loc(me)]").trim());
+    String login = c.command("think %# [loc(me)]").trim();
+    assertTrue(login.matches("MOTD FILE\r\n" + WIZARD_LOOK + "#1 #0"), login);
     assertTrue(db.get(1).hasFlag(Flag.CONNECTED));
   }
 
@@ -269,7 +275,9 @@ class GameServerTest {
     Client c = client();
     c.readUntil("CONNECT SCREEN\r\n");
     c.send("create Newbie secret");
-    assertEquals("NEW USER\r\n#2 #0 #0", c.command("think %# [loc(me)] [home(me)]").trim());
+    assertEquals(
+        "NEW USER\r\n" + MORTAL_LOOK + "#2 #0 #0",
+        c.command("think %# [loc(me)] [home(me)]").trim());
     assertEquals("Newbie has connected.\r\n", wizard.sync());
     c.send("QUIT");
     assertTrue(c.closed());
@@ -282,7 +290,7 @@ class GameServerTest {
     again.readUntil(GameServer.CREATE_FAIL);
     again.send("connect newbie secret");
     String login = again.command("think %#").trim();
-    assertTrue(login.matches("MOTD FILE\r\n" + LAST_CONNECT + "#2"), login);
+    assertTrue(login.matches("MOTD FILE\r\n" + LAST_CONNECT + MORTAL_LOOK + "#2"), login);
   }
 
   @Test
@@ -291,9 +299,9 @@ class GameServerTest {
     Client wizard = connectedAs("Wizard", "potrzebie");
     Client second = connectedAs("Wizard", "potrzebie");
     // the reconnect is announced to the room, not to the player's own connections -- but they all
-    // hear record_login's report of the previous login
+    // hear record_login's report of the previous login and the look
     String report = wizard.sync();
-    assertTrue(report.matches(LAST_CONNECT), report);
+    assertTrue(report.matches(LAST_CONNECT + WIZARD_LOOK), report);
     Client c = client();
     c.readUntil("CONNECT SCREEN\r\n");
     c.send("create Talker pw");
@@ -342,7 +350,7 @@ class GameServerTest {
     assertFalse(db.get(1).hasFlag(Flag.CONNECTED));
     c.send("connect Wizard potrzebie");
     String login = c.command("think %#").trim();
-    assertTrue(login.matches("MOTD FILE\r\n" + LAST_CONNECT + "#1"), login);
+    assertTrue(login.matches("MOTD FILE\r\n" + LAST_CONNECT + WIZARD_LOOK + "#1"), login);
   }
 
   @Test
@@ -580,7 +588,7 @@ class GameServerTest {
     again.readUntil("CONNECT SCREEN\r\n");
     again.send("connect Wizard potrzebie");
     String second = again.sync();
-    assertTrue(second.matches("MOTD FILE\r\n" + LAST_CONNECT), second);
+    assertTrue(second.matches("MOTD FILE\r\n" + LAST_CONNECT + WIZARD_LOOK), second);
     assertEquals("I couldn't find that player.\r\n", again.command("@last Nobody"));
   }
 
@@ -787,9 +795,29 @@ class GameServerTest {
   /** {@code @program}'s prompt: {@code "> "} and telnet's GOAHEAD. */
   private static final String PROMPT = "> \377\371";
 
-  /** Wizard #1 with a program in VA, and the connected player it's for. */
+  @Test
+  void programFunctionStartsAProgramOnlyWithItsPatch() throws IOException {
+    Client[] both = programSetup("program_function yes\n");
+    assertEquals("<>\r\n", both[0].command("think <[program(Newbie,me/va:Well?)]>"));
+    assertEquals("Well?\r\n" + PROMPT, both[1].readUntil(PROMPT));
+    both[1].send("fine");
+    assertEquals("<fine> for #1 by #2 with \r\n", both[1].readUntil("\r\n"));
+    assertEquals("No such player.\r\n<>\r\n", both[0].command("think <[program(here,me/va)]>"));
+  }
+
+  @Test
+  void programFunctionIsUnknownOnVanilla() throws IOException {
+    Client[] both = programSetup();
+    assertEquals("program(a,b)\r\n", both[0].command("think program(a,b)"));
+  }
+
   private Client[] programSetup() throws IOException {
-    start();
+    return programSetup("");
+  }
+
+  /** Wizard #1 with a program in VA, and the connected player it's for. */
+  private Client[] programSetup(String conf) throws IOException {
+    start(conf);
     Client wizard = connectedAs("Wizard", "potrzebie");
     Client c = client();
     c.readUntil("CONNECT SCREEN\r\n");

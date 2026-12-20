@@ -40,7 +40,8 @@ public enum ProductionPatch {
           + " get_eval() -- one game-wide value, never restored"),
   FUNCTION_OBJU(
       "production patch FUNCTION_OBJU: obju(), u() fetched as the caller and evaluated as another"
-          + " object (objeval()'s rules), registers kept as ulocal()");
+          + " object (objeval()'s rules), registers kept as ulocal()"),
+  PROGRAM_FUNCTION("production patch PROGRAM_FUNCTION: program(), @program as a function");
 
   private static final Map<String, ProductionPatch> BY_DIRECTIVE = new HashMap<>();
 

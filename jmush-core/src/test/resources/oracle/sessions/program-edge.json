@@ -1,0 +1,711 @@
+{
+  "notes": "@program in rare circumstances (SessionScript): the player or the programmer toaded, interpretation disabled, what queueing the commands costs, and the programmer's queue limit. machine_command_cost is 0 meanwhile, so that no command costs an extra penny by chance.",
+  "setup": [
+    {
+      "as": "g",
+      "open": true,
+      "line": "connect Wizard potrzebie",
+      "screen": true
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin command_quota_max=1000000",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin command_quota_increment=1000000",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin machine_command_cost=0",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JEdgeA=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JEdgeA)",
+      "ref": "a",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JEdgeT=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JEdgeT)",
+      "ref": "t",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JEdgeU=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JEdgeU)",
+      "ref": "u",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JEdgeD=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JEdgeD)",
+      "ref": "d",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JEdgeE=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "sync",
+      "open": true,
+      "line": "connect JEdgeE jmushtest",
+      "screen": true
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JEdgeA jmushtest",
+      "screen": true
+    },
+    {
+      "as": "t",
+      "open": true,
+      "line": "connect JEdgeT jmushtest",
+      "screen": true
+    },
+    {
+      "as": "u",
+      "open": true,
+      "line": "connect JEdgeU jmushtest",
+      "screen": true
+    },
+    {
+      "as": "d",
+      "open": true,
+      "line": "connect JEdgeD jmushtest",
+      "screen": true
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@create JEBox",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(JEBox)",
+      "ref": "box",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@va <<box>>=@pemit %#=<%0> for %!",
+      "screen": false
+    },
+    {
+      "as": "u",
+      "open": false,
+      "line": "@va me=@pemit %#=U heard %0",
+      "screen": false
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@va me=@pemit me=paid for %0, [money(me)] left",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@power <<u>>=prog",
+      "screen": false
+    }
+  ],
+  "steps": [
+    {
+      "as": "g",
+      "open": false,
+      "line": "@program <<t>>=<<box>>/va:Croak?",
+      "screen": false,
+      "expected": {
+        "t": "Croak?\r\n> <GA>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@toad <<t>>",
+      "screen": false,
+      "expected": {
+        "g": "You toaded JEdgeT! (1 objects @chowned)\r\na slimy toad named JEdgeT has disconnected.\r\n1 connection closed.\r\n",
+        "sync": "JEdgeT has been turned into a slimy toad!\r\na slimy toad named JEdgeT has disconnected.\r\n",
+        "a": "JEdgeT has been turned into a slimy toad!\r\na slimy toad named JEdgeT has disconnected.\r\n",
+        "t": "You have been turned into a slimy toad!\r\n*** TinyMUSH Disconnected ***\r\n<closed>",
+        "u": "JEdgeT has been turned into a slimy toad!\r\na slimy toad named JEdgeT has disconnected.\r\n",
+        "d": "JEdgeT has been turned into a slimy toad!\r\na slimy toad named JEdgeT has disconnected.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think [programmer(<<t>>)] [type(<<t>>)] [name(<<t>>)] <[get(<<t>>/progcmd)]>",
+      "screen": false,
+      "expected": {
+        "g": "#-1 THING a slimy toad named JEdgeT <>\r\n"
+      }
+    },
+    {
+      "as": "u",
+      "open": false,
+      "line": "@program <<a>>=me/va:From U",
+      "screen": false,
+      "expected": {
+        "a": "From U\r\n> <GA>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@toad <<u>>",
+      "screen": false,
+      "expected": {
+        "g": "You toaded JEdgeU! (1 objects @chowned)\r\na slimy toad named JEdgeU has disconnected.\r\n1 connection closed.\r\n",
+        "sync": "JEdgeU has been turned into a slimy toad!\r\na slimy toad named JEdgeU has disconnected.\r\n",
+        "a": "JEdgeU has been turned into a slimy toad!\r\na slimy toad named JEdgeU has disconnected.\r\n",
+        "u": "You have been turned into a slimy toad!\r\n*** TinyMUSH Disconnected ***\r\n<closed>",
+        "d": "JEdgeU has been turned into a slimy toad!\r\na slimy toad named JEdgeU has disconnected.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think programmer(<<a>>)",
+      "screen": false,
+      "expected": {
+        "g": "<<u>>\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "into the void",
+      "screen": false,
+      "expected": {}
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think free",
+      "screen": false,
+      "expected": {
+        "a": "free\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va:Before",
+      "screen": false,
+      "expected": {
+        "a": "Before\r\n> <GA>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@disable interpret",
+      "screen": false,
+      "expected": {
+        "g": "Disabled.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "unheard",
+      "screen": false,
+      "expected": {}
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think free",
+      "screen": false,
+      "expected": {
+        "a": "free\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va:During",
+      "screen": false,
+      "expected": {
+        "a": "During\r\n> <GA>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@enable interpret",
+      "screen": false,
+      "expected": {
+        "g": "Enabled.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "heard",
+      "screen": false,
+      "expected": {
+        "a": "<heard> for #1\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "give <<d>>=[sub(10,money(<<d>>))]",
+      "screen": false,
+      "expected": {
+        "g": "You give -140 Pennies to JEdgeD.\r\n",
+        "d": "Wizard gives you -140 Pennies.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think money(<<d>>)",
+      "screen": false,
+      "expected": {
+        "g": "10\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@program me=me/va",
+      "screen": false,
+      "expected": {
+        "d": "> <GA>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@disable dequeueing",
+      "screen": false,
+      "expected": {
+        "g": "Disabled.\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "ten",
+      "screen": false,
+      "expected": {}
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think money(<<d>>)",
+      "screen": false,
+      "expected": {
+        "g": "0\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@enable dequeueing",
+      "screen": false,
+      "expected": {
+        "g": "Enabled.\r\n",
+        "d": "paid for ten, 10 left\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think money(<<d>>)",
+      "screen": false,
+      "expected": {
+        "g": "10\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "give <<d>>=-1",
+      "screen": false,
+      "expected": {
+        "g": "You give -1 Pennies to JEdgeD.\r\n",
+        "d": "Wizard gives you -1 Pennies.\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@program me=me/va",
+      "screen": false,
+      "expected": {
+        "d": "> <GA>"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "nine",
+      "screen": false,
+      "expected": {
+        "d": "Not enough money to queue command.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think money(<<d>>)",
+      "screen": false,
+      "expected": {
+        "g": "9\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "give <<d>>=491",
+      "screen": false,
+      "expected": {
+        "g": "You give 491 Pennies to JEdgeD.\r\n",
+        "d": "Wizard gives you 491 Pennies.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@queuemax <<d>>=1",
+      "screen": false,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@disable dequeueing",
+      "screen": false,
+      "expected": {
+        "g": "Disabled.\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@program me=me/va",
+      "screen": false,
+      "expected": {
+        "d": "> <GA>"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "one",
+      "screen": false,
+      "expected": {
+        "d": "Run away objects: too many commands queued.  Halted.\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@program me=me/va",
+      "screen": false,
+      "expected": {
+        "d": "> <GA>"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "two",
+      "screen": false,
+      "expected": {}
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think [money(<<d>>)] [hasflag(<<d>>,halted)]",
+      "screen": false,
+      "expected": {
+        "g": "490 1\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@enable dequeueing",
+      "screen": false,
+      "expected": {
+        "g": "Enabled.\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@program me=me/va:Halted",
+      "screen": false,
+      "expected": {
+        "d": "Halted\r\n> <GA>"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "three",
+      "screen": false,
+      "expected": {}
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<d>>=!halted",
+      "screen": false,
+      "expected": {
+        "g": "Cleared.\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@program me=me/va:Again",
+      "screen": false,
+      "expected": {
+        "d": "Again\r\n> <GA>"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "four",
+      "screen": false,
+      "expected": {
+        "d": "Run away objects: too many commands queued.  Halted.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think money(<<d>>)",
+      "screen": false,
+      "expected": {
+        "g": "480\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<d>>=!halted",
+      "screen": false,
+      "expected": {
+        "g": "Cleared.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<d>>=wizard",
+      "screen": false,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@queuemax me=1",
+      "screen": false,
+      "expected": {
+        "d": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@disable dequeueing",
+      "screen": false,
+      "expected": {
+        "g": "Disabled.\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@program me=me/va:Own limit",
+      "screen": false,
+      "expected": {
+        "d": "Own limit\r\n> <GA>"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "first",
+      "screen": false,
+      "expected": {}
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@wait 0=think second",
+      "screen": false,
+      "expected": {
+        "d": "Run away objects: too many commands queued.  Halted.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think hasflag(<<d>>,halted)",
+      "screen": false,
+      "expected": {
+        "g": "1\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@enable dequeueing",
+      "screen": false,
+      "expected": {
+        "g": "Enabled.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<d>>=!halted",
+      "screen": false,
+      "expected": {
+        "g": "Cleared.\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@wait 0=think third",
+      "screen": false,
+      "expected": {
+        "d": "third\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@set me/queuemax=visual",
+      "screen": false,
+      "expected": {
+        "d": "Set.\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@wait 0=think fourth",
+      "screen": false,
+      "expected": {
+        "d": "Run away objects: too many commands queued.  Halted.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<d>>=!halted",
+      "screen": false,
+      "expected": {
+        "g": "Cleared.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<d>>=!wizard",
+      "screen": false,
+      "expected": {
+        "g": "Cleared.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think end",
+      "screen": false,
+      "expected": {
+        "a": "end\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "think end",
+      "screen": false,
+      "expected": {
+        "d": "end\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think end",
+      "screen": false,
+      "expected": {
+        "g": "end\r\n"
+      }
+    }
+  ],
+  "cleanup": [
+    "@enable interpret",
+    "@enable dequeueing",
+    "@admin machine_command_cost=64",
+    "@destroy/override/instant <<box>>",
+    "@destroy/override/instant <<t>>",
+    "@destroy/override/instant <<u>>",
+    "@destroy/override/instant *JEdgeA",
+    "@destroy/override/instant *JEdgeT",
+    "@destroy/override/instant *JEdgeU",
+    "@destroy/override/instant *JEdgeD",
+    "@destroy/override/instant *JEdgeE",
+    "@dbck"
+  ]
+}

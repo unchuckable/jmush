@@ -1,0 +1,709 @@
+{
+  "notes": "Logging in (SessionScript): what announce_connect shows the player and the others, and the look at the location that ends it, over the usual ways a look differs. a logs in again and again in a room of the script's own; b watches there; w is a wizard.",
+  "setup": [
+    {
+      "as": "g",
+      "open": true,
+      "line": "connect Wizard potrzebie",
+      "screen": true
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin command_quota_max=1000000",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin command_quota_increment=1000000",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JLogA=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JLogA)",
+      "ref": "a",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JLogB=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JLogB)",
+      "ref": "b",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JLogW=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JLogW)",
+      "ref": "w",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JLogE=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "sync",
+      "open": true,
+      "line": "connect JLogE jmushtest",
+      "screen": true
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<w>>=wizard",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@dig JLRoom",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "lastcreate(me,r)",
+      "ref": "room",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@desc <<room>>=A plain room.",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@adesc <<room>>=@pemit %#=The room noticed %n.",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@create JLThing",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(JLThing)",
+      "ref": "thing",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@desc <<thing>>=Outside.",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@idesc <<thing>>=Inside the thing.",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@tel me=<<room>>",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@open JLOut;out=#0",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "lastcreate(me,e)",
+      "ref": "exit",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "drop JLThing",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@tel me=#0",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@tel <<a>>=<<room>>",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@tel <<b>>=<<room>>",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@tel <<w>>=<<room>>",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@aconnect <<a>>=@pemit me=My aconnect ran.",
+      "screen": false
+    },
+    {
+      "as": "b",
+      "open": true,
+      "line": "connect JLogB jmushtest",
+      "screen": true
+    }
+  ],
+  "steps": [
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JLogA jmushtest",
+      "screen": false,
+      "from": "JLRoom",
+      "expected": {
+        "b": "JLogA has connected.\r\n",
+        "a": "JLRoom\r\nA plain room.\r\nContents:\r\nJLogB\r\nJLThing\r\nObvious exits:\r\nJLOut\r\nMy aconnect ran.\r\nThe room noticed JLogA.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "expected": {
+        "b": "JLogA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "x",
+      "open": true,
+      "line": "connect JLogA wrong",
+      "screen": false,
+      "from": "Either",
+      "expected": {
+        "x": "Either that player does not exist, or has a different password.\r\n"
+      }
+    },
+    {
+      "as": "x",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "expected": {
+        "x": "<screen><closed>"
+      }
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JLogA jmushtest",
+      "screen": false,
+      "from": "****",
+      "expected": {
+        "b": "JLogA has connected.\r\n",
+        "a": "**** 1 failed connect since your last successful connect. ****\r\nMost recent attempt was from <site> on <time>.\r\nLast connect was from <site> on <time>.\r\nJLRoom\r\nA plain room.\r\nContents:\r\nJLogB\r\nJLThing\r\nObvious exits:\r\nJLOut\r\nMy aconnect ran.\r\nThe room noticed JLogA.\r\n"
+      }
+    },
+    {
+      "as": "a2",
+      "open": true,
+      "line": "connect JLogA jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "expected": {
+        "b": "JLogA has reconnected.\r\n",
+        "a": "Last connect was from <site> on <time>.\r\nJLRoom\r\nA plain room.\r\nContents:\r\nJLogB\r\nJLThing\r\nObvious exits:\r\nJLOut\r\nMy aconnect ran.\r\nThe room noticed JLogA.\r\n",
+        "a2": "Last connect was from <site> on <time>.\r\nJLRoom\r\nA plain room.\r\nContents:\r\nJLogB\r\nJLThing\r\nObvious exits:\r\nJLOut\r\nMy aconnect ran.\r\nThe room noticed JLogA.\r\n"
+      }
+    },
+    {
+      "as": "a2",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "expected": {
+        "b": "JLogA has partially disconnected.\r\n",
+        "a2": "<screen><closed>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@set me=terse",
+      "screen": false,
+      "expected": {
+        "a": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "LOGOUT",
+      "screen": true,
+      "expected": {
+        "b": "JLogA has disconnected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "connect JLogA jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "expected": {
+        "b": "JLogA has connected.\r\n",
+        "a": "Last connect was from <site> on <time>.\r\nJLRoom\r\nContents:\r\nJLogB\r\nJLThing\r\nObvious exits:\r\nJLOut\r\nMy aconnect ran.\r\nThe room noticed JLogA.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@set me=!terse",
+      "screen": false,
+      "expected": {
+        "a": "Cleared.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<a>>=vacation",
+      "screen": false,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think hasflag(me,vacation)",
+      "screen": false,
+      "expected": {
+        "a": "1\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "LOGOUT",
+      "screen": true,
+      "expected": {
+        "b": "JLogA has disconnected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "connect JLogA jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "expected": {
+        "b": "JLogA has connected.\r\n",
+        "a": "Last connect was from <site> on <time>.\r\nJLRoom\r\nA plain room.\r\nContents:\r\nJLogB\r\nJLThing\r\nObvious exits:\r\nJLOut\r\nMy aconnect ran.\r\nThe room noticed JLogA.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think hasflag(me,vacation)",
+      "screen": false,
+      "expected": {
+        "a": "0\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<room>>=dark",
+      "screen": false,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "LOGOUT",
+      "screen": true,
+      "expected": {
+        "b": "JLogA has disconnected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "connect JLogA jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "expected": {
+        "b": "JLogA has connected.\r\n",
+        "a": "Last connect was from <site> on <time>.\r\nJLRoom\r\nA plain room.\r\nMy aconnect ran.\r\nThe room noticed JLogA.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<room>>=!dark",
+      "screen": false,
+      "expected": {
+        "g": "Cleared.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@set me=ansi",
+      "screen": false,
+      "expected": {
+        "a": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "LOGOUT",
+      "screen": true,
+      "expected": {
+        "b": "JLogA has disconnected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "connect JLogA jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "expected": {
+        "b": "JLogA has connected.\r\n",
+        "a": "Last connect was from <site> on <time>.\r\nJLRoom\r\nA plain room.\r\nContents:\r\nJLogB\r\nJLThing\r\nObvious exits:\r\nJLOut\u001b[0m\r\nMy aconnect ran.\r\nThe room noticed JLogA.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@set me=!ansi",
+      "screen": false,
+      "expected": {
+        "a": "Cleared.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@lock <<room>>=#1",
+      "screen": false,
+      "expected": {
+        "g": "Locked.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@fail <<room>>=Not for you.",
+      "screen": false,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "LOGOUT",
+      "screen": true,
+      "expected": {
+        "b": "JLogA has disconnected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "connect JLogA jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "expected": {
+        "b": "JLogA has connected.\r\n",
+        "a": "Last connect was from <site> on <time>.\r\nJLRoom\r\nA plain room.\r\nNot for you.\r\nContents:\r\nJLogB\r\nJLThing\r\nObvious exits:\r\nJLOut\r\nMy aconnect ran.\r\nThe room noticed JLogA.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@unlock <<room>>",
+      "screen": false,
+      "expected": {
+        "g": "Unlocked.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@succ <<room>>=Welcome.",
+      "screen": false,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "LOGOUT",
+      "screen": true,
+      "expected": {
+        "b": "JLogA has disconnected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "connect JLogA jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "expected": {
+        "b": "JLogA has connected.\r\n",
+        "a": "Last connect was from <site> on <time>.\r\nJLRoom\r\nA plain room.\r\nWelcome.\r\nContents:\r\nJLogB\r\nJLThing\r\nObvious exits:\r\nJLOut\r\nMy aconnect ran.\r\nThe room noticed JLogA.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@tel <<a>>=<<thing>>",
+      "screen": false,
+      "expected": {
+        "g": "Teleported.\r\n",
+        "b": "JLogA has left.\r\n",
+        "a": "JLThing\r\nInside the thing.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "LOGOUT",
+      "screen": true,
+      "expected": {
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "connect JLogA jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "expected": {
+        "a": "Last connect was from <site> on <time>.\r\nJLThing\r\nInside the thing.\r\nMy aconnect ran.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@tel <<a>>=<<room>>",
+      "screen": false,
+      "expected": {
+        "g": "Teleported.\r\n",
+        "b": "JLogA has arrived.\r\n",
+        "a": "JLRoom\r\nA plain room.\r\nWelcome.\r\nContents:\r\nJLogB\r\nJLThing\r\nObvious exits:\r\nJLOut\r\nThe room noticed JLogA.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@lock/pagelock me=me",
+      "screen": false,
+      "expected": {
+        "a": "Locked.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "LOGOUT",
+      "screen": true,
+      "expected": {
+        "b": "JLogA has disconnected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "connect JLogA jmushtest",
+      "screen": false,
+      "from": "Your PAGE LOCK",
+      "expected": {
+        "b": "JLogA has connected.\r\n",
+        "a": "Your PAGE LOCK is set.  You may be unable to receive some pages.\r\nLast connect was from <site> on <time>.\r\nJLRoom\r\nA plain room.\r\nWelcome.\r\nContents:\r\nJLogB\r\nJLThing\r\nObvious exits:\r\nJLOut\r\nMy aconnect ran.\r\nThe room noticed JLogA.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@unlock/pagelock me",
+      "screen": false,
+      "expected": {
+        "a": "Unlocked.\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": true,
+      "line": "connect JLogW jmushtest",
+      "screen": false,
+      "from": "JLRoom",
+      "expected": {
+        "b": "JLogW has connected.\r\n",
+        "a": "JLogW has connected.\r\n",
+        "w": "JLRoom(<<room>>R)\r\nA plain room.\r\nWelcome.\r\nContents:\r\nJLogA(<<a>>Pc)\r\nJLogB(<<b>>Pc)\r\nJLThing(<<thing>>)\r\nObvious exits:\r\nJLOut\r\nThe room noticed JLogW.\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "LOGOUT",
+      "screen": true,
+      "expected": {
+        "b": "JLogW has disconnected.\r\n",
+        "a": "JLogW has disconnected.\r\n",
+        "w": "<screen>"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "cd JLogW jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "expected": {
+        "w": "Last connect was from <site> on <time>.\r\nJLRoom(<<room>>R)\r\nA plain room.\r\nWelcome.\r\nContents:\r\nJLogA(<<a>>Pc)\r\nJLogB(<<b>>Pc)\r\nJLThing(<<thing>>)\r\nObvious exits:\r\nJLOut\r\nThe room noticed JLogW.\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "think hasflag(me,dark)",
+      "screen": false,
+      "expected": {
+        "w": "1\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "expected": {
+        "w": "<screen><closed>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "expected": {
+        "b": "JLogA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "p",
+      "open": true,
+      "line": "PUEBLOCLIENT",
+      "screen": true,
+      "expected": {
+        "p": "<screen>"
+      }
+    },
+    {
+      "as": "p",
+      "open": false,
+      "line": "connect JLogA jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "expected": {
+        "b": "JLogA has connected.\r\n",
+        "p": "Last connect was from <site> on <time>.\r\n<img xch_graph=hide><center><h3>JLRoom\r\n</h3></center>A plain room.\r\nWelcome.\r\nContents:\r\n<a xch_cmd=\"look JLogB\">JLogB</a>\r\n<a xch_cmd=\"look JLThing\">JLThing</a>\r\nObvious exits:\r\n<a xch_cmd=\"JLOut\">JLOut</a>\r\nMy aconnect ran.\r\nThe room noticed JLogA.\r\n"
+      }
+    },
+    {
+      "as": "p",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "expected": {
+        "b": "JLogA has disconnected.\r\n",
+        "p": "<screen><closed>"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think end",
+      "screen": false,
+      "expected": {
+        "b": "end\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think end",
+      "screen": false,
+      "expected": {
+        "g": "end\r\n"
+      }
+    }
+  ],
+  "cleanup": [
+    "@set *JLogW=!wizard",
+    "@destroy/override/instant <<exit>>",
+    "@destroy/override/instant <<thing>>",
+    "@destroy/override/instant <<room>>",
+    "@destroy/override/instant *JLogA",
+    "@destroy/override/instant *JLogB",
+    "@destroy/override/instant *JLogW",
+    "@destroy/override/instant *JLogE",
+    "@dbck"
+  ]
+}

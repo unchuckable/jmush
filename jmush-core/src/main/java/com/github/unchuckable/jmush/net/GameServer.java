@@ -6,6 +6,7 @@ import com.github.unchuckable.jmush.command.CronCommands;
 import com.github.unchuckable.jmush.command.Destruction;
 import com.github.unchuckable.jmush.command.DumpCommands;
 import com.github.unchuckable.jmush.command.Guests;
+import com.github.unchuckable.jmush.command.Looking;
 import com.github.unchuckable.jmush.command.QueueRunner;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.config.SiteRule;
@@ -65,9 +66,7 @@ import java.util.stream.Collectors;
  * Connections}, so a message to a connected player is queued on each of its connections as it's
  * made.
  *
- * <p>Not yet: the command queue and timers ({@code @wait}, idle timeouts, {@code dispatch()}),
- * {@code @aconnect}/{@code @adisconnect}, the {@code look} after connecting, guests, site lists,
- * hostname lookups, {@code INFO}, {@code @doing}, money, the relay, Pueblo's {@code look} markup.
+ * <p>Not yet: idle timeouts, hostname lookups, the relay.
  */
 public final class GameServer implements Connections {
 
@@ -860,6 +859,7 @@ public final class GameServer implements Connections {
     if (pageLock != null && !pageLock.text().isEmpty()) {
       rawNotify(player, "Your PAGE LOCK is set.  You may be unable to receive some pages.");
     }
+    player.removeFlag(Flag.VACATION);
     String message;
     if (connectionsOf(player) < 2) {
       message = player.getName() + " has connected.";
@@ -883,6 +883,11 @@ public final class GameServer implements Connections {
     }
     connectActions(player, BuiltinAttributes.ACONNECT, List.of());
     recordLogin(player, d);
+    Looking.lookIn(
+        processor.context(player),
+        player,
+        player.getLocation(),
+        Looking.SHOW_EXITS | Looking.OBEY_TERSE | Looking.SHOW_VRML);
   }
 
   private static LoginData loginData(MushObject player) {

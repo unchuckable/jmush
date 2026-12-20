@@ -498,7 +498,8 @@ public final class CommandQueue {
   /**
    * {@code QueueMax}: how many entries {@code owner}'s objects may have queued -- its {@code
    * QueueMax} attribute, else {@code player_queue_limit}, for a wizard at least the database size;
-   * 0 for a non-player.
+   * 0 for a non-player. As in C, a {@code QueueMax} somebody else set (or one with attribute flags)
+   * counts as 0, so nothing can be queued: {@code pcache_reload1} reads it with its owner prefix.
    */
   public static int queueMax(Database db, MushObject owner) {
     if (owner == null || owner.getType() != ObjectType.PLAYER) {
@@ -507,7 +508,8 @@ public final class CommandQueue {
     AttributeValue max = owner.getAttribute(BuiltinAttributes.QUEUEMAX);
     int limit;
     if (max != null && !max.text().isEmpty()) {
-      limit = CNumbers.atoi(max.text());
+      // C reads the stored text: one with a recorded owner or flags starts with its marker, so 0
+      limit = max.owner() != null || !max.flags().isEmpty() ? 0 : CNumbers.atoi(max.text());
     } else if (!AttributeAccess.isWizard(db, owner)) {
       limit = db.config().playerQueueLimit();
     } else {

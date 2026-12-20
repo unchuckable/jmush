@@ -29,9 +29,9 @@ public final class Looking {
 
   // look_in's keys
   static final int SHOW_ATTRIBUTES = 1; // LK_SHOWATTR
-  static final int SHOW_EXITS = 2; // LK_SHOWEXIT
-  static final int OBEY_TERSE = 4; // LK_OBEYTERSE
-  static final int SHOW_VRML = 8; // LK_SHOWVRML
+  public static final int SHOW_EXITS = 2; // LK_SHOWEXIT
+  public static final int OBEY_TERSE = 4; // LK_OBEYTERSE
+  public static final int SHOW_VRML = 8; // LK_SHOWVRML
   private static final int INNER_DESC = 16; // LK_IDESC
 
   /** {@code look_contents}' styles: how a Pueblo link names an item. */
@@ -110,7 +110,7 @@ public final class Looking {
   }
 
   /** {@code look_in}: what {@code player} sees of location {@code ref} (only if it hears). */
-  static void lookIn(ExecutionContext ctx, MushObject player, DbRef ref, int key) {
+  public static void lookIn(ExecutionContext ctx, MushObject player, DbRef ref, int key) {
     Database db = ctx.database();
     boolean terse = (key & OBEY_TERSE) != 0 && player.hasFlag(Flag.TERSE);
     if (!Hearing.isHearer(ctx, player)) {

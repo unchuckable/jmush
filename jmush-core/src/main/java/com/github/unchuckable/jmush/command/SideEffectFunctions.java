@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
@@ -96,6 +97,21 @@ public final class SideEffectFunctions {
     }
     MoveCommands.teleport(
         ctx, ctx.getExecutor(), ctx.database(), 0, what.asString(), where.asString());
+    return EMPTY;
+  }
+
+  /**
+   * {@code program(player, obj/attr[:message])} with {@code PROGRAM_FUNCTION}: {@code @program}
+   * with the executor as programmer, returning nothing. Guess: refused like the vanilla side-effect
+   * functions, and the message works as the command's.
+   */
+  @MushFunction(name = "program", patch = ProductionPatch.PROGRAM_FUNCTION)
+  public static Value program(ExecutionContext ctx, Value player, Value command) {
+    if (refused(ctx, "@program")) {
+      return NOPERM;
+    }
+    ProgramCommands.program(
+        ctx, ctx.getExecutor(), ctx.database(), player.asString(), command.asString());
     return EMPTY;
   }
 

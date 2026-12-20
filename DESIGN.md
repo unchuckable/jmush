@@ -626,8 +626,13 @@ Entries:
   don't. Guess: it starts as `#0` (C's zeroed `mudstate`). One earlier probe showed `get_eval()`
   on a missing attribute setting it; repeated probes didn't, so that's treated as a fluke. Without
   the switch `%@` is `@`, as on vanilla.
+- **`program_function` (`PROGRAM_FUNCTION`)** -- `program(player,obj/attr)`: `@program` with the
+  executor as programmer, returning nothing (`SideEffectFunctions`). From the description only,
+  not probed on production. Guesses: `#-1 PERMISSION DENIED` where the vanilla side-effect
+  functions give it, the calling command's registers, and `:message` after the attribute as in the
+  command.
 - **Not yet modeled**: the command-side
-  ones (`PROGRAM_FUNCTION`, `TELEXIT`, `PEMIT_FIX`, `MOVEHOOK`, `COMSYS_BUG`, `DECOMPILE_DB`,
+  ones (`TELEXIT`, `PEMIT_FIX`, `MOVEHOOK`, `COMSYS_BUG`, `DECOMPILE_DB`,
   `ATTRIB_WILDCARDS`, `MAIL_SEPARATOR`, ...), which need the command layer. Several flags have
   no description at all (`STRING_MODS`, `FIXVATTRFUCKER`, `INV_CONFORMAT`, `RAWSTRING_FIX`,
   ...).
@@ -1306,8 +1311,15 @@ handful of commands needed for a minimal experience, not the full command table.
       `GameServer` by `SessionOracleTest`, comparing every byte each connection gets
       (programs by mortals, wizards, `prog` holders and objects, chained, inherited, pending,
       piped, across connections, with halted, destroyed, absent and poor programmers).
-      Known gap it showed: C looks at the room after login (`announce_connect`'s `look_in`),
-      jmush doesn't yet.
+      `sessions/program-edge.json` adds the rare cases: the player or the programmer toaded,
+      interpretation disabled, the exact `wait_cost` and the queue limit. It showed that an
+      `@queuemax` somebody else set (or one with attribute flags) is 0 in C -- `pcache_reload1`
+      runs `atoi` over the stored text, owner prefix included -- so nothing can be queued;
+      `CommandQueue.queueMax` does the same.
+      `sessions/login.json` covers logging in: the look at the location that ends it
+      (`announce_connect`'s `look_in`, missing until then), TERSE, ANSI and Pueblo players, a DARK
+      or locked room, being inside a thing, failed attempts, PAGE LOCK, `cd`, reconnecting, and
+      the VACATION flag, which a login clears.
       Left of `command_table`: `@hashresize`/`@logrotate`, the
       persistence ones (`@restart`, `@fixdb`, `@freelist`), and the `@sql` module.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix

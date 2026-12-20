@@ -61,6 +61,12 @@ final class SessionScript {
      */
     boolean screen;
 
+    /**
+     * The line logs in: the connection's own output counts from this text on, leaving out the
+     * server's text files before it.
+     */
+    String from;
+
     /** What each connection received, by key; those that got nothing are left out. */
     Map<String, String> expected;
   }
@@ -90,6 +96,10 @@ final class SessionScript {
 
     /** The mailer's notices at login and disconnection: a module of its own in jmush. */
     private static final Pattern MAIL = Pattern.compile("MAIL: [^\\r]*\\r\\n");
+
+    /** {@code record_login}'s site and time. */
+    private static final Pattern LOGIN =
+        Pattern.compile("from \\S+ on \\w{3} \\w{3} [ \\d]\\d [\\d:]{8} \\d{4}");
 
     private static final Pattern DBREF = Pattern.compile("#\\d+");
 
@@ -342,7 +352,12 @@ final class SessionScript {
             && (key.equals(step.as) || !text.isEmpty() && key.charAt(0) == step.as.charAt(0))) {
           text = "<screen>" + (text.endsWith(PROMPT) ? PROMPT : "");
         }
+        if (step.from != null && key.equals(step.as)) {
+          int start = text.indexOf(step.from);
+          text = start < 0 ? "" : text.substring(start);
+        }
         text = MAIL.matcher(text).replaceAll("");
+        text = LOGIN.matcher(text).replaceAll("from <site> on <time>");
         text =
             DBREF
                 .matcher(text)
