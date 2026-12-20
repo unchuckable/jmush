@@ -1,9 +1,10 @@
-package com.github.unchuckable.jmush.flatfile;
+package com.github.unchuckable.jmush.mail.flatfile;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.flatfile.api.FlatfileException;
+import com.github.unchuckable.jmush.flatfile.api.FlatfileInput;
+import com.github.unchuckable.jmush.flatfile.api.ImportContext;
 import com.github.unchuckable.jmush.mail.MailSection;
-import com.github.unchuckable.jmush.model.ObjectType;
-import com.github.unchuckable.jmush.persist.ObjectRecord;
 import com.github.unchuckable.jmush.persist.Row;
 import com.github.unchuckable.jmush.persist.Section;
 import com.github.unchuckable.jmush.persist.TableRows;
@@ -11,7 +12,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 
 /**
  * C's {@code load_mail} and {@code load_malias}: a TinyMUSH 3.0 {@code mail.db} into the mail
@@ -26,22 +26,20 @@ import java.util.function.Consumer;
 final class MailReader {
 
   private final FlatfileInput in;
-  private final Map<Integer, ObjectRecord> objects;
-  private final Consumer<String> warnings;
+  private final ImportContext context;
 
-  private MailReader(String text, Map<Integer, ObjectRecord> objects, Consumer<String> warnings) {
+  private MailReader(String text, ImportContext context) {
     this.in = new FlatfileInput(text);
-    this.objects = objects;
-    this.warnings = warnings;
+    this.context = context;
   }
 
   /**
-   * Reads a whole {@code mail.db} for the flatfile's {@code objects} (by dbref number).
+   * Reads a whole {@code mail.db} for the context's flatfile.
    *
    * @throws FlatfileException if it isn't a mail.db C would read
    */
-  static Section read(String text, Map<Integer, ObjectRecord> objects, Consumer<String> warnings) {
-    return new MailReader(text, objects, warnings).read();
+  static Section read(String text, ImportContext context) {
+    return new MailReader(text, context).read();
   }
 
   private FlatfileException error(String message) {
@@ -97,9 +95,8 @@ final class MailReader {
         subject = in.getstring(quoted);
       }
       int read = in.getref();
-      ObjectRecord r = objects.get(to);
-      if (r == null || r.type() != ObjectType.PLAYER) {
-        warnings.accept("mail.db: mail for #" + to + ", which isn't a player, kept");
+      if (!context.isPlayer(to)) {
+        context.warn("mail.db: mail for #" + to + ", which isn't a player, kept");
       }
       mail.add(MailSection.MAIL.row(to, from, number, tolist, time, subject, read));
     }
@@ -140,7 +137,7 @@ final class MailReader {
     String begin = in.getstring(false);
     if (!begin.equals("*** Begin MALIAS ***")) {
       if (!begin.isEmpty()) {
-        warnings.accept("mail.db: no mail aliases (" + begin + ")");
+        context.warn("mail.db: no mail aliases (" + begin + ")");
       }
       return;
     }

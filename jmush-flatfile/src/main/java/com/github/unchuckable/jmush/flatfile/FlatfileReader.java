@@ -2,6 +2,11 @@ package com.github.unchuckable.jmush.flatfile;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.flatfile.api.FlatfileException;
+import com.github.unchuckable.jmush.flatfile.api.FlatfileInput;
+import com.github.unchuckable.jmush.flatfile.api.ImportContext;
+import com.github.unchuckable.jmush.flatfile.api.LockReader;
+import com.github.unchuckable.jmush.flatfile.api.ModuleFileConverter;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.Boolexp;
@@ -19,6 +24,7 @@ import com.github.unchuckable.jmush.persist.Snapshot;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
@@ -93,36 +99,30 @@ public final class FlatfileReader {
    * @throws FlatfileException if it isn't a TinyMUSH 3.0 flatfile or is damaged
    */
   public static Snapshot read(String text, Consumer<String> warnings) {
-    return read(text, null, warnings);
+    return read(text, Map.of(), warnings);
   }
 
   /**
-   * Reads a whole flatfile and, unless {@code null}, its {@code comsys.db} (both as ISO-8859-1
-   * characters) into a snapshot with the comsys module's section.
-   *
-   * @throws FlatfileException if either isn't what TinyMUSH 3.0 writes, or is damaged
-   */
-  public static Snapshot read(String text, String comsys, Consumer<String> warnings) {
-    return read(text, comsys, null, warnings);
-  }
-
-  /**
-   * Reads a whole flatfile and, unless {@code null}, its {@code comsys.db} and {@code mail.db} (all
-   * as ISO-8859-1 characters) into a snapshot with the comsys and mail modules' sections.
+   * Reads a whole flatfile and, in the map's order, each converter's module file (all as ISO-8859-1
+   * characters) into a snapshot with those modules' sections.
    *
    * @throws FlatfileException if one isn't what TinyMUSH 3.0 writes, or is damaged
    */
-  public static Snapshot read(String text, String comsys, String mail, Consumer<String> warnings) {
+  public static Snapshot read(
+      String text, Map<ModuleFileConverter, String> moduleFiles, Consumer<String> warnings) {
     FlatfileReader reader = new FlatfileReader(text, warnings);
     reader.read();
+    ImportContext context = new ImportContext(reader.names, reader.objects, warnings);
     List<Section> sections = new ArrayList<>();
-    if (comsys != null) {
-      sections.add(ComsysReader.read(comsys, reader.names, reader.objects, warnings));
+    for (Map.Entry<ModuleFileConverter, String> e : moduleFiles.entrySet()) {
+      Section section = e.getKey().read(e.getValue(), context);
+      if (!section.name().equals(e.getKey().name())) {
+        throw new FlatfileException(
+            e.getKey().name() + "'s converter made a section named " + section.name());
+      }
+      sections.add(section);
     }
-    if (mail != null) {
-      sections.add(MailReader.read(mail, reader.objects, warnings));
-    }
-    // after the comsys: its lock keys may define attribute names
+    // after the modules: their lock keys may define attribute names
     return reader.snapshot(sections);
   }
 

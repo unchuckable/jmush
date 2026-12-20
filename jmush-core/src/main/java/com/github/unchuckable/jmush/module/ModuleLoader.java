@@ -55,28 +55,51 @@ public final class ModuleLoader {
   /** Every module found, by name. */
   static Map<String, Supplier<MushModule>> discover(MushConfig config, Path gameDirectory) {
     Map<String, Supplier<MushModule>> found = new LinkedHashMap<>();
-    ClassLoader jmush = MushModule.class.getClassLoader();
-    for (ServiceLoader.Provider<MushModule> provider :
-        ServiceLoader.load(MushModule.class, jmush).stream().toList()) {
-      add(config, found, provider, "the class path");
+    for (Found<MushModule> f :
+        scan(MushModule.class, List.of(gameDirectory.resolve(config.moduleDirectory())))) {
+      add(config, found, f.provider(), f.origin());
     }
-    Path directory = gameDirectory.resolve(config.moduleDirectory());
-    if (!Files.isDirectory(directory)) {
-      return found;
+    return found;
+  }
+
+  /**
+   * A provider {@link #scan} found, and where: {@code "the class path"} or its jar's path.
+   *
+   * @param <T> the service
+   */
+  public record Found<T>(ServiceLoader.Provider<T> provider, String origin) {}
+
+  /**
+   * Every provider of {@code service} the way modules are found: the class path's first, then those
+   * in the jars of each of {@code directories} (skipped if it isn't one), jars in file-name order,
+   * each in a class loader of its own under the service's. Other tools load their module plug-ins
+   * with it (the flatfile tool's converters for modules' C files).
+   */
+  public static <T> List<Found<T>> scan(Class<T> service, List<Path> directories) {
+    List<Found<T>> found = new ArrayList<>();
+    ClassLoader jmush = service.getClassLoader();
+    for (ServiceLoader.Provider<T> provider :
+        ServiceLoader.load(service, jmush).stream().toList()) {
+      found.add(new Found<>(provider, "the class path"));
     }
-    List<Path> jars;
-    try (Stream<Path> files = Files.list(directory)) {
-      jars = files.filter(p -> p.getFileName().toString().endsWith(".jar")).sorted().toList();
-    } catch (IOException e) {
-      throw new UncheckedIOException("can't list module directory " + directory, e);
-    }
-    for (Path jar : jars) {
-      URLClassLoader loader =
-          new URLClassLoader(jar.getFileName().toString(), new URL[] {url(jar)}, jmush);
-      for (ServiceLoader.Provider<MushModule> provider :
-          ServiceLoader.load(MushModule.class, loader).stream().toList()) {
-        if (provider.type().getClassLoader() == loader) { // not the parent's again
-          add(config, found, provider, jar.toString());
+    for (Path directory : directories) {
+      if (!Files.isDirectory(directory)) {
+        continue;
+      }
+      List<Path> jars;
+      try (Stream<Path> files = Files.list(directory)) {
+        jars = files.filter(p -> p.getFileName().toString().endsWith(".jar")).sorted().toList();
+      } catch (IOException e) {
+        throw new UncheckedIOException("can't list module directory " + directory, e);
+      }
+      for (Path jar : jars) {
+        URLClassLoader loader =
+            new URLClassLoader(jar.getFileName().toString(), new URL[] {url(jar)}, jmush);
+        for (ServiceLoader.Provider<T> provider :
+            ServiceLoader.load(service, loader).stream().toList()) {
+          if (provider.type().getClassLoader() == loader) { // not the parent's again
+            found.add(new Found<>(provider, jar.toString()));
+          }
         }
       }
     }

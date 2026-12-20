@@ -1,4 +1,4 @@
-package com.github.unchuckable.jmush.flatfile;
+package com.github.unchuckable.jmush.flatfile.api;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
@@ -11,20 +11,20 @@ import java.util.function.Function;
  * C's {@code getboolexp1}: a lock in a flatfile's (or {@code comsys.db}'s) saved syntax. Attribute
  * keys define unknown names, like C's {@code mkattr}.
  */
-final class LockReader {
+public final class LockReader {
 
   private final FlatfileInput in;
   private final Database names;
   private final Function<String, FlatfileException> error;
 
-  LockReader(FlatfileInput in, Database names, Function<String, FlatfileException> error) {
+  public LockReader(FlatfileInput in, Database names, Function<String, FlatfileException> error) {
     this.in = in;
     this.names = names;
     this.error = error;
   }
 
   /** One lock, {@code null} for none; the newline after it is left unread. */
-  Boolexp getboolexp1(String where) {
+  public Boolexp getboolexp1(String where) {
     int c = in.getc();
     switch (c) {
       case '\n' -> {

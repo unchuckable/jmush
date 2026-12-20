@@ -1,4 +1,4 @@
-package com.github.unchuckable.jmush.flatfile;
+package com.github.unchuckable.jmush.flatfile.api;
 
 /** A flatfile that can't be read: the wrong format, or damaged. */
 public final class FlatfileException extends RuntimeException {

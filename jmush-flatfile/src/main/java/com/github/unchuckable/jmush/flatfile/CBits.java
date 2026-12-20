@@ -182,6 +182,35 @@ final class CBits {
     return powers;
   }
 
+  /** C's three flag words for an object of {@code type} with {@code flags}. */
+  static int[] flagWords(ObjectType type, Set<Flag> flags) {
+    int[] words = {type.ordinal(), 0, 0};
+    for (Flag flag : flags) {
+      Bit bit = FLAGS.get(flag);
+      words[bit.word() - 1] |= bit.mask();
+    }
+    return words;
+  }
+
+  /** C's two power words for {@code powers}. */
+  static int[] powerWords(Set<Power> powers) {
+    int[] words = new int[2];
+    for (Power power : powers) {
+      Bit bit = POWERS.get(power);
+      words[bit.word() - 1] |= bit.mask();
+    }
+    return words;
+  }
+
+  /** C's {@code AF_*} bits for {@code flags}. */
+  static int attributeBits(Set<AttributeFlag> flags) {
+    int bits = 0;
+    for (AttributeFlag flag : flags) {
+      bits |= flag.bit();
+    }
+    return bits;
+  }
+
   /** An attribute's flags from C's {@code AF_*} bits; {@code unknown[0]} gets the rest. */
   static Set<AttributeFlag> attributeFlags(int bits, int[] unknown) {
     Set<AttributeFlag> flags = EnumSet.noneOf(AttributeFlag.class);

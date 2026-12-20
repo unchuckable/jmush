@@ -1,4 +1,4 @@
-package com.github.unchuckable.jmush.flatfile;
+package com.github.unchuckable.jmush.flatfile.api;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
 
@@ -6,10 +6,10 @@ import com.github.unchuckable.jmush.clib.CNumbers;
  * C's reading primitives over a flatfile's text ({@code db.c}'s {@code getref}, {@code
  * getstring_noalloc}, and {@code getc}/{@code ungetc}), read as ISO-8859-1 bytes.
  */
-final class FlatfileInput {
+public final class FlatfileInput {
 
   /** {@code EOF}. */
-  static final int EOF = -1;
+  public static final int EOF = -1;
 
   /** {@code SBUF_SIZE}: {@code getref}'s {@code fgets} reads at most this minus one. */
   private static final int SBUF_SIZE = 64;
@@ -17,26 +17,26 @@ final class FlatfileInput {
   private final String text;
   private int pos;
 
-  FlatfileInput(String text) {
+  public FlatfileInput(String text) {
     this.text = text;
   }
 
-  int getc() {
+  public int getc() {
     return pos < text.length() ? text.charAt(pos++) : EOF;
   }
 
-  void ungetc(int c) {
+  public void ungetc(int c) {
     if (c != EOF) {
       pos--;
     }
   }
 
-  int peek() {
+  public int peek() {
     return pos < text.length() ? text.charAt(pos) : EOF;
   }
 
   /** The line number of the next character, for messages. */
-  int line() {
+  public int line() {
     int line = 1;
     for (int i = 0; i < pos && i < text.length(); i++) {
       if (text.charAt(i) == '\n') {
@@ -47,7 +47,7 @@ final class FlatfileInput {
   }
 
   /** {@code getref}: {@code fgets} a line (at most 63 characters) and {@code atoi} it. */
-  int getref() {
+  public int getref() {
     int start = pos;
     while (pos < text.length() && pos - start < SBUF_SIZE - 1) {
       if (text.charAt(pos++) == '\n') {
@@ -62,7 +62,7 @@ final class FlatfileInput {
    * "}, up to the next unescaped {@code "} ({@code \\} quotes the next character) and the newline
    * after it; otherwise up to a newline not after a CR. A NUL or the end ends it either way.
    */
-  String getstring(boolean quoted) {
+  public String getstring(boolean quoted) {
     StringBuilder buf = new StringBuilder();
     int c = getc();
     if (!quoted || c != '"') {

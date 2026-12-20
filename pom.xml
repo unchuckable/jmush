@@ -12,9 +12,9 @@
   -->
   <modules>
     <module>jmush-core</module>
+    <module>jmush-flatfile</module>
     <module>jmush-comsys</module>
     <module>jmush-mail</module>
-    <module>jmush-flatfile</module>
   </modules>
   <properties>
   	<maven.compiler.release>21</maven.compiler.release>

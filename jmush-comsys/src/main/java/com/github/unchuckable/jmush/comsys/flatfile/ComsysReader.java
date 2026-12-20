@@ -1,11 +1,13 @@
-package com.github.unchuckable.jmush.flatfile;
+package com.github.unchuckable.jmush.comsys.flatfile;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.comsys.ComsysSection;
+import com.github.unchuckable.jmush.flatfile.api.FlatfileException;
+import com.github.unchuckable.jmush.flatfile.api.FlatfileInput;
+import com.github.unchuckable.jmush.flatfile.api.ImportContext;
+import com.github.unchuckable.jmush.flatfile.api.LockReader;
 import com.github.unchuckable.jmush.model.Boolexp;
 import com.github.unchuckable.jmush.model.Database;
-import com.github.unchuckable.jmush.model.ObjectType;
-import com.github.unchuckable.jmush.persist.ObjectRecord;
 import com.github.unchuckable.jmush.persist.Row;
 import com.github.unchuckable.jmush.persist.Section;
 import com.github.unchuckable.jmush.persist.TableRows;
@@ -16,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.Consumer;
 
 /**
  * C's {@code load_comsys}/{@code read_comsys} with {@code sanitize_comsys}: a TinyMUSH 3.0 {@code
@@ -51,30 +52,24 @@ final class ComsysReader {
   }
 
   private final FlatfileInput in;
-  private final Database names;
-  private final Map<Integer, ObjectRecord> objects;
-  private final Consumer<String> warnings;
+  private final ImportContext context;
   private final LockReader locks;
   private final Map<String, ChannelData> channels = new LinkedHashMap<>();
 
-  private ComsysReader(
-      String text, Database names, Map<Integer, ObjectRecord> objects, Consumer<String> warnings) {
+  private ComsysReader(String text, ImportContext context) {
     this.in = new FlatfileInput(text);
-    this.names = names;
-    this.objects = objects;
-    this.warnings = warnings;
-    this.locks = new LockReader(in, names, this::error);
+    this.context = context;
+    this.locks = new LockReader(in, context.names(), this::error);
   }
 
   /**
-   * Reads a whole {@code comsys.db}, whose lock keys define attribute names in {@code names}, for
-   * the flatfile's {@code objects} (by dbref number).
+   * Reads a whole {@code comsys.db}, whose lock keys define attribute names in the context's, for
+   * the context's flatfile.
    *
    * @throws FlatfileException if it isn't a comsys.db C would read, or is damaged
    */
-  static Section read(
-      String text, Database names, Map<Integer, ObjectRecord> objects, Consumer<String> warnings) {
-    return new ComsysReader(text, names, objects, warnings).read();
+  static Section read(String text, ImportContext context) {
+    return new ComsysReader(text, context).read();
   }
 
   private FlatfileException error(String message) {
@@ -108,7 +103,7 @@ final class ComsysReader {
     String end = in.getstring(false);
     if (!end.equals("*** END OF DUMP ***")) {
       // C logs it and keeps what it read
-      warnings.accept("comsys.db: unexpected last line " + end);
+      context.warn("comsys.db: unexpected last line " + end);
     }
     List<Row> channelRows = new ArrayList<>();
     List<Row> memberRows = new ArrayList<>();
@@ -140,7 +135,7 @@ final class ComsysReader {
   private void channel(int version) {
     ChannelData c = new ChannelData(in.getstring(true));
     c.owner = in.getref();
-    if (!good(c.owner) || objects.get(c.owner).type() != ObjectType.PLAYER) {
+    if (!context.isPlayer(c.owner)) {
       c.owner = Database.GOD.number(); // sanitize
     }
     c.flags = in.getref();
@@ -157,7 +152,7 @@ final class ComsysReader {
     c.receiveLock = lock(c.name, version);
     in.getstring(false); // the <
     if (channels.putIfAbsent(c.name, c) != null) {
-      warnings.accept("comsys.db: a second channel " + c.name + " left out");
+      context.warn("comsys.db: a second channel " + c.name + " left out");
     }
   }
 
@@ -178,7 +173,7 @@ final class ComsysReader {
         throw error("channel " + channel + ": a lock without its - line");
       }
     }
-    return b == null ? null : Boolexp.unparseStored(names, b);
+    return b == null ? null : Boolexp.unparseStored(context.names(), b);
   }
 
   private void alias(Map<Integer, List<Row>> aliases, Set<String> aliasKeys) {
@@ -189,18 +184,18 @@ final class ComsysReader {
     boolean listening = in.getref() != 0;
     in.getstring(false); // the <
     ChannelData c = channels.get(channelName);
-    if (!good(player)) {
+    if (!context.good(player)) {
       // sanitize_comsys: channel_clr of what isn't an object
-      warnings.accept("comsys.db: #" + player + " doesn't exist; its alias " + alias + " left out");
+      context.warn("comsys.db: #" + player + " doesn't exist; its alias " + alias + " left out");
       return;
     }
     if (c == null) {
-      warnings.accept(
+      context.warn(
           "comsys.db: #" + player + "'s alias " + alias + " is for no channel " + channelName);
       return;
     }
     if (!aliasKeys.add(player + "." + alias)) {
-      warnings.accept("comsys.db: #" + player + "'s second alias " + alias + " left out");
+      context.warn("comsys.db: #" + player + "'s second alias " + alias + " left out");
       return;
     }
     aliases
@@ -210,11 +205,5 @@ final class ComsysReader {
     if (c.memberSet.add(player)) {
       c.members.add(0, ComsysSection.MEMBER.row(c.name, player, listening ? 1 : 0));
     }
-  }
-
-  /** {@code Good_obj}. */
-  private boolean good(int number) {
-    ObjectRecord r = objects.get(number);
-    return r != null && r.type() != ObjectType.GARBAGE;
   }
 }

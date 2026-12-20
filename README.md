@@ -90,13 +90,20 @@ Turn a TinyMUSH 3.0 flatfile into a jmush database, optionally with its channels
 ```sh
 mkdir -p game/data
 mvn -q -pl jmush-flatfile compile exec:exec \
-    -Dflatfile.args="import /path/to/netmush.flat $PWD/game/data/jmush.db /path/to/comsys.db /path/to/mail.db"
+    -Dflatfile.args="import /path/to/netmush.flat $PWD/game/data/jmush.db comsys=/path/to/comsys.db mail=/path/to/mail.db"
 ```
 
 - Use absolute paths.
 - If your game uses GDBM, flatten it first with TinyMUSH's own `dbconvert`.
 - The tool never overwrites an existing database, and warns about anything it can't carry over.
 - `netmush.conf` keeps its format. jmush reports lines it doesn't recognise when it starts.
+
+To go back, `export` writes a jmush database as TinyMUSH 3.0 files, which TinyMUSH's `dbconvert` loads:
+
+```sh
+mvn -q -pl jmush-flatfile compile exec:exec \
+    -Dflatfile.args="export $PWD/game/data/jmush.db /path/to/netmush.flat comsys=/path/to/comsys.db mail=/path/to/mail.db"
+```
 
 ## Restart without disconnecting
 
@@ -161,7 +168,7 @@ forever, [DESIGN.md](DESIGN.md#known-deliberate-divergences) lists it with the r
 | `jmush-core` | The server: softcode interpreter, object model, commands, network, storage, relay and module API |
 | `jmush-comsys` | Channels (`@ccreate`, `addcom`, ...), as a module |
 | `jmush-mail` | `@mail`, as a module |
-| `jmush-flatfile` | The import tool for TinyMUSH flatfiles |
+| `jmush-flatfile` | The import and export tool for TinyMUSH flatfiles |
 | `game` | A ready-to-run development game |
 | `tools` | Generators for tables taken from the TinyMUSH source |
 
@@ -195,7 +202,6 @@ quotas, guests, site rules, help files, channels, mail, saving, importing, `@res
 - SQL (`@sql`, `sql()`)
 - `@hashresize`, which resizes C's hash tables
 - Host name lookups: `WHO` and site rules use IP addresses
-- Exporting back to a TinyMUSH flatfile
 - Text beyond ASCII from players, which TinyMUSH 3.0 doesn't accept either
 
 **Not planned:** TinyMUSH's Tcl functions. An embedded Lua is the likely alternative.

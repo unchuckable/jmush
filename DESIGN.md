@@ -155,8 +155,8 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   - **Snapshot format, import/export**: the server reads and writes only its own format. C
     flatfiles are handled by a separate tool (the `jmush-flatfile` Maven module, depending on
     `jmush-core`): import of C 3.0 flatfiles (flattened with C's own `db_unload`) is built in
-    Phase 2 and tested on the oracle's database; export to TinyMUSH flatfiles comes later in the
-    same tool, so the saved state must keep everything such an export needs (stable attribute
+    Phase 2 and tested on the oracle's database; export to TinyMUSH flatfiles (built 2026-12-20) is
+    in the same tool, so the saved state must keep everything such an export needs (stable attribute
     ids: `attrs.h` numbers for built-ins, the flatfile's for imported user attributes).
   - **Module state** goes into named sections of the same dump (consistent across modules; a
     section of a module that isn't loaded is kept and written back unchanged), not C's separate
@@ -388,6 +388,12 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   revisited) -- their order is the order their hooks run, so behaviour is deterministic. C 3.0's
   `have_comsys` stays answerable by `config()`: 0 unless the comsys module is enabled (it
   claims the directive), then the file's value, which can still switch the comsys off.
+  A module's C files (`comsys.db`, `mail.db`) are the module's business too (decided
+  2026-12-20): it ships a `ModuleFileConverter` (`jmush-flatfile`'s `api` package, a
+  `provided` dependency, in a subpackage the server never loads), which the `jmush-flatfile`
+  tool finds the way the server finds modules (`ModuleLoader.scan`: class path, then module
+  directories' jars), so a third-party module can bring its C data along and the tool depends on
+  no module.
   Hooks a module can register (commands, functions, config directives, line interception,
   connect/disconnect, object lifecycle) cost nothing on hot paths when no module uses them.
   Built 2026-12-04 (step 2 of 3): `module` package -- `MushModule`, `ModuleContext`, `Modules`,
@@ -1000,7 +1006,10 @@ fresh registers instead.
       as the oracle did. `comsys.db` import into the comsys section (built 2026-12-06, checked
       against the oracle's channels, aliases, titles and locks). `mail.db` import into the mail
       section (built 2026-12-06: every version C's `load_mail` reads, plus the mail aliases;
-      tested on the oracle's own `mail.db`). Still open: export back to TinyMUSH flatfiles.
+      tested on the oracle's own `mail.db`). Export back to TinyMUSH 3.0 (built 2026-12-20):
+      `db_write`'s flatfile, `save_comsys`'s `comsys.db`, `dump_mail`'s `mail.db`; the oracle's
+      database round-trips byte for byte except `-R` (record players, not kept: 0) and `+N` (the
+      next attribute number: jmush's own).
 - [x] Live-database import path: the production server likely stores attributes in GDBM, not
       inline — the C server's own `dbconvert` flattens it to a pure flatfile first, so jmush
       never reads GDBM (done for the oracle's database).

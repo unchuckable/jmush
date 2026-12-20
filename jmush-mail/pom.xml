@@ -19,6 +19,13 @@
       <version>${project.version}</version>
       <scope>provided</scope>
     </dependency>
+    <!-- for its flatfile converter (package flatfile), which only the jmush-flatfile tool loads -->
+    <dependency>
+      <groupId>com.github.unchuckable</groupId>
+      <artifactId>jmush-flatfile</artifactId>
+      <version>${project.version}</version>
+      <scope>provided</scope>
+    </dependency>
     <dependency>
       <groupId>com.github.unchuckable</groupId>
       <artifactId>jmush-core</artifactId>
