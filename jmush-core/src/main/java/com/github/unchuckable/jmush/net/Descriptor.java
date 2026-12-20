@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.net;
 
+import com.github.unchuckable.jmush.model.Connections;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.TextRules;
 import java.io.IOException;
@@ -41,6 +42,9 @@ final class Descriptor {
   String outputPrefix;
   String outputSuffix;
   boolean closed;
+
+  /** {@code program_data}: the {@code @program} that gets this connection's next line, or null. */
+  Connections.Program program;
 
   /** {@code DS_PUEBLOCLIENT}: the client said PUEBLOCLIENT, so its player gets the HTML flag. */
   boolean puebloClient;

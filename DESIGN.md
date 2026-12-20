@@ -520,6 +520,11 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   that here.".
 - Not modeled at all (rather than divergent): player aliases in `*player` lookups, and
   `objeval_requires_control` (C's default rule applies).
+- **`@program`'s undefined cases**: without a `/` in the attribute, or with an object that doesn't
+  match, C tests an attribute number `parse_attrib` never set (the oracle answers "Attribute not
+  present on object."); jmush says "No such attribute.". And a connection that LOGOUTs while
+  the player has others still in the program keeps C's program pointer at the login screen; jmush
+  takes the connection out of it.
 
 ## Production patches
 
@@ -1091,8 +1096,8 @@ handful of commands needed for a minimal experience, not the full command table.
   Later batches: ANSI.
 - [x] **Vanilla leftovers** (`world-misc-functions.json`, 60 cases): `html_unescape` (an unknown
       `&` is dropped), `encrypt`/`decrypt` (`crypt_code`), `r`, `beep` (`CA_WIZARD`), `pfind`
-      (`lookup_player`, now `ObjectMatching.lookupPlayer` with a doer), `programmer` (always `#-1`
-      until `@program` exists) and `lastcreate` (`NewObjs`; the corpus only reaches its failure
+      (`lookup_player`, now `ObjectMatching.lookupPlayer` with a doer), `programmer` (real
+      since `@program`, 2026-12-20) and `lastcreate` (`NewObjs`; the corpus only reaches its failure
       paths, `LastcreateTest` the rest). What vanilla functions remain need commands (`pemit`,
       `set`, `create`, `tel`, `force`, `trigger`, `wait`, `command`, `link`, `wipe`,
       `remit`), connections (`conn`, `idle`, `lwho`, `doing`, `ports`, `cwho`, `pmatch`),
@@ -1290,7 +1295,20 @@ handful of commands needed for a minimal experience, not the full command table.
       `functions-side-effects.json` (15 cases), `SideEffectFunctionsTest` (switches, changed
       permissions). The JMH benchmarks still build their registries from the built-in functions
       only.
-      Left of `command_table`: `@hashresize`/`@logrotate`, `@program`/`@quitprogram`, the
+      **`@program`/`@quitprogram` built 2026-12-20** (`command.ProgramCommands`, `predicates.c`):
+      the pending program is `Descriptor.program` (`Connections.Program`: programmer, registers) on
+      each of the player's connections, its commands the player's `ProgCmd`. `GameServer` sends
+      the next line to it (`handle_prog`: queued for the programmer with the line as `%0`; `|` runs
+      a command instead), prompts with `> ` and telnet GOAHEAD, puts new connections of the player
+      in it and drops it with the last. `programmer()` reads it. `commands-program.json` (22
+      cases, refusals only), and `sessions/program.json`, the first **session corpus**: 135 lines
+      typed over several real connections, recorded from the oracle and replayed against a
+      `GameServer` by `SessionOracleTest`, comparing every byte each connection gets
+      (programs by mortals, wizards, `prog` holders and objects, chained, inherited, pending,
+      piped, across connections, with halted, destroyed, absent and poor programmers).
+      Known gap it showed: C looks at the room after login (`announce_connect`'s `look_in`),
+      jmush doesn't yet.
+      Left of `command_table`: `@hashresize`/`@logrotate`, the
       persistence ones (`@restart`, `@fixdb`, `@freelist`), and the `@sql` module.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave

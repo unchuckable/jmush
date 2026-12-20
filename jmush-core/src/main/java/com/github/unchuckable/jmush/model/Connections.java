@@ -109,4 +109,22 @@ public interface Connections {
   default String doing(MushObject player) {
     return null;
   }
+
+  /**
+   * A player's pending {@code @program} (C's {@code PROG}): who started it ({@code wait_cause},
+   * whose commands run) and the {@code %q} registers they'll have. The commands are the player's
+   * {@code ProgCmd} attribute.
+   */
+  record Program(DbRef programmer, String[] registers) {}
+
+  /** The {@code @program} {@code player} is in, or null. */
+  default Program program(MushObject player) {
+    return null;
+  }
+
+  /** Every connection of {@code player} waits for {@code program}'s input, prompted. */
+  default void startProgram(MushObject player, Program program) {}
+
+  /** Takes {@code player} out of its {@code @program}: lines are commands again. */
+  default void endProgram(MushObject player) {}
 }

@@ -45,6 +45,7 @@ public final class BuiltinCommands {
             QuotaCommands.class,
             SearchCommands.class,
             PlayerCommands.class,
+            ProgramCommands.class,
             SpeechCommands.class,
             TableCommands.class,
             WizardCommands.class));

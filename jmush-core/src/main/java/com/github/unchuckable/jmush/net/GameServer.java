@@ -301,7 +301,11 @@ public final class GameServer implements Connections {
         processed++;
         String line = d.nextLine();
         d.lastTime = now();
-        doCommand(d, line);
+        if (d.program != null) {
+          handleProgram(d, line);
+        } else {
+          doCommand(d, line);
+        }
       }
     } while (processed > 0);
   }
@@ -371,6 +375,72 @@ public final class GameServer implements Connections {
   }
 
   // --- commands --------------------------------------------------------------------------------
+
+  /** {@code handle_prog}'s prompt, ended by telnet's GOAHEAD. */
+  private static final String PROGRAM_PROMPT = "> \377\371";
+
+  /**
+   * {@code handle_prog}: {@code line} answers the player's {@code @program} -- its commands are
+   * queued for the programmer, caused by the player, with the line as {@code %0} -- which ends it
+   * on all the player's connections. After a {@code |} the line is an ordinary command, and the
+   * prompt returns if the connection is still in the program.
+   */
+  private void handleProgram(Descriptor d, String line) {
+    if (line.startsWith("|")) {
+      doCommand(d, line.substring(1));
+      if (!d.closed && d.program != null) {
+        d.queueRaw(PROGRAM_PROMPT);
+      }
+      return;
+    }
+    MushObject player = d.player;
+    Program program = d.program;
+    String commands = AttributeAccess.get(player, BuiltinAttributes.PROGCMD).text();
+    endProgram(player);
+    MushObject programmer = db.get(program.programmer());
+    if (MushObject.isGood(programmer)) {
+      Queue.waitQue(
+          processor.context(programmer),
+          programmer,
+          player,
+          0,
+          null,
+          null,
+          commands,
+          List.of(line),
+          program.registers());
+    }
+  }
+
+  @Override
+  public Program program(MushObject player) {
+    for (Descriptor d : descriptors) {
+      if (d.player == player && d.program != null) {
+        return d.program;
+      }
+    }
+    return null;
+  }
+
+  @Override
+  public void startProgram(MushObject player, Program program) {
+    for (Descriptor d : descriptors) {
+      if (d.player == player) {
+        d.program = program;
+        d.queueRaw(PROGRAM_PROMPT);
+      }
+    }
+  }
+
+  @Override
+  public void endProgram(MushObject player) {
+    for (Descriptor d : descriptors) {
+      if (d.player == player) {
+        d.program = null;
+      }
+    }
+    player.setAttribute(BuiltinAttributes.PROGCMD, "");
+  }
 
   /** {@code do_command}: a line from {@code d}. */
   void doCommand(Descriptor d, String command) {
@@ -660,11 +730,16 @@ public final class GameServer implements Connections {
 
   /** {@code player} logs in on {@code d}: the given screens, then {@code announce_connect}. */
   private void logIn(Descriptor d, MushObject player, TextFiles.Kind... screens) {
+    // a player in an @program is in it on the new connection too
+    d.program = program(player);
     d.logIn(player, now());
     for (TextFiles.Kind screen : screens) {
       d.queueWrite(files.get(screen));
     }
     announceConnect(player, d);
+    if (d.program != null) {
+      d.queueRaw(PROGRAM_PROMPT);
+    }
   }
 
   /** {@code parse_connect}'s three words; all empty for a line that isn't one. */
@@ -993,6 +1068,11 @@ public final class GameServer implements Connections {
         d.queueWrite(files.get(TextFiles.Kind.QUIT));
       }
       announceDisconnect(d, reason.message);
+      // the player's last connection takes its @program with it
+      if (d.program != null && connectionsOf(d.player) < 2) {
+        endProgram(d.player);
+      }
+      d.program = null;
     } else if (reason == Reason.LOGOUT) {
       reason = Reason.QUIT;
     }

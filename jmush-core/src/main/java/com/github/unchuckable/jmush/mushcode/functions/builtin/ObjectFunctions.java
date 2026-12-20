@@ -10,6 +10,7 @@ import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
+import com.github.unchuckable.jmush.model.Connections;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
@@ -719,12 +720,19 @@ public final class ObjectFunctions {
 
   /**
    * {@code programmer(player)}: who has {@code player} in a {@code @program} -- {@code #-1} unless
-   * {@code player} ({@code lookup_player}) is connected and examinable. There is no
-   * {@code @program} yet, so even then nobody does: always {@code #-1} for now.
+   * {@code player} ({@code lookup_player}) is connected, examinable and in one.
    */
   @MushFunction(name = "programmer")
   public static Value programmer(ExecutionContext ctx, Value name) {
-    return NOTHING;
+    Database db = ctx.database();
+    MushObject target = ObjectMatching.lookupPlayer(db, ctx.getExecutor(), name.asString());
+    if (!MushObject.isGood(target)
+        || !target.hasFlag(Flag.CONNECTED)
+        || !AttributeAccess.examinable(ctx, ctx.getExecutor(), target)) {
+      return NOTHING;
+    }
+    Connections.Program program = db.connections().program(target);
+    return program == null ? NOTHING : Value.ofDbRef(program.programmer());
   }
 
   /**

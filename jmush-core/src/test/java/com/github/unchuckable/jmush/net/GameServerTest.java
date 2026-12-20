@@ -783,4 +783,82 @@ class GameServerTest {
             + "  Motd...11  Wizmotd...-1  Quit...5  Conn/Html...15\r\n",
         wizard.command("@readcache"));
   }
+
+  /** {@code @program}'s prompt: {@code "> "} and telnet's GOAHEAD. */
+  private static final String PROMPT = "> \377\371";
+
+  /** Wizard #1 with a program in VA, and the connected player it's for. */
+  private Client[] programSetup() throws IOException {
+    start();
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    Client c = client();
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("create Newbie secret");
+    c.sync();
+    wizard.sync();
+    wizard.command("@va me=@pemit %#=<%0> for %! by %# with %q0");
+    return new Client[] {wizard, c};
+  }
+
+  @Test
+  void programTakesThePlayersNextLine() throws IOException {
+    Client[] both = programSetup();
+    Client wizard = both[0];
+    Client c = both[1];
+    assertEquals("", wizard.command("@program [setq(0,reg)]Newbie=me/va:Well?"));
+    assertEquals("Well?\r\n" + PROMPT, c.readUntil(PROMPT));
+    assertEquals("#1\r\n", wizard.command("think programmer(Newbie)"));
+    c.send("say hi, all");
+    assertEquals("<say hi, all> for #1 by #2 with reg\r\n", c.readUntil("reg\r\n"));
+    assertEquals("#-1\r\n", wizard.command("think programmer(Newbie)"));
+    assertNull(db.get(2).getAttribute(BuiltinAttributes.PROGCMD));
+    assertEquals("You say \"done\"\r\n", c.command("say done"));
+  }
+
+  @Test
+  void aPipedLineIsACommandAndQuitprogramEndsTheProgram() throws IOException {
+    Client[] both = programSetup();
+    Client wizard = both[0];
+    Client c = both[1];
+    wizard.command("@program Newbie=me/va");
+    assertEquals(PROMPT, c.readUntil(PROMPT));
+    assertEquals("Input already pending.\r\n", wizard.command("@program Newbie=me/va"));
+    c.send("|think piped");
+    assertEquals("piped\r\n" + PROMPT, c.readUntil(PROMPT));
+    c.send("|");
+    c.readUntil(PROMPT);
+    c.send("|@quitprogram");
+    assertEquals(
+        "@program cleared.\r\nYour @program has been terminated.\r\n",
+        c.readUntil("terminated.\r\n"));
+    assertEquals("", c.sync());
+    assertEquals("Player is not in an @program.\r\n", c.command("@quitprogram"));
+    wizard.command("@program Newbie=me/va");
+    assertEquals("@program cleared.\r\n", wizard.command("@quitprogram Newbie"));
+    c.readUntil("terminated.\r\n");
+    assertEquals("", c.sync());
+  }
+
+  @Test
+  void aProgramCoversNewConnectionsAndEndsWithTheLast() throws IOException {
+    Client[] both = programSetup();
+    Client wizard = both[0];
+    Client c = both[1];
+    wizard.command("@program Newbie=me/va");
+    c.readUntil(PROMPT);
+    Client second = client();
+    second.readUntil("CONNECT SCREEN\r\n");
+    second.send("connect Newbie secret");
+    second.readUntil(PROMPT);
+    // QUIT ends the player's newest connection active this second
+    second.send("|QUIT");
+    assertTrue(second.closed());
+    assertTrue(wizard.command("think programmer(Newbie)").endsWith("#1\r\n"));
+    c.send("|LOGOUT");
+    c.readUntil("CONNECT SCREEN\r\n");
+    c.send("connect Newbie secret");
+    // an ordinary command again, so the sentinel comes back
+    assertFalse(c.sync().contains(PROMPT));
+    assertNull(db.get(2).getAttribute(BuiltinAttributes.PROGCMD));
+  }
 }

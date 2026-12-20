@@ -1,0 +1,1560 @@
+{
+  "notes": "@program, @quitprogram and programmer() as the connections see them (SessionScript). g is God; a and b are mortals, w a wizard, d a mortal who connects late and loses its money. Not included because C's behavior is undefined there: LOGOUT while the player's other connections stay in the program, and an attribute without a slash.",
+  "setup": [
+    {
+      "as": "g",
+      "open": true,
+      "line": "connect Wizard potrzebie",
+      "screen": true
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin command_quota_max=1000000",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin command_quota_increment=1000000",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JProgA=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JProgA)",
+      "ref": "a",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JProgB=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JProgB)",
+      "ref": "b",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JProgW=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JProgW)",
+      "ref": "w",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JProgD=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JProgD)",
+      "ref": "d",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JProgE=jmushtest",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<w>>=wizard",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JProgA jmushtest",
+      "screen": true
+    },
+    {
+      "as": "b",
+      "open": true,
+      "line": "connect JProgB jmushtest",
+      "screen": true
+    },
+    {
+      "as": "w",
+      "open": true,
+      "line": "connect JProgW jmushtest",
+      "screen": true
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@create JPGran",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(JPGran)",
+      "ref": "gran",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<gran>>=parent_ok",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<gran>>=visual",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@vm <<gran>>=@pemit %#=gran: %0",
+      "screen": false
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@vn <<gran>>=@pemit %#=never: %0",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@create JPBox",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "num(JPBox)",
+      "ref": "box",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@create JPKid",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "num(JPKid)",
+      "ref": "kid",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@create JPGone",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "num(JPGone)",
+      "ref": "gone",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@parent <<box>>=<<gran>>",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@parent <<kid>>=<<box>>",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@va <<box>>=@pemit %#=<%0> for %! by %# with (%q0) and (%1)",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@vb <<box>>=@pemit %#=second: %0",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@vc <<box>>=@pemit %#=first %0;@program %#=<<box>>/vd:Next?",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@vd <<box>>=@pemit %#=then %0",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@ve <<box>>=@pemit %#=[strlen(%0)] chars;@pemit %#=now [programmer(%#)]",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@vm <<box>>=@pemit %#=mid: %0",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@set <<box>>/vm=no_inherit",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@vg <<box>>=$ask *:@program [setq(0,asked)]%#=me/va:%0?",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@va <<gone>>=@pemit %#=gone: %0",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@vg <<gone>>=$vanish:@program %#=me/va:Going",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@set <<gone>>=inherit",
+      "screen": false
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "@va me=@pemit %#=B hears <%0> as %!",
+      "screen": false
+    },
+    {
+      "as": "sync",
+      "open": true,
+      "line": "connect JProgE jmushtest",
+      "screen": true
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@set <<box>>=commands",
+      "screen": false
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@set <<gone>>=commands",
+      "screen": false
+    }
+  ],
+  "steps": [
+    {
+      "as": "a",
+      "open": false,
+      "line": "@program me=<<box>>/va:Say what?",
+      "screen": false,
+      "expected": {
+        "a": "Say what?\r\n> <GA>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think programmer(<<a>>) [programmer(*JProgA)]",
+      "screen": false,
+      "expected": {
+        "g": "<<a>> #-1\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "think programmer(JProgA)",
+      "screen": false,
+      "expected": {
+        "w": "<<a>>\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think programmer(<<a>>) [programmer(*JProgA)]",
+      "screen": false,
+      "expected": {
+        "b": "#-1 #-1\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "|think programmer(me)",
+      "screen": false,
+      "expected": {
+        "a": "<<a>>\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "hello %# [add(1,2)] {x} \\y ; z, w = v",
+      "screen": false,
+      "expected": {
+        "a": "<hello %# [add(1,2)] {x} \\y ; z, w = v> for <<a>> by <<a>> with () and ()\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think programmer(me)",
+      "screen": false,
+      "expected": {
+        "a": "#-1\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think programmer(<<a>>)",
+      "screen": false,
+      "expected": {
+        "g": "#-1\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@program [setq(0,reg)]me=<<box>>/va:",
+      "screen": false,
+      "expected": {
+        "a": "> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "  two  spaces  ",
+      "screen": false,
+      "expected": {
+        "a": "<  two  spaces  > for <<a>> by <<a>> with (reg) and ()\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@program me=<<box>>/ve:{Braced: message} [add(1,2)] %#",
+      "screen": false,
+      "expected": {
+        "a": "Braced: message 3 <<a>>\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "four",
+      "screen": false,
+      "expected": {
+        "a": "4 chars\r\nnow #-1\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@program me=<<box>>/va",
+      "screen": false,
+      "expected": {
+        "a": "> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "|",
+      "screen": false,
+      "expected": {
+        "a": "Huh?  (Type \"help\" for help.)\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "||",
+      "screen": false,
+      "expected": {
+        "a": "Huh?  (Type \"help\" for help.)\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "|  say spaced",
+      "screen": false,
+      "expected": {
+        "g": "JProgA says \"spaced\"\r\n",
+        "a": "You say \"spaced\"\r\n> <GA>",
+        "b": "JProgA says \"spaced\"\r\n",
+        "w": "JProgA says \"spaced\"\r\n",
+        "sync": "JProgA says \"spaced\"\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "|nosuchcommand",
+      "screen": false,
+      "expected": {
+        "a": "Huh?  (Type \"help\" for help.)\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "|think one;think two",
+      "screen": false,
+      "expected": {
+        "a": "one;think two\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "|\"quoted",
+      "screen": false,
+      "expected": {
+        "g": "JProgA says \"quoted\"\r\n",
+        "a": "You say \"quoted\"\r\n> <GA>",
+        "b": "JProgA says \"quoted\"\r\n",
+        "w": "JProgA says \"quoted\"\r\n",
+        "sync": "JProgA says \"quoted\"\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "WHO is it",
+      "screen": false,
+      "expected": {
+        "a": "<WHO is it> for <<a>> by <<a>> with () and ()\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "OUTPUTPREFIX BEGIN",
+      "screen": false,
+      "expected": {}
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "OUTPUTSUFFIX END",
+      "screen": false,
+      "expected": {
+        "a": "BEGIN\r\nEND\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@program me=<<box>>/va:Wrapped",
+      "screen": false,
+      "expected": {
+        "a": "BEGIN\r\nWrapped\r\n> <GA>END\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "|think in",
+      "screen": false,
+      "expected": {
+        "a": "BEGIN\r\nin\r\nEND\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "out",
+      "screen": false,
+      "expected": {
+        "a": "<out> for <<a>> by <<a>> with () and ()\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "OUTPUTPREFIX",
+      "screen": false,
+      "expected": {
+        "a": "BEGIN\r\nEND\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "OUTPUTSUFFIX",
+      "screen": false,
+      "expected": {}
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@program <<d>>=<<box>>/va:x",
+      "screen": false,
+      "expected": {
+        "g": "Sorry, that player is not connected.\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@quitprogram <<d>>",
+      "screen": false,
+      "expected": {
+        "w": "Sorry, that player is not connected.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think programmer(<<d>>)",
+      "screen": false,
+      "expected": {
+        "g": "#-1\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "@program <<a>>=me/va:From B",
+      "screen": false,
+      "expected": {
+        "b": "Permission denied.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@power <<b>>=prog",
+      "screen": false,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "@program <<a>>=me/va:From B",
+      "screen": false,
+      "expected": {
+        "a": "From B\r\n> <GA>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think programmer(<<a>>)",
+      "screen": false,
+      "expected": {
+        "g": "<<b>>\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "to B",
+      "screen": false,
+      "expected": {
+        "a": "B hears <to B> as <<b>>\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "@program <<w>>=me/va:To W",
+      "screen": false,
+      "expected": {
+        "w": "To W\r\n> <GA>"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "from W",
+      "screen": false,
+      "expected": {
+        "w": "B hears <from W> as <<b>>\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "@program #1=me/va:To God",
+      "screen": false,
+      "expected": {
+        "b": "Permission denied.\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va:Not mine",
+      "screen": false,
+      "expected": {
+        "a": "Not mine\r\n",
+        "b": "No such attribute.\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "@program <<a>>=me/va",
+      "screen": false,
+      "expected": {
+        "a": "> <GA>"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "@quitprogram <<a>>",
+      "screen": false,
+      "expected": {
+        "a": "Your @program has been terminated.\r\n",
+        "b": "@program cleared.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@power <<b>>=!prog",
+      "screen": false,
+      "expected": {
+        "g": "Cleared.\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va:From W",
+      "screen": false,
+      "expected": {
+        "a": "From W\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "to W",
+      "screen": false,
+      "expected": {
+        "a": "<to W> for <<w>> by <<a>> with () and ()\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@program me=#1/last:Denied",
+      "screen": false,
+      "expected": {
+        "w": "Denied\r\nPermission denied.\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "think again a command",
+      "screen": false,
+      "expected": {
+        "w": "again a command\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@program me=<<box>>/va:Myself",
+      "screen": false,
+      "expected": {
+        "g": "Myself\r\n> <GA>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "|@quitprogram",
+      "screen": false,
+      "expected": {
+        "g": "@program cleared.\r\nYour @program has been terminated.\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va",
+      "screen": false,
+      "expected": {
+        "a": "> <GA>"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/vb:Again",
+      "screen": false,
+      "expected": {
+        "a": "Again\r\n",
+        "w": "Input already pending.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@program me=<<box>>/ve",
+      "screen": false,
+      "expected": {
+        "a": "second: @program me=<<box>>/ve\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va",
+      "screen": false,
+      "expected": {
+        "a": "> <GA>"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va",
+      "screen": false,
+      "expected": {
+        "b": "Permission denied.\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/vb:Again",
+      "screen": false,
+      "expected": {
+        "a": "Again\r\n",
+        "w": "Input already pending.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think programmer(<<a>>) [get(<<a>>/progcmd)]",
+      "screen": false,
+      "expected": {
+        "g": "<<w>> \r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "|think <[get(me/progcmd)]>",
+      "screen": false,
+      "expected": {
+        "a": "<>\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "|examine me/progcmd",
+      "screen": false,
+      "expected": {
+        "a": "No matching attributes found.\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "which",
+      "screen": false,
+      "expected": {
+        "a": "second: which\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think <[get(<<a>>/progcmd)]>",
+      "screen": false,
+      "expected": {
+        "g": "<>\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "drop JPBox",
+      "screen": false,
+      "expected": {
+        "g": "JProgA dropped JPBox.\r\n",
+        "a": "Dropped.\r\n",
+        "b": "JProgA dropped JPBox.\r\n",
+        "w": "JProgA dropped JPBox.\r\n",
+        "sync": "JProgA dropped JPBox.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "ask plain",
+      "screen": false,
+      "expected": {}
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@set <<box>>=inherit",
+      "screen": false,
+      "expected": {
+        "a": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "ask name",
+      "screen": false,
+      "expected": {
+        "a": "name?\r\n> <GA>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think programmer(<<a>>)",
+      "screen": false,
+      "expected": {
+        "g": "<<box>>\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "Bob",
+      "screen": false,
+      "expected": {
+        "a": "<Bob> for <<box>> by <<a>> with (asked) and ()\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "ask other",
+      "screen": false,
+      "expected": {}
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think not asked",
+      "screen": false,
+      "expected": {
+        "b": "not asked\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@power <<a>>=prog",
+      "screen": false,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "ask other",
+      "screen": false,
+      "expected": {
+        "b": "other?\r\n> <GA>"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think programmer(me)",
+      "screen": false,
+      "expected": {
+        "b": "<think programmer(me)> for <<box>> by <<b>> with (asked) and ()\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think programmer(<<b>>)",
+      "screen": false,
+      "expected": {
+        "g": "#-1\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "Bee",
+      "screen": false,
+      "expected": {
+        "b": "Huh?  (Type \"help\" for help.)\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@power <<a>>=!prog",
+      "screen": false,
+      "expected": {
+        "g": "Cleared.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@program me=<<box>>/vc:Chain",
+      "screen": false,
+      "expected": {
+        "a": "Chain\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "one",
+      "screen": false,
+      "expected": {
+        "a": "first one\r\nNext?\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "two",
+      "screen": false,
+      "expected": {
+        "a": "then two\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think three",
+      "screen": false,
+      "expected": {
+        "a": "three\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@program me=<<kid>>/va:Inherited",
+      "screen": false,
+      "expected": {
+        "a": "Inherited\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "kid",
+      "screen": false,
+      "expected": {
+        "a": "<kid> for <<a>> by <<a>> with () and ()\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@program me=<<kid>>/vm:Private",
+      "screen": false,
+      "expected": {
+        "a": "Private\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "over",
+      "screen": false,
+      "expected": {
+        "a": "mid: over\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@program me=<<kid>>/vn:Foreign",
+      "screen": false,
+      "expected": {
+        "a": "Foreign\r\nPermission denied.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think no program",
+      "screen": false,
+      "expected": {
+        "a": "no program\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va",
+      "screen": false,
+      "expected": {
+        "a": "> <GA>"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "@quitprogram <<a>>",
+      "screen": false,
+      "expected": {
+        "b": "Permission denied.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "|@quitprogram",
+      "screen": false,
+      "expected": {
+        "a": "@program cleared.\r\nYour @program has been terminated.\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va",
+      "screen": false,
+      "expected": {
+        "a": "> <GA>"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@quitprogram <<a>>",
+      "screen": false,
+      "expected": {
+        "a": "Your @program has been terminated.\r\n",
+        "w": "@program cleared.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va",
+      "screen": false,
+      "expected": {
+        "a": "> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "|@quitprogram me",
+      "screen": false,
+      "expected": {
+        "a": "@program cleared.\r\nYour @program has been terminated.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@quitprogram",
+      "screen": false,
+      "expected": {
+        "a": "Player is not in an @program.\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va:Two",
+      "screen": false,
+      "expected": {
+        "a": "Two\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a2",
+      "open": true,
+      "line": "connect JProgA jmushtest",
+      "screen": true,
+      "expected": {
+        "g": "JProgA has reconnected.\r\n",
+        "a": "<screen>",
+        "b": "JProgA has reconnected.\r\n",
+        "w": "JProgA has reconnected.\r\n",
+        "sync": "JProgA has reconnected.\r\n",
+        "a2": "<screen>> <GA>"
+      }
+    },
+    {
+      "as": "a2",
+      "open": false,
+      "line": "|say both",
+      "screen": false,
+      "expected": {
+        "g": "JProgA says \"both\"\r\n",
+        "a": "You say \"both\"\r\n",
+        "b": "JProgA says \"both\"\r\n",
+        "w": "JProgA says \"both\"\r\n",
+        "sync": "JProgA says \"both\"\r\n",
+        "a2": "You say \"both\"\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "done",
+      "screen": false,
+      "expected": {
+        "a": "<done> for <<w>> by <<a>> with () and ()\r\n",
+        "a2": "<done> for <<w>> by <<a>> with () and ()\r\n"
+      }
+    },
+    {
+      "as": "a2",
+      "open": false,
+      "line": "think free",
+      "screen": false,
+      "expected": {
+        "a": "free\r\n",
+        "a2": "free\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va:Both",
+      "screen": false,
+      "expected": {
+        "a": "Both\r\n> <GA>",
+        "a2": "Both\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a2",
+      "open": false,
+      "line": "|QUIT",
+      "screen": true,
+      "expected": {
+        "g": "JProgA has partially disconnected.\r\n",
+        "b": "JProgA has partially disconnected.\r\n",
+        "w": "JProgA has partially disconnected.\r\n",
+        "sync": "JProgA has partially disconnected.\r\n",
+        "a2": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think programmer(<<a>>)",
+      "screen": false,
+      "expected": {
+        "g": "<<w>>\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "|LOGOUT",
+      "screen": true,
+      "expected": {
+        "g": "JProgA has disconnected.\r\n",
+        "a": "<screen>",
+        "b": "JProgA has disconnected.\r\n",
+        "w": "JProgA has disconnected.\r\n",
+        "sync": "JProgA has disconnected.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think programmer(<<a>>) [get(<<a>>/progcmd)]",
+      "screen": false,
+      "expected": {
+        "g": "#-1 \r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "connect JProgA jmushtest",
+      "screen": true,
+      "expected": {
+        "g": "JProgA has connected.\r\n",
+        "a": "<screen>",
+        "b": "JProgA has connected.\r\n",
+        "w": "JProgA has connected.\r\n",
+        "sync": "JProgA has connected.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think free",
+      "screen": false,
+      "expected": {
+        "a": "free\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va",
+      "screen": false,
+      "expected": {
+        "a": "> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": false,
+      "expected": {
+        "a": "<QUIT> for <<w>> by <<a>> with () and ()\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think still here",
+      "screen": false,
+      "expected": {
+        "a": "still here\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va",
+      "screen": false,
+      "expected": {
+        "a": "> <GA>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@boot <<a>>",
+      "screen": false,
+      "expected": {
+        "g": "You booted JProgA off!\r\nJProgA has disconnected.\r\n1 connection closed.\r\n",
+        "a": "Wizard gently shows you the door.\r\n*** TinyMUSH Disconnected ***\r\n<closed>",
+        "b": "JProgA has disconnected.\r\n",
+        "w": "JProgA has disconnected.\r\n",
+        "sync": "JProgA has disconnected.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JProgA jmushtest",
+      "screen": true,
+      "expected": {
+        "g": "JProgA has connected.\r\n",
+        "b": "JProgA has connected.\r\n",
+        "w": "JProgA has connected.\r\n",
+        "sync": "JProgA has connected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think free",
+      "screen": false,
+      "expected": {
+        "a": "free\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "ask halted",
+      "screen": false,
+      "expected": {
+        "a": "halted?\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "|@set <<box>>=halt",
+      "screen": false,
+      "expected": {
+        "a": "Set.\r\n> <GA>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "lost",
+      "screen": false,
+      "expected": {}
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "@set <<box>>=!halt",
+      "screen": false,
+      "expected": {
+        "a": "Cleared.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think next",
+      "screen": false,
+      "expected": {
+        "a": "next\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "vanish",
+      "screen": false,
+      "expected": {
+        "a": "Going\r\n> <GA>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@destroy/instant <<gone>>",
+      "screen": false,
+      "expected": {
+        "a": "You get back your 10 Penny deposit for JPGone(<<gone>>).\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think programmer(<<a>>)",
+      "screen": false,
+      "expected": {
+        "g": "<<gone>>\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "lost too",
+      "screen": false,
+      "expected": {}
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think next",
+      "screen": false,
+      "expected": {
+        "a": "next\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "@program <<a>>=<<box>>/va",
+      "screen": false,
+      "expected": {
+        "a": "> <GA>"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "expected": {
+        "g": "JProgW has disconnected.\r\n",
+        "b": "JProgW has disconnected.\r\n",
+        "w": "<screen><closed>",
+        "sync": "JProgW has disconnected.\r\n",
+        "a": "JProgW has disconnected.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "absent",
+      "screen": false,
+      "expected": {
+        "a": "<absent> for <<w>> by <<a>> with () and ()\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": true,
+      "line": "connect JProgD jmushtest",
+      "screen": true,
+      "expected": {
+        "g": "JProgD has connected.\r\n",
+        "b": "JProgD has connected.\r\n",
+        "sync": "JProgD has connected.\r\n",
+        "a": "JProgD has connected.\r\n",
+        "d": "<screen>"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@va me=@pemit me=paid: %0",
+      "screen": false,
+      "expected": {
+        "d": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think setq(0,money(<<d>>))[money(<<d>>)]",
+      "screen": false,
+      "expected": {
+        "g": "150\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "give <<d>>=-[money(<<d>>)]",
+      "screen": false,
+      "expected": {
+        "g": "You give -150 Pennies to JProgD.\r\n",
+        "d": "Wizard gives you -150 Pennies.\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "expected": {
+        "d": "0\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "@program me=me/va:Pay",
+      "screen": false,
+      "expected": {
+        "d": "Pay\r\n> <GA>"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "nothing",
+      "screen": false,
+      "expected": {
+        "d": "Not enough money to queue command.\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "expected": {
+        "d": "0\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think end",
+      "screen": false,
+      "expected": {
+        "a": "end\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think end",
+      "screen": false,
+      "expected": {
+        "b": "end\r\n"
+      }
+    },
+    {
+      "as": "d",
+      "open": false,
+      "line": "think end",
+      "screen": false,
+      "expected": {
+        "d": "end\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think end",
+      "screen": false,
+      "expected": {
+        "g": "end\r\n"
+      }
+    }
+  ],
+  "cleanup": [
+    "@destroy/override/instant <<box>>",
+    "@destroy/override/instant <<kid>>",
+    "@destroy/override/instant <<gone>>",
+    "@destroy/override/instant <<gran>>",
+    "@set *JProgW=!wizard",
+    "@destroy/override/instant *JProgA",
+    "@destroy/override/instant *JProgB",
+    "@destroy/override/instant *JProgW",
+    "@destroy/override/instant *JProgD",
+    "@destroy/override/instant *JProgE",
+    "@dbck"
+  ]
+}

@@ -259,7 +259,7 @@ final class OracleWorld {
     }
   }
 
-  private static MushConfig loadOracleConfig() {
+  static MushConfig loadOracleConfig() {
     try {
       return ConfigLoader.load(OracleCorpus.classpathResource("/oracle/conf/netmush.conf"));
     } catch (IOException e) {

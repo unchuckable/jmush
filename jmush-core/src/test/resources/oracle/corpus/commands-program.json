@@ -1,0 +1,200 @@
+{
+  "notes": "@program and @quitprogram: only refusals, since a program that starts takes the harness's own input (oracle/sessions/program.json records real ones). Not recorded: an attribute given without a slash or on an object that doesn't match, where C reads an uninitialized attribute number.",
+  "world": {
+    "players": {
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "mortal": {},
+      "stranger": {}
+    },
+    "things": {
+      "box": {
+        "owner": "mortal",
+        "location": "mortal"
+      },
+      "kid": {
+        "owner": "mortal",
+        "parent": "box",
+        "location": "mortal"
+      }
+    },
+    "setup": [
+      {
+        "as": "mortal",
+        "command": "@va <<box>>=think %0"
+      },
+      {
+        "as": "mortal",
+        "command": "@vc <<box>>=think private %0"
+      },
+      {
+        "as": "mortal",
+        "command": "@set <<box>>/va=visual"
+      },
+      {
+        "as": "mortal",
+        "command": "@set <<box>>/vc=no_inherit"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "expected": "> @program\nmortal| No players specified.",
+      "as": "mortal",
+      "commands": [
+        "@program"
+      ]
+    },
+    {
+      "expected": "> @program =<<box>>/va\nmortal| No players specified.",
+      "as": "mortal",
+      "commands": [
+        "@program =<<box>>/va"
+      ]
+    },
+    {
+      "expected": "> @program nosuchplayer=<<box>>/va\nmortal| I don't see that here.\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@program nosuchplayer=<<box>>/va"
+      ]
+    },
+    {
+      "expected": "> @program nosuchplayer=<<box>>/va\nwiz| I don't see that here.\nwiz| No such player.",
+      "as": "wiz",
+      "commands": [
+        "@program nosuchplayer=<<box>>/va"
+      ]
+    },
+    {
+      "expected": "> @program *JmushStranger=<<box>>/va:unheard\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@program *JmushStranger=<<box>>/va:unheard"
+      ]
+    },
+    {
+      "expected": "> @program #1=<<box>>/va:unheard\nwiz| Permission denied.",
+      "as": "wiz",
+      "commands": [
+        "@program #1=<<box>>/va:unheard"
+      ]
+    },
+    {
+      "expected": "> @program <<box>>=<<box>>/va\nmortal| No such player.",
+      "as": "mortal",
+      "commands": [
+        "@program <<box>>=<<box>>/va"
+      ]
+    },
+    {
+      "expected": "> @program me=<<box>>/vb:Heard anyway\nmortal| Heard anyway\nmortal| Attribute not present on object.",
+      "as": "mortal",
+      "commands": [
+        "@program me=<<box>>/vb:Heard anyway"
+      ]
+    },
+    {
+      "expected": "> @program me=<<box>>/nosuchattribute:{Heard: anyway}\nmortal| Heard: anyway\nmortal| No such attribute.",
+      "as": "mortal",
+      "commands": [
+        "@program me=<<box>>/nosuchattribute:{Heard: anyway}"
+      ]
+    },
+    {
+      "expected": "> @program me=<<box>>/vb: spaced  text : more\nmortal|  spaced text : more\nmortal| Attribute not present on object.",
+      "as": "mortal",
+      "commands": [
+        "@program me=<<box>>/vb: spaced  text : more"
+      ]
+    },
+    {
+      "expected": "> @program me=<<kid>>/vb\nmortal| Attribute not present on object.",
+      "as": "mortal",
+      "commands": [
+        "@program me=<<kid>>/vb"
+      ]
+    },
+    {
+      "expected": "> @program me=<<kid>>/vc\nmortal| Attribute not present on object.",
+      "as": "mortal",
+      "commands": [
+        "@program me=<<kid>>/vc"
+      ]
+    },
+    {
+      "expected": "> @program me=<<box>>/va:Visible, not yours\nstranger| Visible, not yours\nstranger| Permission denied.",
+      "as": "stranger",
+      "commands": [
+        "@program me=<<box>>/va:Visible, not yours"
+      ]
+    },
+    {
+      "expected": "> @program me=<<box>>/vc\nstranger| No such attribute.",
+      "as": "stranger",
+      "commands": [
+        "@program me=<<box>>/vc"
+      ]
+    },
+    {
+      "expected": "> @program *JmushMortal=<<box>>/vb:From wiz\nwiz| Attribute not present on object.\nmortal| From wiz",
+      "as": "wiz",
+      "commands": [
+        "@program *JmushMortal=<<box>>/vb:From wiz"
+      ]
+    },
+    {
+      "expected": "> @quitprogram\nmortal| Player is not in an @program.",
+      "as": "mortal",
+      "commands": [
+        "@quitprogram"
+      ]
+    },
+    {
+      "expected": "> @quitprogram me\nmortal| Player is not in an @program.\n= #-1",
+      "as": "mortal",
+      "commands": [
+        "@quitprogram me"
+      ],
+      "check": "programmer(me)"
+    },
+    {
+      "expected": "> @quitprogram *JmushStranger\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@quitprogram *JmushStranger"
+      ]
+    },
+    {
+      "expected": "> @quitprogram nosuchplayer\nmortal| I don't see that here.\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@quitprogram nosuchplayer"
+      ]
+    },
+    {
+      "expected": "> @quitprogram <<box>>\nmortal| No such player.",
+      "as": "mortal",
+      "commands": [
+        "@quitprogram <<box>>"
+      ]
+    },
+    {
+      "expected": "> @quitprogram *JmushMortal\nwiz| Player is not in an @program.",
+      "as": "wiz",
+      "commands": [
+        "@quitprogram *JmushMortal"
+      ]
+    },
+    {
+      "expected": "> @quitprogram #1\nwiz| Permission denied.",
+      "as": "wiz",
+      "commands": [
+        "@quitprogram #1"
+      ]
+    }
+  ]
+}
