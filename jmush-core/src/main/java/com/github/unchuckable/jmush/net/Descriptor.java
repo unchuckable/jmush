@@ -43,6 +43,12 @@ final class Descriptor {
   String outputSuffix;
   boolean closed;
 
+  /** {@code d->timeout}: seconds the player may be idle here. */
+  int timeout;
+
+  /** {@code DS_AUTODARK}: the idle check set the player DARK; typing here undoes it. */
+  boolean autoDark;
+
   /** {@code program_data}: the {@code @program} that gets this connection's next line, or null. */
   Connections.Program program;
 

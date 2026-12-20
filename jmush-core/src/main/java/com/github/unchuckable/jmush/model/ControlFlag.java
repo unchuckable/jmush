@@ -6,13 +6,12 @@ import com.github.unchuckable.jmush.clib.CLocale;
  * C's global {@code control_flags} ({@code CF_*}), switched by {@code @enable}/{@code @disable}
  * under {@code wiz.c}'s {@code enable_names} (in table order, with each name's minimum
  * abbreviation). All on at startup except {@link #GOD_MONITORING}, as C's {@code cf_init}; not
- * saved. jmush acts on building, interpret, dequeueing, cleaning and logins; the others are
- * remembered only.
+ * saved. jmush acts on all but {@link #GOD_MONITORING}, which is remembered only.
  */
 public enum ControlFlag {
   /** {@code CF_BUILD}: GLOBAL_BUILD commands for non-builders. */
   BUILDING("building", 1),
-  /** {@code CF_CHECKPOINT}: periodic database dumps (jmush doesn't dump yet). */
+  /** {@code CF_CHECKPOINT}: periodic database dumps. */
   CHECKPOINTING("checkpointing", 2),
   /** {@code CF_DBCHECK}: the periodic {@code @dbck}; the mark commands need it off. */
   CLEANING("cleaning", 2),
@@ -20,7 +19,7 @@ public enum ControlFlag {
   DEQUEUEING("dequeueing", 1),
   /** {@code CF_GODMONITOR}: commands shown to God (not modeled). */
   GOD_MONITORING("god_monitoring", 1),
-  /** {@code CF_IDLECHECK}: idle connections timed out (not modeled). */
+  /** {@code CF_IDLECHECK}: the periodic check for idle connections. */
   IDLECHECKING("idlechecking", 2),
   /** {@code CF_INTERP}: queueing and GLOBAL_INTERP commands. */
   INTERPRET("interpret", 2),

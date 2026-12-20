@@ -243,6 +243,10 @@ public final class MushConfig {
     UNOWNED_SAFE("unowned_safe", Kind.BOOL, "0"),
     CHECK_INTERVAL("check_interval", Kind.INT, "600"),
     CHECK_OFFSET("check_offset", Kind.INT, "300"),
+    IDLE_TIMEOUT("idle_timeout", Kind.INT, "3600"),
+    CONN_TIMEOUT("conn_timeout", Kind.INT, "120"),
+    IDLE_INTERVAL("idle_interval", Kind.INT, "60"),
+    IDLE_WIZ_DARK("idle_wiz_dark", Kind.BOOL, "0"),
     DUMP_INTERVAL("dump_interval", Kind.INT, "3600"),
     DUMP_OFFSET("dump_offset", Kind.INT, "0"),
     DUMP_MESSAGE("dump_message", Kind.STRING, ""),
@@ -876,6 +880,26 @@ public final class MushConfig {
   /** {@code events_daily_hour}: the hour {@code @daily} attributes run at. Default 7. */
   public int eventsDailyHour() {
     return integer(Setting.EVENTS_DAILY_HOUR);
+  }
+
+  /** {@code idle_timeout}: seconds of silence that end a connection. Default 3600. */
+  public int idleTimeout() {
+    return integer(Setting.IDLE_TIMEOUT);
+  }
+
+  /** {@code conn_timeout}: seconds a connection may take to log in. Default 120. */
+  public int connTimeout() {
+    return integer(Setting.CONN_TIMEOUT);
+  }
+
+  /** {@code idle_interval}: seconds between idle checks. Default 60. */
+  public int idleInterval() {
+    return integer(Setting.IDLE_INTERVAL);
+  }
+
+  /** {@code idle_wiz_dark}: players who may idle go DARK instead of being timed out. Off. */
+  public boolean idleWizDark() {
+    return bool(Setting.IDLE_WIZ_DARK);
   }
 
   /** {@code sweep_dark}: {@code @sweep} works in DARK locations. */

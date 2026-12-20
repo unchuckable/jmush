@@ -3,17 +3,21 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 import com.github.unchuckable.jmush.config.ConfigDirective;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.Connections.Connected;
+import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 
 /**
- * Server-information functions: {@code version}, {@code mudname}, {@code config}, {@code doing}.
- * (The server-time ones, {@code starttime}/{@code restarttime}/{@code restarts}, are in {@link
+ * Server-information functions: {@code version}, {@code mudname}, {@code config}, and the
+ * connections' ({@code doing}, {@code lwho}, {@code ports}, {@code conn}, {@code idle}). (The
+ * server-time ones, {@code starttime}/{@code restarttime}/{@code restarts}, are in {@link
  * TimeFunctions}.)
  */
 public final class InfoFunctions {
@@ -45,6 +49,85 @@ public final class InfoFunctions {
     }
     String doing = ctx.database().connections().doing(target);
     return Value.of(doing == null ? "" : doing);
+  }
+
+  /**
+   * {@code lwho()}: the players on every logged-in connection, newest first -- one with several
+   * connections that often; DARK ones only for See_Hidden.
+   */
+  @MushFunction(name = "lwho")
+  public static Value lwho(ExecutionContext ctx) {
+    boolean seeHidden = AttributeAccess.seeHidden(ctx.database(), ctx.getExecutor());
+    StringBuilder out = new StringBuilder();
+    for (Connected c : ctx.database().connections().connected()) {
+      if (seeHidden || !c.player().hasFlag(Flag.DARK)) {
+        if (!out.isEmpty()) {
+          Lbuf.appendTruncating(out, " ");
+        }
+        Lbuf.appendTruncating(out, c.player().getDbRef().toString());
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /** {@code ports(player)}: the descriptor numbers of a player's connections, for wizards. */
+  @MushFunction(name = "ports")
+  public static Value ports(ExecutionContext ctx, Value name) {
+    Database db = ctx.database();
+    if (!AttributeAccess.isWizard(db, ctx.getExecutor())) {
+      return Value.of("");
+    }
+    MushObject target = ObjectMatching.lookupPlayer(db, ctx.getExecutor(), name.asString());
+    StringBuilder out = new StringBuilder();
+    for (Connected c : db.connections().connected()) {
+      if (c.player() == target) {
+        if (!out.isEmpty()) {
+          Lbuf.appendTruncating(out, " ");
+        }
+        Lbuf.appendTruncating(out, Integer.toString(c.port()));
+      }
+    }
+    return Value.of(out.toString());
+  }
+
+  /** {@code conn(player)}: seconds since the player's oldest connection logged in, or -1. */
+  @MushFunction(name = "conn")
+  public static Value conn(ExecutionContext ctx, Value name) {
+    MushObject target = visiblePlayer(ctx, name);
+    long now = ctx.database().clock().instant().getEpochSecond();
+    long longest = -1;
+    for (Connected c : ctx.database().connections().connected()) {
+      if (c.player() == target) {
+        longest = Math.max(longest, now - c.connectedAt());
+      }
+    }
+    return Value.ofInt((int) longest);
+  }
+
+  /** {@code idle(player)}: seconds since the player typed on any connection, or -1. */
+  @MushFunction(name = "idle")
+  public static Value idle(ExecutionContext ctx, Value name) {
+    MushObject target = visiblePlayer(ctx, name);
+    long now = ctx.database().clock().instant().getEpochSecond();
+    long shortest = -1;
+    for (Connected c : ctx.database().connections().connected()) {
+      if (c.player() == target) {
+        long idle = now - c.lastTime();
+        shortest = shortest == -1 ? idle : Math.min(shortest, idle);
+      }
+    }
+    return Value.ofInt((int) shortest);
+  }
+
+  /** {@code lookup_player}, DARK players only for See_Hidden; or null. */
+  private static MushObject visiblePlayer(ExecutionContext ctx, Value name) {
+    Database db = ctx.database();
+    MushObject target = ObjectMatching.lookupPlayer(db, ctx.getExecutor(), name.asString());
+    return target != null
+            && target.hasFlag(Flag.DARK)
+            && !AttributeAccess.seeHidden(db, ctx.getExecutor())
+        ? null
+        : target;
   }
 
   /** {@code mudname()}: the {@code mud_name} directive. */

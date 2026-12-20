@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.model;
 
+import java.util.List;
+
 /**
  * The connections a running server holds, as the game sees them -- a service on the {@link
  * Database}, like its clock. Without a server it's {@link #NONE}: no connection takes the commands.
@@ -25,11 +27,25 @@ public interface Connections {
     DUMP,
     /** {@code check_counter}: the next automatic {@code @dbck}. */
     CHECK,
-    /** {@code idle_counter}: the next idle check (jmush has no idle timeouts yet). */
+    /** {@code idle_counter}: the next idle check. */
     IDLE,
     /** {@code events_counter}: the next minute {@code @cron} looks at. */
     EVENTS
   }
+
+  /**
+   * One logged-in connection: whose, its descriptor number, and when it logged in and last typed
+   * (epoch seconds).
+   */
+  record Connected(MushObject player, int port, long connectedAt, long lastTime) {}
+
+  /** {@code DESC_ITER_CONN}: the logged-in connections, newest first; a snapshot. */
+  default List<Connected> connected() {
+    return List.of();
+  }
+
+  /** {@code desc_reload}: {@code player}'s {@code Timeout} attribute changed. */
+  default void reloadTimeout(MushObject player) {}
 
   /** No server: nothing happens. */
   Connections NONE = (player, command, argument) -> {};

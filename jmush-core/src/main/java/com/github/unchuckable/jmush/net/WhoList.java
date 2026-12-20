@@ -73,7 +73,7 @@ final class WhoList {
       StringBuilder flags = new StringBuilder();
       if (e.isConnected() && wizardWho) {
         if (hidden) {
-          flags.append('D');
+          flags.append(d.autoDark ? 'd' : 'D');
         }
         if (p.hasFlag(Flag.UNFINDABLE)) {
           flags.append('U');
@@ -87,7 +87,7 @@ final class WhoList {
           flags.append('+');
         }
       } else if (e.isConnected() && seeHidden && hidden) {
-        flags.append('D');
+        flags.append(d.autoDark ? 'd' : 'D');
       }
       String name = p.getName().length() <= 16 ? p.getName() : p.getName().substring(0, 16);
       String on = onFor(now - d.connectedAt);

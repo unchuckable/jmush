@@ -536,22 +536,33 @@ public final class ObjectMatching {
     if (!checkWho) {
       return null;
     }
+    ConnectedMatch connected = findConnected(db, doer, name);
+    return connected.player() == null || connected.player().hasFlag(Flag.DARK)
+        ? null
+        : connected.player();
+  }
+
+  /** {@link #findConnected}'s result: the one player found, or none because several were. */
+  public record ConnectedMatch(MushObject player, boolean ambiguous) {}
+
+  /**
+   * {@code find_connected_name}/{@code find_connected_ambiguous}: the one connected player whose
+   * name starts with {@code name}, leaving out DARK ones for a {@code doer} without See_Hidden.
+   */
+  public static ConnectedMatch findConnected(Database db, MushObject doer, String name) {
     boolean skipHidden = doer != null && !AttributeAccess.seeHidden(db, doer);
-    MushObject connected = null;
-    boolean ambiguous = false;
+    MushObject found = null;
     for (MushObject object : db.connectedPlayers()) {
       if (skipHidden && object.hasFlag(Flag.DARK)) {
         continue;
       }
       if (NameMatching.stringPrefix(db.text(), object.getName(), 0, name)) {
-        // a second prefix match: find_connected_name says NOTHING
-        ambiguous |= connected != null;
-        connected = object;
+        if (found != null) {
+          return new ConnectedMatch(null, true);
+        }
+        found = object;
       }
     }
-    if (connected == null || ambiguous || connected.hasFlag(Flag.DARK)) {
-      return null;
-    }
-    return connected;
+    return new ConnectedMatch(found, false);
   }
 }

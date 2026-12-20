@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -66,6 +67,12 @@ final class SessionScript {
      * server's text files before it.
      */
     String from;
+
+    /**
+     * Seconds that pass after the line before the next step: on the oracle real ones, in a replay
+     * the server's clock is moved.
+     */
+    int wait;
 
     /** What each connection received, by key; those that got nothing are left out. */
     Map<String, String> expected;
@@ -290,6 +297,14 @@ final class SessionScript {
     /** Types {@code step} and returns what everyone gets until all is silent. */
     Map<String, String> record(Step step) throws IOException {
       send(step);
+      if (step.wait > 0) {
+        try {
+          Thread.sleep(step.wait * 1000L);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          throw new IOException(e);
+        }
+      }
       awaitQuiet();
       return take(step);
     }
@@ -298,8 +313,12 @@ final class SessionScript {
      * Types {@code step} and returns what everyone got once the recorded output (or the timeout)
      * has arrived; output beyond it that comes later shows up in a following step.
      */
-    Map<String, String> replay(Step step) throws IOException {
+    Map<String, String> replay(Step step, IntConsumer moveClock) throws IOException {
       Connection c = send(step);
+      if (step.wait > 0) {
+        sync(connections.get("sync"));
+        moveClock.accept(step.wait);
+      }
       if (step.screen) {
         String own = step.expected.getOrDefault(step.as, "");
         if (own.endsWith(CLOSED)) {

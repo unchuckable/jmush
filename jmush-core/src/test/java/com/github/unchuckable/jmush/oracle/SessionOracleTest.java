@@ -13,9 +13,13 @@ import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -37,6 +41,25 @@ class SessionOracleTest {
     SessionScript script = SessionScript.load(path);
     Database db = new Database(OracleWorld.loadOracleConfig());
     Players.makeMinimal(db);
+    AtomicLong waited = new AtomicLong();
+    Clock real = db.clock();
+    db.setClock(
+        new Clock() {
+          @Override
+          public ZoneId getZone() {
+            return real.getZone();
+          }
+
+          @Override
+          public Clock withZone(ZoneId zone) {
+            throw new UnsupportedOperationException();
+          }
+
+          @Override
+          public Instant instant() {
+            return real.instant().plusSeconds(waited.get());
+          }
+        });
     GameServer server =
         new GameServer(
             Game.assemble(db, List.of()).processor(),
@@ -59,7 +82,7 @@ class SessionOracleTest {
       for (SessionScript.Step step : script.steps) {
         assertNotNull(step.expected, "unrecorded step (run SessionFixtureRecorder): " + step.line);
         show(expected, step, step.expected);
-        show(actual, step, runner.replay(step));
+        show(actual, step, runner.replay(step, waited::addAndGet));
       }
     } finally {
       server.shutdown();

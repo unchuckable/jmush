@@ -1,0 +1,74 @@
+{
+  "world": {
+    "players": {
+      "wiz": {
+        "flags": [
+          "WIZARD"
+        ]
+      },
+      "mortal": {}
+    },
+    "things": {
+      "theirs": {
+        "owner": "wiz"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @create Mem\nmortal| Mem created as object <<new1>>\n> think objmem(Mem)\nmortal| 106\n> &foo Mem=12345\nmortal| Set.\n> think [objmem(Mem)] [objmem(Mem/foo)] [objmem(Mem/f*)] [objmem(Mem/*)]\nmortal| 114 5 5 5\n> @desc Mem=A description.\nmortal| Set.\n> think [objmem(Mem)] [objmem(Mem/*)]\nmortal| 132 19",
+      "as": "mortal",
+      "commands": [
+        "@create Mem",
+        "think objmem(Mem)",
+        "&foo Mem=12345",
+        "think [objmem(Mem)] [objmem(Mem/foo)] [objmem(Mem/f*)] [objmem(Mem/*)]",
+        "@desc Mem=A description.",
+        "think [objmem(Mem)] [objmem(Mem/*)]"
+      ]
+    },
+    {
+      "expected": "> @create Mem=100\nmortal| Mem created as object <<new1>>\n> think objmem(Mem)\nmortal| 107\n> @name Mem=Memento\nmortal| Name set.\n> think objmem(Memento)\nmortal| 115\n> @lock Memento=#1\nmortal| Locked.\n> think objmem(Memento)\nmortal| 130\n> &foo Memento=\nmortal| Set.\n> @listen Memento=abc\nmortal| Memento is now listening.\nmortal| Set.\n> think objmem(Memento)\nmortal| 139",
+      "as": "mortal",
+      "commands": [
+        "@create Mem=100",
+        "think objmem(Mem)",
+        "@name Mem=Memento",
+        "think objmem(Memento)",
+        "@lock Memento=#1",
+        "think objmem(Memento)",
+        "&foo Memento=",
+        "@listen Memento=abc",
+        "think objmem(Memento)"
+      ]
+    },
+    {
+      "expected": "> think objmem(nosuch)\nmortal| I don't see that here.\nmortal| #-1 PERMISSION DENIED\n> think objmem(nosuch/x)\nmortal| 0\n> think objmem(me/nosuch)\nmortal| 0\n> think playmem(nosuch)\nmortal| I don't see that here.\nmortal| #-1 PERMISSION DENIED\n> think objmem(<<theirs>>)\nmortal| #-1 PERMISSION DENIED\n> think playmem(<<theirs>>)\nmortal| #-1 PERMISSION DENIED\n> think objmem(<<theirs>>/*)\nmortal| 0\n> think playmem(#1)\nmortal| #-1 PERMISSION DENIED\n> think objmem()\nmortal| I don't see that here.\nmortal| #-1 PERMISSION DENIED\n> @create Mem\nmortal| Mem created as object <<new1>>\n> think playmem(Mem)\nmortal| 0",
+      "as": "mortal",
+      "commands": [
+        "think objmem(nosuch)",
+        "think objmem(nosuch/x)",
+        "think objmem(me/nosuch)",
+        "think playmem(nosuch)",
+        "think objmem(<<theirs>>)",
+        "think playmem(<<theirs>>)",
+        "think objmem(<<theirs>>/*)",
+        "think playmem(#1)",
+        "think objmem()",
+        "@create Mem",
+        "think playmem(Mem)"
+      ]
+    },
+    {
+      "expected": "> @create Mem\nmortal| Mem created as object <<new1>>\n> @va Mem=abc\nmortal| Set.\n> &bar Mem=abcdef\nmortal| Set.\n> think objmem(Mem)\nmortal| 120\n= I don't see that here.\n= #-1 PERMISSION DENIED",
+      "as": "mortal",
+      "commands": [
+        "@create Mem",
+        "@va Mem=abc",
+        "&bar Mem=abcdef",
+        "think objmem(Mem)"
+      ],
+      "check": "playmem(nosuch)"
+    }
+  ]
+}

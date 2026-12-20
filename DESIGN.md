@@ -1107,6 +1107,7 @@ handful of commands needed for a minimal experience, not the full command table.
       `set`, `create`, `tel`, `force`, `trigger`, `wait`, `command`, `link`, `wipe`,
       `remit`), connections (`conn`, `idle`, `lwho`, `doing`, `ports`, `cwho`, `pmatch`),
       mail, SQL, or are `search`, `stats`, `money`, `objmem`/`playmem`; Tcl is out of scope.
+      (All of these but SQL are built since.)
 - [x] **Parser: C's `parse_to` closers** (`parser-closers.json`, 35 cases). A `)` or `]` that
       isn't on `parse_to`'s 32-entry nesting stack still ends the scan when it's the delimiter
       (C only unwinds to a closer it finds on the stack), so `regmatch(abc,[a)` calls `regmatch`
@@ -1233,7 +1234,7 @@ handful of commands needed for a minimal experience, not the full command table.
       dequeueing switched on for it with C's warning; the commands' messages join `@kick`'s) and
       `QUEUE_WARP` (C *sets* every wait's due time to `-secs`, so all are due and `do_second`
       releases one per second, in their old order; timed semaphores move), `/dump`, `/check`,
-      `/events` through `Connections.warpTimer` (`/idle`: no idle timeouts yet).
+      `/events`, `/idle` through `Connections.warpTimer`.
       `commands-timewarp.json` (9 cases, nested `do_top` quirks included), `KickCommandsTest`.
       **`@list`, `@list_file`, `version`, `info` and `@timecheck` built 2026-12-12:** every
       `@list` option. The ones walking C's static tables (commands, switches, permissions,
@@ -1320,6 +1321,17 @@ handful of commands needed for a minimal experience, not the full command table.
       (`announce_connect`'s `look_in`, missing until then), TERSE, ANSI and Pueblo players, a DARK
       or locked room, being inside a thing, failed attempts, PAGE LOCK, `cd`, reconnecting, and
       the VACATION flag, which a login clears.
+      **Idle timeouts and the functions about connections built 2026-12-20**: `check_idle`
+      (`GameServer.checkIdle`, every `idle_interval` while `idlechecking` is enabled): players
+      past their `Timeout` attribute or `idle_timeout` ("*** Inactivity Timeout ***") and
+      connections not logged in past `conn_timeout` ("*** Login Timeout ***") are closed; those
+      with the idle power stay, and go DARK with `idle_wiz_dark` until that connection types. A
+      connection's limit is read at login and when the player's own `Timeout` changes, so a later
+      `@admin idle_timeout` or a parent's change waits for the next login, as in C. `lwho`,
+      `ports`, `conn`, `idle` (over `Connections.connected`), `pmatch`, `objmem`/`playmem`
+      (C's arithmetic with the oracle build's 88-byte `OBJ`). `sessions/idle.json` (77 steps),
+      `commands-memory.json`. The server now wakes at least once a second, as C's alarm does: with
+      an empty queue it could sleep 999 seconds, and checkpoints, `@dbck` and `@cron` with it.
       Left of `command_table`: `@hashresize`/`@logrotate`, the
       persistence ones (`@restart`, `@fixdb`, `@freelist`), and the `@sql` module.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix

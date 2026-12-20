@@ -1,0 +1,1101 @@
+{
+  "notes": "Idle timeouts and the functions about connections (SessionScript). idle_interval is huge, so the idle check runs only when a step warps its timer; wait is the time that passes after a line. t is timed out again and again, i has the idle power, w is a wizard, b watches; sync is DARK and may idle.",
+  "setup": [
+    {
+      "as": "g",
+      "open": true,
+      "line": "connect Wizard potrzebie",
+      "screen": true,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin command_quota_max=1000000",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin command_quota_increment=1000000",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin idle_interval=100000",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timewarp/idle 200000",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JIdleT=jmushtest",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JIdleT)",
+      "ref": "t",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JIdleB=jmushtest",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JIdleB)",
+      "ref": "b",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JIdlePow=jmushtest",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JIdlePow)",
+      "ref": "i",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JIdleWiz=jmushtest",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JIdleWiz)",
+      "ref": "w",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JIdleE=jmushtest",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(*JIdleE)",
+      "ref": "e",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<w>>=wizard",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@power <<i>>=idle",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@power <<e>>=idle",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<e>>=dark",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@create JIBox",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(JIBox)",
+      "ref": "box",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@dig JIRoom",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "lastcreate(me,r)",
+      "ref": "room",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@tel <<t>>=<<room>>",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@tel <<b>>=<<room>>",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@tel <<i>>=<<room>>",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@tel <<w>>=<<room>>",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@tel <<e>>=<<room>>",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "sync",
+      "open": true,
+      "line": "connect JIdleE jmushtest",
+      "screen": true,
+      "wait": 0
+    },
+    {
+      "as": "b",
+      "open": true,
+      "line": "connect JIdleB jmushtest",
+      "screen": true,
+      "wait": 0
+    },
+    {
+      "as": "t",
+      "open": true,
+      "line": "connect JIdleT jmushtest",
+      "screen": true,
+      "wait": 0
+    },
+    {
+      "as": "t",
+      "open": false,
+      "line": "@create JITiny",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "t",
+      "open": false,
+      "line": "num(JITiny)",
+      "ref": "tiny",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "i",
+      "open": true,
+      "line": "connect JIdlePow jmushtest",
+      "screen": true,
+      "wait": 0
+    },
+    {
+      "as": "w",
+      "open": true,
+      "line": "connect JIdleWiz jmushtest",
+      "screen": true,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@adisconnect <<t>>=@pemit <<b>>=bye: %0",
+      "screen": false,
+      "wait": 0
+    }
+  ],
+  "steps": [
+    {
+      "as": "b",
+      "open": false,
+      "line": "think [lwho()] [who()]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "<<w>> <<i>> <<t>> <<b>> #1 <<w>> <<i>> <<t>> <<b>> #1\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think [lwho()]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "<<w>> <<i>> <<t>> <<b>> <<e>> #1\r\n"
+      }
+    },
+    {
+      "as": "t2",
+      "open": true,
+      "line": "connect JIdleT jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "wait": 0,
+      "expected": {
+        "sync": "JIdleT has reconnected.\r\n",
+        "b": "JIdleT has reconnected.\r\n",
+        "t": "Last connect was from <site> on <time>.\r\nJIRoom\r\nContents:\r\nJIdleE\r\nJIdleWiz\r\nJIdlePow\r\nJIdleB\r\n",
+        "i": "JIdleT has reconnected.\r\n",
+        "w": "JIdleT has reconnected.\r\n",
+        "t2": "Last connect was from <site> on <time>.\r\nJIRoom\r\nContents:\r\nJIdleE\r\nJIdleWiz\r\nJIdlePow\r\nJIdleB\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think [lwho()]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "<<t>> <<w>> <<i>> <<t>> <<b>> #1\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think [words(ports(<<t>>))] [words(ports(<<b>>))] <[ports(nosuch)]> <[ports(#0)]> [isnum(ports(me))]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "2 1 <> <> 1\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think <[ports(me)]> <[ports(nosuch)]>",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "<> <>\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think [pmatch(JIdleT)] [pmatch(*jidlet)] [pmatch(JIdle)] [pmatch(JIdleP)] [pmatch(*JIdleP)] [pmatch(#1)] [pmatch(#0)] [pmatch(#)] [pmatch(#x)] [pmatch()] [pmatch(*)] [pmatch(me)] [pmatch(<<b>>)] [pmatch(JIdleE)]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "<<t>> <<t>> #-2 <<i>> <<i>> #1 #-1 #-1 #-1 #-1 #-1 #-1 <<b>> <<e>>\r\n"
+      }
+    },
+    {
+      "as": "t",
+      "open": false,
+      "line": "@alias me=JITee",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "t": "Alias set.\r\n",
+        "t2": "Alias set.\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think [pmatch(JITee)] [pmatch(JITe)] [gte(conn(JITee),0)]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "<<t>> #-1 1\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<w>>=dark",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think [pmatch(JIdleW)] [pmatch(JIdleWiz)] [conn(JIdleWiz)] [idle(JIdleWiz)] [lwho()]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "#-1 <<w>> -1 -1 <<t>> <<i>> <<t>> <<b>> #1\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think [pmatch(JIdleW)] [gte(conn(JIdleWiz),0)] [gte(idle(JIdleWiz),0)]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "<<w>> 1 1\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set <<w>>=!dark",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Cleared.\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think [conn(nosuch)] [idle(nosuch)] [conn(#0)] [gte(idle(#1),0)] [idle(me)]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "-1 -1 -1 1 0\r\n"
+      }
+    },
+    {
+      "as": "t2",
+      "open": false,
+      "line": "think t2 typed",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "t": "t2 typed\r\n",
+        "t2": "t2 typed\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think waiting",
+      "screen": false,
+      "wait": 3,
+      "expected": {
+        "g": "waiting\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think [gte(idle(<<t>>),3)] [gte(conn(<<t>>),3)] [idle(me)]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "1 1 0\r\n"
+      }
+    },
+    {
+      "as": "t",
+      "open": false,
+      "line": "think typed",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "t": "typed\r\n",
+        "t2": "typed\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think [lt(idle(<<t>>),3)]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "1\r\n"
+      }
+    },
+    {
+      "as": "t",
+      "open": false,
+      "line": "think playmem: [eq(sub(playmem(me),objmem(me)),objmem(JITiny))]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "t": "playmem: 1\r\n",
+        "t2": "playmem: 1\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timewarp/idle 200000",
+      "screen": false,
+      "wait": 2,
+      "expected": {}
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think nobody timed out",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "nobody timed out\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timeout <<t>>=1",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timeout <<i>>=1",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timewarp/idle 200000",
+      "screen": false,
+      "wait": 3,
+      "expected": {
+        "sync": "JIdleT has partially disconnected.\r\nJIdleT has disconnected.\r\n",
+        "b": "JIdleT has partially disconnected.\r\nJIdleT has disconnected.\r\nbye: timeout\r\n",
+        "t": "*** Inactivity Timeout ***\r\n*** TinyMUSH Disconnected ***\r\n<closed>",
+        "i": "JIdleT has partially disconnected.\r\nJIdleT has disconnected.\r\n",
+        "w": "JIdleT has partially disconnected.\r\nJIdleT has disconnected.\r\n",
+        "t2": "*** Inactivity Timeout ***\r\n*** TinyMUSH Disconnected ***\r\n<closed>"
+      }
+    },
+    {
+      "as": "i",
+      "open": false,
+      "line": "think still here",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "i": "still here\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think lwho: [lwho()]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "lwho: <<w>> <<i>> <<b>> #1\r\n"
+      }
+    },
+    {
+      "as": "t",
+      "open": true,
+      "line": "connect JIdleT jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "wait": 0,
+      "expected": {
+        "sync": "JIdleT has connected.\r\n",
+        "b": "JIdleT has connected.\r\n",
+        "i": "JIdleT has connected.\r\n",
+        "w": "JIdleT has connected.\r\n",
+        "t": "Last connect was from <site> on <time>.\r\nJIRoom\r\nContents:\r\nJIdleE\r\nJIdleWiz\r\nJIdlePow\r\nJIdleB\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timeout <<t>>=",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timewarp/idle 200000",
+      "screen": false,
+      "wait": 3,
+      "expected": {}
+    },
+    {
+      "as": "t",
+      "open": false,
+      "line": "think still here",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "t": "still here\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timeout <<box>>=1",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@parent <<t>>=<<box>>",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Parent set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timewarp/idle 200000",
+      "screen": false,
+      "wait": 3,
+      "expected": {}
+    },
+    {
+      "as": "t",
+      "open": false,
+      "line": "think still here",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "t": "still here\r\n"
+      }
+    },
+    {
+      "as": "t",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "sync": "JIdleT has disconnected.\r\n",
+        "b": "JIdleT has disconnected.\r\nbye: quit\r\n",
+        "i": "JIdleT has disconnected.\r\n",
+        "w": "JIdleT has disconnected.\r\n",
+        "t": "<screen><closed>"
+      }
+    },
+    {
+      "as": "t",
+      "open": true,
+      "line": "connect JIdleT jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "wait": 0,
+      "expected": {
+        "sync": "JIdleT has connected.\r\n",
+        "b": "JIdleT has connected.\r\n",
+        "i": "JIdleT has connected.\r\n",
+        "w": "JIdleT has connected.\r\n",
+        "t": "Last connect was from <site> on <time>.\r\nJIRoom\r\nContents:\r\nJIdleE\r\nJIdleWiz\r\nJIdlePow\r\nJIdleB\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timewarp/idle 200000",
+      "screen": false,
+      "wait": 3,
+      "expected": {
+        "sync": "JIdleT has disconnected.\r\n",
+        "b": "JIdleT has disconnected.\r\nbye: timeout\r\n",
+        "i": "JIdleT has disconnected.\r\n",
+        "w": "JIdleT has disconnected.\r\n",
+        "t": "*** Inactivity Timeout ***\r\n*** TinyMUSH Disconnected ***\r\n<closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@parent <<t>>=",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Parent cleared.\r\n"
+      }
+    },
+    {
+      "as": "t",
+      "open": true,
+      "line": "connect JIdleT jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "wait": 0,
+      "expected": {
+        "sync": "JIdleT has connected.\r\n",
+        "b": "JIdleT has connected.\r\n",
+        "i": "JIdleT has connected.\r\n",
+        "w": "JIdleT has connected.\r\n",
+        "t": "Last connect was from <site> on <time>.\r\nJIRoom\r\nContents:\r\nJIdleE\r\nJIdleWiz\r\nJIdlePow\r\nJIdleB\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin idle_timeout=1",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timewarp/idle 200000",
+      "screen": false,
+      "wait": 3,
+      "expected": {}
+    },
+    {
+      "as": "t",
+      "open": false,
+      "line": "think still here",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "t": "still here\r\n"
+      }
+    },
+    {
+      "as": "t",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "sync": "JIdleT has disconnected.\r\n",
+        "b": "JIdleT has disconnected.\r\nbye: quit\r\n",
+        "i": "JIdleT has disconnected.\r\n",
+        "w": "JIdleT has disconnected.\r\n",
+        "t": "<screen><closed>"
+      }
+    },
+    {
+      "as": "t",
+      "open": true,
+      "line": "connect JIdleT jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "wait": 0,
+      "expected": {
+        "sync": "JIdleT has connected.\r\n",
+        "b": "JIdleT has connected.\r\n",
+        "i": "JIdleT has connected.\r\n",
+        "w": "JIdleT has connected.\r\n",
+        "t": "Last connect was from <site> on <time>.\r\nJIRoom\r\nContents:\r\nJIdleE\r\nJIdleWiz\r\nJIdlePow\r\nJIdleB\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@disable idlechecking",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Disabled.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timewarp/idle 200000",
+      "screen": false,
+      "wait": 3,
+      "expected": {}
+    },
+    {
+      "as": "t",
+      "open": false,
+      "line": "think still here",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "t": "still here\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think waiting",
+      "screen": false,
+      "wait": 3,
+      "expected": {
+        "g": "waiting\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@enable idlechecking",
+      "screen": false,
+      "wait": 2,
+      "expected": {
+        "g": "Enabled.\r\n",
+        "sync": "JIdleT has disconnected.\r\n",
+        "b": "JIdleT has disconnected.\r\nbye: timeout\r\n",
+        "i": "JIdleT has disconnected.\r\n",
+        "w": "JIdleT has disconnected.\r\n",
+        "t": "*** Inactivity Timeout ***\r\n*** TinyMUSH Disconnected ***\r\n<closed>"
+      }
+    },
+    {
+      "as": "x",
+      "open": true,
+      "line": "connect JIdleT wrong",
+      "screen": false,
+      "from": "Either",
+      "wait": 0,
+      "expected": {
+        "x": "Either that player does not exist, or has a different password.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timewarp/idle 200000",
+      "screen": false,
+      "wait": 2,
+      "expected": {}
+    },
+    {
+      "as": "x",
+      "open": false,
+      "line": "connect JIdleT wrong",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "x": "Either that player does not exist, or has a different password.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin conn_timeout=1",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timewarp/idle 200000",
+      "screen": false,
+      "wait": 3,
+      "expected": {
+        "x": "*** Login Timeout ***\r\n<closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin idle_wiz_dark=yes",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timewarp/idle 200000",
+      "screen": false,
+      "wait": 3,
+      "expected": {}
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think [hasflag(<<w>>,dark)] [hasflag(<<i>>,dark)] [hasflag(<<b>>,dark)] [hasflag(me,dark)]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "1 1 0 0\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think lwho: [lwho()]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "lwho: <<b>> #1\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "think back",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "w": "back\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think hasflag(<<w>>,dark)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "0\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think lwho: [lwho()]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "lwho: <<w>> <<b>> #1\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@boot <<i>>",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "You booted JIdlePow off!\r\n1 connection closed.\r\n",
+        "sync": "JIdlePow has disconnected.\r\n",
+        "b": "JIdlePow has disconnected.\r\n",
+        "i": "Wizard gently shows you the door.\r\n*** TinyMUSH Disconnected ***\r\n<closed>",
+        "w": "JIdlePow has disconnected.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think hasflag(<<i>>,dark)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "0\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timewarp/idle 200000",
+      "screen": false,
+      "wait": 3,
+      "expected": {}
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think awake",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "awake\r\n"
+      }
+    },
+    {
+      "as": "w2",
+      "open": true,
+      "line": "connect JIdleWiz jmushtest",
+      "screen": false,
+      "from": "Last connect",
+      "wait": 0,
+      "expected": {
+        "w": "Last connect was from <site> on <time>.\r\nJIRoom(<<room>>R)\r\nContents:\r\nJIdleE(<<e>>PDc)\r\nJIdleB(<<b>>Pc)\r\n",
+        "w2": "Last connect was from <site> on <time>.\r\nJIRoom(<<room>>R)\r\nContents:\r\nJIdleE(<<e>>PDc)\r\nJIdleB(<<b>>Pc)\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think hasflag(<<w>>,dark)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "1\r\n"
+      }
+    },
+    {
+      "as": "w2",
+      "open": false,
+      "line": "think me too",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "w": "me too\r\n",
+        "w2": "me too\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think hasflag(<<w>>,dark)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "1\r\n"
+      }
+    },
+    {
+      "as": "w",
+      "open": false,
+      "line": "think back",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "w": "back\r\n",
+        "w2": "back\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think hasflag(<<w>>,dark)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "0\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@timewarp/idle 200000",
+      "screen": false,
+      "wait": 3,
+      "expected": {}
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@boot <<w>>",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "You booted JIdleWiz off!\r\n2 connections closed.\r\n",
+        "w": "Wizard gently shows you the door.\r\n*** TinyMUSH Disconnected ***\r\n<closed>",
+        "w2": "Wizard gently shows you the door.\r\n*** TinyMUSH Disconnected ***\r\n<closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think hasflag(<<w>>,dark)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "1\r\n"
+      }
+    },
+    {
+      "as": "b",
+      "open": false,
+      "line": "think end",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "b": "end\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think end",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "end\r\n"
+      }
+    }
+  ],
+  "cleanup": [
+    "@admin idle_wiz_dark=no",
+    "@admin idle_timeout=3600",
+    "@admin conn_timeout=120",
+    "@admin idle_interval=60",
+    "@enable idlechecking",
+    "@timewarp/idle 200000",
+    "@set me=!dark",
+    "@destroy/override/instant <<tiny>>",
+    "@destroy/override/instant <<room>>",
+    "@destroy/override/instant <<box>>",
+    "@set *JIdleWiz=!wizard",
+    "@destroy/override/instant *JIdleT",
+    "@destroy/override/instant *JIdleB",
+    "@destroy/override/instant *JIdlePow",
+    "@destroy/override/instant *JIdleWiz",
+    "@destroy/override/instant *JIdleE",
+    "@dbck"
+  ]
+}

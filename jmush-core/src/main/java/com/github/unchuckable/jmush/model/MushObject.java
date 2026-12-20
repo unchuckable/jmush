@@ -341,12 +341,20 @@ public class MushObject {
         database.dailyChanged(this, true);
       }
     }
+    timeoutChanged(attribute);
     return this;
   }
 
   /** {@link #setAttribute(AttributeDefinition, AttributeValue)} with a plain value. */
   public MushObject setAttribute(AttributeDefinition attribute, String text) {
     return setAttribute(attribute, AttributeValue.of(text));
+  }
+
+  /** {@code atr_add_raw}/{@code atr_clr} on {@code A_TIMEOUT}: the connections read it again. */
+  private void timeoutChanged(AttributeDefinition attribute) {
+    if (attribute == BuiltinAttributes.TIMEOUT && database != null) {
+      database.connections().reloadTimeout(this);
+    }
   }
 
   /** Removes this object's own value for {@code attribute} ({@code atr_clr}). */
@@ -362,6 +370,7 @@ public class MushObject {
         database.dailyChanged(this, false);
       }
     }
+    timeoutChanged(attribute);
     return this;
   }
 

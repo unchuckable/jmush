@@ -9,6 +9,7 @@ import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
+import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Connections;
 import com.github.unchuckable.jmush.model.Database;
@@ -27,6 +28,7 @@ import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.expressions.ContextExpressions;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -716,6 +718,115 @@ public final class ObjectFunctions {
     }
     MushObject player = ObjectMatching.lookupPlayer(ctx.database(), ctx.getExecutor(), text);
     return player == null ? Value.of(MushErrors.NO_MATCH) : Value.ofDbRef(player.getDbRef());
+  }
+
+  /**
+   * {@code pmatch(name)}: the player of that exact name or alias (a leading {@code *} ignored), or
+   * the one connected player whose name starts with it; {@code #n} only if it's a player. {@code
+   * #-1} for none, {@code #-2} for several; {@code me} isn't special.
+   */
+  @MushFunction(name = "pmatch")
+  public static Value pmatch(ExecutionContext ctx, Value name) {
+    Database db = ctx.database();
+    String text = name.asString();
+    if (text.length() > 1 && text.charAt(0) == '#') {
+      int number = CNumbers.parseDbref(text, 1, text.length());
+      MushObject thing = number < 0 ? null : db.get(number);
+      return MushObject.isGood(thing) && thing.getType() == ObjectType.PLAYER
+          ? Value.ofDbRef(thing.getDbRef())
+          : NOTHING;
+    }
+    if (text.startsWith("*")) {
+      text = text.substring(1);
+    }
+    MushObject player = db.playerByName(text);
+    if (player != null) {
+      return MushObject.isGood(player) ? Value.ofDbRef(player.getDbRef()) : NOTHING;
+    }
+    ObjectMatching.ConnectedMatch connected =
+        ObjectMatching.findConnected(db, ctx.getExecutor(), text);
+    if (connected.ambiguous()) {
+      return Value.of("#-2");
+    }
+    return connected.player() == null ? NOTHING : Value.ofDbRef(connected.player().getDbRef());
+  }
+
+  /** {@code sizeof(OBJ)} in the oracle's (64-bit, GDBM) build. */
+  private static final int OBJECT_SIZE = 88;
+
+  /**
+   * {@code mem_usage}: what C counts for {@code thing} -- the struct, the name, and each stored
+   * attribute's name and text. C stores the name and the money as attributes too, and a value with
+   * a recorded owner or flags with {@code atr_encode}'s prefix.
+   */
+  private static int memoryUsage(Database db, MushObject thing) {
+    int name = thing.getName().length();
+    int size = OBJECT_SIZE + name + 1;
+    size += BuiltinAttributes.NAME.name().length() + name;
+    size += BuiltinAttributes.MONEY.name().length() + Integer.toString(thing.getPennies()).length();
+    for (Map.Entry<AttributeDefinition, AttributeValue> e : thing.getAttributes().entrySet()) {
+      AttributeValue value = e.getValue();
+      size += value.text().length();
+      if (value.owner() != null || !value.flags().isEmpty()) {
+        DbRef owner = value.owner() != null ? value.owner() : thing.getOwner();
+        int flags = 0;
+        for (AttributeFlag flag : value.flags()) {
+          flags |= flag.bit();
+        }
+        size += 3; // the marker and two colons
+        size += Integer.toString(owner.number()).length() + Integer.toString(flags).length();
+      }
+      if (db.attributes().isDefined(e.getKey())) {
+        size += e.getKey().name().length();
+      }
+    }
+    return size;
+  }
+
+  /**
+   * {@code objmem(obj)}: the bytes C would count for an object ({@link #memoryUsage}); {@code
+   * objmem(obj/pattern)}: the length of the matching attributes' texts the executor may read.
+   */
+  @MushFunction(name = "objmem")
+  public static Value objmem(ExecutionContext ctx, Value what) {
+    String text = what.asString();
+    if (text.indexOf('/') >= 0) {
+      Matching.WildTarget target = Matching.parseAttribWild(ctx, text, false, false, true);
+      int size = 0;
+      if (target != null && AttributeAccess.examinable(ctx, ctx.getExecutor(), target.thing())) {
+        for (AttributeDefinition attribute : target.attributes()) {
+          Resolved value = AttributeAccess.get(target.thing(), attribute);
+          if (AttributeAccess.readAttr(
+              ctx, ctx.getExecutor(), target.thing(), attribute, value.owner(), value.flags())) {
+            size += value.text().length();
+          }
+        }
+      }
+      return Value.ofInt(size);
+    }
+    MushObject thing = matchThing(ctx, text);
+    if (thing == null || !AttributeAccess.examinable(ctx, ctx.getExecutor(), thing)) {
+      return Value.of(MushErrors.PERMISSION_DENIED);
+    }
+    return Value.ofInt(memoryUsage(ctx.database(), thing));
+  }
+
+  /** {@code playmem(player)}: {@link #objmem} of everything the object owns. */
+  @MushFunction(name = "playmem")
+  public static Value playmem(ExecutionContext ctx, Value who) {
+    Database db = ctx.database();
+    MushObject owner = matchThing(ctx, who.asString());
+    if (owner == null || !AttributeAccess.examinable(ctx, ctx.getExecutor(), owner)) {
+      return Value.of(MushErrors.PERMISSION_DENIED);
+    }
+    int total = 0;
+    for (int i = 0; i < db.top(); i++) {
+      MushObject object = db.get(i);
+      if (object != null && object.getOwner().equals(owner.getDbRef())) {
+        total += memoryUsage(db, object);
+      }
+    }
+    return Value.ofInt(total);
   }
 
   /**

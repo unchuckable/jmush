@@ -32,10 +32,14 @@ import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -803,6 +807,54 @@ class GameServerTest {
     both[1].send("fine");
     assertEquals("<fine> for #1 by #2 with \r\n", both[1].readUntil("\r\n"));
     assertEquals("No such player.\r\n<>\r\n", both[0].command("think <[program(here,me/va)]>"));
+  }
+
+  /** A quiet server's timers still run: nothing is typed after the clock moves. */
+  @Test
+  void idleConnectionsAreEndedOnAQuietServer() throws IOException {
+    AtomicInteger waited = new AtomicInteger();
+    start(
+        "idle_timeout 100\nidle_wiz_dark yes\n",
+        database -> database.setClock(movable(database.clock(), waited)));
+    Client wizard = connectedAs("Wizard", "potrzebie");
+    Client mortal = client();
+    mortal.readUntil("CONNECT SCREEN\r\n");
+    mortal.send("create Newbie secret");
+    mortal.sync();
+    Client nobody = client();
+    nobody.readUntil("CONNECT SCREEN\r\n");
+    waited.set(200);
+    assertTrue(mortal.closed());
+    assertEquals("*** Inactivity Timeout ***\r\nBYE\r\n", mortal.rest());
+    assertTrue(nobody.closed());
+    assertEquals("*** Login Timeout ***\r\n", nobody.rest());
+    // the wizard went DARK, which another connection sees in WHO and typing undoes
+    Client second = connectedAs("Wizard", "potrzebie");
+    assertTrue(
+        Pattern.compile("Wizard +\\S+ +3md").matcher(second.command("WHO")).find(),
+        "an idle wizard is marked d");
+    assertEquals("1\r\n", second.command("think hasflag(me,dark)"));
+    wizard.sync();
+    assertEquals("0\r\n", second.command("think hasflag(me,dark)"));
+  }
+
+  private static Clock movable(Clock clock, AtomicInteger seconds) {
+    return new Clock() {
+      @Override
+      public ZoneId getZone() {
+        return clock.getZone();
+      }
+
+      @Override
+      public Clock withZone(ZoneId zone) {
+        throw new UnsupportedOperationException();
+      }
+
+      @Override
+      public Instant instant() {
+        return clock.instant().plusSeconds(seconds.get());
+      }
+    };
   }
 
   @Test

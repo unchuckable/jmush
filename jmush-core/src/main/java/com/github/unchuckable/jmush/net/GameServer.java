@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.net;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.command.CommandProcessor;
 import com.github.unchuckable.jmush.command.CronCommands;
 import com.github.unchuckable.jmush.command.Destruction;
@@ -66,7 +67,7 @@ import java.util.stream.Collectors;
  * Connections}, so a message to a connected player is queued on each of its connections as it's
  * made.
  *
- * <p>Not yet: idle timeouts, hostname lookups, the relay.
+ * <p>Not yet: hostname lookups, the relay.
  */
 public final class GameServer implements Connections {
 
@@ -128,6 +129,9 @@ public final class GameServer implements Connections {
   private long checkCounter;
   // mudstate.dump_counter: when the next checkpoint dump is due (epoch seconds)
   private long dumpCounter;
+
+  // mudstate.idle_counter: the next check_idle
+  private long idleCounter;
   // mudstate.events_counter: the next minute check_cron looks at (epoch seconds)
   private long eventsCounter;
   private final QueueRunner queue;
@@ -185,6 +189,7 @@ public final class GameServer implements Connections {
     checkCounter =
         start + (config.checkOffset() == 0 ? config.checkInterval() : config.checkOffset());
     dumpCounter = start + (config.dumpOffset() == 0 ? config.dumpInterval() : config.dumpOffset());
+    idleCounter = start + config.idleInterval();
     // init_timer: the beginning of the next minute
     eventsCounter = start + (60 - start % 60);
     runStartups();
@@ -218,13 +223,18 @@ public final class GameServer implements Connections {
             dumpCounter = config.dumpInterval() + now;
             DumpCommands.checkpoint(processor.context(db.get(Database.GOD)));
           }
+          if (db.isEnabled(ControlFlag.IDLECHECKING) && idleCounter <= now) {
+            idleCounter = config.idleInterval() + now;
+            checkIdle(now);
+          }
           if (db.isEnabled(ControlFlag.EVENTCHECKING) && now >= eventsCounter) {
             CronCommands.check(processor, eventsCounter);
             eventsCounter += 60;
           }
         }
-        // que_next(), and the next timeslice when throttled input is waiting
-        long timeout = db.queue().nextTimeout(now) * 1000L;
+        // que_next(), at most the second until C's next alarm (the timers above), and the next
+        // timeslice when throttled input is waiting
+        long timeout = Math.min(db.queue().nextTimeout(now), 1) * 1000L;
         if (pendingInput) {
           timeout =
               Math.min(
@@ -253,9 +263,12 @@ public final class GameServer implements Connections {
           if (!ready.contains(key) || d.closed) {
             continue;
           }
-          if (key.isReadable() && !read(d)) {
-            shutdownSocket(d, Reason.SOCKDIED);
-            continue;
+          if (key.isReadable()) {
+            undoAutoDark(d);
+            if (!read(d)) {
+              shutdownSocket(d, Reason.SOCKDIED);
+              continue;
+            }
           }
           if (key.isValid() && key.isWritable() && !d.flush()) {
             shutdownSocket(d, Reason.SOCKDIED);
@@ -473,9 +486,7 @@ public final class GameServer implements Connections {
       case DUMP -> dumpCounter -= seconds;
       case CHECK -> checkCounter -= seconds;
       case EVENTS -> eventsCounter -= seconds;
-      case IDLE -> {
-        // no idle timeouts yet
-      }
+      case IDLE -> idleCounter -= seconds;
     }
   }
 
@@ -486,8 +497,73 @@ public final class GameServer implements Connections {
       case DUMP -> (int) (dumpCounter - now);
       case CHECK -> (int) (checkCounter - now);
       case EVENTS -> (int) (eventsCounter - now);
-      case IDLE -> 0; // no idle timeouts yet
+      case IDLE -> (int) (idleCounter - now);
     };
+  }
+
+  @Override
+  public List<Connected> connected() {
+    List<Connected> connected = new ArrayList<>();
+    for (Descriptor d : descriptors) {
+      if (d.isConnected()) {
+        connected.add(new Connected(d.player, d.number, d.connectedAt, d.lastTime));
+      }
+    }
+    return connected;
+  }
+
+  /** {@code d->timeout}: the player's {@code Timeout} attribute, else {@code idle_timeout}. */
+  private int timeoutFor(MushObject player) {
+    int timeout =
+        CNumbers.atoi(AttributeAccess.getInherited(db, player, BuiltinAttributes.TIMEOUT).text());
+    return timeout > 0 ? timeout : config.idleTimeout();
+  }
+
+  @Override
+  public void reloadTimeout(MushObject player) {
+    for (Descriptor d : descriptors) {
+      if (d.player == player) {
+        d.timeout = timeoutFor(player);
+      }
+    }
+  }
+
+  /**
+   * {@code check_idle}: ends connections idle for too long, logged in or not. Players with the idle
+   * power and wizards stay, but go DARK with {@code idle_wiz_dark}.
+   */
+  private void checkIdle(long now) {
+    for (Descriptor d : List.copyOf(descriptors)) {
+      if (d.closed) {
+        continue;
+      }
+      if (!d.isConnected()) {
+        if (now - d.connectedAt > config.connTimeout()) {
+          d.queueRaw("*** Login Timeout ***\r\n");
+          shutdownSocket(d, Reason.TIMEOUT);
+        }
+        continue;
+      }
+      long idle = now - d.lastTime;
+      boolean mayIdle = d.player.hasPower(Power.IDLE) || AttributeAccess.isWizard(db, d.player);
+      if (idle > d.timeout && !mayIdle) {
+        d.queueRaw("*** Inactivity Timeout ***\r\n");
+        shutdownSocket(d, Reason.TIMEOUT);
+      } else if (config.idleWizDark()
+          && idle > config.idleTimeout()
+          && mayIdle
+          && !d.player.hasFlag(Flag.DARK)) {
+        d.player.addFlag(Flag.DARK);
+        d.autoDark = true;
+      }
+    }
+  }
+
+  private static void undoAutoDark(Descriptor d) {
+    if (d.autoDark) {
+      d.autoDark = false;
+      d.player.removeFlag(Flag.DARK);
+    }
   }
 
   /** {@code logged_out}: the player's first connection that isn't idle does {@code command}. */
@@ -830,6 +906,7 @@ public final class GameServer implements Connections {
 
   /** {@code announce_connect}. */
   private void announceConnect(MushObject player, Descriptor d) {
+    d.timeout = timeoutFor(player);
     recordPlayers = Math.max(recordPlayers, connectedCount());
     player.addFlag(Flag.CONNECTED);
     if (d.puebloClient) {
@@ -1028,6 +1105,7 @@ public final class GameServer implements Connections {
       player.removeFlag(Flag.HTML);
       processor.modules().disconnected(processor.context(player), player);
       connectActions(player, BuiltinAttributes.ADISCONNECT, List.of(reason));
+      undoAutoDark(d);
       if (player.hasPower(Power.GUEST)) {
         player.addFlag(Flag.DARK);
       }
