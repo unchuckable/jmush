@@ -12,6 +12,8 @@ import com.github.unchuckable.jmush.command.Looking;
 import com.github.unchuckable.jmush.command.QueueRunner;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.config.SiteRule;
+import com.github.unchuckable.jmush.log.GameLog;
+import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeValue;
@@ -63,6 +65,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.event.Level;
 
 /**
  * The game's network loop: {@code bsd.c}'s {@code shovechars} with {@code netcommon.c}'s command
@@ -669,10 +672,9 @@ public final class GameServer implements Connections {
             words[5])) {
       if (millis() - lastRefusal >= REFUSAL_LOG_MILLIS) {
         lastRefusal = millis();
-        System.err.println(
-            "jmush: refused a relay connection from "
-                + arrival.channel.getRemoteAddress()
-                + ": it doesn't know the secret");
+        GameLog.at(config, LogCategory.SECURITY, Level.WARN)
+            .addKeyValue("address", arrival.channel.getRemoteAddress())
+            .log("refused a relay connection: it doesn't know the secret");
       }
       throw new IOException("not our relay");
     }
@@ -818,6 +820,13 @@ public final class GameServer implements Connections {
         processed++;
         String line = d.nextLine();
         d.lastTime = now();
+        if (GameLog.enabled(config, LogCategory.KEYBOARD_COMMANDS)) {
+          GameLog.at(config, LogCategory.KEYBOARD_COMMANDS)
+              .addKeyValue("descriptor", d.number)
+              .addKeyValue("address", d.address)
+              .addKeyValue("line", line)
+              .log("typed");
+        }
         if (d.program != null) {
           handleProgram(d, line);
         } else {
@@ -851,6 +860,9 @@ public final class GameServer implements Connections {
       String address) {
     if (inetAddress != null
         && (SiteRule.check(config.accessSites(), inetAddress) & SiteRule.FORBIDDEN) != 0) {
+      GameLog.at(config, LogCategory.SECURITY)
+          .addKeyValue("address", address)
+          .log("refused a connection from a forbidden site");
       // new_connection: fcache_rawdump of the badsite file, and the socket is closed
       try {
         byte[] file = files.get(TextFiles.Kind.BADSITE);
@@ -878,6 +890,11 @@ public final class GameServer implements Connections {
     d.startLogin(now(), config.retryLimit(), config.commandQuotaMax());
     d.attach(channel, key, millis());
     descriptors.add(0, d);
+    GameLog.at(config, LogCategory.NETWORK)
+        .addKeyValue("descriptor", d.number)
+        .addKeyValue("address", address)
+        .addKeyValue("relayed", session != null)
+        .log("connection opened");
     welcome(d);
   }
 
@@ -1272,6 +1289,11 @@ public final class GameServer implements Connections {
       boolean full = max >= 0 && connectedCount() >= max;
       MushObject player = connectPlayer(d, user, password);
       if (player == null) {
+        GameLog.at(config, LogCategory.SECURITY, Level.WARN)
+            .addKeyValue("name", user)
+            .addKeyValue("descriptor", d.number)
+            .addKeyValue("address", d.address)
+            .log("failed login");
         d.queueRaw(CONNECT_FAIL);
         if (--d.retriesLeft <= 0) {
           shutdownSocket(d, Reason.BADLOGIN);
@@ -1319,8 +1341,18 @@ public final class GameServer implements Connections {
       }
       MushObject player = Players.create(db, line.user(), line.password(), false, message -> {});
       if (player == null) {
+        GameLog.at(config, LogCategory.CREATE)
+            .addKeyValue("name", line.user())
+            .addKeyValue("descriptor", d.number)
+            .addKeyValue("address", d.address)
+            .log("player creation refused");
         d.queueRaw(CREATE_FAIL);
       } else {
+        GameLog.at(config, LogCategory.CREATE)
+            .addKeyValue("player", GameLog.object(player))
+            .addKeyValue("descriptor", d.number)
+            .addKeyValue("address", d.address)
+            .log("player created at login");
         processor.modules().playerCreated(processor.context(player), player, false);
         Locations.move(db, player, Players.startRoom(db));
         logIn(d, player, TextFiles.Kind.NEWUSER);
@@ -1335,6 +1367,11 @@ public final class GameServer implements Connections {
    * full_file}) and the one-line message, and is disconnected.
    */
   private void failConnection(Descriptor d, TextFiles.Kind file, String message, Reason reason) {
+    GameLog.at(config, LogCategory.LOGINS)
+        .addKeyValue("descriptor", d.number)
+        .addKeyValue("address", d.address)
+        .addKeyValue("reason", reason.name().toLowerCase(java.util.Locale.ROOT))
+        .log("login refused");
     d.queueWrite(files.get(file));
     if (!message.isEmpty()) {
       d.queueRaw(message);
@@ -1348,6 +1385,11 @@ public final class GameServer implements Connections {
     // a player in an @program is in it on the new connection too
     d.program = program(player);
     d.logIn(player, now());
+    GameLog.at(config, LogCategory.LOGINS)
+        .addKeyValue("player", GameLog.object(player))
+        .addKeyValue("descriptor", d.number)
+        .addKeyValue("address", d.address)
+        .log("connected");
     for (TextFiles.Kind screen : screens) {
       d.queueWrite(files.get(screen));
     }
@@ -1686,6 +1728,7 @@ public final class GameServer implements Connections {
     if (reason == Reason.LOGOUT && (hostInfo(d) & SiteRule.FORBIDDEN) != 0) {
       reason = Reason.QUIT;
     }
+    logClosing(d, reason);
     if (d.isConnected()) {
       if (reason != Reason.LOGOUT && reason != Reason.SOCKDIED) {
         d.queueWrite(files.get(TextFiles.Kind.QUIT));
@@ -1719,6 +1762,35 @@ public final class GameServer implements Connections {
     }
     d.clearQueues();
     descriptors.remove(d);
+  }
+
+  /** The log entries for a connection that ends or logs out. */
+  private void logClosing(Descriptor d, Reason reason) {
+    String why = reason.name().toLowerCase(java.util.Locale.ROOT);
+    if (d.isConnected()) {
+      MushObject player = d.player;
+      GameLog.at(config, LogCategory.LOGINS)
+          .addKeyValue("player", GameLog.object(player))
+          .addKeyValue("descriptor", d.number)
+          .addKeyValue("reason", why)
+          .log(reason == Reason.LOGOUT ? "logged out" : "disconnected");
+      GameLog.at(config, LogCategory.ACCOUNTING)
+          .addKeyValue("player", GameLog.object(player))
+          .addKeyValue("commands", d.commandCount)
+          .addKeyValue("seconds", now() - d.connectedAt)
+          .addKeyValue("location", GameLog.object(player.getLocation()))
+          .addKeyValue("money", player.getPennies())
+          .addKeyValue("address", d.address)
+          .addKeyValue("reason", why)
+          .log("session");
+    }
+    if (reason != Reason.LOGOUT) {
+      GameLog.at(config, LogCategory.NETWORK)
+          .addKeyValue("descriptor", d.number)
+          .addKeyValue("address", d.address)
+          .addKeyValue("reason", why)
+          .log("connection closed");
+    }
   }
 
   // --- output ----------------------------------------------------------------------------------

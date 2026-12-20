@@ -2,6 +2,8 @@ package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.log.GameLog;
+import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
@@ -268,6 +270,13 @@ final class BuildCommands {
     } else if (!ObjectNames.okName(db.text(), newName)) {
       Notify.notifyQuiet(ctx, player, "That is not a reasonable name.");
       return;
+    }
+    if (thing.getType() == ObjectType.PLAYER) {
+      GameLog.at(db.config(), LogCategory.SECURITY)
+          .addKeyValue("player", GameLog.object(player))
+          .addKeyValue("renamed", GameLog.object(thing))
+          .addKeyValue("name", name)
+          .log("player renamed");
     }
     thing.setName(name);
     if (!player.hasFlag(Flag.QUIET) && !thing.hasFlag(Flag.QUIET)) {

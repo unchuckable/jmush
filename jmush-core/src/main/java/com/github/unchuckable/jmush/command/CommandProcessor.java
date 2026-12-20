@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.log.GameLog;
+import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.ControlFlag;
 import com.github.unchuckable.jmush.model.Database;
@@ -181,6 +183,11 @@ public final class CommandProcessor {
     if (player.hasFlag(Flag.VERBOSE)) {
       Notify.notify(ctx, owner, player.getName() + "] " + command);
     }
+    LogCategory category =
+        player.hasFlag(Flag.SUSPECT) ? LogCategory.SUSPECT_COMMANDS : LogCategory.ALL_COMMANDS;
+    if (GameLog.enabled(db.config(), category)) {
+      logCommand(category, player, command);
+    }
     String preserved = CLocale.stripLeading(command);
     ctx.command().setCurrentCommand(preserved);
     String line = db.config().spaceCompress() ? CLocale.compressSpaces(preserved) : preserved;
@@ -235,6 +242,18 @@ public final class CommandProcessor {
       return;
     }
     Notify.notify(ctx, player, HUH_MESSAGE);
+    if (GameLog.enabled(db.config(), LogCategory.BAD_COMMANDS)) {
+      logCommand(LogCategory.BAD_COMMANDS, player, command);
+    }
+  }
+
+  /** A command entry: who, where and what (the command and suspect ones, and Huh?s). */
+  void logCommand(LogCategory category, MushObject player, String command) {
+    GameLog.at(db.config(), category)
+        .addKeyValue("player", GameLog.object(player))
+        .addKeyValue("location", GameLog.object(db.get(player.getLocation())))
+        .addKeyValue("command", command)
+        .log("command");
   }
 
   /** {@code process_cmdent}: see the class description. */

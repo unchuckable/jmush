@@ -696,6 +696,11 @@ public final class Database {
     return freelist;
   }
 
+  /** Puts {@code head} at the head of the freelist ({@code @freelist}; the caller relinks). */
+  public void setFreelistHead(DbRef head) {
+    freelist = head;
+  }
+
   private DbRef takeObjectRef() {
     if (!freelist.equals(DbRef.NOTHING)) {
       MushObject head = get(freelist);

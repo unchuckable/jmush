@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.persist;
 
+import com.github.unchuckable.jmush.log.GameLog;
+import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Dumps;
 import java.io.IOException;
@@ -9,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.slf4j.event.Level;
 
 /**
  * A database's saving, over a {@link Store}: {@link #load()} once at startup, then {@link #attach}
@@ -102,7 +105,7 @@ public final class Persistence implements Dumps {
     try {
       other.save(new Changes(true, all.definitions(), all.objects(), all.sections(), all.full()));
     } catch (IOException | RuntimeException e) {
-      System.err.println("jmush: dump failed: " + e);
+      failed(e);
       return false;
     }
     return true;
@@ -116,14 +119,23 @@ public final class Persistence implements Dumps {
   @Override
   public boolean dump() {
     BitSet changed = db.changedObjects();
+    long started = System.nanoTime();
     try {
       store.save(changes(changed));
     } catch (IOException | RuntimeException e) {
-      System.err.println("jmush: dump failed: " + e);
+      failed(e);
       return false;
     }
     db.clearChanged(changed);
     fresh = false;
+    GameLog.at(db.config(), LogCategory.CHECKPOINTS)
+        .addKeyValue("objects", changed.cardinality())
+        .addKeyValue("millis", (System.nanoTime() - started) / 1_000_000)
+        .log("dumped");
     return true;
+  }
+
+  private void failed(Exception e) {
+    GameLog.at(db.config(), LogCategory.SERVER, Level.ERROR).setCause(e).log("dump failed");
   }
 }

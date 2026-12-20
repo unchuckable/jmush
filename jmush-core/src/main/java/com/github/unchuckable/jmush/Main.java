@@ -3,6 +3,8 @@ package com.github.unchuckable.jmush;
 import com.github.unchuckable.jmush.command.HelpFiles;
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.log.GameLog;
+import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.module.ModuleLoader;
@@ -22,6 +24,7 @@ import java.nio.file.Path;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import org.slf4j.event.Level;
 
 /**
  * Starts a jmush server: {@code Main [netmush.conf]}. The game directory is the config file's
@@ -34,6 +37,8 @@ import java.util.concurrent.TimeUnit;
  * <snapshot_database>.CRASH} instead. Behind a relay ({@code relay_listen}, {@code
  * relay.RelayMain}), {@code @restart} or a signal leaves the sessions in {@code
  * <snapshot_database>.restart} for the next server and exits with {@link RelayMain#RESTART_STATUS}.
+ * It logs through Logback ({@link #configureLogging}): the game directory's {@code logback.xml},
+ * else {@code jmush-server-logback.xml}'s rolling {@code logs/jmush.log}.
  */
 public final class Main {
 
@@ -43,16 +48,10 @@ public final class Main {
   private Main() {}
 
   public static void main(String[] args) throws IOException {
-    MushConfig config;
-    Path gameDirectory;
-    if (args.length > 0) {
-      Path file = Path.of(args[0]).toAbsolutePath();
-      config = ConfigLoader.load(file);
-      gameDirectory = file.getParent();
-    } else {
-      config = MushConfig.defaults();
-      gameDirectory = Path.of("").toAbsolutePath();
-    }
+    Path configFile = args.length > 0 ? Path.of(args[0]).toAbsolutePath() : null;
+    Path gameDirectory = configFile != null ? configFile.getParent() : Path.of("").toAbsolutePath();
+    configureLogging(gameDirectory);
+    MushConfig config = configFile != null ? ConfigLoader.load(configFile) : MushConfig.defaults();
     Endpoint relayListen = null;
     byte[] relaySecret = null;
     if (!config.relayListen().isEmpty()) {
@@ -67,41 +66,62 @@ public final class Main {
     Files.createDirectories(dumpFile.toAbsolutePath().getParent());
     Persistence persistence = new Persistence(db, new SqliteStore(dumpFile));
     if (persistence.load()) {
-      System.err.println("jmush: loaded " + db.top() + " objects from " + dumpFile);
+      GameLog.at(config, LogCategory.STARTUP)
+          .addKeyValue("objects", db.top())
+          .addKeyValue("file", dumpFile)
+          .log("database loaded");
     } else {
       Players.makeMinimal(db);
-      System.err.println("jmush: no " + dumpFile + " yet, starting a new game");
+      GameLog.at(config, LogCategory.STARTUP)
+          .addKeyValue("file", dumpFile)
+          .log("no database yet, starting a new game");
     }
     Path restartFile = dumpFile.resolveSibling(dumpFile.getFileName() + ".restart");
     Optional<RestartState> restart = Optional.empty();
     try {
       restart = RestartState.take(restartFile);
     } catch (IOException e) {
-      System.err.println("jmush: nobody stays logged in: " + e);
+      GameLog.at(config, LogCategory.PROBLEMS, Level.WARN)
+          .setCause(e)
+          .log("can't read the restart state: nobody stays logged in");
     }
     restart.ifPresent(state -> state.markConnected(db));
     Game game = Game.assemble(db, ModuleLoader.enabled(config, gameDirectory));
     game.modules().sections().forEach(persistence::attach);
     HelpFiles help = HelpFiles.load(config, gameDirectory);
-    help.problems().forEach(problem -> System.err.println("help: " + problem));
+    help.problems()
+        .forEach(
+            problem ->
+                GameLog.at(config, LogCategory.PROBLEMS, Level.WARN)
+                    .addKeyValue("problem", problem)
+                    .log("help file"));
     help.attach(db);
     db.setDumps(persistence);
     for (MushConfig.Diagnostic diagnostic : config.diagnostics()) {
       if (diagnostic.kind() != MushConfig.Diagnostic.Kind.NOT_HONORED) {
-        System.err.println("config: " + diagnostic);
+        GameLog.at(config, LogCategory.STARTUP, Level.WARN)
+            .addKeyValue("diagnostic", diagnostic)
+            .log("config");
       }
     }
     for (MushModule module : game.modules().installed()) {
-      System.err.println("jmush: module " + module.name() + " enabled");
+      GameLog.at(config, LogCategory.STARTUP)
+          .addKeyValue("module", module.name())
+          .log("module enabled");
     }
     GameServer server = new GameServer(game.processor(), TextFiles.load(config, gameDirectory));
     restart.ifPresent(server::restore);
     if (relayListen != null) {
       server.bindRelay(new InetSocketAddress(relayListen.host(), relayListen.port()), relaySecret);
-      System.err.println("jmush: listening for the relay on " + relayListen);
+      GameLog.at(config, LogCategory.STARTUP)
+          .addKeyValue("address", relayListen)
+          .log("listening for the relay");
     }
     int port = server.bind(new InetSocketAddress(config.port()));
-    System.err.println("jmush: " + config.mudName() + " listening on port " + port);
+    GameLog.at(config, LogCategory.SERVER)
+        .addKeyValue("mud", config.mudName())
+        .addKeyValue("port", port)
+        .log("started");
     // a signal stops the loop; the JVM waits here until the final dump is written
     CountDownLatch finished = new CountDownLatch(1);
     Runtime.getRuntime()
@@ -119,12 +139,15 @@ public final class Main {
       server.run();
     } catch (IOException | RuntimeException | Error e) {
       Path crash = dumpFile.resolveSibling(dumpFile.getFileName() + ".CRASH");
-      System.err.println("jmush: server failed, writing " + crash + ": " + e);
+      GameLog.at(config, LogCategory.SERVER, Level.ERROR)
+          .addKeyValue("file", crash)
+          .setCause(e)
+          .log("server failed, writing a crash dump");
       persistence.dumpAll(new SqliteStore(crash));
       finished.countDown();
       throw e;
     }
-    System.err.println("jmush: shutting down, dumping to " + dumpFile);
+    GameLog.at(config, LogCategory.SERVER).addKeyValue("file", dumpFile).log("shutting down");
     boolean saved = persistence.dump();
     if (server.handedOver().isPresent()) {
       // even if that dump failed: @restart made one a moment ago
@@ -135,6 +158,21 @@ public final class Main {
     finished.countDown();
     if (!saved) {
       System.exit(1);
+    }
+  }
+
+  /**
+   * Points Logback at its configuration before anything logs: an explicit {@code
+   * -Dlogback.configurationFile} stays; else the game directory's {@code logback.xml}, else the
+   * bundled {@code jmush-server-logback.xml}. {@code ${jmush.game}} is the game directory there.
+   */
+  static void configureLogging(Path gameDirectory) {
+    System.setProperty("jmush.game", gameDirectory.toString());
+    if (System.getProperty("logback.configurationFile") == null) {
+      Path own = gameDirectory.resolve("logback.xml");
+      System.setProperty(
+          "logback.configurationFile",
+          Files.isRegularFile(own) ? own.toString() : "jmush-server-logback.xml");
     }
   }
 }

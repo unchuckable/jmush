@@ -7,8 +7,9 @@ import java.util.function.Consumer;
 /**
  * {@code log.c}'s {@code logoptions_nametab} (what the {@code log} directive switches: {@code
  * mudconf.log_options}) and {@code logdata_nametab} ({@code log_options}: {@code
- * mudconf.log_info}), with C's bits and defaults. jmush writes no log yet; the values are kept for
- * {@code @list logging}.
+ * mudconf.log_info}), with C's bits and defaults. {@code log} switches jmush's log categories
+ * ({@code log.LogCategory}); {@code log_options} has no effect (entries carry their subjects as
+ * key-values) and is kept for {@code @list logging} and {@code config()}.
  */
 public final class LogOptions {
 

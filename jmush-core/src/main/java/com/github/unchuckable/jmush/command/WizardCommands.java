@@ -2,6 +2,8 @@ package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.log.GameLog;
+import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.Connections;
 import com.github.unchuckable.jmush.model.ControlFlag;
@@ -19,6 +21,7 @@ import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import java.util.List;
+import org.slf4j.event.Level;
 
 /**
  * {@code wiz.c}'s administration commands: {@code @enable}/{@code @disable}, {@code @boot}, {@code
@@ -54,6 +57,11 @@ final class WizardCommands {
     }
     boolean enable = key == GLOB_ENABLE;
     db.setEnabled(flag, enable);
+    GameLog.at(db.config(), LogCategory.CONFIG_CHANGES)
+        .addKeyValue("player", GameLog.object(player))
+        .addKeyValue("flag", flag.name().toLowerCase(java.util.Locale.ROOT))
+        .addKeyValue("enabled", enable)
+        .log("control flag");
     if (!player.hasFlag(Flag.QUIET)) {
       Notify.notifyQuiet(ctx, player, enable ? "Enabled." : "Disabled.");
     }
@@ -144,6 +152,10 @@ final class WizardCommands {
       }
       Notify.notifyQuiet(ctx, player, "You booted " + victim.getName() + " off!");
     }
+    GameLog.at(db.config(), LogCategory.WIZARD)
+        .addKeyValue("player", GameLog.object(player))
+        .addKeyValue("target", victim == null ? "port " + port : GameLog.object(victim))
+        .log("boot");
     String message =
         (key & BOOT_QUIET) != 0 ? null : Lbuf.cap(player.getName() + " gently shows you the door.");
     int count =
@@ -219,6 +231,10 @@ final class WizardCommands {
         name + " has been turned into a slimy toad!");
     Notify.notifyQuiet(
         ctx, player, "You toaded " + name + "! (" + (count + 1) + " objects @chowned)");
+    GameLog.at(db.config(), LogCategory.WIZARD)
+        .addKeyValue("player", GameLog.object(player))
+        .addKeyValue("victim", GameLog.object(victim))
+        .log("toad");
     victim.setName("a slimy toad named " + name);
     int closed = db.connections().boot(victim, "You have been turned into a slimy toad!");
     Notify.notifyQuiet(ctx, player, connections(closed));
@@ -251,6 +267,10 @@ final class WizardCommands {
       return;
     }
     Players.setPassword(victim, password);
+    GameLog.at(db.config(), LogCategory.WIZARD)
+        .addKeyValue("player", GameLog.object(player))
+        .addKeyValue("victim", GameLog.object(victim))
+        .log("new password");
     Notify.notifyQuiet(ctx, player, "Password changed.");
     Notify.notifyQuiet(
         ctx, victim, Lbuf.cap("Your password has been changed by " + player.getName() + "."));
@@ -266,7 +286,13 @@ final class WizardCommands {
     HelpFiles reloaded = help.reload();
     if (reloaded != help) {
       reloaded.attach(db);
-      reloaded.problems().forEach(problem -> System.err.println("help: " + problem));
+      reloaded
+          .problems()
+          .forEach(
+              problem ->
+                  GameLog.at(db.config(), LogCategory.PROBLEMS, Level.WARN)
+                      .addKeyValue("problem", problem)
+                      .log("help file"));
     }
     boolean quiet = player.hasFlag(Flag.QUIET);
     if (!quiet) {

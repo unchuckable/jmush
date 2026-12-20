@@ -7,6 +7,8 @@ import java.security.Security;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Runs a {@link Relay}: {@code RelayMain <port> <server host:port> <secret file> [<server command>
@@ -26,7 +28,15 @@ public final class RelayMain {
 
   private RelayMain() {}
 
+  // not a static field: main picks the configuration first
+  private static Logger log() {
+    return LoggerFactory.getLogger("jmush.relay");
+  }
+
   public static void main(String[] args) throws IOException {
+    if (System.getProperty("logback.configurationFile") == null) {
+      System.setProperty("logback.configurationFile", "jmush-relay-logback.xml");
+    }
     if (args.length < 3) {
       System.err.println(
           "usage: RelayMain <port> <server host:port> <secret file> [<server command> ...]");
@@ -40,7 +50,7 @@ public final class RelayMain {
             new InetSocketAddress(Integer.parseInt(args[0])),
             Endpoint.parse(args[1]),
             Handshake.readSecret(Path.of(args[2])));
-    System.err.println("relay: listening on port " + relay.port());
+    log().atInfo().addKeyValue("port", relay.port()).log("listening");
     List<String> command = Arrays.asList(args).subList(3, args.length);
     Server server = new Server(relay, command);
     Runtime.getRuntime().addShutdownHook(new Thread(server::stop));
@@ -110,17 +120,16 @@ public final class RelayMain {
           if (System.nanoTime() - started > TimeUnit.MINUTES.toNanos(1)) {
             pause = 1;
           }
-          System.err.println(
-              "relay: server ended with status "
-                  + status
-                  + ", starting it again in "
-                  + pause
-                  + " s");
+          log()
+              .atWarn()
+              .addKeyValue("status", status)
+              .addKeyValue("pause", pause)
+              .log("server ended, starting it again");
           TimeUnit.SECONDS.sleep(pause);
           pause = Math.min(pause * 2, LONGEST_PAUSE_SECONDS);
         }
       } catch (IOException e) {
-        System.err.println("relay: can't start the server: " + e);
+        log().atError().setCause(e).log("can't start the server");
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
       }

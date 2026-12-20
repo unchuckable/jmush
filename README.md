@@ -188,13 +188,12 @@ mvn -Pbench -pl jmush-core test-compile exec:exec             # benchmarks
 ## Status
 
 **Working:** the softcode interpreter, building, movement, locks, zones, the command queue, `@cron`,
-quotas, guests, site rules, help files, channels, mail, saving, importing and `@restart`.
+quotas, guests, site rules, help files, channels, mail, saving, importing, `@restart` and log files.
 
 **Not there yet:**
 
 - SQL (`@sql`, `sql()`)
-- A few maintenance commands: `@fixdb`, `@freelist`, `@hashresize`, `@logrotate`
-- Log files
+- `@hashresize`, which resizes C's hash tables
 - Host name lookups: `WHO` and site rules use IP addresses
 - Exporting back to a TinyMUSH flatfile
 - Text beyond ASCII from players, which TinyMUSH 3.0 doesn't accept either

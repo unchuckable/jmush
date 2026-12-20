@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.log.GameLog;
+import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.AttributeValue;
@@ -92,6 +94,10 @@ final class PlayerCommands {
       return;
     }
     BuildCommands.updateNewObjects(player, made.getDbRef(), 3);
+    GameLog.at(ctx.database().config(), LogCategory.CREATE)
+        .addKeyValue("player", GameLog.object(player))
+        .addKeyValue("created", GameLog.object(made))
+        .log(robot ? "robot created" : "player created");
     if (robot) {
       Movement.moveObject(ctx, made, player.getLocation());
       Notify.notifyQuiet(
@@ -138,6 +144,9 @@ final class PlayerCommands {
       return;
     }
     Players.setPassword(player, newPass);
+    GameLog.at(ctx.database().config(), LogCategory.SECURITY)
+        .addKeyValue("player", GameLog.object(player))
+        .log("password changed");
     Notify.notify(ctx, player, "Password changed.");
   }
 

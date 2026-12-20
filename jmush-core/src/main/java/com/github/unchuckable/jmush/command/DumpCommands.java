@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.command;
 
+import com.github.unchuckable.jmush.log.GameLog;
+import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.MushObject;
@@ -74,6 +76,9 @@ public final class DumpCommands {
       callSequence = CallSequence.ONE_ARG)
   private static void shutdown(ExecutionContext ctx, MushObject player, Database db) {
     MushObject owner = db.get(player.getOwner());
+    GameLog.at(db.config(), LogCategory.SERVER)
+        .addKeyValue("player", GameLog.object(player))
+        .log("shutdown");
     Notify.rawBroadcast(
         ctx, null, "GAME: Shutdown by " + (owner == null ? player : owner).getName());
     db.connections().shutdown();
@@ -85,6 +90,18 @@ public final class DumpCommands {
    * {@code @startup}s run), as in C. Unlike C, it refuses without a relay -- everyone would be
    * disconnected -- and if the dump fails.
    */
+  /**
+   * {@code do_logrotate}: C closes and renames its log files; jmush's rolling is Logback's business
+   * (its configuration's rolling policy), so this only answers and records the request.
+   */
+  @MushCommand(name = "@logrotate", perms = CommandAccess.GOD, callSequence = CallSequence.NO_ARGS)
+  private static void logrotate(ExecutionContext ctx, MushObject player, Database db) {
+    Notify.notify(ctx, player, "Logs rotated.");
+    GameLog.at(db.config(), LogCategory.SERVER)
+        .addKeyValue("player", GameLog.object(player))
+        .log("@logrotate: rolling is the logging configuration's");
+  }
+
   @MushCommand(name = "@restart", perms = CommandAccess.WIZARD, callSequence = CallSequence.NO_ARGS)
   private static void restart(ExecutionContext ctx, MushObject player, Database db) {
     if (!db.connections().canRestart()) {
@@ -109,6 +126,9 @@ public final class DumpCommands {
   }
 
   private static void announceRestart(ExecutionContext ctx, MushObject player) {
+    GameLog.at(ctx.database().config(), LogCategory.SERVER)
+        .addKeyValue("player", GameLog.object(player))
+        .log("restart");
     MushObject owner = ctx.database().get(player.getOwner());
     Notify.rawBroadcast(
         ctx,

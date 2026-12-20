@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.log.GameLog;
+import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
@@ -121,6 +123,7 @@ public final class QuotaCommands {
         if (x != null && x.getType() == ObjectType.PLAYER) {
           if (set) {
             mung(db, x, key, value);
+            logQuota(db, player, x, value);
           }
           show(ctx, player, x);
         }
@@ -154,9 +157,18 @@ public final class QuotaCommands {
     }
     if (set) {
       mung(db, who, key, value);
+      logQuota(db, player, who, value);
     }
     showHeader(ctx, player);
     show(ctx, player, who);
+  }
+
+  private static void logQuota(Database db, MushObject player, MushObject who, int value) {
+    GameLog.at(db.config(), LogCategory.WIZARD)
+        .addKeyValue("player", GameLog.object(player))
+        .addKeyValue("target", GameLog.object(who))
+        .addKeyValue("value", value)
+        .log("quota changed");
   }
 
   /** {@code mung_quotas}. */

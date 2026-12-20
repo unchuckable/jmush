@@ -2,6 +2,8 @@ package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.log.GameLog;
+import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DefaultFlags;
@@ -92,6 +94,13 @@ public final class AdminCommands {
           case "stripped_flags" -> db.setDefaultFlags(DefaultFlags.STRIPPED, text, tell);
           default -> config.setAtRuntime(name, text, source, tell);
         };
+    if (status >= 0) {
+      GameLog.at(config, LogCategory.CONFIG_CHANGES)
+          .addKeyValue("player", GameLog.object(player))
+          .addKeyValue("directive", name)
+          .addKeyValue("value", text)
+          .log("@admin");
+    }
     if (status >= 0 && !player.hasFlag(Flag.QUIET)) {
       Notify.notify(ctx, player, "Set.");
     }

@@ -16,6 +16,8 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Holds the players' connections in front of a server that may restart: every client gets a TCP
@@ -28,6 +30,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * up on another thread); {@link #stop} and {@link #disconnect} may come from any.
  */
 public final class Relay {
+
+  private static final Logger LOG = LoggerFactory.getLogger("jmush.relay");
 
   private static final long RETRY_MILLIS = 100;
 
@@ -316,7 +320,10 @@ public final class Relay {
     nextTry = now + RETRY_MILLIS;
     if (!problem.equals(lastProblem)) {
       lastProblem = problem;
-      System.err.println("relay: no server at " + serverEndpoint + ": " + problem);
+      LOG.atWarn()
+          .addKeyValue("server", serverEndpoint)
+          .addKeyValue("problem", problem)
+          .log("no server");
     }
     resolve();
   }
@@ -373,7 +380,7 @@ public final class Relay {
         if (!serverUp) {
           serverUp = true;
           lastProblem = "";
-          System.err.println("relay: connected to the server at " + serverEndpoint);
+          LOG.atInfo().addKeyValue("server", serverEndpoint).log("connected to the server");
         }
       }
     }

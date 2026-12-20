@@ -6,3 +6,4 @@ target/
 /.vscode/
 game/modules/
 game/data/
+game/logs/

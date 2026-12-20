@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.log.GameLog;
+import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
@@ -547,6 +549,11 @@ final class ItemCommands {
         Notify.notify(ctx, owner, "Halted.");
       }
     }
+    GameLog.at(db.config(), LogCategory.KILLING)
+        .addKeyValue("player", GameLog.object(player))
+        .addKeyValue("victim", GameLog.object(victim))
+        .addKeyValue("slay", key != KILL_KILL)
+        .log("kill");
     Verbs.perform(
         ctx,
         player,

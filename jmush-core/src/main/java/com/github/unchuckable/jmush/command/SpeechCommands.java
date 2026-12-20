@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.log.GameLog;
+import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeValue;
@@ -260,6 +262,13 @@ final class SpeechCommands {
   private static void shout(
       ExecutionContext ctx, MushObject player, int key, String message, boolean noTag) {
     String name = player.getName();
+    GameLog.at(ctx.database().config(), LogCategory.SHOUTS)
+        .addKeyValue("player", GameLog.object(player))
+        .addKeyValue(
+            "to",
+            key == SAY_SHOUT || key == SAY_WALLPOSE || key == SAY_WALLEMIT ? "all" : "wizards")
+        .addKeyValue("message", message)
+        .log("shout");
     switch (key) {
       case SAY_SHOUT ->
           broadcast(ctx, null, "Announcement: ", noTag, name, shoutText(message, " shouts \""));

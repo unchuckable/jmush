@@ -1,0 +1,16 @@
+<!--
+  Logging for everything that isn't a server or a relay (tests, the flatfile tool): warnings and
+  errors on the console. Main and RelayMain pick their own configuration (jmush-server-logback.xml,
+  jmush-relay-logback.xml), or the game directory's logback.xml.
+-->
+<configuration>
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <target>System.err</target>
+    <encoder>
+      <pattern>%-5level %logger %msg %kvp%n</pattern>
+    </encoder>
+  </appender>
+  <root level="WARN">
+    <appender-ref ref="CONSOLE"/>
+  </root>
+</configuration>

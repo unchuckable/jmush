@@ -2038,12 +2038,14 @@ public final class MushConfig {
     }
   }
 
-  /** What would be logged ({@code log}): {@link LogOptions#EVENTS}' bits. */
+  /**
+   * What is logged ({@code log}): {@link LogOptions#EVENTS}' bits, read live by {@code GameLog}.
+   */
   public int logEvents() {
     return logEvents;
   }
 
-  /** What log entries would carry ({@code log_options}): {@link LogOptions#DATA}'s bits. */
+  /** {@code log_options}: {@link LogOptions#DATA}'s bits, shown but without effect in jmush. */
   public int logData() {
     return logData;
   }

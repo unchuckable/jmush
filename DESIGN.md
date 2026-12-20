@@ -409,6 +409,25 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   outside the object database. Nothing is saved yet (`comsys_database` stays unhonored). With
   `@destroy`/`@dbck` (built 2026-12-04, with `@chown`/`@chownall`), a destroyed object leaves its
   channels and a destroyed player's channels go to its destroyer, through `ObjectListener`.
+- **Server logs are jmush's own, not C's** (decided 2026-12-20). TinyMUSH compatibility covers
+  what in-game code and players can observe; the log file is neither, so jmush doesn't port
+  `log.c`'s format or its `STARTLOG` texts. Logging is SLF4J over Logback (rolling, routing and
+  structured output would be a lot of code of our own; the dependency rule allows it). C's log
+  classes (`logoptions_nametab`) are `log.LogCategory`s, each a logger `jmush.<name>`; the
+  `log` directive still switches them, live (`@admin log`), and `@list logging`/`config()` show
+  it as in C. What an entry is about (player, object, location, address) goes in as key-values
+  (`GameLog.object`: `Name(#n)`), so `log_options` has no effect and `divert_log` stays unhonored:
+  routing is Logback's configuration. `Main` uses the game directory's `logback.xml` if there is
+  one, else the bundled `jmush-server-logback.xml`: everything at INFO into `logs/jmush.log`,
+  rolled daily (gzipped, 90 days), errors also on the console; `RelayMain` logs to the console
+  (`jmush-relay-logback.xml`), and everything else (tests, the flatfile tool) gets the bundled
+  `logback.xml`'s console warnings. `@logrotate` answers as C does but leaves rolling to Logback.
+  Entries: startup (database, modules, ports, config diagnostics), connections and logins (failed
+  ones under `security`), accounting per session, player creation, wizard actions (`@boot`,
+  `@toad`, `@newpassword`, `@quota`, `@fixdb`), security (password changes, player renames,
+  forbidden sites, refused relays), config changes (`@admin`, `@enable`/`@disable`), shouts,
+  kills, dumps, shutdown/restart, and the command categories (all/suspect/bad/keyboard, off by
+  default as in C: hot paths check `GameLog.enabled` before building anything).
 
 ## Known deliberate divergences
 
