@@ -194,13 +194,16 @@ final class Descriptor {
   boolean flush() {
     try {
       while (!output.isEmpty()) {
-        ByteBuffer head = output.peekFirst();
-        int written = channel.write(head);
-        outputSize -= written;
-        if (head.hasRemaining()) {
+        // everything in one write, as C's blocks: a text and its CRLF sent separately would make
+        // the CRLF wait for the client's (delayed) acknowledgment of the text
+        long written = channel.write(output.toArray(ByteBuffer[]::new));
+        if (written <= 0) {
           return true;
         }
-        output.pollFirst();
+        outputSize -= (int) written;
+        while (!output.isEmpty() && !output.peekFirst().hasRemaining()) {
+          output.pollFirst();
+        }
       }
       return true;
     } catch (IOException e) {
