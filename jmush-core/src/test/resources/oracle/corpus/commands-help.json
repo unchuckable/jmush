@@ -151,20 +151,6 @@
       ]
     },
     {
-      "expected": "> man\nmortal|  \nmortal| This is the helpfile format of version 2.008 of Amberyl's MUSH Manual.\nmortal| Some very tiny edits have been made to correct information that is now\nmortal| egregiously out of date.\nmortal|  \nmortal| This manual is divided into five sections (labeled with Roman numerals),\nmortal| but there are around fifteen subsections total. This helpfile is divided\nmortal| by subsection. The Roman numerals themselves are only tables of contents\nmortal| and introductions to each major section.\nmortal|  \nmortal| Sections are accessed as follows:\nmortal|  \nmortal|  man 1       This shows the name of chapter 1 and any notes the author\nmortal|              included.\nmortal|  man 2.5     This accesses page 1 of what's in section 2, subsection 5.\nmortal|  man 3.4.2   This shows the second page of section 3, subsection 4.\nmortal|  \nmortal| For a list of sections, type 'man list'.\nmortal| For some caveats, type 'man caveats'.\nmortal| For credit information, type 'man credits'.\nmortal|  ",
-      "as": "mortal",
-      "commands": [
-        "man"
-      ]
-    },
-    {
-      "expected": "> man iter()\nmortal| No entry for 'iter()'.",
-      "as": "mortal",
-      "commands": [
-        "man iter()"
-      ]
-    },
-    {
       "expected": "> @force me=help @emit\nmortal|   Command: @emit[/<switches>] <message>\nmortal|   Sends <message> to everyone in your current location without prefixing it by\nmortal|   your character name.  You can also send the message to everyone in the room\nmortal|   that contains the object you are inside with the /room switch.\nmortal|  \nmortal|   The following switches are available:\nmortal|      /here  - Sends the message to everyone in the same location as you.\nmortal|      /room  - Sends the message to everyone in the room that contains the\nmortal|              object you are in.  Starting from your location, this switch\nmortal|              'leaves' objects until it reaches a room, and @emits the message\nmortal|              there.\nmortal|   If both switches are specified, the message is sent to both places.  If\nmortal|   neither is specified, /here is assumed.\nmortal|   There is an also a '/html' switch, which sends the output in HTML\nmortal|   format. (Pueblo support only.)\nmortal|  \nmortal|   Some MUSHes may restrict the use of this command.\nmortal|   See also: @femit, @oemit, @pemit, SPOOFING, Pueblo.",
       "as": "mortal",
       "commands": [

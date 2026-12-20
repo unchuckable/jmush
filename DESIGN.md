@@ -1408,7 +1408,8 @@ handful of commands needed for a minimal experience, not the full command table.
       jmush's deliberate divergences (e.g. no Tcl, see the list above) and for production's code,
       whose patches (see "Production patches") and local functions likely came with edited
       help/news files -- prefer production's own files once available, and keep the oracle's
-      copies vanilla.
+      copies vanilla. The oracle's `man` (the MUSH Manual) was removed on 2026-12-20: its terms
+      don't allow including it here.
 - [ ] Harden the relay (`@restart` goes through it since 2026-12-20) into the real always-up
       front door: a limit on waiting connections, a word to clients who connect or wait while
       there is no server, a packaged way to start it. Replacing the relay itself still disconnects

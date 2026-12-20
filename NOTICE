@@ -1,0 +1,211 @@
+jmush
+Copyright (c) 2019-2026 Martin Jubelgas
+
+jmush's own code is under the MIT License (see LICENSE). jmush also contains
+material copied, generated or ported from the works below. That material stays
+under its authors' terms, which are reproduced here in full. The MIT License
+does not replace them.
+
+Keep this file with every copy of jmush, in source or binary form.
+
+
+==============================================================================
+1. TinyMUSH 3.0
+==============================================================================
+
+jmush is a Java reimplementation of TinyMUSH 3.0 and an altered version, not
+the original. Derived from TinyMUSH are:
+
+  - Java code ported from its C source. Comments in the code name the C
+    functions and files it follows.
+  - The help texts and other text files copied from it, in game/text and in
+    jmush-core/src/test/resources/oracle/text.
+  - The configuration files in jmush-core/src/test/resources/oracle/conf.
+  - Tables generated from its source: the configuration directives with their
+    descriptions, the built-in attributes, and the order of commands,
+    functions and attributes.
+  - Output of a TinyMUSH server recorded in the test resources.
+
+The terms, from TinyMUSH 3.0's copyright.h:
+
+TinyMUSH 3.0 Source Code
+Copyright (c) 2001 by Lydia Leong, David Passmore, and Robby Griffin.
+Copyright (c) 2000 by Lydia Leong, David Passmore, and Robby Griffin.
+Copyright (c) 1999 by Lydia Leong and David Passmore.
+All rights reserved.
+See http://www.godlike.com/3.0/ for more information.
+
+TinyMUX Source Code
+Copyright (c) 1995, 1996, 1997, 1998, 1999, David Passmore.
+
+TinyMUSH 2.2 Source Code
+Copyright (c) 1995, 1996, 1997, 1998, 1999, Lydia Leong, Jean Marie Diaz,
+and Deborah Wilson-Hooker.
+
+TinyMUSH 2.0 Source code
+Copyright (c) 1991, Joseph Traub and Glenn Crocker. All rights reserved.
+
+Based on TinyMUD code
+Copyright (c) 1995, David Applegate, James Aspnes, Timothy Freeman,
+                    and Bennet Yee. All rights reserved.
+
+(Modified by these authors from the original 1989, 1990 TinyMUD copyright.)
+
+---
+
+TinyMUSH 3.0 is a derivation of TinyMUSH 2.2 and TinyMUX, both of which
+are derivations of TinyMUSH 2.0, which in turn is based upon TinyMUD.
+There are also portions of source code derived from PennMUSH 1.50.
+
+This copyright notice is based upon the latest TinyMUD and TinyMUSH 2.0
+copyright, with additional specific copyright information for TinyMUSH 3.0.
+
+---
+
+Revised TinyMUD / TinyMUSH 2.0 copyright:
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that: (1) source code distributions
+retain the above copyright notice and this paragraph in its entirety,
+and (2) distributions including binary code include the above copyright
+notice and this paragraph in its entirety in the documentation or other
+materials provided with the distribution.  The names of the copyright
+holders may not be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED ``AS IS'' AND WITHOUT ANY EXPRESS OR IMPLIED
+WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
+
+---
+
+TinyMUSH 3.0 Copyright
+
+Users of this software incur the obligation to make their best efforts
+to inform the authors of noteworthy uses of this software.
+
+All materials developed as a consequence of the use of this software
+shall duly acknowledge such use, in accordance with the usual standards
+of acknowledging credit in academic research.
+
+TinyMUSH 3.0 may be used for commercial, for-profit applications, subject
+to the following conditions: You must acknowledge the origin of the
+software, retaining this copyright notice in some prominent place.
+You may charge only for access to the service you provide, not for
+the TinyMUSH 3.0 software itself. You must inform the authors of
+any commercial use of this software.
+
+The authors have made no warranty or representation that the operation
+of this software will be error-free. The authors are under no obligation
+to provide any services, by way of maintenance, update, or otherwise.
+
+---
+
+TinyMUSH 2.0 Credits:
+   Lawrence Foard:
+     Wrote the original TinyMUSH 1.0 code from which this later derived.
+   Jin (and MicroMUSH):
+     Made many, many changes to the code that improved it immensely.
+   Robert Hood (virus):
+     Modified the interface.c code to support alots of users.
+   Lachesis:
+     Introduced the idea of property lists to TinyMUCK
+   Many others:
+     Many features borrowed from other muds.
+
+---
+
+TinyMUSH 2.2 Credits:
+
+TinyMUSH 2.2 is the result of the efforts of many, many people. A few
+deserve special mention here: Andrew Molitor, Russ Smith, Mark Vasoll,
+and Dave McCracken for much in the way of code and advice; Alan Schwartz
+and T. Alexander "Talek" Popiel (PennMUSH) and David Passmore (TinyMUX)
+for ideas and code; and John Batzel (and the rest of the PernMUSH
+wizcrew) for beta-testing, many ideas, and a lot of patience.
+
+---
+
+TinyMUSH 3.0 Credits:
+
+Many people contributed to the end result which is TinyMUSH 3.0. They
+include:
+
+  - Fred "Iago" Hicks, for the logo
+  - Deborah Wilson-Hooker, T. Alexander Popiel, JT Traub, and
+    Andrew Molitor, as always
+  - The players of From the Ashes, Babylon 5: The Last Best Hope,
+    and Blood of Amber, for alpha testing
+  - The TinyMUX and Hogs lists, and the players of the Godlike Edge,
+    for everything
+
+... and everyone who participated in the religious wars between TinyMUSH
+    and TinyMUX, which ultimately spurred our decision to merge them. :)
+
+
+==============================================================================
+2. Henry Spencer's regular expression library
+==============================================================================
+
+jmush-core's mushcode/Regexp.java is a port to Java of regexp.c as modified for
+TinyMUSH by Lydia Leong. It is an altered version, not the original software.
+
+Copyright (c) 1986 by University of Toronto.
+Written by Henry Spencer.  Not derived from licensed software.
+
+Permission is granted to anyone to use this software for any
+purpose on any computer system, and to redistribute it freely,
+subject to the following restrictions:
+
+1. The author is not responsible for the consequences of use of
+    this software, no matter how awful, even if they arise
+    from defects in it.
+
+2. The origin of this software must not be misrepresented, either
+    by explicit claim or by omission.
+
+3. Altered versions must be plainly marked as such, and must not
+    be misrepresented as being the original software.
+
+
+==============================================================================
+3. Cron
+==============================================================================
+
+jmush-core's model/CronTable.java follows TinyMUSH's timer.c, which describes
+itself as "somewhat derivative of Paul Vixie's cron implementation" and refers
+to this notice. This product includes software developed by the University of
+California, Berkeley.
+
+Copyright (c) 1989 The Regents of the University of California.
+All rights reserved.
+
+This code is derived from software contributed to Berkeley by
+Paul Vixie.
+
+Redistribution and use in source and binary forms are permitted
+provided that the above copyright notice and this paragraph are
+duplicated in all such forms and that any documentation,
+advertising materials, and other materials related to such
+distribution and use acknowledge that the software was developed
+by the University of California, Berkeley.  The name of the
+University may not be used to endorse or promote products derived
+from this software without specific prior written permission.
+THIS SOFTWARE IS PROVIDED ``AS IS'' AND WITHOUT ANY EXPRESS OR
+IMPLIED WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
+
+
+==============================================================================
+4. Wildcard matching (test code only)
+==============================================================================
+
+The test class WildcardCaptureTest contains a port to Java of TinyMUSH's
+wild.c, as a reference to check jmush's own, different implementation against.
+wild.c was written by T. Alexander Popiel and carries this notice:
+
+Copyright (c) 1993 by T. Alexander Popiel
+This code is hereby placed under GNU copyleft,
+see copyright.h for details.
+
+The copyright.h it refers to is the text reproduced in section 1.
