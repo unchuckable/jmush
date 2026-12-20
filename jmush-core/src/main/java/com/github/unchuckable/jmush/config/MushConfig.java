@@ -264,6 +264,12 @@ public final class MushConfig {
         "data/jmush.db",
         "jmush only: the database file the server loads at startup and dumps into (relative to"
             + " the game directory); C flatfiles go through the jmush-flatfile tool"),
+    RELAY_SOCKET(
+        "relay_socket",
+        Kind.STRING,
+        "",
+        "jmush only: the Unix socket (relative to the game directory) where the server listens for"
+            + " its relay, which keeps players connected across @restart; empty: no relay"),
     ROBOT_COST("robot_cost", Kind.INT, "1000"),
     QUOTAS("quotas", Kind.BOOL, "0"),
     TYPED_QUOTAS("typed_quotas", Kind.BOOL, "0"),
@@ -514,6 +520,11 @@ public final class MushConfig {
   /** jmush's {@code snapshot_database}: the dump file, relative to the game directory. */
   public String snapshotDatabase() {
     return strings[Setting.SNAPSHOT_DATABASE.ordinal()];
+  }
+
+  /** jmush's {@code relay_socket}: where the relay connects; empty without one. */
+  public String relaySocket() {
+    return strings[Setting.RELAY_SOCKET.ordinal()];
   }
 
   public int checkInterval() {

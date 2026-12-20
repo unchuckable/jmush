@@ -3,6 +3,8 @@ package com.github.unchuckable.jmush.net;
 import com.github.unchuckable.jmush.model.Connections;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.TextRules;
+import com.github.unchuckable.jmush.relay.Frames;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SelectionKey;
@@ -19,7 +21,11 @@ import java.util.Deque;
  */
 final class Descriptor {
 
-  final SocketChannel channel;
+  /** The socket -- the client's, or the relay's for it; null until the relay is back. */
+  SocketChannel channel;
+
+  /** The relay's key for this session, or null for a client connected directly. */
+  final String session;
 
   /** The channel's key with the server's selector; set when it's registered. */
   SelectionKey key;
@@ -78,8 +84,9 @@ final class Descriptor {
   /** The remote address the site lists are checked against; null in tests. */
   java.net.InetAddress inetAddress;
 
-  Descriptor(SocketChannel channel, String address, int number, int outputLimit) {
+  Descriptor(SocketChannel channel, String session, String address, int number, int outputLimit) {
     this.channel = channel;
+    this.session = session;
     this.address = address;
     this.number = number;
     this.outputLimit = outputLimit;
@@ -188,12 +195,21 @@ final class Descriptor {
       flush();
     }
     if (outputLimit - outputSize - n < 0 && !output.isEmpty()) {
+      // the rest of a frame the relay has the start of must follow
+      ByteBuffer begun =
+          session != null && output.peekFirst().position() > 0 ? output.poll() : null;
       ByteBuffer dropped = output.pollFirst();
-      outputSize -= dropped.remaining();
-      outputLost += dropped.remaining();
+      if (dropped != null) {
+        outputSize -= dropped.remaining();
+        outputLost += dropped.remaining();
+      }
+      if (begun != null) {
+        output.addFirst(begun);
+      }
     }
-    output.addLast(ByteBuffer.wrap(bytes));
-    outputSize += n;
+    ByteBuffer block = session == null ? ByteBuffer.wrap(bytes) : Frames.data(bytes);
+    output.addLast(block);
+    outputSize += block.remaining();
     outputTotal += n;
   }
 
@@ -202,6 +218,9 @@ final class Descriptor {
    * connection failed.
    */
   boolean flush() {
+    if (channel == null) {
+      return true;
+    }
     try {
       while (!output.isEmpty()) {
         // everything in one write, as C's blocks: a text and its CRLF sent separately would make
@@ -219,6 +238,41 @@ final class Descriptor {
     } catch (IOException e) {
       return false;
     }
+  }
+
+  /**
+   * Tells the relay to close the client's connection, after all the output; false if that can't be
+   * written now.
+   */
+  boolean sendClose() {
+    if (channel == null || !flush() || hasOutput()) {
+      return false;
+    }
+    try {
+      return channel.write(Frames.close()) == Frames.HEADER_LENGTH;
+    } catch (IOException e) {
+      return false;
+    }
+  }
+
+  /** The queued output as the client would get it, without the relay's frames. */
+  byte[] unsentOutput() {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    for (ByteBuffer block : output) {
+      int from = Math.max(block.position(), session == null ? 0 : Frames.HEADER_LENGTH);
+      bytes.write(block.array(), from, block.limit() - from);
+    }
+    return bytes.toByteArray();
+  }
+
+  /** The waiting lines and the one being typed, for {@link #receive}. */
+  byte[] unreadInput() {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    for (String line : input) {
+      bytes.writeBytes((line + "\n").getBytes(StandardCharsets.ISO_8859_1));
+    }
+    bytes.write(raw, 0, rawLength);
+    return bytes.toByteArray();
   }
 
   /** Drops everything queued ({@code freeqs}). */

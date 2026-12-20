@@ -1,0 +1,173 @@
+package com.github.unchuckable.jmush.net;
+
+import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.Flag;
+import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.ObjectType;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * What a restarting server leaves for the next one: C's {@code restart.db} ({@code
+ * dump_restart_db}, {@code load_restart_db}). The sessions are the relay's, by key, newest first;
+ * besides what C saves they carry the input not yet processed and the output not yet sent, which C
+ * leaves behind.
+ *
+ * @param closed the keys of sessions that are over although the relay couldn't be told
+ */
+public record RestartState(
+    long startTime,
+    int restarts,
+    String doingHeader,
+    int recordPlayers,
+    List<Session> sessions,
+    List<String> closed) {
+
+  private static final int FORMAT = 1;
+
+  /** One connection; {@code player} is -1 if nobody is logged in on it. */
+  record Session(
+      String key,
+      String address,
+      int number,
+      int player,
+      long connectedAt,
+      long lastTime,
+      int commandCount,
+      int timeout,
+      int hostInfo,
+      boolean autoDark,
+      boolean puebloClient,
+      String doing,
+      String outputPrefix,
+      String outputSuffix,
+      byte[] input,
+      byte[] output) {}
+
+  /**
+   * Marks the players who are still logged in CONNECTED -- right after the database is loaded, so
+   * modules loading their state see who is there.
+   */
+  public void markConnected(Database db) {
+    for (Session s : sessions) {
+      MushObject player = playerOf(db, s);
+      if (player != null) {
+        player.addFlag(Flag.CONNECTED);
+      }
+    }
+  }
+
+  static MushObject playerOf(Database db, Session s) {
+    MushObject player = db.get(s.player());
+    return player != null && player.getType() == ObjectType.PLAYER ? player : null;
+  }
+
+  public void write(Path file) throws IOException {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    DataOutputStream out = new DataOutputStream(bytes);
+    out.writeInt(FORMAT);
+    out.writeLong(startTime);
+    out.writeInt(restarts);
+    text(out, doingHeader);
+    out.writeInt(recordPlayers);
+    out.writeInt(sessions.size());
+    for (Session s : sessions) {
+      text(out, s.key);
+      text(out, s.address);
+      out.writeInt(s.number);
+      out.writeInt(s.player);
+      out.writeLong(s.connectedAt);
+      out.writeLong(s.lastTime);
+      out.writeInt(s.commandCount);
+      out.writeInt(s.timeout);
+      out.writeInt(s.hostInfo);
+      out.writeBoolean(s.autoDark);
+      out.writeBoolean(s.puebloClient);
+      text(out, s.doing);
+      text(out, s.outputPrefix);
+      text(out, s.outputSuffix);
+      bytes(out, s.input);
+      bytes(out, s.output);
+    }
+    out.writeInt(closed.size());
+    for (String key : closed) {
+      text(out, key);
+    }
+    Files.write(file, bytes.toByteArray());
+  }
+
+  /** Reads and removes {@code file}; empty if there is none: the server isn't restarting. */
+  public static Optional<RestartState> take(Path file) throws IOException {
+    if (!Files.exists(file)) {
+      return Optional.empty();
+    }
+    byte[] bytes = Files.readAllBytes(file);
+    Files.delete(file);
+    DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes));
+    int format = in.readInt();
+    if (format != FORMAT) {
+      throw new IOException(file + ": unknown format " + format);
+    }
+    long startTime = in.readLong();
+    int restarts = in.readInt();
+    String doingHeader = text(in);
+    int recordPlayers = in.readInt();
+    List<Session> sessions = new ArrayList<>();
+    for (int n = in.readInt(); n > 0; n--) {
+      sessions.add(
+          new Session(
+              text(in),
+              text(in),
+              in.readInt(),
+              in.readInt(),
+              in.readLong(),
+              in.readLong(),
+              in.readInt(),
+              in.readInt(),
+              in.readInt(),
+              in.readBoolean(),
+              in.readBoolean(),
+              text(in),
+              text(in),
+              text(in),
+              bytes(in),
+              bytes(in)));
+    }
+    List<String> closed = new ArrayList<>();
+    for (int n = in.readInt(); n > 0; n--) {
+      closed.add(text(in));
+    }
+    return Optional.of(
+        new RestartState(startTime, restarts, doingHeader, recordPlayers, sessions, closed));
+  }
+
+  private static void text(DataOutputStream out, String text) throws IOException {
+    bytes(out, text == null ? null : text.getBytes(StandardCharsets.UTF_8));
+  }
+
+  private static String text(DataInputStream in) throws IOException {
+    byte[] bytes = bytes(in);
+    return bytes == null ? null : new String(bytes, StandardCharsets.UTF_8);
+  }
+
+  private static void bytes(DataOutputStream out, byte[] bytes) throws IOException {
+    out.writeInt(bytes == null ? -1 : bytes.length);
+    if (bytes != null) {
+      out.write(bytes);
+    }
+  }
+
+  private static byte[] bytes(DataInputStream in) throws IOException {
+    int length = in.readInt();
+    return length < 0 ? null : in.readNBytes(length);
+  }
+}

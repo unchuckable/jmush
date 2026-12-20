@@ -86,6 +86,16 @@ differential-testing against it continuously, rather than by reading `eval.c` an
     speaking the relay protocol, and a plain-telnet port for development/testing without the
     relay. No sniffing/auto-detection; tests pick the layer they target. Direct connections
     simply don't survive `@restart`, which is correct (that's the relay's whole job).
+  - **As built (2026-12-20)**, where it differs from the above: the relay opens one Unix-socket
+    connection to the server *per client* instead of multiplexing, so a slow client holds up only
+    itself and the sockets do the flow control. It starts with a greeting line (session key,
+    client address); client bytes then go to the server raw, the server answers in frames, DATA
+    and CLOSE. There is no RESTART-PENDING: a server that goes away without CLOSE *is* the sign to
+    hold the client, which covers crashes too. The relay can also run the server: it starts it
+    again at once after exit status 75 (`@restart`), with growing pauses after a failure, and
+    ends with it after `@shutdown`. Unlike C, input not yet processed and output not yet sent
+    survive (`RestartState`); the queue and a running `@program` don't, as in C. After a crash,
+    changes since the last dump and input already handed to the dead server are lost.
 
 - **Single game-logic thread for all game-state mutation.** Mushcode's semantics implicitly
   assume the original single-threaded execution model (a command/queued action runs to
@@ -650,7 +660,9 @@ fresh registers instead.
 ## Implementation checklist
 
 ### Phase 0 — Risk spikes (must precede all else)
-- [ ] Relay/backend restart spike — accept a client connection, forward to a backend over
+- [x] (done 2026-12-20: `RestartTest`, and by hand with real processes -- 201 logged-in
+      connections through two `@restart`s of about a second each, and a `kill -9`)
+      Relay/backend restart spike — accept a client connection, forward to a backend over
       loopback TCP, kill and relaunch the backend, confirm the client TCP connection never
       drops and output resumes cleanly. Includes the framed session-key relay protocol
       (header + DATA/CLOSE/RESTART-PENDING frames) and a minimal session-reassociation
@@ -1345,7 +1357,7 @@ handful of commands needed for a minimal experience, not the full command table.
       `commands-memory.json`. The server now wakes at least once a second, as C's alarm does: with
       an empty queue it could sleep 999 seconds, and checkpoints, `@dbck` and `@cron` with it.
       Left of `command_table`: `@hashresize`/`@logrotate`, the
-      persistence ones (`@restart`, `@fixdb`, `@freelist`), and the `@sql` module.
+      persistence ones (`@fixdb`, `@freelist`), and the `@sql` module.
 - [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone
@@ -1389,9 +1401,10 @@ handful of commands needed for a minimal experience, not the full command table.
       whose patches (see "Production patches") and local functions likely came with edited
       help/news files -- prefer production's own files once available, and keep the oracle's
       copies vanilla.
-- [ ] Harden the Milestone 0 relay/backend usage into the real always-up front door (site
-      bans, output buffering across backend restarts, CLOSE/RESTART-PENDING control-frame
-      handling); wire `@restart` through it.
+- [ ] Harden the relay (`@restart` goes through it since 2026-12-20) into the real always-up
+      front door: a limit on waiting connections, a word to clients who connect or wait while
+      there is no server, a packaged way to start it, C's restart on `SIGUSR1`, its log. Site bans
+      stay the server's. Replacing the relay itself still disconnects everyone.
 - [ ] Determine and implement telnet protocol extensions actually needed (MCCP/MXP/GMCP/NAWS/
       MSSP) based on real client usage.
 - [ ] Queued/scheduled command mechanism (`@wait`/semaphores): a direct `cque.c` port on the

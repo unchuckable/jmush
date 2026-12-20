@@ -8,13 +8,18 @@ import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.module.ModuleLoader;
 import com.github.unchuckable.jmush.module.MushModule;
 import com.github.unchuckable.jmush.net.GameServer;
+import com.github.unchuckable.jmush.net.RestartState;
 import com.github.unchuckable.jmush.net.TextFiles;
 import com.github.unchuckable.jmush.persist.Persistence;
 import com.github.unchuckable.jmush.persist.SqliteStore;
+import com.github.unchuckable.jmush.relay.RelayMain;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Starts a jmush server: {@code Main [netmush.conf]}. The game directory is the config file's
@@ -24,7 +29,9 @@ import java.nio.file.Path;
  * starts from {@code db_make_minimal}'s world -- Limbo (#0) and Wizard (#1, password {@code
  * potrzebie}). It's dumped there at checkpoints, on {@code @dump} and when the server stops
  * ({@code @shutdown}, or a signal); a server that fails writes a full dump to {@code
- * <snapshot_database>.CRASH} instead.
+ * <snapshot_database>.CRASH} instead. Behind a relay ({@code relay_socket}, {@code
+ * relay.RelayMain}), {@code @restart} leaves the sessions in {@code <snapshot_database>.restart}
+ * for the next server and exits with {@link RelayMain#RESTART_STATUS}.
  */
 public final class Main {
 
@@ -54,6 +61,14 @@ public final class Main {
       Players.makeMinimal(db);
       System.err.println("jmush: no " + dumpFile + " yet, starting a new game");
     }
+    Path restartFile = dumpFile.resolveSibling(dumpFile.getFileName() + ".restart");
+    Optional<RestartState> restart = Optional.empty();
+    try {
+      restart = RestartState.take(restartFile);
+    } catch (IOException e) {
+      System.err.println("jmush: nobody stays logged in: " + e);
+    }
+    restart.ifPresent(state -> state.markConnected(db));
     Game game = Game.assemble(db, ModuleLoader.enabled(config, gameDirectory));
     game.modules().sections().forEach(persistence::attach);
     HelpFiles help = HelpFiles.load(config, gameDirectory);
@@ -69,17 +84,24 @@ public final class Main {
       System.err.println("jmush: module " + module.name() + " enabled");
     }
     GameServer server = new GameServer(game.processor(), TextFiles.load(config, gameDirectory));
+    restart.ifPresent(server::restore);
+    if (!config.relaySocket().isEmpty()) {
+      Path socket = gameDirectory.resolve(config.relaySocket());
+      Files.createDirectories(socket.toAbsolutePath().getParent());
+      server.bindRelay(socket);
+      System.err.println("jmush: listening for the relay on " + socket);
+    }
     int port = server.bind(new InetSocketAddress(config.port()));
     System.err.println("jmush: " + config.mudName() + " listening on port " + port);
     // a signal stops the loop; the JVM waits here until the final dump is written
-    Thread main = Thread.currentThread();
+    CountDownLatch finished = new CountDownLatch(1);
     Runtime.getRuntime()
         .addShutdownHook(
             new Thread(
                 () -> {
                   server.shutdown();
                   try {
-                    main.join(SHUTDOWN_WAIT_MILLIS);
+                    finished.await(SHUTDOWN_WAIT_MILLIS, TimeUnit.MILLISECONDS);
                   } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                   }
@@ -90,10 +112,19 @@ public final class Main {
       Path crash = dumpFile.resolveSibling(dumpFile.getFileName() + ".CRASH");
       System.err.println("jmush: server failed, writing " + crash + ": " + e);
       persistence.dumpAll(new SqliteStore(crash));
+      finished.countDown();
       throw e;
     }
     System.err.println("jmush: shutting down, dumping to " + dumpFile);
-    if (!persistence.dump()) {
+    boolean saved = persistence.dump();
+    if (server.handedOver().isPresent()) {
+      // even if that dump failed: @restart made one a moment ago
+      server.handedOver().get().write(restartFile);
+      finished.countDown();
+      System.exit(RelayMain.RESTART_STATUS);
+    }
+    finished.countDown();
+    if (!saved) {
       System.exit(1);
     }
   }

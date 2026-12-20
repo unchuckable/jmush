@@ -103,6 +103,14 @@ public interface Connections {
   /** {@code @shutdown}: stops the server after this command (the final dump follows). */
   default void shutdown() {}
 
+  /** Whether {@link #restart} keeps anyone connected: the server is behind a relay. */
+  default boolean canRestart() {
+    return false;
+  }
+
+  /** {@code @restart}: stops the server after this command, for a new one to take over. */
+  default void restart() {}
+
   /** {@code @timewarp}: {@code timer} comes {@code seconds} sooner. */
   default void warpTimer(Timer timer, int seconds) {}
 

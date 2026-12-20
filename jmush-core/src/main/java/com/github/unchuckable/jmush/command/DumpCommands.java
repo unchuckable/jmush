@@ -80,6 +80,31 @@ public final class DumpCommands {
   }
 
   /**
+   * {@code do_restart}: a new server takes over this one's connections, which the relay holds
+   * meanwhile. Everything but players' connections is as after any other start (the queue is gone,
+   * {@code @startup}s run), as in C. Unlike C, it refuses without a relay -- everyone would be
+   * disconnected -- and if the dump fails.
+   */
+  @MushCommand(name = "@restart", perms = CommandAccess.WIZARD, callSequence = CallSequence.NO_ARGS)
+  private static void restart(ExecutionContext ctx, MushObject player, Database db) {
+    if (!db.connections().canRestart()) {
+      Notify.notify(ctx, player, "The server isn't running behind a relay: it can only @shutdown.");
+      return;
+    }
+    MushObject owner = db.get(player.getOwner());
+    Notify.rawBroadcast(
+        ctx,
+        null,
+        "GAME: Restart by " + (owner == null ? player : owner).getName() + ", please wait.");
+    Destruction.dbck(ctx, null);
+    if (!db.dumps().dump()) {
+      Notify.rawBroadcast(ctx, null, "GAME: The database couldn't be saved. No restart.");
+      return;
+    }
+    db.connections().restart();
+  }
+
+  /**
    * {@code do_dbclean}: forgets every user-defined attribute name no object has a value of. Freed
    * numbers aren't reused (new names always take the next), and the names that stay keep theirs.
    * Only God may, as in C; a {@code @cron} entry on God can run it regularly.

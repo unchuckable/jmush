@@ -527,7 +527,7 @@ class GameServerTest {
 
   @Test
   void receiveAssemblesLinesLikeProcessInput() {
-    Descriptor d = new Descriptor(null, "test", 1, 16384);
+    Descriptor d = new Descriptor(null, null, "test", 1, 16384);
     // backspace takes back a character, CR and 8-bit bytes vanish, empty lines are dropped
     byte[] in = {'a', 'b', 8, 'c', '\r', '\n', '\n', (byte) 0xe9, 'x', 127, 'y', '\n'};
     d.receive(in, in.length);
