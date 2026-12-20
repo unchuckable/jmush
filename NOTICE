@@ -195,17 +195,3 @@ THIS SOFTWARE IS PROVIDED ``AS IS'' AND WITHOUT ANY EXPRESS OR
 IMPLIED WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED
 WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
 
-
-==============================================================================
-4. Wildcard matching (test code only)
-==============================================================================
-
-The test class WildcardCaptureTest contains a port to Java of TinyMUSH's
-wild.c, as a reference to check jmush's own, different implementation against.
-wild.c was written by T. Alexander Popiel and carries this notice:
-
-Copyright (c) 1993 by T. Alexander Popiel
-This code is hereby placed under GNU copyleft,
-see copyright.h for details.
-
-The copyright.h it refers to is the text reproduced in section 1.
