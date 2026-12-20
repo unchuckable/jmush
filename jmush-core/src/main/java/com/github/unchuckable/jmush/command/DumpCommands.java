@@ -91,17 +91,30 @@ public final class DumpCommands {
       Notify.notify(ctx, player, "The server isn't running behind a relay: it can only @shutdown.");
       return;
     }
-    MushObject owner = db.get(player.getOwner());
-    Notify.rawBroadcast(
-        ctx,
-        null,
-        "GAME: Restart by " + (owner == null ? player : owner).getName() + ", please wait.");
-    Destruction.dbck(ctx, null);
+    announceRestart(ctx, player);
     if (!db.dumps().dump()) {
       Notify.rawBroadcast(ctx, null, "GAME: The database couldn't be saved. No restart.");
       return;
     }
     db.connections().restart();
+  }
+
+  /**
+   * C's {@code SIGUSR1}, {@code do_restart(GOD, GOD, 0)}: the server has been told to go, so it
+   * does, and dumps on the way out.
+   */
+  public static void restartOnSignal(ExecutionContext ctx) {
+    announceRestart(ctx, ctx.database().get(Database.GOD));
+    ctx.database().connections().restart();
+  }
+
+  private static void announceRestart(ExecutionContext ctx, MushObject player) {
+    MushObject owner = ctx.database().get(player.getOwner());
+    Notify.rawBroadcast(
+        ctx,
+        null,
+        "GAME: Restart by " + (owner == null ? player : owner).getName() + ", please wait.");
+    Destruction.dbck(ctx, null);
   }
 
   /**

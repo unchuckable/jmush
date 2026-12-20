@@ -86,16 +86,24 @@ differential-testing against it continuously, rather than by reading `eval.c` an
     speaking the relay protocol, and a plain-telnet port for development/testing without the
     relay. No sniffing/auto-detection; tests pick the layer they target. Direct connections
     simply don't survive `@restart`, which is correct (that's the relay's whole job).
-  - **As built (2026-12-20)**, where it differs from the above: the relay opens one Unix-socket
-    connection to the server *per client* instead of multiplexing, so a slow client holds up only
-    itself and the sockets do the flow control. It starts with a greeting line (session key,
-    client address); client bytes then go to the server raw, the server answers in frames, DATA
-    and CLOSE. There is no RESTART-PENDING: a server that goes away without CLOSE *is* the sign to
-    hold the client, which covers crashes too. The relay can also run the server: it starts it
-    again at once after exit status 75 (`@restart`), with growing pauses after a failure, and
-    ends with it after `@shutdown`. Unlike C, input not yet processed and output not yet sent
-    survive (`RestartState`); the queue and a running `@program` don't, as in C. After a crash,
-    changes since the last dump and input already handed to the dead server are lost.
+  - **As built (2026-12-20)**, where it differs from the above: the relay and the server are
+    connected by TCP, so they can run in different pods (decided with the user: TCP only, no Unix
+    socket), one connection *per client* instead of multiplexing, so a slow client holds up only
+    itself. Every connection starts with a handshake in which both sides prove they know a shared
+    secret (HMAC-SHA256 over nonces, session key and client address; never optional, also not on
+    127.0.0.1). It isn't encrypted: player passwords cross the network between them in plain text,
+    as they do over telnet; restrict who can reach the port, and consider TLS if that's not enough.
+    Then both sides send frames, DATA, CLOSE and PING. There is no RESTART-PENDING: a connection
+    that ends or falls silent without CLOSE *is* the sign to keep the session and connect again,
+    which covers restarts, crashes and network failures alike. Both sides count the DATA bytes of a
+    session and, after reconnecting, send again what the other hasn't got, so a restart or a network
+    failure loses nothing (but what `output_limit` drops for a client that doesn't read). Unlike C,
+    unprocessed input and unsent output survive `@restart` too (`RestartState`); the queue and a
+    running `@program` don't, as in C. After a crash, changes since the last dump and input already
+    handed to the dead server are lost. `SIGTERM` to a server with relayed sessions is an
+    `@restart` (C has `SIGUSR1` for that), so a new version can be deployed without disconnecting
+    anyone; `@shutdown` is what ends the game. The relay can also run the server (exit status 75
+    means start again).
 
 - **Single game-logic thread for all game-state mutation.** Mushcode's semantics implicitly
   assume the original single-threaded execution model (a command/queued action runs to
@@ -1403,8 +1411,11 @@ handful of commands needed for a minimal experience, not the full command table.
       copies vanilla.
 - [ ] Harden the relay (`@restart` goes through it since 2026-12-20) into the real always-up
       front door: a limit on waiting connections, a word to clients who connect or wait while
-      there is no server, a packaged way to start it, C's restart on `SIGUSR1`, its log. Site bans
-      stay the server's. Replacing the relay itself still disconnects everyone.
+      there is no server, a packaged way to start it. Replacing the relay itself still disconnects
+      everyone. For Kubernetes, when it comes to that: who starts the server again (Kubernetes
+      does, but delays repeated restarts and would also restart after `@shutdown`: a small
+      supervisor in the server's container, or `RelayMain`'s), and the clients' addresses behind a
+      load balancer (`externalTrafficPolicy: Local` or PROXY protocol), which site rules need.
 - [ ] Determine and implement telnet protocol extensions actually needed (MCCP/MXP/GMCP/NAWS/
       MSSP) based on real client usage.
 - [ ] Queued/scheduled command mechanism (`@wait`/semaphores): a direct `cque.c` port on the

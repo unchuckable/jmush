@@ -2,6 +2,8 @@ package com.github.unchuckable.jmush.net;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.Game;
@@ -11,17 +13,33 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.persist.Persistence;
 import com.github.unchuckable.jmush.persist.SqliteStore;
+import com.github.unchuckable.jmush.relay.Endpoint;
+import com.github.unchuckable.jmush.relay.Frames;
+import com.github.unchuckable.jmush.relay.Handshake;
 import com.github.unchuckable.jmush.relay.Relay;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +51,12 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class RestartTest {
 
+  private static final byte[] SECRET = "a secret for the test".getBytes(StandardCharsets.US_ASCII);
+
   @TempDir Path dir;
+
+  private Link link;
+  private Set<PosixFilePermission> restartFileMode;
 
   private Relay relay;
   private Thread relayThread;
@@ -47,9 +70,15 @@ class RestartTest {
   @BeforeEach
   void startRelay() throws IOException {
     Files.writeString(dir.resolve("netmush.conf"), "output_limit 16384\n");
-    relay = new Relay(new InetSocketAddress("127.0.0.1", 0), dir.resolve("relay.sock"));
+    link = new Link();
+    relay = relay(link.port(), SECRET).heartbeat(200, 1500);
     port = relay.port();
     relayThread = start(relay::run);
+  }
+
+  private static Relay relay(int serverPort, byte[] secret) throws IOException {
+    return new Relay(
+        new InetSocketAddress("127.0.0.1", 0), new Endpoint("127.0.0.1", serverPort), secret);
   }
 
   private interface Body {
@@ -72,8 +101,18 @@ class RestartTest {
 
   /** What {@code Main} does, without a port of its own. */
   private void startServer() throws IOException {
+    startServer(Clock.systemDefaultZone());
+  }
+
+  private void startServer(String conf) throws IOException {
+    Files.writeString(dir.resolve("netmush.conf"), conf);
+    startServer();
+  }
+
+  private void startServer(Clock clock) throws IOException {
     MushConfig config = ConfigLoader.load(dir.resolve("netmush.conf"));
     db = new Database(config);
+    db.setClock(clock);
     persistence = new Persistence(db, new SqliteStore(dir.resolve("jmush.db")));
     if (!persistence.load()) {
       Players.makeMinimal(db);
@@ -89,7 +128,9 @@ class RestartTest {
                 .with(TextFiles.Kind.CONNECT, "CONNECT SCREEN\n")
                 .with(TextFiles.Kind.QUIT, "BYE\n"));
     state.ifPresent(server::restore);
-    server.bindRelay(dir.resolve("relay.sock"));
+    server.heartbeat = 200;
+    server.silence = 1500;
+    link.server = server.bindRelay(new InetSocketAddress("127.0.0.1", 0), SECRET);
     serverThread = start(server::run);
   }
 
@@ -99,6 +140,7 @@ class RestartTest {
     assertFalse(serverThread.isAlive());
     assertTrue(persistence.dump());
     server.handedOver().orElseThrow().write(dir.resolve("restart"));
+    restartFileMode = Files.getPosixFilePermissions(dir.resolve("restart"));
   }
 
   @AfterEach
@@ -106,10 +148,97 @@ class RestartTest {
     for (Socket s : sockets) {
       s.close();
     }
-    server.shutdown();
-    serverThread.join(10_000);
+    if (server != null) {
+      server.shutdown();
+      serverThread.join(10_000);
+    }
     relay.stop();
     relayThread.join(10_000);
+    link.close();
+  }
+
+  /** The network between relay and server: every server gets a new port behind the same one. */
+  private static final class Link {
+    final ServerSocket listener = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+    final List<Socket> open = new CopyOnWriteArrayList<>();
+
+    /** Connections from before it was set pass nothing on, but stay open. */
+    final AtomicInteger generation = new AtomicInteger();
+
+    volatile int server;
+
+    Link() throws IOException {
+      daemon(
+          () -> {
+            while (true) {
+              Socket in = listener.accept();
+              open.add(in);
+              try {
+                // small buffers, so a slow client is felt by the server
+                in.setSendBufferSize(65536);
+                Socket out = new Socket();
+                out.setReceiveBufferSize(65536);
+                out.connect(new InetSocketAddress("127.0.0.1", server));
+                open.add(out);
+                int mine = generation.get();
+                daemon(() -> pump(in, out, mine));
+                daemon(() -> pump(out, in, mine));
+              } catch (IOException e) {
+                in.close();
+              }
+            }
+          });
+    }
+
+    private static void daemon(Body body) {
+      Thread thread =
+          new Thread(
+              () -> {
+                try {
+                  body.run();
+                } catch (IOException e) {
+                  // a connection or the test has ended
+                }
+              });
+      thread.setDaemon(true);
+      thread.start();
+    }
+
+    private void pump(Socket from, Socket to, int mine) throws IOException {
+      byte[] buffer = new byte[8192];
+      try {
+        for (int n; (n = from.getInputStream().read(buffer)) >= 0; ) {
+          if (generation.get() == mine) {
+            to.getOutputStream().write(buffer, 0, n);
+          }
+        }
+        if (generation.get() == mine) {
+          to.shutdownOutput();
+        }
+      } catch (IOException e) {
+        // one side was reset: so is the other
+        if (generation.get() == mine) {
+          from.close();
+          to.close();
+        }
+      }
+    }
+
+    int port() {
+      return listener.getLocalPort();
+    }
+
+    void cut() throws IOException {
+      for (Socket s : open) {
+        s.close();
+      }
+      open.clear();
+    }
+
+    void close() throws IOException {
+      listener.close();
+      cut();
+    }
   }
 
   private final class Client {
@@ -117,7 +246,12 @@ class RestartTest {
     private final StringBuilder pending = new StringBuilder();
 
     Client() throws IOException {
-      socket = new Socket("127.0.0.1", port);
+      this(new Socket());
+    }
+
+    Client(Socket socket) throws IOException {
+      this.socket = socket;
+      socket.connect(new InetSocketAddress("127.0.0.1", port));
       socket.setSoTimeout(10_000);
       sockets.add(socket);
     }
@@ -185,6 +319,8 @@ class RestartTest {
     String bob = guest.until("bob is in\r\n");
     assertFalse(bob.contains("CONNECT SCREEN"), bob);
     late.until("CONNECT SCREEN\r\n");
+    assertEquals(
+        Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE), restartFileMode);
     wiz.send("DOING\n");
     String who = wiz.until("\r\n.\r\n");
     assertTrue(who.contains("Busy") && who.contains("testing") && who.contains("Bob"), who);
@@ -231,19 +367,30 @@ class RestartTest {
     Client wiz = wizard();
     wiz.send("@pcreate Bob=secret\nthink made\n");
     wiz.until("made\r\n");
-    Client slow = new Client();
+    Socket small = new Socket();
+    small.setReceiveBufferSize(65536);
+    Client slow = new Client(small);
     slow.send("connect Bob secret\nthink in\n");
     slow.until("in\r\n");
-    // about 5 MB: fills the sockets and the relay's buffer, and leaves some with the server
+    Descriptor bob =
+        server.descriptors().stream().filter(d -> d.commandCount == 1).findFirst().orElseThrow();
+    // more and more, until the sockets and the relay's buffer are full and some stays here
     String pemit = "@pemit *Bob=##:[repeat(x,7000)]";
-    wiz.send("@dolist lnum(1,90)={" + String.join(";", Collections.nCopies(8, pemit)) + "}\n");
-    wiz.send("@force me=think filled\n");
-    wiz.until("filled\r\n");
+    for (int round = 0; ; round++) {
+      assertTrue(round < 50);
+      wiz.send("@dolist lnum(1,90)={" + String.join(";", Collections.nCopies(4, pemit)) + "}\n");
+      wiz.send("@force me=think filled\n");
+      wiz.until("filled\r\n");
+      // what's still moving between the sockets doesn't count
+      int waiting = bob.outputSize;
+      Thread.sleep(300);
+      if (waiting > 0 && bob.outputSize == waiting) {
+        break;
+      }
+    }
     wiz.send("@restart\n");
     wiz.until("please wait.\r\n");
     endServer();
-    assertTrue(
-        server.handedOver().orElseThrow().sessions().stream().anyMatch(s -> s.output().length > 0));
     startServer();
     wiz.until("GAME: Restart finished.\r\n");
     slow.send("think slow is back\n");
@@ -281,5 +428,212 @@ class RestartTest {
     assertTrue(wiz.toTheEnd().endsWith("Going down - Bye\r\nBYE\r\n"));
     serverThread.join(10_000);
     assertTrue(server.handedOver().isEmpty());
+  }
+
+  /** What WHO shows a wizard, and the functions about connections. */
+  @Test
+  void whoIsAsBefore() throws Exception {
+    startServer();
+    AtomicLong ahead = new AtomicLong();
+    db.setClock(shifted(ahead));
+    Client wiz = wizard();
+    wiz.send("@pcreate Bob=secret\nthink made\n");
+    wiz.until("made\r\n");
+    Client bob = new Client();
+    bob.send("connect Bob secret\n@doing fishing\nthink in\n");
+    bob.until("in\r\n");
+    ahead.set(100);
+    wiz.send("@restart\n");
+    wiz.until("please wait.\r\n");
+    endServer();
+    RestartState.Session session =
+        server.handedOver().orElseThrow().sessions().stream()
+            .filter(s -> s.doing().equals("fishing"))
+            .findFirst()
+            .orElseThrow();
+    startServer(shifted(ahead));
+    wiz.until("GAME: Restart finished.\r\n");
+    wiz.send("think [ports(Bob)] [doing(Bob)] [gte(idle(Bob),100)] [gte(conn(Bob),100)] end\n");
+    assertEquals(session.number() + " fishing 1 1 end\r\n", wiz.until("end\r\n"));
+    wiz.send("WHO\nthink end\n");
+    String who = wiz.until("end\r\n");
+    // on for, idle, room, commands, host
+    assertTrue(Pattern.compile("Bob +00:01 +1m +#0 +2 +127\\.0\\.0\\.1").matcher(who).find(), who);
+  }
+
+  private static Clock shifted(AtomicLong seconds) {
+    return new Clock() {
+      @Override
+      public ZoneId getZone() {
+        return ZoneId.systemDefault();
+      }
+
+      @Override
+      public Clock withZone(ZoneId zone) {
+        throw new UnsupportedOperationException();
+      }
+
+      @Override
+      public Instant instant() {
+        return Instant.now().plusSeconds(seconds.get());
+      }
+    };
+  }
+
+  /** Types {@code line} until its answer comes: the network may have swallowed the first ones. */
+  private static String retry(Client c, String line, String answer) throws IOException {
+    c.socket.setSoTimeout(300);
+    for (int i = 0; i < 50; i++) {
+      c.send(line + "\n");
+      try {
+        return c.until(answer);
+      } catch (SocketTimeoutException e) {
+        // again
+      }
+    }
+    throw new IOException("no answer to " + line);
+  }
+
+  @Test
+  void aLostConnectionToTheServerDoesNotLogAnyoneOut() throws Exception {
+    startServer();
+    Client wiz = wizard();
+    link.cut();
+    String got = retry(wiz, "think still [conn(me)]!", "!\r\n");
+    assertTrue(got.matches("(?s)still \\d+!\r\n"), got);
+  }
+
+  /** Whatever is on its way when the connection breaks arrives once, in order. */
+  @Test
+  void nothingIsLostOrDoubledWhenConnectionsBreak() throws Exception {
+    startServer("output_limit 1000000\ncommand_quota_max 100000\n");
+    Client wiz = wizard();
+    StringBuilder expected = new StringBuilder();
+    for (int i = 0; i < 2000; i++) {
+      wiz.send("think line " + i + " [repeat(x,50)]\n");
+      expected.append("line ").append(i).append(' ').append("x".repeat(50)).append("\r\n");
+      if (i % 200 == 100) {
+        link.cut();
+      }
+    }
+    wiz.send("think all\n");
+    assertEquals(expected + "all\r\n", wiz.until("all\r\n"));
+  }
+
+  @Test
+  void aSilentConnectionIsReplaced() throws Exception {
+    startServer();
+    Client wiz = wizard();
+    // nothing gets through any more, and nobody is told
+    link.generation.incrementAndGet();
+    String got = retry(wiz, "think still [conn(me)]!", "!\r\n");
+    assertTrue(got.matches("(?s)still \\d+!\r\n"), got);
+  }
+
+  @Test
+  void anIdleConnectionIsKept() throws Exception {
+    startServer();
+    Client wiz = wizard();
+    SocketChannel channel = server.descriptors().get(0).channel;
+    Thread.sleep(2500); // longer than the silence either side accepts
+    wiz.send("think here\n");
+    assertEquals("here\r\n", wiz.until("here\r\n"));
+    assertSame(channel, server.descriptors().get(0).channel);
+  }
+
+  @Test
+  void aSessionTheRelayDoesNotBringBackEnds() throws Exception {
+    startServer();
+    Client wiz = wizard();
+    server.sessionWait = 500;
+    wiz.send("@pcreate Bob=secret\nthink made\n");
+    wiz.until("made\r\n");
+    Relay other = relay(link.port(), SECRET);
+    Thread otherThread = start(other::run);
+    int own = port;
+    port = other.port();
+    Client bob = new Client();
+    port = own;
+    bob.send("connect Bob secret\nthink in\n");
+    bob.until("in\r\n");
+    // a relay that goes in order says so at once
+    other.disconnect(5000);
+    otherThread.join(5000);
+    wiz.until("Bob has disconnected.\r\n");
+  }
+
+  @Test
+  void aSignalRestartsTheServer() throws Exception {
+    startServer();
+    Client wiz = wizard();
+    wiz.send("&A me=kept\nthink set\n");
+    wiz.until("set\r\n");
+    server.terminate();
+    wiz.until("GAME: Restart by Wizard, please wait.\r\n");
+    endServer();
+    startServer();
+    wiz.until("GAME: Restart finished.\r\n");
+    wiz.send("think [get(me/A)]\n");
+    wiz.until("kept\r\n");
+  }
+
+  @Test
+  void aRelayWithAnotherSecretGetsNothing() throws Exception {
+    startServer();
+    Relay wrong = relay(link.port(), "not the same secret".getBytes(StandardCharsets.US_ASCII));
+    Thread wrongThread = start(wrong::run);
+    try (Socket client = new Socket("127.0.0.1", wrong.port())) {
+      client.setSoTimeout(1000);
+      assertThrows(SocketTimeoutException.class, () -> client.getInputStream().read());
+      assertTrue(server.descriptors().isEmpty());
+    }
+    wrong.stop();
+    wrongThread.join(10_000);
+  }
+
+  /** The relay hands nothing the client types to a server that can't prove itself. */
+  @Test
+  void aFalseServerGetsNothingFromTheClient() throws Exception {
+    try (ServerSocket fake = new ServerSocket(0, 50, InetAddress.getLoopbackAddress())) {
+      Relay victim = relay(fake.getLocalPort(), SECRET);
+      Thread victimThread = start(victim::run);
+      try (Socket client = new Socket("127.0.0.1", victim.port())) {
+        client.getOutputStream().write("connect Wizard potrzebie\n".getBytes());
+        try (Socket link = fake.accept()) {
+          link.setSoTimeout(5000);
+          link.getOutputStream().write("JMUSH2 00\n".getBytes());
+          link.getOutputStream().write(("JMUSH2 -1 " + "0".repeat(64) + "\n").getBytes());
+          String got =
+              new String(link.getInputStream().readAllBytes(), StandardCharsets.ISO_8859_1);
+          assertFalse(got.contains("potrzebie"), got);
+        }
+      }
+      victim.stop();
+      victimThread.join(10_000);
+    }
+  }
+
+  @Test
+  void theSecretMustNotBeShort() throws Exception {
+    Path file = dir.resolve("secret");
+    Files.writeString(file, "too short\n");
+    assertThrows(IOException.class, () -> Handshake.readSecret(file));
+    Files.writeString(file, "  long enough for this \n");
+    assertEquals("long enough for this", new String(Handshake.readSecret(file)));
+  }
+
+  @Test
+  void aLostConnectionKeepsTheUnsentOutput() {
+    Descriptor d = new Descriptor(null, "key", "127.0.0.1", 1, 16384);
+    d.queueRaw("one\r\n");
+    d.ping(); // not output
+    d.queueRaw("two\r\n");
+    d.detach(0);
+    assertEquals("one\r\ntwo\r\n", new String(d.unsentOutput(), StandardCharsets.US_ASCII));
+    assertEquals(3 * Frames.HEADER_LENGTH + 10 + Frames.COUNT_LENGTH, d.outputSize);
+    // the relay had the start before the connection broke
+    d.restoreSent(100, "zero\r\n".getBytes(StandardCharsets.US_ASCII));
+    d.resume(104);
+    assertEquals("\r\none\r\ntwo\r\n", new String(d.unsentOutput(), StandardCharsets.US_ASCII));
   }
 }

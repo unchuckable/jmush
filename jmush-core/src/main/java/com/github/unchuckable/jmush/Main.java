@@ -12,6 +12,8 @@ import com.github.unchuckable.jmush.net.RestartState;
 import com.github.unchuckable.jmush.net.TextFiles;
 import com.github.unchuckable.jmush.persist.Persistence;
 import com.github.unchuckable.jmush.persist.SqliteStore;
+import com.github.unchuckable.jmush.relay.Endpoint;
+import com.github.unchuckable.jmush.relay.Handshake;
 import com.github.unchuckable.jmush.relay.RelayMain;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -29,9 +31,9 @@ import java.util.concurrent.TimeUnit;
  * starts from {@code db_make_minimal}'s world -- Limbo (#0) and Wizard (#1, password {@code
  * potrzebie}). It's dumped there at checkpoints, on {@code @dump} and when the server stops
  * ({@code @shutdown}, or a signal); a server that fails writes a full dump to {@code
- * <snapshot_database>.CRASH} instead. Behind a relay ({@code relay_socket}, {@code
- * relay.RelayMain}), {@code @restart} leaves the sessions in {@code <snapshot_database>.restart}
- * for the next server and exits with {@link RelayMain#RESTART_STATUS}.
+ * <snapshot_database>.CRASH} instead. Behind a relay ({@code relay_listen}, {@code
+ * relay.RelayMain}), {@code @restart} or a signal leaves the sessions in {@code
+ * <snapshot_database>.restart} for the next server and exits with {@link RelayMain#RESTART_STATUS}.
  */
 public final class Main {
 
@@ -50,6 +52,15 @@ public final class Main {
     } else {
       config = MushConfig.defaults();
       gameDirectory = Path.of("").toAbsolutePath();
+    }
+    Endpoint relayListen = null;
+    byte[] relaySecret = null;
+    if (!config.relayListen().isEmpty()) {
+      relayListen = Endpoint.parse(config.relayListen());
+      if (config.relaySecretFile().isEmpty()) {
+        throw new IllegalArgumentException("relay_listen needs a relay_secret_file");
+      }
+      relaySecret = Handshake.readSecret(gameDirectory.resolve(config.relaySecretFile()));
     }
     Database db = new Database(config);
     Path dumpFile = gameDirectory.resolve(config.snapshotDatabase());
@@ -85,11 +96,9 @@ public final class Main {
     }
     GameServer server = new GameServer(game.processor(), TextFiles.load(config, gameDirectory));
     restart.ifPresent(server::restore);
-    if (!config.relaySocket().isEmpty()) {
-      Path socket = gameDirectory.resolve(config.relaySocket());
-      Files.createDirectories(socket.toAbsolutePath().getParent());
-      server.bindRelay(socket);
-      System.err.println("jmush: listening for the relay on " + socket);
+    if (relayListen != null) {
+      server.bindRelay(new InetSocketAddress(relayListen.host(), relayListen.port()), relaySecret);
+      System.err.println("jmush: listening for the relay on " + relayListen);
     }
     int port = server.bind(new InetSocketAddress(config.port()));
     System.err.println("jmush: " + config.mudName() + " listening on port " + port);
@@ -99,7 +108,7 @@ public final class Main {
         .addShutdownHook(
             new Thread(
                 () -> {
-                  server.shutdown();
+                  server.terminate();
                   try {
                     finished.await(SHUTDOWN_WAIT_MILLIS, TimeUnit.MILLISECONDS);
                   } catch (InterruptedException e) {

@@ -3,27 +3,29 @@ package com.github.unchuckable.jmush.relay;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.net.StandardProtocolFamily;
 import java.net.StandardSocketOptions;
-import java.net.UnixDomainSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
-import java.nio.file.Path;
-import java.security.SecureRandom;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Holds the players' connections in front of a server that may restart: every client gets a
- * connection of its own to the server's Unix socket (see {@link Frames}), so a slow client only
- * holds up itself. While there is no server, clients just wait -- what they type stays unread --
- * and are connected again, under the same session key, when one listens. It knows nothing of telnet
- * or the game, and depends on nothing else in jmush.
+ * Holds the players' connections in front of a server that may restart: every client gets a TCP
+ * connection of its own to the server (see {@link Handshake} and {@link Frames}), so a slow client
+ * only holds up itself. While there is no server, clients just wait -- what they type stays unread
+ * -- and are connected again, under the same session key, when one answers. It knows nothing of
+ * telnet or the game, and depends on nothing else in jmush.
  *
- * <p>One thread, in {@link #run}; {@link #stop} may come from any.
+ * <p>One thread, in {@link #run}, which never blocks but to wait for events (host names are looked
+ * up on another thread); {@link #stop} and {@link #disconnect} may come from any.
  */
 public final class Relay {
 
@@ -34,31 +36,73 @@ public final class Relay {
 
   private static final int BUFFER = 16 * 1024;
 
+  /** Where a session's connection to the server stands. */
+  private enum Link {
+    NONE,
+    CONNECTING,
+    /** Waiting for the server's nonce. */
+    GREETING,
+    /** Waiting for the server's proof. */
+    PROVING,
+    OPEN,
+    /** The server knows that the client has gone; waiting for it to close. */
+    TOLD
+  }
+
   private static final class Session {
     final String key;
     final String address;
     final SocketChannel client;
     final SelectionKey clientKey;
 
-    /** From the client, for the server; and from the server, for the client. Both in write mode. */
+    /**
+     * From the client, for the server: {@link #sent} bytes the server may not have yet, then those
+     * still to send. {@link #upAcked} bytes of the session came before.
+     */
     final ByteBuffer up = ByteBuffer.allocate(BUFFER);
 
+    int sent;
+    long upAcked;
+
+    /** From the server, for the client (in write mode); how much so far, and what it was told. */
     final ByteBuffer down = ByteBuffer.allocate(BUFFER);
 
+    long received;
+    long receivedTold;
+
+    Link link = Link.NONE;
     SocketChannel server;
     SelectionKey serverKey;
-    ByteBuffer greeting;
+    long linkSince;
+    long lastHeard;
+    long lastSent;
 
-    /** The frame header being read, and what's left of the frame's data. */
+    /** The handshake's line being read, and our nonce. */
+    final StringBuilder line = new StringBuilder();
+
+    String serverNonce;
+    String nonce;
+
+    /** To the server: what must go out next, then so many unsent bytes of {@link #up}. */
+    ByteBuffer out = ByteBuffer.allocate(0);
+
+    int outData;
+    boolean closing;
+
+    /** From the server: the frame header being read, and what's left of the frame's data. */
     final ByteBuffer head = ByteBuffer.allocate(Frames.HEADER_LENGTH);
 
+    byte type;
     int left;
+    final ByteBuffer count = ByteBuffer.allocate(Frames.COUNT_LENGTH);
 
-    /** The client has gone. */
+    /** The client has gone; the server must hear of it. */
     boolean gone;
 
-    /** When to give up delivering {@link #down} after the server's CLOSE; 0 before it. */
-    long closeBy;
+    /** The server has closed the session: only {@link #down} is left to deliver. */
+    boolean ended;
+
+    long endedSince;
 
     Session(String key, String address, SocketChannel client, SelectionKey clientKey) {
       this.key = key;
@@ -68,52 +112,97 @@ public final class Relay {
     }
   }
 
-  private final Path serverSocket;
-  private final String prefix = Long.toHexString(new SecureRandom().nextLong());
+  private final Endpoint serverEndpoint;
+  private final byte[] secret;
+  private final String prefix = Handshake.nonce();
   private final List<Session> sessions = new ArrayList<>();
   private final ByteBuffer buffer = ByteBuffer.allocate(BUFFER);
   private final Selector selector;
   private final ServerSocketChannel listener;
   private final SelectionKey listenerKey;
+  private final CountDownLatch ended = new CountDownLatch(1);
+  private final AtomicBoolean resolving = new AtomicBoolean();
+  private volatile InetSocketAddress serverAddress;
+  private long heartbeat = Frames.HEARTBEAT_MILLIS;
+  private long silence = Frames.SILENCE_MILLIS;
   private long lastNumber;
-  private long nextTry;
-  private volatile boolean stopping;
 
-  /** Listens on {@code address} for clients of the server at {@code serverSocket}. */
-  public Relay(SocketAddress address, Path serverSocket) throws IOException {
-    this.serverSocket = serverSocket;
+  /** The last attempt succeeded; until then one session at a time tries. */
+  private boolean serverUp;
+
+  private long nextTry = millis();
+  private String lastProblem = "";
+  private volatile boolean stopping;
+  private volatile boolean leaving;
+  private long leavingSince;
+
+  /** Listens on {@code address} for clients of the server at {@code server}. */
+  public Relay(SocketAddress address, Endpoint server, byte[] secret) throws IOException {
+    this.serverEndpoint = server;
+    this.secret = secret.clone();
     selector = Selector.open();
     listener = ServerSocketChannel.open();
     listener.setOption(StandardSocketOptions.SO_REUSEADDR, true);
     listener.bind(address);
     listener.configureBlocking(false);
     listenerKey = listener.register(selector, SelectionKey.OP_ACCEPT);
+    resolve();
+  }
+
+  /** Changes when pings are sent and silence is noticed; for tests, before {@link #run}. */
+  public Relay heartbeat(long everyMillis, long silenceMillis) {
+    heartbeat = everyMillis;
+    silence = silenceMillis;
+    return this;
   }
 
   public int port() throws IOException {
     return ((InetSocketAddress) listener.getLocalAddress()).getPort();
   }
 
-  /** Ends {@link #run}: what the server has closed is still delivered, everyone else dropped. */
+  /**
+   * Ends {@link #run} after the server has ended: what it still sent is delivered, clients it
+   * hasn't closed are dropped.
+   */
   public void stop() {
     stopping = true;
     selector.wakeup();
   }
 
+  /** Drops every client, telling the server, and waits up to {@code millis} for {@link #run}. */
+  public void disconnect(long millis) throws InterruptedException {
+    leaving = true;
+    stopping = true;
+    selector.wakeup();
+    ended.await(millis, TimeUnit.MILLISECONDS);
+  }
+
+  /** A clock to measure with: only differences mean anything. */
+  private static long millis() {
+    return System.nanoTime() / 1_000_000;
+  }
+
   public void run() throws IOException {
     try {
-      while (!stopping || sessions.stream().anyMatch(s -> s.closeBy != 0 || s.server != null)) {
-        long now = System.nanoTime() / 1_000_000;
+      while (true) {
+        long now = millis();
+        if (stopping) {
+          wind(now);
+          if (sessions.isEmpty()) {
+            break;
+          }
+        }
         connectServer(now);
-        long timeout = prepare(now);
-        selector.select(timeout);
-        if (listenerKey.isValid() && listenerKey.isAcceptable()) {
+        selector.select(prepare(now));
+        Set<SelectionKey> ready = selector.selectedKeys();
+        if (ready.contains(listenerKey) && listenerKey.isValid()) {
           accept();
         }
+        now = millis();
         for (Session s : List.copyOf(sessions)) {
-          serve(s);
+          serve(s, ready, now);
         }
-        selector.selectedKeys().clear();
+        ready.clear();
       }
     } finally {
       for (Session s : List.copyOf(sessions)) {
@@ -121,6 +210,24 @@ public final class Relay {
       }
       listener.close();
       selector.close();
+      ended.countDown();
+    }
+  }
+
+  /** On the way out: nobody new, and nobody who'd have to wait for a server. */
+  private void wind(long now) throws IOException {
+    listener.close();
+    if (leaving && leavingSince == 0) {
+      leavingSince = now;
+      for (Session s : sessions) {
+        clientGone(s);
+      }
+    }
+    for (Session s : List.copyOf(sessions)) {
+      boolean noServer = s.link != Link.OPEN && s.link != Link.TOLD;
+      if ((noServer && !s.ended) || (leaving && now - leavingSince > LINGER_MILLIS)) {
+        remove(s);
+      }
     }
   }
 
@@ -132,6 +239,7 @@ public final class Relay {
     try {
       client.configureBlocking(false);
       client.setOption(StandardSocketOptions.TCP_NODELAY, true);
+      client.setOption(StandardSocketOptions.SO_SNDBUF, Frames.SOCKET_BUFFER);
       String address =
           ((InetSocketAddress) client.getRemoteAddress()).getAddress().getHostAddress();
       SelectionKey key = client.register(selector, 0);
@@ -141,109 +249,329 @@ public final class Relay {
     }
   }
 
-  /** Connects the sessions without a server; after a failure, not again for a moment. */
-  private void connectServer(long now) {
-    if (stopping || now < nextTry) {
+  // --- the connection to the server ------------------------------------------------------------
+
+  /** Looks the server's address up, on another thread: it may take its time. */
+  private void resolve() {
+    if (!resolving.compareAndSet(false, true)) {
       return;
     }
-    for (Session s : sessions) {
-      if (s.server != null || s.closeBy != 0) {
+    Thread thread =
+        new Thread(
+            () -> {
+              InetSocketAddress found =
+                  new InetSocketAddress(serverEndpoint.host(), serverEndpoint.port());
+              serverAddress = found.isUnresolved() ? null : found;
+              resolving.set(false);
+              selector.wakeup();
+            },
+            "relay-resolver");
+    thread.setDaemon(true);
+    thread.start();
+  }
+
+  /** Connects the sessions without a server: all of them, or one to see whether it's there. */
+  private void connectServer(long now) {
+    if (stopping || now - nextTry < 0) {
+      return;
+    }
+    if (!serverUp
+        && sessions.stream()
+            .anyMatch(
+                s ->
+                    s.link == Link.CONNECTING
+                        || s.link == Link.GREETING
+                        || s.link == Link.PROVING)) {
+      return;
+    }
+    InetSocketAddress address = serverAddress;
+    for (Session s : List.copyOf(sessions)) {
+      if (s.link != Link.NONE || s.ended) {
         continue;
       }
-      SocketChannel channel = null;
+      if (address == null) {
+        linkFailed("can't find " + serverEndpoint.host(), now);
+        return;
+      }
+      s.linkSince = now;
       try {
-        channel = SocketChannel.open(StandardProtocolFamily.UNIX);
-        channel.connect(UnixDomainSocketAddress.of(serverSocket));
-        channel.configureBlocking(false);
-        s.serverKey = channel.register(selector, 0);
-        s.server = channel;
-        s.greeting = ByteBuffer.wrap(Frames.greeting(s.key, s.address));
+        s.server = SocketChannel.open();
+        s.server.configureBlocking(false);
+        s.server.setOption(StandardSocketOptions.TCP_NODELAY, true);
+        s.server.setOption(StandardSocketOptions.SO_RCVBUF, Frames.SOCKET_BUFFER);
+        s.link = s.server.connect(address) ? Link.GREETING : Link.CONNECTING;
+        s.serverKey = s.server.register(selector, 0);
       } catch (IOException e) {
-        close(channel);
-        nextTry = now + RETRY_MILLIS;
+        dropServer(s, String.valueOf(e.getMessage()), now);
+        return;
+      }
+      if (!serverUp) {
         return;
       }
     }
   }
 
+  private void linkFailed(String problem, long now) {
+    serverUp = false;
+    nextTry = now + RETRY_MILLIS;
+    if (!problem.equals(lastProblem)) {
+      lastProblem = problem;
+      System.err.println("relay: no server at " + serverEndpoint + ": " + problem);
+    }
+    resolve();
+  }
+
+  /** Reads the handshake, no further than it goes. */
+  private void greet(Session s, long now) throws IOException {
+    ByteBuffer one = ByteBuffer.allocate(1);
+    while (s.link == Link.GREETING || s.link == Link.PROVING) {
+      int got = s.server.read(one.clear());
+      if (got < 0) {
+        throw new IOException(
+            s.link == Link.PROVING
+                ? "it refused the connection (the same secret on both sides?)"
+                : "it closed the connection");
+      }
+      if (got == 0) {
+        return;
+      }
+      char c = (char) (one.get(0) & 0xff);
+      if (c != '\n') {
+        s.line.append(c);
+        if (s.line.length() > Handshake.MAX_LINE) {
+          throw new IOException("not a jmush server");
+        }
+        continue;
+      }
+      String[] words = s.line.toString().split(" ");
+      s.line.setLength(0);
+      if (!words[0].equals(Handshake.VERSION)
+          || words.length != (s.link == Link.GREETING ? 2 : 3)) {
+        throw new IOException("not a jmush server of this version");
+      }
+      if (s.link == Link.GREETING) {
+        s.serverNonce = words[1];
+        s.nonce = Handshake.nonce();
+        String received = Long.toString(s.received);
+        String proof =
+            Handshake.relayProof(secret, s.serverNonce, s.nonce, s.key, s.address, received);
+        s.out =
+            ByteBuffer.wrap(
+                String.join(
+                        " ", Handshake.VERSION, s.nonce, s.key, s.address, received, proof + "\n")
+                    .getBytes(StandardCharsets.ISO_8859_1));
+        s.link = Link.PROVING;
+      } else {
+        if (!Handshake.matches(
+            Handshake.serverProof(secret, s.serverNonce, s.nonce, s.key, words[1]), words[2])) {
+          throw new IOException("it doesn't know the secret");
+        }
+        resume(s, Long.parseLong(words[1]));
+        s.link = Link.OPEN;
+        s.lastHeard = now;
+        s.lastSent = now;
+        if (!serverUp) {
+          serverUp = true;
+          lastProblem = "";
+          System.err.println("relay: connected to the server at " + serverEndpoint);
+        }
+      }
+    }
+  }
+
+  /** Goes on where the server says it is. */
+  private static void resume(Session s, long serverReceived) {
+    if (serverReceived == Handshake.NEW_SESSION) {
+      // a new client, or the server has crashed: what it had been sent is gone with it
+      discard(s, s.sent);
+      s.upAcked = 0;
+      s.received = 0;
+    } else {
+      discard(s, (int) Math.clamp(serverReceived - s.upAcked, 0, s.up.position()));
+      s.upAcked = serverReceived;
+    }
+    s.sent = 0;
+    s.receivedTold = s.received;
+  }
+
+  /** The server has so many bytes more. */
+  private static void discard(Session s, int bytes) {
+    s.up.flip().position(bytes);
+    s.up.compact();
+  }
+
+  // --- the loop --------------------------------------------------------------------------------
+
   /** Sets what each session waits for; returns the longest wait (0: no limit). */
   private long prepare(long now) {
     long timeout = 0;
     for (Session s : List.copyOf(sessions)) {
-      if ((s.gone && (s.server == null || s.up.position() == 0))
-          || (s.closeBy != 0 && (s.down.position() == 0 || now >= s.closeBy))) {
+      if (s.ended && (s.down.position() == 0 || now - s.endedSince > LINGER_MILLIS)) {
         remove(s);
         continue;
       }
-      boolean read = s.server != null && s.up.hasRemaining() && !s.gone;
-      s.clientKey.interestOps(
-          (read ? SelectionKey.OP_READ : 0) | (s.down.position() > 0 ? SelectionKey.OP_WRITE : 0));
-      if (s.server != null) {
-        boolean write = s.greeting.hasRemaining() || s.up.position() > 0;
-        s.serverKey.interestOps(
-            (s.down.hasRemaining() ? SelectionKey.OP_READ : 0)
-                | (write ? SelectionKey.OP_WRITE : 0));
-      } else {
-        timeout = RETRY_MILLIS;
+      if (!s.gone) {
+        boolean read = s.link == Link.OPEN && s.up.hasRemaining();
+        s.clientKey.interestOps(
+            (read ? SelectionKey.OP_READ : 0)
+                | (s.down.position() > 0 ? SelectionKey.OP_WRITE : 0));
       }
+      switch (s.link) {
+        case NONE -> {}
+        case CONNECTING -> s.serverKey.interestOps(SelectionKey.OP_CONNECT);
+        case GREETING, PROVING ->
+            s.serverKey.interestOps(
+                SelectionKey.OP_READ | (s.out.hasRemaining() ? SelectionKey.OP_WRITE : 0));
+        case OPEN, TOLD -> {
+          nextFrame(s, now);
+          s.serverKey.interestOps(
+              (s.down.hasRemaining() ? SelectionKey.OP_READ : 0)
+                  | (s.out.hasRemaining() || s.outData > 0 ? SelectionKey.OP_WRITE : 0));
+        }
+      }
+      timeout = s.link == Link.NONE && !s.ended ? RETRY_MILLIS : timeout == 0 ? 1000 : timeout;
     }
-    return timeout;
+    return sessions.isEmpty() ? 0 : Math.min(timeout, Math.max(50, heartbeat));
   }
 
-  private void serve(Session s) {
-    if (s.server != null && s.serverKey.isValid()) {
+  /** Starts the next frame for the server, if the last is out and there's something to say. */
+  private void nextFrame(Session s, long now) {
+    if (s.link != Link.OPEN || s.closing || s.out.hasRemaining() || s.outData > 0) {
+      return;
+    }
+    int unsent = s.up.position() - s.sent;
+    if (unsent > 0) {
+      s.outData = unsent;
+      s.out = Frames.header(Frames.DATA, unsent);
+    } else if (s.gone) {
+      s.closing = true;
+      s.out = Frames.close();
+    } else if (s.received - s.receivedTold >= Frames.ACK_BYTES || now - s.lastSent >= heartbeat) {
+      s.receivedTold = s.received;
+      s.out = Frames.ping(s.received);
+    }
+  }
+
+  private void serve(Session s, Set<SelectionKey> ready, long now) {
+    if (s.link != Link.NONE && ready.contains(s.serverKey)) {
       try {
-        if (s.serverKey.isWritable()) {
-          s.server.write(s.greeting);
-          if (!s.greeting.hasRemaining()) {
-            drain(s.up, s.server);
-          }
-        }
+        serveServer(s, now);
       } catch (IOException e) {
-        // the server is going away; what it had to say is still there to read
+        dropServer(s, String.valueOf(e.getMessage()), now);
       }
-      try {
-        if (s.serverKey.isReadable() && !readServer(s)) {
-          dropServer(s);
-        }
-      } catch (IOException e) {
-        dropServer(s);
-      }
+    }
+    checkSilence(s, now);
+    if (s.gone || !s.clientKey.isValid() || !ready.contains(s.clientKey)) {
+      return;
     }
     try {
       if (s.clientKey.isWritable()) {
-        drain(s.down, s.client);
+        s.down.flip();
+        try {
+          s.client.write(s.down);
+        } finally {
+          s.down.compact();
+        }
       }
       if (s.clientKey.isReadable() && s.client.read(s.up) < 0) {
-        s.gone = true;
+        clientGone(s);
       }
     } catch (IOException e) {
-      remove(s);
+      clientGone(s);
     }
   }
 
-  private static void drain(ByteBuffer buffer, SocketChannel to) throws IOException {
-    buffer.flip();
-    try {
-      to.write(buffer);
-    } finally {
-      buffer.compact();
+  private void checkSilence(Session s, long now) {
+    switch (s.link) {
+      case NONE -> {}
+      case CONNECTING, GREETING, PROVING -> {
+        if (now - s.linkSince > Frames.HANDSHAKE_MILLIS) {
+          dropServer(s, "no answer", now);
+        }
+      }
+      case OPEN, TOLD -> {
+        if ((s.serverKey.interestOps() & SelectionKey.OP_READ) == 0) {
+          s.lastHeard = now; // we aren't listening: the client is slow
+        } else if (now - s.lastHeard > silence) {
+          dropServer(s, "silence", now);
+        }
+      }
+    }
+  }
+
+  private void serveServer(Session s, long now) throws IOException {
+    if (s.link == Link.CONNECTING) {
+      if (s.server.finishConnect()) {
+        s.link = Link.GREETING;
+      }
+      return;
+    }
+    if (s.serverKey.isReadable()) {
+      if (s.link == Link.GREETING || s.link == Link.PROVING) {
+        greet(s, now);
+      } else if (!readServer(s, now)) {
+        if (!s.ended) {
+          dropServer(s, "", now);
+        }
+        return;
+      }
+    }
+    if (s.serverKey.isWritable()) {
+      writeServer(s, now);
+    }
+  }
+
+  private void writeServer(Session s, long now) throws IOException {
+    if (s.out.hasRemaining()) {
+      s.server.write(s.out);
+      s.lastSent = now;
+      if (s.out.hasRemaining()) {
+        return;
+      }
+      if (s.closing) {
+        s.link = Link.TOLD;
+        s.server.shutdownOutput();
+        return;
+      }
+    }
+    if (s.outData > 0) {
+      ByteBuffer next = s.up.duplicate().limit(s.sent + s.outData).position(s.sent);
+      int written = s.server.write(next);
+      s.sent += written;
+      s.outData -= written;
+      s.lastSent = now;
     }
   }
 
   /** Reads no more than the client's buffer holds, and takes the frames apart; false at the end. */
-  private boolean readServer(Session s) throws IOException {
+  private boolean readServer(Session s, long now) throws IOException {
     buffer.clear().limit(s.down.remaining());
     if (s.server.read(buffer) < 0) {
       return false;
     }
+    s.lastHeard = now;
     buffer.flip();
     while (buffer.hasRemaining()) {
       if (s.left > 0) {
         int n = Math.min(s.left, buffer.remaining());
-        s.down.put(buffer.slice(buffer.position(), n));
+        ByteBuffer part = buffer.slice(buffer.position(), n);
         buffer.position(buffer.position() + n);
         s.left -= n;
+        if (s.type == Frames.DATA) {
+          s.received += n;
+          if (!s.gone) {
+            s.down.put(part);
+          }
+        } else {
+          s.count.put(part);
+          if (s.left == 0) {
+            int acked = (int) Math.clamp(s.count.getLong(0) - s.upAcked, 0, s.sent);
+            s.count.clear();
+            discard(s, acked);
+            s.sent -= acked;
+            s.upAcked += acked;
+          }
+        }
         continue;
       }
       s.head.put(buffer.get());
@@ -251,27 +579,55 @@ public final class Relay {
         continue;
       }
       s.head.flip();
-      byte type = s.head.get();
+      s.type = s.head.get();
       int length = s.head.getInt();
       s.head.clear();
-      if (type == Frames.CLOSE) {
-        s.closeBy = System.nanoTime() / 1_000_000 + LINGER_MILLIS;
-        return false;
+      if (!Frames.valid(s.type, length)) {
+        throw new IOException("it sent something that isn't a frame");
       }
-      if (type != Frames.DATA || length < 0) {
-        throw new IOException("not a frame");
+      if (s.type == Frames.CLOSE) {
+        s.ended = true;
+        s.endedSince = now;
+        closeServer(s);
+        return false;
       }
       s.left = length;
     }
     return true;
   }
 
-  private void dropServer(Session s) {
+  // --- endings ---------------------------------------------------------------------------------
+
+  private void clientGone(Session s) {
+    s.gone = true;
+    s.down.clear();
+    close(s.client);
+  }
+
+  private void closeServer(Session s) {
     close(s.server);
     s.server = null;
     s.serverKey = null;
+    s.link = Link.NONE;
+    s.line.setLength(0);
+    s.out = ByteBuffer.allocate(0);
+    // up keeps what the server may not have got
+    s.outData = 0;
+    s.closing = false;
     s.head.clear();
     s.left = 0;
+    s.count.clear();
+  }
+
+  /** The connection to the server is over, the session isn't. */
+  private void dropServer(Session s, String problem, long now) {
+    Link was = s.link;
+    closeServer(s);
+    if (was == Link.TOLD) {
+      remove(s);
+    } else if (was != Link.OPEN) {
+      linkFailed(problem, now);
+    }
   }
 
   private void remove(Session s) {

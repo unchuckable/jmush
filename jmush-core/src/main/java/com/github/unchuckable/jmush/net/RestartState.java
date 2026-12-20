@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +22,9 @@ import java.util.Optional;
  * dump_restart_db}, {@code load_restart_db}). The sessions are the relay's, by key, newest first;
  * besides what C saves they carry the input not yet processed and the output not yet sent, which C
  * leaves behind.
+ *
+ * <p>{@code received}, {@code sentAcked} and {@code sent} are where the session stands with the
+ * relay (see {@code relay.Frames}).
  *
  * @param closed the keys of sessions that are over although the relay couldn't be told
  */
@@ -32,7 +36,7 @@ public record RestartState(
     List<Session> sessions,
     List<String> closed) {
 
-  private static final int FORMAT = 1;
+  private static final int FORMAT = 2;
 
   /** One connection; {@code player} is -1 if nobody is logged in on it. */
   record Session(
@@ -47,9 +51,13 @@ public record RestartState(
       int hostInfo,
       boolean autoDark,
       boolean puebloClient,
+      boolean gone,
       String doing,
       String outputPrefix,
       String outputSuffix,
+      long received,
+      long sentAcked,
+      byte[] sent,
       byte[] input,
       byte[] output) {}
 
@@ -92,9 +100,13 @@ public record RestartState(
       out.writeInt(s.hostInfo);
       out.writeBoolean(s.autoDark);
       out.writeBoolean(s.puebloClient);
+      out.writeBoolean(s.gone);
       text(out, s.doing);
       text(out, s.outputPrefix);
       text(out, s.outputSuffix);
+      out.writeLong(s.received);
+      out.writeLong(s.sentAcked);
+      bytes(out, s.sent);
       bytes(out, s.input);
       bytes(out, s.output);
     }
@@ -102,6 +114,10 @@ public record RestartState(
     for (String key : closed) {
       text(out, key);
     }
+    // what's typed but not processed may be a password
+    Files.deleteIfExists(file);
+    Files.createFile(
+        file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
     Files.write(file, bytes.toByteArray());
   }
 
@@ -136,9 +152,13 @@ public record RestartState(
               in.readInt(),
               in.readBoolean(),
               in.readBoolean(),
+              in.readBoolean(),
               text(in),
               text(in),
               text(in),
+              in.readLong(),
+              in.readLong(),
+              bytes(in),
               bytes(in),
               bytes(in)));
     }

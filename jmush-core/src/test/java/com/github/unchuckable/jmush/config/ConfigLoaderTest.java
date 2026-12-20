@@ -180,7 +180,8 @@ class ConfigLoaderTest {
                     "isolated_registers",
                     "module_directory",
                     "snapshot_database",
-                    "relay_socket")
+                    "relay_listen",
+                    "relay_secret_file")
                 .contains(entry.getKey()));
         continue;
       }

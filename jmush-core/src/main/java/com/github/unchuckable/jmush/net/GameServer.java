@@ -40,21 +40,19 @@ import com.github.unchuckable.jmush.mushcode.Queue;
 import com.github.unchuckable.jmush.mushcode.Verbs;
 import com.github.unchuckable.jmush.mushcode.functions.builtin.InfoFunctions;
 import com.github.unchuckable.jmush.relay.Frames;
+import com.github.unchuckable.jmush.relay.Handshake;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.net.StandardProtocolFamily;
-import java.net.UnixDomainSocketAddress;
+import java.net.StandardSocketOptions;
 import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -78,7 +76,7 @@ import java.util.stream.Collectors;
  * Connections}, so a message to a connected player is queued on each of its connections as it's
  * made.
  *
- * <p>Not yet: hostname lookups, the relay.
+ * <p>Not yet: hostname lookups.
  */
 public final class GameServer implements Connections {
 
@@ -123,25 +121,31 @@ public final class GameServer implements Connections {
   /** As many clients as may come back at once after a restart without waiting. */
   private static final int RELAY_BACKLOG = 1024;
 
-  /** How long restored sessions wait for the relay. */
-  private static final int SESSION_WAIT_SECONDS = 60;
-
   /** How long a restart waits for the relay to let go of the connections. */
-  private static final long HAND_OVER_MILLIS = 5000;
+  private static final long HAND_OVER_MILLIS = 2000;
 
-  /** A relay connection whose greeting line is still arriving. */
+  /** More relay connections than this in the handshake at once are turned away. */
+  private static final int MAX_ARRIVALS = 2048;
+
+  /** Refused relay connections are logged once in this time. */
+  private static final long REFUSAL_LOG_MILLIS = 60_000;
+
+  /** A relay connection still in the {@link Handshake}. */
   private static final class Arrival {
-    static final int MAX_GREETING = 200;
-
     final SocketChannel channel;
     final SelectionKey key;
-    final StringBuilder greeting = new StringBuilder();
+    final String nonce = Handshake.nonce();
+    final long since = millis();
+    final StringBuilder line = new StringBuilder();
 
     Arrival(SocketChannel channel, SelectionKey key) {
       this.channel = channel;
       this.key = key;
     }
   }
+
+  /** A relay connection after our CLOSE, until the relay closes it too. */
+  private record Ending(SocketChannel channel, SelectionKey key, String session, long since) {}
 
   private final Database db;
   private final MushConfig config;
@@ -157,20 +161,30 @@ public final class GameServer implements Connections {
   private ServerSocketChannel listener;
   private SelectionKey listenerKey;
 
-  // the relay's side: its listening socket, and connections whose greeting isn't complete yet
-  private Path relaySocket;
+  // the relay's side: its listening socket, connections in the handshake and after their end
+  private byte[] relaySecret;
   private ServerSocketChannel relayListener;
   private SelectionKey relayListenerKey;
   private final List<Arrival> arrivals = new ArrayList<>();
+  private final List<Ending> endings = new ArrayList<>();
+  private long lastRefusal = millis() - REFUSAL_LOG_MILLIS;
 
-  /** Sessions that are over although the relay couldn't be told; it hears when it's back. */
+  /** Sessions that are over, until the relay is known to have heard. */
   private final Set<String> closedSessions = new HashSet<>();
+
+  /** How long a session waits for the relay, after a restart or a lost connection. */
+  long sessionWait = 60_000;
+
+  long heartbeat = Frames.HEARTBEAT_MILLIS;
+  long silence = Frames.SILENCE_MILLIS;
 
   private RestartState restored;
   private RestartState handedOver;
   private boolean restarting;
-  // when restored sessions the relay hasn't brought back are given up (epoch seconds)
-  private long sessionsDue;
+
+  /** A signal asks for the next server ({@link #terminate}). */
+  private volatile boolean terminating;
+
   private volatile boolean shutdown;
   private int nextNumber = 1;
   private long lastSecond;
@@ -236,17 +250,23 @@ public final class GameServer implements Connections {
     }
   }
 
-  /** Listens for a {@code relay.Relay} on the Unix socket {@code socket} ({@code relay_socket}). */
-  public void bindRelay(Path socket) throws IOException {
+  /**
+   * Listens on {@code address} for a {@code relay.Relay} that knows {@code secret} ({@code
+   * relay_listen}); returns the port it got.
+   */
+  public int bindRelay(SocketAddress address, byte[] secret) throws IOException {
     openSelector();
-    Files.deleteIfExists(socket);
-    relayListener = ServerSocketChannel.open(StandardProtocolFamily.UNIX);
-    relayListener.bind(UnixDomainSocketAddress.of(socket), RELAY_BACKLOG);
-    relaySocket = socket;
-    // whoever can connect can claim any address
-    Files.setPosixFilePermissions(socket, PosixFilePermissions.fromString("rw-------"));
+    relaySecret = secret.clone();
+    relayListener = ServerSocketChannel.open();
+    relayListener.bind(address, RELAY_BACKLOG);
     relayListener.configureBlocking(false);
     relayListenerKey = relayListener.register(selector, SelectionKey.OP_ACCEPT);
+    return ((InetSocketAddress) relayListener.getLocalAddress()).getPort();
+  }
+
+  /** A clock for the relay's connections: only differences mean anything. */
+  static long millis() {
+    return System.nanoTime() / 1_000_000;
   }
 
   /** Takes over {@code state}'s sessions ({@code load_restart_db}). Call it before {@link #run}. */
@@ -273,16 +293,19 @@ public final class GameServer implements Connections {
       d.hostInfo = s.hostInfo();
       d.autoDark = s.autoDark();
       d.puebloClient = s.puebloClient();
+      d.gone = s.gone();
+      d.awaySince = millis();
       d.doing = s.doing();
       d.outputPrefix = s.outputPrefix();
       d.outputSuffix = s.outputSuffix();
+      d.received = s.received();
+      d.restoreSent(s.sentAcked(), s.sent());
       d.queueWrite(s.output());
       d.receive(s.input(), s.input().length);
       descriptors.add(d);
       nextNumber = Math.max(nextNumber, s.number() + 1);
     }
     state.markConnected(db);
-    sessionsDue = now() + SESSION_WAIT_SECONDS;
   }
 
   /** After {@link #run}: what the next server gets if this one ended for {@code @restart}. */
@@ -300,6 +323,18 @@ public final class GameServer implements Connections {
     if (canRestart()) {
       restarting = true;
       shutdown();
+    }
+  }
+
+  /**
+   * Someone wants this process gone: behind a relay with sessions the next server takes over, as
+   * after {@code @restart}; otherwise {@link #shutdown}. Callable from any thread.
+   */
+  public void terminate() {
+    terminating = true;
+    Selector s = selector;
+    if (s != null) {
+      s.wakeup();
     }
   }
 
@@ -332,10 +367,22 @@ public final class GameServer implements Connections {
     long lastSlice = System.nanoTime();
     try {
       while (!shutdown) {
+        if (terminating) {
+          if (canRestart() && descriptors.stream().anyMatch(d -> d.session != null)) {
+            DumpCommands.restartOnSignal(processor.context(db.get(Database.GOD)));
+          } else {
+            shutdown();
+          }
+        }
         lastSlice = updateQuotas(lastSlice, System.nanoTime());
         processCommands();
         if (shutdown) {
           break;
+        }
+        for (Descriptor d : List.copyOf(descriptors)) {
+          if (d.gone && d.input.isEmpty()) {
+            shutdownSocket(d, Reason.SOCKDIED);
+          }
         }
         boolean pendingInput = false;
         for (Descriptor d : descriptors) {
@@ -343,6 +390,12 @@ public final class GameServer implements Connections {
             continue; // the relay isn't back
           }
           int ops = (d.input.isEmpty() ? SelectionKey.OP_READ : 0);
+          if (ops == 0) {
+            d.lastHeard = millis(); // we aren't listening
+          }
+          if (d.gone) {
+            ops = 0;
+          }
           if (d.hasOutput()) {
             ops |= SelectionKey.OP_WRITE;
           }
@@ -351,17 +404,10 @@ public final class GameServer implements Connections {
         }
         // dispatch(): do_second once a second
         long now = db.clock().instant().getEpochSecond();
-        if (now != lastSecond) {
+        boolean tick = now != lastSecond;
+        if (tick) {
           lastSecond = now;
           db.queue().second(db, now);
-          if (sessionsDue != 0 && sessionsDue <= now) {
-            sessionsDue = 0;
-            for (Descriptor d : List.copyOf(descriptors)) {
-              if (d.channel == null) {
-                shutdownSocket(d, Reason.SOCKDIED);
-              }
-            }
-          }
           if (db.isEnabled(ControlFlag.CLEANING) && checkCounter <= now) {
             checkCounter = config.checkInterval() + now;
             automaticDbck();
@@ -412,22 +458,31 @@ public final class GameServer implements Connections {
             greet(arrival);
           }
         }
+        readEndings(ready);
         // in descriptor-list order, as C; a copy, since a failed socket leaves the list
         for (Descriptor d : List.copyOf(descriptors)) {
           SelectionKey key = d.key;
           if (key == null || !ready.contains(key) || d.closed) {
             continue;
           }
-          if (key.isReadable()) {
-            undoAutoDark(d);
-            if (!read(d)) {
-              shutdownSocket(d, Reason.SOCKDIED);
-              continue;
+          if (d.session == null) {
+            if (key.isReadable()) {
+              undoAutoDark(d);
+              if (!read(d)) {
+                shutdownSocket(d, Reason.SOCKDIED);
+                continue;
+              }
             }
+            if (key.isValid() && key.isWritable() && !d.flush()) {
+              shutdownSocket(d, Reason.SOCKDIED);
+            }
+          } else if ((key.isReadable() && !readSession(d)) || (key.isWritable() && !d.flush())) {
+            detach(d);
           }
-          if (key.isValid() && key.isWritable() && !d.flush()) {
-            shutdownSocket(d, Reason.SOCKDIED);
-          }
+        }
+        // after reading: what came while this thread was busy isn't silence
+        if (tick) {
+          checkRelay();
         }
         ready.clear();
       }
@@ -435,7 +490,6 @@ public final class GameServer implements Connections {
       if (relayListener != null) {
         // first, so the relay waits for the next server instead of coming back to this one
         relayListener.close();
-        Files.deleteIfExists(relaySocket);
         for (Arrival arrival : arrivals) {
           arrival.channel.close();
         }
@@ -447,9 +501,7 @@ public final class GameServer implements Connections {
           shutdownSocket(d, Reason.GOING_DOWN);
         }
       }
-      if (restarting) {
-        handOver();
-      }
+      handOver();
       if (listener != null) {
         listener.close();
       }
@@ -460,40 +512,50 @@ public final class GameServer implements Connections {
   /**
    * {@code dump_restart_db}: ends this side of every relay connection, takes in what the relay had
    * still sent, and records the sessions. Nobody is told anything: their connections live on.
+   * Without a restart it only lets the relay hear the last CLOSEs.
    */
   private void handOver() throws IOException {
     Set<Descriptor> open = new HashSet<>();
     for (Descriptor d : descriptors) {
       if (d.channel != null) {
+        d.ping();
         d.flush();
         try {
           d.channel.shutdownOutput();
           d.key.interestOps(SelectionKey.OP_READ);
           open.add(d);
         } catch (IOException e) {
-          d.channel.close();
+          closeQuietly(d.channel);
         }
       }
     }
-    long deadline = System.nanoTime() + HAND_OVER_MILLIS * 1_000_000;
-    while (!open.isEmpty()) {
-      long left = (deadline - System.nanoTime()) / 1_000_000;
+    long start = millis();
+    while (!open.isEmpty() || !endings.isEmpty()) {
+      long left = HAND_OVER_MILLIS - (millis() - start);
       if (left <= 0) {
         break;
       }
       selector.select(left);
+      Set<SelectionKey> ready = selector.selectedKeys();
       for (Descriptor d : List.copyOf(open)) {
-        if (d.key.isValid() && d.key.isReadable() && !read(d)) {
-          d.channel.close();
+        if (ready.contains(d.key) && !readSession(d)) {
+          closeQuietly(d.channel);
           open.remove(d);
         }
       }
-      selector.selectedKeys().clear();
+      readEndings(ready);
+      ready.clear();
+    }
+    for (Ending ending : endings) {
+      closeQuietly(ending.channel());
+    }
+    if (!restarting) {
+      return;
     }
     List<RestartState.Session> sessions = new ArrayList<>();
     for (Descriptor d : descriptors) {
-      if (open.contains(d)) {
-        d.channel.close();
+      if (d.channel != null) {
+        detach(d);
       }
       sessions.add(
           new RestartState.Session(
@@ -508,9 +570,13 @@ public final class GameServer implements Connections {
               d.hostInfo,
               d.autoDark,
               d.puebloClient,
+              d.gone,
               d.doing,
               d.outputPrefix,
               d.outputSuffix,
+              d.received,
+              d.sentAcked,
+              d.sentOutput(),
               d.unreadInput(),
               d.unsentOutput()));
     }
@@ -537,29 +603,54 @@ public final class GameServer implements Connections {
     for (SocketChannel channel = relayListener.accept();
         channel != null;
         channel = relayListener.accept()) {
-      channel.configureBlocking(false);
-      arrivals.add(new Arrival(channel, channel.register(selector, SelectionKey.OP_READ)));
+      if (arrivals.size() >= MAX_ARRIVALS) {
+        closeQuietly(channel);
+        continue;
+      }
+      try {
+        channel.configureBlocking(false);
+        channel.setOption(StandardSocketOptions.TCP_NODELAY, true);
+        channel.setOption(StandardSocketOptions.SO_SNDBUF, Frames.SOCKET_BUFFER);
+        Arrival arrival = new Arrival(channel, channel.register(selector, SelectionKey.OP_READ));
+        say(channel, Handshake.VERSION + " " + arrival.nonce);
+        arrivals.add(arrival);
+      } catch (IOException e) {
+        closeQuietly(channel);
+      }
     }
   }
 
-  /** Reads {@code arrival}'s greeting, no further; a complete one becomes a connection. */
+  /** A line of the handshake, which a new connection always has room for. */
+  private static void say(SocketChannel channel, String line) throws IOException {
+    ByteBuffer bytes = ByteBuffer.wrap((line + "\n").getBytes(StandardCharsets.ISO_8859_1));
+    channel.write(bytes);
+    if (bytes.hasRemaining()) {
+      throw new IOException("no room");
+    }
+  }
+
+  /** Reads {@code arrival}'s line, no further; with the right proof it becomes a connection. */
   private void greet(Arrival arrival) {
     ByteBuffer one = ByteBuffer.allocate(1);
     try {
-      while (arrival.channel.read(one.clear()) > 0) {
+      while (true) {
+        int got = arrival.channel.read(one.clear());
+        if (got < 0) {
+          throw new IOException("closed");
+        }
+        if (got == 0) {
+          return;
+        }
         char c = (char) (one.get(0) & 0xff);
         if (c == '\n') {
           arrivals.remove(arrival);
           welcomeSession(arrival);
           return;
         }
-        arrival.greeting.append(c);
-        if (arrival.greeting.length() > Arrival.MAX_GREETING) {
-          throw new IOException("no greeting");
+        arrival.line.append(c);
+        if (arrival.line.length() > Handshake.MAX_LINE) {
+          throw new IOException("not a relay");
         }
-      }
-      if (one.position() == 0 && arrival.channel.read(one) < 0) {
-        throw new IOException("closed");
       }
     } catch (IOException e) {
       arrivals.remove(arrival);
@@ -567,27 +658,119 @@ public final class GameServer implements Connections {
     }
   }
 
-  /** A relay session: one that was here before the restart, one that's over, or a new client. */
+  /** A relay session: one that is or was here already, one that's over, or a new client. */
   private void welcomeSession(Arrival arrival) throws IOException {
-    String[] words = arrival.greeting.toString().split(" ");
-    if (words.length != 3 || !words[0].equals(Frames.GREETING)) {
-      throw new IOException("not a relay");
+    String[] words = arrival.line.toString().split(" ");
+    if (words.length != 6
+        || !words[0].equals(Handshake.VERSION)
+        || !Handshake.matches(
+            Handshake.relayProof(
+                relaySecret, arrival.nonce, words[1], words[2], words[3], words[4]),
+            words[5])) {
+      if (millis() - lastRefusal >= REFUSAL_LOG_MILLIS) {
+        lastRefusal = millis();
+        System.err.println(
+            "jmush: refused a relay connection from "
+                + arrival.channel.getRemoteAddress()
+                + ": it doesn't know the secret");
+      }
+      throw new IOException("not our relay");
     }
-    String session = words[1];
+    String session = words[2];
+    Descriptor known = null;
     for (Descriptor d : descriptors) {
-      if (session.equals(d.session) && d.channel == null) {
-        d.channel = arrival.channel;
-        d.key = arrival.key;
-        d.flush();
-        return;
+      if (session.equals(d.session)) {
+        known = d;
       }
     }
-    if (closedSessions.remove(session)) {
-      arrival.channel.write(Frames.close());
-      arrival.channel.close();
+    String received = Long.toString(known == null ? Handshake.NEW_SESSION : known.received);
+    String proof = Handshake.serverProof(relaySecret, arrival.nonce, words[1], session, received);
+    say(arrival.channel, Handshake.VERSION + " " + received + " " + proof);
+    if (known != null) {
+      if (known.channel != null) {
+        detach(known); // the relay has noticed first that the old connection is dead
+      }
+      known.resume(Long.parseLong(words[4]));
+      known.attach(arrival.channel, arrival.key, millis());
+      known.flush(); // at once: what is begun isn't dropped
       return;
     }
-    connect(arrival.channel, arrival.key, session, parseAddress(words[2]), words[2]);
+    if (closedSessions.contains(session)) {
+      arrival.channel.write(Frames.close());
+      end(arrival.channel, arrival.key, session);
+      return;
+    }
+    connect(arrival.channel, arrival.key, session, parseAddress(words[3]), words[3]);
+  }
+
+  /** {@code d}'s relay connection is lost; the session waits for the next one. */
+  private static void detach(Descriptor d) {
+    closeQuietly(d.channel);
+    d.detach(millis());
+  }
+
+  /**
+   * After CLOSE: waits for the relay to close, since closing first with something of the client's
+   * unread would make TCP forget what's still on the way.
+   */
+  private void end(SocketChannel channel, SelectionKey key, String session) {
+    closedSessions.add(session);
+    try {
+      channel.shutdownOutput();
+      key.interestOps(SelectionKey.OP_READ);
+      endings.add(new Ending(channel, key, session, millis()));
+    } catch (IOException e) {
+      closeQuietly(channel);
+    }
+  }
+
+  private void readEndings(Set<SelectionKey> ready) {
+    for (Ending ending : List.copyOf(endings)) {
+      if (!ready.contains(ending.key())) {
+        continue;
+      }
+      try {
+        if (ending.channel().read(readBuffer.clear()) >= 0) {
+          continue;
+        }
+        closedSessions.remove(ending.session());
+      } catch (IOException e) {
+        // whether it heard is open: the session stays in closedSessions
+      }
+      endings.remove(ending);
+      closeQuietly(ending.channel());
+    }
+  }
+
+  /** Once a second: signs of life, and giving up on connections and sessions without any. */
+  private void checkRelay() {
+    long now = millis();
+    for (Descriptor d : List.copyOf(descriptors)) {
+      if (d.session == null) {
+        continue;
+      }
+      if (d.channel == null) {
+        if (now - d.awaySince > sessionWait) {
+          shutdownSocket(d, Reason.SOCKDIED);
+        }
+      } else if (now - d.lastHeard > silence) {
+        detach(d);
+      } else if (now - d.lastSent >= heartbeat && !d.hasOutput()) {
+        d.ping();
+      }
+    }
+    for (Arrival arrival : List.copyOf(arrivals)) {
+      if (now - arrival.since > Frames.HANDSHAKE_MILLIS) {
+        arrivals.remove(arrival);
+        closeQuietly(arrival.channel);
+      }
+    }
+    for (Ending ending : List.copyOf(endings)) {
+      if (now - ending.since() > Frames.HANDSHAKE_MILLIS) {
+        endings.remove(ending);
+        closeQuietly(ending.channel());
+      }
+    }
   }
 
   private static InetAddress parseAddress(String address) {
@@ -669,7 +852,7 @@ public final class GameServer implements Connections {
     if (inetAddress != null
         && (SiteRule.check(config.accessSites(), inetAddress) & SiteRule.FORBIDDEN) != 0) {
       // new_connection: fcache_rawdump of the badsite file, and the socket is closed
-      try (channel) {
+      try {
         byte[] file = files.get(TextFiles.Kind.BADSITE);
         ByteBuffer badsite = session == null ? ByteBuffer.wrap(file) : Frames.data(file);
         for (int tries = 0; badsite.hasRemaining() && tries < 100; tries++) {
@@ -677,12 +860,15 @@ public final class GameServer implements Connections {
             break;
           }
         }
-        if (session != null && channel.write(Frames.close()) < Frames.HEADER_LENGTH) {
-          closedSessions.add(session);
+        if (session != null) {
+          channel.write(Frames.close());
+          end(channel, key, session);
+          return;
         }
       } catch (IOException e) {
         // gone already
       }
+      closeQuietly(channel);
       return;
     }
     Descriptor d = new Descriptor(channel, session, address, nextNumber++, config.outputLimit());
@@ -690,9 +876,25 @@ public final class GameServer implements Connections {
     d.hostInfo = hostInfo(d);
     // initializesock
     d.startLogin(now(), config.retryLimit(), config.commandQuotaMax());
-    d.key = key;
+    d.attach(channel, key, millis());
     descriptors.add(0, d);
     welcome(d);
+  }
+
+  /** Reads what the relay sends; false if the connection is lost. */
+  private boolean readSession(Descriptor d) {
+    try {
+      if (d.channel.read(readBuffer.clear()) < 0) {
+        return false;
+      }
+      d.lastHeard = millis();
+      if (d.receiveFrames(readBuffer.flip())) {
+        undoAutoDark(d);
+      }
+      return true;
+    } catch (IOException e) {
+      return false;
+    }
   }
 
   private boolean read(Descriptor d) {
@@ -1504,12 +1706,16 @@ public final class GameServer implements Connections {
       welcome(d);
       return;
     }
-    if (d.session != null && reason != Reason.SOCKDIED && !d.sendClose()) {
-      closedSessions.add(d.session);
-    }
     d.closed = true;
-    if (d.channel != null) {
-      closeQuietly(d.channel);
+    if (d.session != null && reason != Reason.SOCKDIED && d.sendClose()) {
+      end(d.channel, d.key, d.session);
+    } else {
+      if (d.session != null && reason != Reason.SOCKDIED) {
+        closedSessions.add(d.session);
+      }
+      if (d.channel != null) {
+        closeQuietly(d.channel);
+      }
     }
     d.clearQueues();
     descriptors.remove(d);
