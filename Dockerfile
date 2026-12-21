@@ -11,18 +11,29 @@ WORKDIR /src
 COPY . .
 # tests run in CI, not here
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -q package -DskipTests -pl jmush-core,jmush-comsys,jmush-mail,jmush-http -am \
+    mvn -B -q install -DskipTests -pl jmush-core,jmush-comsys,jmush-mail,jmush-http,jmush-sql -am \
  && mvn -B -q dependency:copy-dependencies -pl jmush-core -DincludeScope=runtime \
       -DoutputDirectory=/out/lib \
  && find jmush-core/target -maxdepth 1 -name 'jmush-core-*.jar' ! -name '*-tests.jar' \
       -exec cp {} /out/lib/ \; \
  && mkdir -p /out/modules \
- && cp game/modules/*.jar /out/modules/
+ && cp -r game/modules/. /out/modules/ \
+ && mvn -B -q dependency:copy-dependencies -pl jmush-core,jmush-sql -DincludeScope=runtime \
+      -Dclassifier=sources -DexcludeArtifactIds=sqlite-jdbc -DoutputDirectory=/out/licenses/sources
+
+# every third-party jar the image ships needs its entry (and licence) in licenses/THIRD-PARTY.txt
+RUN for jar in /out/lib/*.jar /out/modules/lib/*.jar; do \
+      name=$(basename "$jar"); \
+      case "$name" in jmush-*) continue ;; esac; \
+      grep -qF -- "$name" licenses/THIRD-PARTY.txt \
+        || { echo "licenses/THIRD-PARTY.txt has no entry for $name" >&2; exit 1; }; \
+    done \
+ && cp LICENSE NOTICE licenses/* /out/licenses/
 
 # a Java runtime of just the modules the jars use, plus those found through service loaders
 # (jdk.random: the database's RandomGenerator), which jdeps can't see
 RUN modules=$(jdeps --print-module-deps --ignore-missing-deps --multi-release 21 \
-      /out/lib/*.jar /out/modules/*.jar | tail -n 1) \
+      /out/lib/*.jar /out/modules/*.jar /out/modules/lib/*.jar | tail -n 1) \
  && echo "modules: $modules" \
  && jlink --add-modules "$modules,jdk.random" --strip-debug --no-man-pages --no-header-files \
       --compress=zip-6 --output /out/java
@@ -35,6 +46,7 @@ WORKDIR /opt/jmush
 
 COPY --from=build /out/lib /opt/jmush/lib
 COPY --from=build /out/modules /opt/jmush/game/modules
+COPY --from=build /out/licenses /opt/jmush/licenses
 COPY game/text /opt/jmush/game/text
 COPY docker/netmush.conf docker/alias.conf docker/compat.conf docker/logback.xml /opt/jmush/game/
 COPY docker/jmush /opt/jmush/bin/jmush

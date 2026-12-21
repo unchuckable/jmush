@@ -588,6 +588,12 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   present on object."); jmush says "No such attribute.". And a connection that LOGOUTs while
   the player has others still in the program keeps C's program pointer at the login screen; jmush
   takes the connection out of it.
+- **A lost SQL connection is reconnected.** When the server goes away in the middle of a query,
+  C's retry loop tests a pointer to the connection it has just freed: it never reconnects and then
+  queries freed memory. jmush reconnects as the code means to (three tries a second apart) and runs
+  the query once more, reporting the first error if that fails. Also jmush-only: `sql_timeout`
+  (off by default) and `sql_options`; `sql_host` `localhost` is TCP, not libmysqlclient's Unix
+  socket, and may carry a `:port`.
 
 ## Production patches
 
@@ -1542,6 +1548,15 @@ handful of commands needed for a minimal experience, not the full command table.
 - [ ] JDBC-backed `@sql`/softcode SQL functions replacing `db_mysql.c`/`db_msql.c` — blocking
       on the game thread initially (matching C's timing behavior), but behind an
       async-capable interface so non-blocking mode is possible post-cutover.
+      **First implementation done 2026-12-21** as the `jmush-sql` module (see CLAUDE.md): MariaDB
+      Connector/J (LGPL; user decision, over Oracle's GPL driver), blocking like C, `sql_reconnect`,
+      C's messages, `use_sql` through a new `@MushFunction(perms = ...)`; tested on H2 in MySQL
+      mode (user decision), no oracle cases (the oracle isn't built with MySQL). Production (probed
+      read-only 2026-12-21): MySQL 8.0, database `Denver`, 16 MyISAM latin1 tables behind a
+      `utf8mb4` connection, `sql_reconnect 1`, connected as `root` (worth a dedicated account at
+      cutover); softcode for the bboard, backgrounds, requests and documents lives there. Open:
+      `db_msql.c` (production doesn't use it), checking the text mapping against a copy of
+      production's data, the async mode.
 
 ### Phase 5 — Local mods & cutover
 - [ ] Reimplement extra local functions beyond vanilla 3.0-p4 (Denver mods + any others found,

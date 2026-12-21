@@ -8,6 +8,9 @@ does not replace them.
 
 Keep this file with every copy of jmush, in source or binary form.
 
+The third-party libraries distributed with jmush's binaries (not part of its
+source) and their licences are listed in licenses/THIRD-PARTY.txt.
+
 
 ==============================================================================
 1. TinyMUSH 3.0

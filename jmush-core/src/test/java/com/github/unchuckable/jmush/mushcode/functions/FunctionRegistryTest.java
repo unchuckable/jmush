@@ -279,4 +279,49 @@ public class FunctionRegistryTest {
         "#-1 FUNCTION (X) EXPECTS BETWEEN 1 AND 3 ARGUMENTS",
         FunctionRegistry.arityError("x", 1, 3));
   }
+
+  /** A function with C permission bits ({@code CA_SQL_OK}'s, as {@code sql()} has). */
+  static final class Restricted {
+    private Restricted() {}
+
+    @MushFunction(name = "restricted", perms = 0x40)
+    static Value restricted(ExecutionContext ctx) {
+      return Value.of("ok");
+    }
+  }
+
+  static final class WizardAndPerms {
+    private WizardAndPerms() {}
+
+    @MushFunction(name = "both", wizardOnly = true, perms = 0x40)
+    static Value both(ExecutionContext ctx) {
+      return Value.of("ok");
+    }
+  }
+
+  private static String call(FunctionRegistry registry, String name, int dbref) {
+    ExecutionContext ctx =
+        ExecutionContext.forCommand(new MushObject().setName("X").setDbRef(new DbRef(dbref)));
+    return registry.lookup(name).handler().execute(ctx, List.of()).asString();
+  }
+
+  @Test
+  public void declaredPermissionsLetOnlyGodInUntilTheirCheckIsInstalled() {
+    FunctionRegistry registry = FunctionRegistry.build(List.of(Restricted.class));
+    assertEquals(Map.of("restricted", 0x40), registry.declaredPermissions());
+    assertEquals(Integer.valueOf(0x40), registry.permissions("restricted", 0x2));
+    assertEquals("ok", call(registry, "restricted", 1));
+    assertEquals("#-1 PERMISSION DENIED", call(registry, "restricted", 5));
+    // what Game.assemble does with check_access
+    registry.setPermissions("restricted", 0x40, ctx -> ctx.getExecutor().getDbRef().number() == 5);
+    assertEquals("ok", call(registry, "restricted", 5));
+    assertEquals("#-1 PERMISSION DENIED", call(registry, "restricted", 6));
+  }
+
+  @Test
+  public void wizardOnlyAndPermsDontGoTogether() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> FunctionRegistry.build(List.of(WizardAndPerms.class)));
+  }
 }

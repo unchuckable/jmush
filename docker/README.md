@@ -64,3 +64,11 @@ images import -`, and `imagePullPolicy: Never` (or `IfNotPresent` with a fixed t
 The relay sees each player's address and passes it on (site rules, `WHO`, `Lastsite`). Give its
 Service `type: LoadBalancer` with `externalTrafficPolicy: Local` so the address isn't replaced on
 the way in, and check once that `WHO` shows real addresses.
+
+## Licences
+
+The image carries jmush's `LICENSE` and `NOTICE` and the third-party libraries' licences in
+`/opt/jmush/licenses` (`THIRD-PARTY.txt` lists them), with the libraries' source jars in
+`/opt/jmush/licenses/sources` (not SQLite JDBC's: 15 MB, and its Apache licence doesn't ask for it) (the MariaDB driver is LGPL-only, which wants its source alongside).
+The build fails if a shipped jar has no entry in `licenses/THIRD-PARTY.txt`: add one, with its
+licence text, when adding or upgrading a dependency.

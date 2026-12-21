@@ -131,6 +131,9 @@ public final class FunctionRegistry {
   /** The unguarded entries of the functions that aren't for everyone, by name. */
   private final Map<String, FunctionEntry> open;
 
+  /** The {@link MushFunction#perms} the annotations declare, by name. */
+  private final Map<String, Integer> declared;
+
   /** The permissions {@link #setPermissions} gave, by name (built-ins and {@code @function}s). */
   private final Map<String, Integer> permissions = new HashMap<>();
 
@@ -154,12 +157,14 @@ public final class FunctionRegistry {
       Map<String, FunctionEntry> functions,
       Map<ProductionPatch, Map<String, FunctionEntry>> patched,
       Set<String> names,
-      Map<String, FunctionEntry> open) {
+      Map<String, FunctionEntry> open,
+      Map<String, Integer> declared) {
     // mutable for function_alias at runtime (@admin); read on the game thread only
     this.functions = new HashMap<>(functions);
     this.patched = patched;
     this.names = Set.copyOf(names);
     this.open = new HashMap<>(open);
+    this.declared = Map.copyOf(declared);
   }
 
   /**
@@ -184,7 +189,7 @@ public final class FunctionRegistry {
           CLocale.toLower(entry.getKey()),
           new FunctionEntry(entry.getValue(), false, false, false));
     }
-    return new FunctionRegistry(functions, Map.of(), functions.keySet(), Map.of());
+    return new FunctionRegistry(functions, Map.of(), functions.keySet(), Map.of(), Map.of());
   }
 
   /**
@@ -202,6 +207,7 @@ public final class FunctionRegistry {
     Map<ProductionPatch, Map<String, FunctionEntry>> patched = new EnumMap<>(ProductionPatch.class);
     Map<String, Method> registeredBy = new HashMap<>();
     Map<String, FunctionEntry> open = new HashMap<>();
+    Map<String, Integer> declared = new HashMap<>();
     for (Class<?> providerClass : providerClasses) {
       ProviderSupport.checkConvention(providerClass, "@MushFunction");
       MethodHandles.Lookup lookup = ProviderSupport.lookup(providerClass);
@@ -234,6 +240,15 @@ public final class FunctionRegistry {
                 null,
                 fixedArgs(method, annotation),
                 null);
+        if (annotation.wizardOnly() && annotation.perms() != 0) {
+          throw new IllegalArgumentException("@MushFunction has wizardOnly and perms: " + method);
+        }
+        if (annotation.perms() != 0) {
+          open.put(name, entry);
+          declared.put(name, annotation.perms());
+          // fail closed until Game.assemble installs check_access for the bits
+          entry = guarded(name, entry, ctx -> AttributeAccess.isGod(ctx.getExecutor()));
+        }
         if (annotation.wizardOnly()) {
           open.put(name, entry);
           entry =
@@ -247,7 +262,7 @@ public final class FunctionRegistry {
         }
       }
     }
-    return new FunctionRegistry(registry, patched, registry.keySet(), open);
+    return new FunctionRegistry(registry, patched, registry.keySet(), open, declared);
   }
 
   /**
@@ -289,7 +304,7 @@ public final class FunctionRegistry {
         extended.put(alias.getKey(), target);
       }
     }
-    return new FunctionRegistry(extended, patched, builtins, open);
+    return new FunctionRegistry(extended, patched, builtins, open, declared);
   }
 
   /** How many names resolve to built-in functions ({@code func_htab}'s entries, aliases too). */
@@ -363,9 +378,9 @@ public final class FunctionRegistry {
 
   /**
    * The permission bits a function has ({@code FUN.perms}, {@code UFUN.perms}): those {@link
-   * #setPermissions} gave it, else {@code wizard} for a {@link MushFunction#wizardOnly} one and 0
-   * for the rest. {@code null} if {@code name} is neither a built-in (aliases aren't: C searches
-   * {@code flist}) nor an {@code @function}.
+   * #setPermissions} gave it, else its {@link MushFunction#perms}, else {@code wizard} for a {@link
+   * MushFunction#wizardOnly} one and 0 for the rest. {@code null} if {@code name} is neither a
+   * built-in (aliases aren't: C searches {@code flist}) nor an {@code @function}.
    */
   public Integer permissions(String name, int wizard) {
     String key = CLocale.toLower(name);
@@ -373,7 +388,19 @@ public final class FunctionRegistry {
       return null;
     }
     Integer changed = permissions.get(key);
-    return changed != null ? changed : open.containsKey(key) ? wizard : 0;
+    if (changed != null) {
+      return changed;
+    }
+    Integer perms = declared.get(key);
+    return perms != null ? perms : open.containsKey(key) ? wizard : 0;
+  }
+
+  /**
+   * The {@link MushFunction#perms} of the built-ins that declare any, by lowercased name: what
+   * {@code Game.assemble} gives {@link #setPermissions} with C's {@code check_access}.
+   */
+  public Map<String, Integer> declaredPermissions() {
+    return declared;
   }
 
   /**

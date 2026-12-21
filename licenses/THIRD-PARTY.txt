@@ -1,0 +1,54 @@
+Third-party libraries distributed with jmush's binaries
+=======================================================
+
+jmush's own code is under the MIT License (../LICENSE); material copied or ported
+from other works into it is listed in ../NOTICE. The libraries below are not
+part of jmush's source: they are used unmodified, each as its own jar, and are
+distributed with jmush's container image (/opt/jmush/lib, and the modules'
+libraries in /opt/jmush/game/modules/lib). Each stays under its own licence,
+whose text is in this directory. The image also holds the libraries' source
+jars, in /opt/jmush/licenses/sources -- all but SQLite JDBC's (15 MB, mostly
+native code), which its Apache licence doesn't ask for.
+
+The image's Java runtime (built with jlink from Eclipse Temurin, OpenJDK) has
+its notices in /opt/java/legal; the Debian base image's packages have theirs in
+/usr/share/doc/*/copyright.
+
+When a library is added or upgraded, update its entry here: the image build
+fails for a jar this file doesn't name.
+
+
+SLF4J API -- slf4j-api-2.0.20.jar
+  Copyright (c) 2004-2023 QOS.ch
+  MIT License: MIT-slf4j.txt
+  Source: https://github.com/qos-ch/slf4j
+
+Logback -- logback-classic-1.6.10.jar, logback-core-1.6.10.jar
+  Copyright (C) 1999-2026, QOS.ch
+  Dual-licensed under the Eclipse Public License v2.0 or the GNU Lesser General
+  Public License version 2.1; jmush distributes it under the Eclipse Public
+  License v2.0: EPL-2.0.txt (LGPL-2.1.txt has the other).
+  Source: https://github.com/qos-ch/logback
+
+Apache Commons Codec -- commons-codec-1.20.0.jar
+  Copyright 2002-2025 The Apache Software Foundation
+  Apache License, Version 2.0: Apache-2.0.txt; its NOTICE: NOTICE-commons-codec.txt
+  Source: https://commons.apache.org/proper/commons-codec/
+
+SQLite JDBC -- sqlite-jdbc-3.54.1.0.jar
+  Copyright (c) 2007 David Crawshaw, Taro L. Saito and the sqlite-jdbc contributors
+  Apache License, Version 2.0: Apache-2.0.txt; the files derived from David
+  Crawshaw's original driver also under BSD-sqlite-jdbc-zentus.txt. The jar
+  includes compiled SQLite libraries; SQLite itself is in the public domain
+  (https://sqlite.org/copyright.html).
+  Source: https://github.com/xerial/sqlite-jdbc
+
+MariaDB Connector/J -- mariadb-java-client-3.5.11.jar (module sql)
+  Copyright (c) 2012-2014 Monty Program Ab
+  Copyright (c) 2015-2026 MariaDB plc
+  GNU Lesser General Public License, version 2.1 or (at your option) any later
+  version: LGPL-2.1.txt. jmush uses it unmodified, as a jar of its own that it
+  loads at run time; you may replace that jar with another (compatible) build of
+  the library. Its complete source is in the image, as
+  /opt/jmush/licenses/sources/mariadb-java-client-3.5.11-sources.jar.
+  Source: https://github.com/mariadb-corporation/mariadb-connector-j

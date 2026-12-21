@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush;
 import com.github.unchuckable.jmush.command.AccessDirectives;
 import com.github.unchuckable.jmush.command.AdminCommands;
 import com.github.unchuckable.jmush.command.BuiltinCommands;
+import com.github.unchuckable.jmush.command.CommandAccess;
 import com.github.unchuckable.jmush.command.CommandEntry;
 import com.github.unchuckable.jmush.command.CommandProcessor;
 import com.github.unchuckable.jmush.command.CommandTable;
@@ -40,6 +41,14 @@ public record Game(
     providers.addAll(BuiltinCommands.functionProviders());
     providers.addAll(installed.functionProviders());
     FunctionRegistry registry = FunctionRegistry.build(providers).forConfig(config);
+    registry
+        .declaredPermissions()
+        .forEach(
+            (name, perms) ->
+                registry.setPermissions(
+                    name,
+                    perms,
+                    ctx -> CommandAccess.check(ctx.database(), ctx.getExecutor(), perms)));
     MushcodeParser parser = new MushcodeParser(registry, config);
     List<CommandEntry> commands = new ArrayList<>(BuiltinCommands.all());
     Set<String> builtin = new HashSet<>();

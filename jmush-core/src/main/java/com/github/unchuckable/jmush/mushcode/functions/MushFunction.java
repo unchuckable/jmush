@@ -95,6 +95,16 @@ public @interface MushFunction {
   boolean wizardOnly() default false;
 
   /**
+   * C's permission bits for the function ({@code FUN.perms}: {@code CommandAccess}'s {@code CA_*}
+   * constants, e.g. {@code sql()}'s {@code CA_SQL_OK}), for a restriction {@link #wizardOnly} can't
+   * say; 0 (the default) is everyone. They're checked as {@code check_access} checks them once the
+   * game is assembled ({@code Game.assemble} installs the check, before the config's {@code
+   * function_access} lines, which may change them); a registry used without that lets only God call
+   * such a function. Not together with {@code wizardOnly}.
+   */
+  int perms() default 0;
+
+  /**
    * The production patch this function belongs to -- none (vanilla) or one; {@link
    * FunctionRegistry#forConfig} includes it only when that patch's switch is on.
    */
