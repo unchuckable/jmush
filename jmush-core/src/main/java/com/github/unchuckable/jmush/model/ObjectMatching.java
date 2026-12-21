@@ -45,6 +45,10 @@ public final class ObjectMatching {
   public static final Set<Option> EXIT_PARENTS =
       Collections.unmodifiableSet(EnumSet.of(Option.EXIT_PARENTS));
 
+  /** No options: {@code match_everything(0)}. */
+  public static final Set<Option> NO_OPTIONS =
+      Collections.unmodifiableSet(EnumSet.noneOf(Option.class));
+
   private static final int CON_LOCAL = 0x01;
   private static final int CON_TYPE = 0x02;
   private static final int CON_LOCK = 0x04;
@@ -71,6 +75,11 @@ public final class ObjectMatching {
     this.string = CLocale.compressSpaces(name);
     this.preferredType = preferredType;
     this.absoluteForm = absolute(this.db, string);
+  }
+
+  /** Who is looking: whose perspective the match takes, and who is told about a failure. */
+  public MushObject player() {
+    return player;
   }
 
   /** {@code init_match(player, name, type)}; {@code preferredType} may be {@code null} (NOTYPE). */

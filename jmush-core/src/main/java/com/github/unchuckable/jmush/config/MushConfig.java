@@ -1,7 +1,9 @@
 package com.github.unchuckable.jmush.config;
 
+import com.github.unchuckable.jmush.clib.CBuffers;
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.clib.ModifyBits;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -358,23 +360,24 @@ public final class MushConfig {
     }
   }
 
-  /** One of {@code cf_bool}'s words and the value it stands for (C's 0/1). */
-  private record BoolWord(String word, int value) {}
+  /** An entry of one of {@code conf.c}'s option tables: name, {@code minmatch} length, value. */
+  private record OptionWord(String word, int minLength, int value) {}
 
-  // cf_bool's words, in C's order: the first one the value is a prefix of wins
-  private static final List<BoolWord> BOOL_WORDS =
+  // cf_bool's bool_names, in C's order: the first one the value abbreviates wins
+  private static final List<OptionWord> BOOL_WORDS =
       List.of(
-          new BoolWord("true", 1),
-          new BoolWord("false", 0),
-          new BoolWord("yes", 1),
-          new BoolWord("no", 0),
-          new BoolWord("1", 1),
-          new BoolWord("0", 0));
+          new OptionWord("true", 1, 1),
+          new OptionWord("false", 1, 0),
+          new OptionWord("yes", 1, 1),
+          new OptionWord("no", 1, 0),
+          new OptionWord("1", 1, 1),
+          new OptionWord("0", 1, 0));
+
+  // signal_action's sigactions_nametab: 1 for exit
+  private static final List<OptionWord> SIGNAL_ACTIONS =
+      List.of(new OptionWord("exit", 3, 1), new OptionWord("default", 1, 0));
 
   private static final Pattern ALIAS_SEPARATORS = Pattern.compile("[ \\t=,]+");
-
-  // C's SBUF_SIZE, the longest help file path add_helpfile takes
-  private static final int SBUF_SIZE = 64;
 
   /** int and bool settings by {@link Setting} ordinal (booleans as C's 0/1). */
   private final int[] ints = new int[Setting.values().length];
@@ -1708,26 +1711,23 @@ public final class MushConfig {
               "stripped_flags" ->
           addLine(name, value, source);
       case "signal_action" -> {
-        // cf_option over sigactions_nametab: "exit" (at least "exi"), "default" (at least "d")
-        String v = CLocale.toLower(CLocale.strip(value));
-        if (v.length() >= 3 && "exit".startsWith(v)) {
-          signalActionExit = true;
-        } else if (!v.isEmpty() && "default".startsWith(v)) {
-          signalActionExit = false;
-        } else {
+        // cf_option
+        OptionWord action = option(SIGNAL_ACTIONS, CLocale.strip(value));
+        if (action == null) {
           report(Diagnostic.Kind.INVALID_VALUE, name, "Value not found: " + value, source);
           return;
         }
+        signalActionExit = action.value() == 1;
         sources.put(name, source);
       }
       case "log", "log_options" -> {
-        int[] bits = {name.equals("log") ? logEvents : logData};
-        LogOptions.modifyBits(
-            name.equals("log") ? LogOptions.EVENTS : LogOptions.DATA,
-            bits,
-            value,
-            detail -> report(Diagnostic.Kind.INVALID_VALUE, name, detail, source));
-        setLogBits(name, bits[0]);
+        setLogBits(
+            name,
+            modifyLogBits(
+                    name,
+                    value,
+                    detail -> report(Diagnostic.Kind.INVALID_VALUE, name, detail, source))
+                .bits());
         sources.put(name, source);
       }
       default -> {
@@ -1839,13 +1839,9 @@ public final class MushConfig {
    * false (reported as invalid).
    */
   private int cfBool(String name, String value, Source source) {
-    String v = CLocale.toLower(value);
-    if (!v.isEmpty()) {
-      for (BoolWord word : BOOL_WORDS) {
-        if (word.word().startsWith(v)) {
-          return word.value();
-        }
-      }
+    OptionWord word = option(BOOL_WORDS, value);
+    if (word != null) {
+      return word.value();
     }
     report(Diagnostic.Kind.INVALID_VALUE, name, value + " (read as false)", source);
     return 0;
@@ -1936,11 +1932,11 @@ public final class MushConfig {
       report(Diagnostic.Kind.INVALID_VALUE, name, "needs a command and a path: " + value, source);
       return;
     }
-    if (parts[1].length() > SBUF_SIZE) {
+    if (parts[1].length() > CBuffers.SBUF_SIZE) {
       report(
           Diagnostic.Kind.INVALID_VALUE,
           name,
-          "path longer than " + SBUF_SIZE + " characters: " + parts[1],
+          "path longer than " + CBuffers.SBUF_SIZE + " characters: " + parts[1],
           source);
       return;
     }
@@ -2052,6 +2048,13 @@ public final class MushConfig {
 
   /** {@code mudconf.log_info} (the {@code log_options} directive's, {@link LogOptions#DATA}). */
   private int logData = LogOptions.DEFAULT_DATA;
+
+  /** {@code log} or {@code log_options} changed by {@code value}. */
+  private ModifyBits.Result modifyLogBits(String name, String value, Consumer<String> tell) {
+    return name.equals("log")
+        ? LogOptions.modifyBits(LogOptions.EVENTS, logEvents, value, tell)
+        : LogOptions.modifyBits(LogOptions.DATA, logData, value, tell);
+  }
 
   private void setLogBits(String name, int bits) {
     if (name.equals("log")) {
@@ -2231,13 +2234,10 @@ public final class MushConfig {
       return 0;
     }
     if (name.equals("log") || name.equals("log_options")) {
-      int[] bits = {name.equals("log") ? logEvents : logData};
-      int status =
-          LogOptions.modifyBits(
-              name.equals("log") ? LogOptions.EVENTS : LogOptions.DATA, bits, value, tell);
-      setLogBits(name, bits[0]);
+      ModifyBits.Result result = modifyLogBits(name, value, tell);
+      setLogBits(name, result.bits());
       sources.put(name, source);
-      return status;
+      return result.status();
     }
     Optional<ConfigDirective> found = ConfigDirectives.byName(name);
     if (found.isEmpty()) {
@@ -2306,15 +2306,18 @@ public final class MushConfig {
 
   /** {@code cf_bool} at runtime: like {@link #cfBool}, but nothing to report (C says nothing). */
   private static int runtimeBool(String value) {
-    String v = CLocale.toLower(value);
-    if (!v.isEmpty()) {
-      for (BoolWord word : BOOL_WORDS) {
-        if (word.word().startsWith(v)) {
-          return word.value();
-        }
+    OptionWord word = option(BOOL_WORDS, value);
+    return word == null ? 0 : word.value();
+  }
+
+  /** {@code search_nametab} over one of {@code conf.c}'s option tables: the entry, or null. */
+  private static OptionWord option(List<OptionWord> table, String value) {
+    for (OptionWord word : table) {
+      if (CLocale.minmatch(value, word.word(), word.minLength())) {
+        return word;
       }
     }
-    return 0;
+    return null;
   }
 
   /**

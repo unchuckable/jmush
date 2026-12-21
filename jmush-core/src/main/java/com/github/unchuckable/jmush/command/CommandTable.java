@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.ModifyBits;
 import com.github.unchuckable.jmush.config.MushConfig;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -241,13 +242,8 @@ public final class CommandTable {
       tell.accept("Command " + name + " not found");
       return -1;
     }
-    int[] failures = {0};
-    Consumer<String> unknown =
-        entry -> {
-          failures[0]++;
-          tell.accept("Entry " + entry + " not found");
-        };
     CommandEntry changed;
+    ModifyBits.Result result;
     String bits;
     if (forSwitch) {
       int end = 0;
@@ -257,25 +253,14 @@ public final class CommandTable {
       String switchName = rest.substring(0, end);
       bits = rest.substring(CLocale.skipSpace(rest, end));
       List<Switch> switches = new ArrayList<>(target.switches());
-      int found = -1;
-      for (int k = 0; k < switches.size() && found < 0; k++) {
-        Switch sw = switches.get(k);
-        if (CommandAccess.minmatch(switchName, sw.name(), sw.minLength())) {
-          found = k;
-        }
-      }
+      int found = Switch.indexIn(switches, switchName);
       if (found < 0) {
         tell.accept("Entry " + switchName + " not found");
         return -1;
       }
       Switch sw = switches.get(found);
-      switches.set(
-          found,
-          new Switch(
-              sw.name(),
-              sw.minLength(),
-              CommandAccess.modifyBits(sw.perms(), bits, unknown),
-              sw.key()));
+      result = CommandAccess.modifyBits(sw.perms(), bits, tell);
+      switches.set(found, new Switch(sw.name(), sw.minLength(), result.bits(), sw.key()));
       changed =
           new CommandEntry(
               target.name(),
@@ -286,11 +271,12 @@ public final class CommandTable {
               target.handler());
     } else {
       bits = rest.substring(CLocale.skipSpace(rest, 0));
+      result = CommandAccess.modifyBits(target.perms(), bits, tell);
       changed =
           new CommandEntry(
               target.name(),
               target.switches(),
-              CommandAccess.modifyBits(target.perms(), bits, unknown),
+              result.bits(),
               target.key(),
               target.callSequence(),
               target.handler());
@@ -299,28 +285,7 @@ public final class CommandTable {
     if (replaced != null) {
       replaced.accept(target, changed);
     }
-    int successes = tokens(bits) - failures[0];
-    if (successes > 0) {
-      return failures[0] == 0 ? 0 : 1;
-    }
-    if (failures[0] == 0) {
-      tell.accept("Nothing to set");
-    }
-    return -1;
-  }
-
-  /** How many space- or tab-separated words {@code text} has ({@code strtok(" \t")}). */
-  private static int tokens(String text) {
-    int count = 0;
-    boolean in = false;
-    for (int i = 0; i < text.length(); i++) {
-      boolean separator = text.charAt(i) == ' ' || text.charAt(i) == '\t';
-      if (!separator && !in) {
-        count++;
-      }
-      in = !separator;
-    }
-    return count;
+    return result.status();
   }
 
   private static void reportAccess(MushConfig config, MushConfig.AccessLine line, String detail) {

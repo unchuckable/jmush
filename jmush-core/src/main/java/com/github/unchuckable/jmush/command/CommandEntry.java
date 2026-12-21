@@ -21,12 +21,7 @@ public record CommandEntry(
 
   /** C's {@code search_nametab} over the switch table: the switch {@code typed} names, or null. */
   public Switch findSwitch(String typed) {
-    for (Switch sw : switches) {
-      if (sw.matches(typed)) {
-        return sw;
-      }
-    }
-    return null;
+    return Switch.find(switches, typed);
   }
 
   /** A builder: no switches, no permission bits, key 0 and no arguments unless set. */

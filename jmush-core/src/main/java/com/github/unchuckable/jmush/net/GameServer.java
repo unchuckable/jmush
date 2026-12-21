@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.net;
 
+import com.github.unchuckable.jmush.clib.CBuffers;
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.command.AccessDirectives;
@@ -110,17 +111,12 @@ public final class GameServer implements Connections {
   /** {@code PUEBLO_SUPPORT_MSG}: what a Pueblo client looks for (oracle-verified). */
   static final String PUEBLO_SUPPORT_MSG = "This world is Pueblo 1.0 enhanced\r\n\r\n";
 
-  /** C's {@code ANSI_HILITE}. */
-  private static final String HILITE = "\033[1m";
-
   /** {@code logout_cmdtable}: what a connection that isn't logged in may type (exact case). */
   private static final Map<String, LoggedOutCommand> LOGGED_OUT =
       Arrays.stream(LoggedOutCommand.values())
           .collect(Collectors.toUnmodifiableMap(Enum::name, Function.identity()));
 
-  /** {@code MBUF_SIZE}: a longer connect line is no connect at all. */
-  private static final int MBUF_SIZE = 400;
-
+  /** {@code CBuffers.MBUF_SIZE}: a longer connect line is no connect at all. */
   /** As many clients as may come back at once after a restart without waiting. */
   private static final int RELAY_BACKLOG = 1024;
 
@@ -1501,7 +1497,7 @@ public final class GameServer implements Connections {
 
   /** {@code parse_connect}: command, user (in quotes with player_name_spaces), password. */
   ConnectLine parseConnect(String msg) {
-    if (msg.length() > MBUF_SIZE) {
+    if (msg.length() > CBuffers.MBUF_SIZE) {
       return ConnectLine.EMPTY;
     }
     int n = msg.length();
@@ -1594,7 +1590,7 @@ public final class GameServer implements Connections {
       rawNotify(
           player,
           ansi
-              ? "\n" + HILITE + "MOTD:" + Ansi.NORMAL + " " + config.motdMessage() + "\n"
+              ? "\n" + Ansi.HILITE + "MOTD:" + Ansi.NORMAL + " " + config.motdMessage() + "\n"
               : "\nMOTD: " + config.motdMessage() + "\n");
     }
     if (AttributeAccess.isWizard(db, player)) {
@@ -1602,7 +1598,7 @@ public final class GameServer implements Connections {
         rawNotify(
             player,
             ansi
-                ? HILITE + "WIZMOTD:" + Ansi.NORMAL + " " + config.wizardMotdMessage() + "\n"
+                ? Ansi.HILITE + "WIZMOTD:" + Ansi.NORMAL + " " + config.wizardMotdMessage() + "\n"
                 : "WIZMOTD: " + config.wizardMotdMessage() + "\n");
       }
       if (!db.isEnabled(ControlFlag.LOGINS)) {

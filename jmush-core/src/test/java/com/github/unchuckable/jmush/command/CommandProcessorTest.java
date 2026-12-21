@@ -9,6 +9,7 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.TestParsers;
 import com.github.unchuckable.jmush.mushcode.Value;
 import java.util.ArrayList;
@@ -171,8 +172,8 @@ class CommandProcessorTest {
   @Test
   void slavesMayNotThinkOrSpeak() {
     player.addFlag(Flag.SLAVE);
-    assertEquals(List.of(CommandProcessor.NOPERM_MESSAGE), type("think hi"));
-    assertEquals(List.of(CommandProcessor.NOPERM_MESSAGE), type("say hi"));
+    assertEquals(List.of(Matching.NOPERM_MESSAGE), type("think hi"));
+    assertEquals(List.of(Matching.NOPERM_MESSAGE), type("say hi"));
   }
 
   @Test

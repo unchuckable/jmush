@@ -15,6 +15,7 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
+import com.github.unchuckable.jmush.model.ObjectNames;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.Ansi;
@@ -113,10 +114,8 @@ final class ExamineCommands {
       }
       ObjectMatching md = ObjectMatching.init(ctx, player, name, null);
       md.matchEverything(ObjectMatching.EXIT_PARENTS);
-      thing = md.result();
+      thing = Matching.noisyResult(ctx, md);
       if (thing == null) {
-        Notify.notify(
-            ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
         return;
       }
     }
@@ -485,10 +484,8 @@ final class ExamineCommands {
     } else {
       ObjectMatching md = ObjectMatching.init(ctx, player, name, ObjectType.THING);
       md.matchEverything(ObjectMatching.EXIT_PARENTS);
-      thing = md.result();
+      thing = Matching.noisyResult(ctx, md);
       if (thing == null) {
-        Notify.notify(
-            ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
         return;
       }
     }
@@ -516,7 +513,7 @@ final class ExamineCommands {
         }
         case EXIT -> {
           Notify.notify(ctx, player, "@open " + translate(ctx, thing.getName()));
-          thingName = Looking.firstName(thing.getName());
+          thingName = ObjectNames.firstName(thing.getName());
         }
         case PLAYER -> thingName = "me";
         default -> thingName = lockKey; // C's name buffer still holds the lock text
@@ -767,8 +764,7 @@ final class ExamineCommands {
     String name = what.getName();
     if (isExit) {
       // the first of its names, and always a reset after it
-      int semi = name.indexOf(';');
-      name = (semi < 0 ? name : name.substring(0, semi)) + Ansi.NORMAL;
+      name = ObjectNames.firstName(name) + Ansi.NORMAL;
     }
     Notify.notify(ctx, player, "  " + name + " is listening. [" + kinds + "]");
   }

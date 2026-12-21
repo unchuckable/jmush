@@ -22,7 +22,6 @@ import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -199,7 +198,7 @@ final class SpeechCommands {
   static void say(ExecutionContext ctx, MushObject player, int key, String message) {
     Database db = ctx.database();
     if ((key & SAY_SHOUT) != 0 && !announce(db, player)) {
-      Notify.notify(ctx, player, CommandProcessor.NOPERM_MESSAGE);
+      Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
       return;
     }
     int sayFlags = key & SAY_FLAGS;
@@ -433,7 +432,7 @@ final class SpeechCommands {
     }
 
     ObjectMatching md = ObjectMatching.init(ctx, player, recipient, ObjectType.PLAYER);
-    md.matchEverything(EnumSet.noneOf(ObjectMatching.Option.class));
+    md.matchEverything(ObjectMatching.NO_OPTIONS);
     MushObject target = md.result();
     if (target == null && !md.matchedHome()) {
       if (md.isAmbiguous()) {
@@ -465,7 +464,7 @@ final class SpeechCommands {
     if (doContents
         && !(target != null && AttributeAccess.controls(ctx, player, target))
         && !pemitAny) {
-      Notify.notify(ctx, player, CommandProcessor.NOPERM_MESSAGE);
+      Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
       return;
     }
     if (target == null) {
@@ -661,7 +660,7 @@ final class SpeechCommands {
         continue;
       }
       ObjectMatching md = ObjectMatching.init(ctx, player, name, ObjectType.PLAYER);
-      md.matchEverything(EnumSet.noneOf(ObjectMatching.Option.class));
+      md.matchEverything(ObjectMatching.NO_OPTIONS);
       MushObject who = md.result();
       Reach reach = reach(ctx, player, who, true);
       if (reach == Reach.REFUSED) {

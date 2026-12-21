@@ -285,13 +285,13 @@ final class ChownCommands {
               key = CHOWN_NOSTRIP))
   static void chownAll(
       ExecutionContext ctx, MushObject player, Database db, int key, String from, String to) {
-    MushObject victim = matchPlayer(ctx, player, from);
+    MushObject victim = WizardCommands.matchPlayerNoisy(ctx, from);
     if (victim == null) {
       return;
     }
     MushObject recipient = player;
     if (to != null && !to.isEmpty()) {
-      recipient = matchPlayer(ctx, player, to);
+      recipient = WizardCommands.matchPlayerNoisy(ctx, to);
       if (recipient == null) {
         return;
       }
@@ -300,22 +300,6 @@ final class ChownCommands {
     if (!player.hasFlag(Flag.QUIET)) {
       Notify.notify(ctx, player, count + " objects @chowned.");
     }
-  }
-
-  /**
-   * {@code init_match(..., TYPE_PLAYER); match_neighbor; match_absolute; match_player}, noisily.
-   */
-  private static MushObject matchPlayer(ExecutionContext ctx, MushObject player, String name) {
-    ObjectMatching md = ObjectMatching.init(ctx, player, name, ObjectType.PLAYER);
-    md.matchNeighbor();
-    md.matchAbsolute();
-    md.matchPlayer();
-    MushObject found = md.result();
-    if (found == null) {
-      Notify.notify(
-          ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
-    }
-    return found;
   }
 
   /**
@@ -418,13 +402,13 @@ final class ChownCommands {
       Notify.notify(ctx, player, "Zones disabled.");
       return;
     }
-    MushObject thing = noisyMatch(ctx, name);
+    MushObject thing = Matching.noisyMatch(ctx, name, null, ObjectMatching.NO_OPTIONS);
     if (thing == null) {
       return;
     }
     MushObject zone = null;
     if (!newObj.isEmpty() && !CLocale.equalsIgnoreCase(newObj, "none")) {
-      zone = noisyMatch(ctx, newObj);
+      zone = Matching.noisyMatch(ctx, newObj, null, ObjectMatching.NO_OPTIONS);
       if (zone == null) {
         return;
       }
@@ -471,18 +455,5 @@ final class ChownCommands {
       }
     }
     Notify.notify(ctx, player, "Zone changed.");
-  }
-
-  /** {@code init_match(player, name, NOTYPE); match_everything(0); noisy_match_result()}. */
-  private static MushObject noisyMatch(ExecutionContext ctx, String name) {
-    MushObject player = ctx.getExecutor();
-    ObjectMatching md = ObjectMatching.init(ctx, player, name, null);
-    md.matchEverything(EnumSet.noneOf(ObjectMatching.Option.class));
-    MushObject found = md.result();
-    if (found == null) {
-      Notify.notifyQuiet(
-          ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
-    }
-    return found;
   }
 }

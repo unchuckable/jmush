@@ -76,14 +76,22 @@ public final class NameMatching {
    * Fixture_box} and {@code red ball}'s {@code ba}).
    */
   public static boolean stringMatch(TextRules text, String src, String sub) {
+    return stringMatchAt(text, src, sub) >= 0;
+  }
+
+  /**
+   * Where {@link #stringMatch} matched (C's {@code string_match} returns the position): the start
+   * of the first word of {@code src} that {@code sub} is a prefix of, or -1.
+   */
+  public static int stringMatchAt(TextRules text, String src, String sub) {
     if (sub.isEmpty()) {
-      return false;
+      return -1;
     }
     int i = 0;
     int n = src.length();
     while (i < n) {
       if (stringPrefix(text, src, i, sub)) {
-        return true;
+        return i;
       }
       while (i < n && text.isWordChar(src.charAt(i))) {
         i++;
@@ -92,7 +100,7 @@ public final class NameMatching {
         i++;
       }
     }
-    return false;
+    return -1;
   }
 
   /**

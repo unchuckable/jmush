@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.config;
 
+import com.github.unchuckable.jmush.clib.CBuffers;
 import com.github.unchuckable.jmush.clib.CLocale;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -17,10 +18,10 @@ import java.util.Deque;
  * including file's directory (C uses the working directory, which is the game directory the config
  * lives in -- the same thing in practice). Files are read as ISO-8859-1, like the C server.
  *
- * <p>Lines are what C's {@code fgets(buf, LBUF_SIZE, fp)} loop sees: only {@code \n} ends a line (a
- * {@code \r} is trailing white space), a line longer than 7999 characters is read as several, a NUL
- * ends the line's text, and a last line without a newline is never read -- the loop tests {@code
- * feof} before using what {@code fgets} returned (reported as {@code IGNORED_LINE}).
+ * <p>Lines are what C's {@code fgets(buf, CBuffers.LBUF_SIZE, fp)} loop sees: only {@code \n} ends
+ * a line (a {@code \r} is trailing white space), a line longer than 7999 characters is read as
+ * several, a NUL ends the line's text, and a last line without a newline is never read -- the loop
+ * tests {@code feof} before using what {@code fgets} returned (reported as {@code IGNORED_LINE}).
  *
  * <p><b>Deliberate divergence:</b> C follows {@code include}s without any limit, so a file that
  * includes itself recurses until the server runs out of file descriptors or stack. jmush refuses an
@@ -33,9 +34,7 @@ public final class ConfigLoader {
   static final int MAX_INCLUDE_DEPTH = 16;
   static final int MAX_INCLUDES = 256;
 
-  /** C's {@code LBUF_SIZE}: {@code fgets} reads at most one less per call. */
-  private static final int LBUF_SIZE = 8000;
-
+  /** C's {@code CBuffers.LBUF_SIZE}: {@code fgets} reads at most one less per call. */
   private final MushConfig config = new MushConfig();
 
   /** Real paths of the files being read, innermost last. */
@@ -84,8 +83,8 @@ public final class ConfigLoader {
     int pos = 0;
     int lineNumber = 1;
     while (pos < text.length()) {
-      // fgets: through the next newline, at most LBUF_SIZE - 1 characters
-      int limit = Math.min(text.length(), pos + LBUF_SIZE - 1);
+      // fgets: through the next newline, at most CBuffers.LBUF_SIZE - 1 characters
+      int limit = Math.min(text.length(), pos + CBuffers.LBUF_SIZE - 1);
       int newline = text.indexOf('\n', pos);
       boolean complete = newline >= 0 && newline < limit;
       int end = complete ? newline + 1 : limit;
@@ -94,7 +93,7 @@ public final class ConfigLoader {
       pos = end;
       if (complete) {
         lineNumber++;
-      } else if (end == text.length() && chunk.length() < LBUF_SIZE - 1) {
+      } else if (end == text.length() && chunk.length() < CBuffers.LBUF_SIZE - 1) {
         // fgets ran into the end of the file: feof is set, and the loop stops before the line
         if (!chunk.startsWith("#")) {
           String directive = chunk.substring(directiveStart(chunk), directiveEnd(chunk));

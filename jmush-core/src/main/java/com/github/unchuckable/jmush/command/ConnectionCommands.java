@@ -8,6 +8,7 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import java.util.List;
 
@@ -83,7 +84,7 @@ final class ConnectionCommands {
       }
     } else if (key == DOING_HEADER) {
       if (!player.hasPower(Power.POLL) && !AttributeAccess.isWizard(db, player)) {
-        Notify.notify(ctx, player, CommandProcessor.NOPERM_MESSAGE);
+        Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
         return;
       }
       if (arg.isEmpty()) {

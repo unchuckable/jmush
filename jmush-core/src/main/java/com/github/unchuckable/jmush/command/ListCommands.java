@@ -156,7 +156,9 @@ public final class ListCommands {
   /** {@code @list <option>}: unknown (or forbidden) options list the ones the player may use. */
   @MushCommand(name = "@list", callSequence = CallSequence.ONE_ARG | CallSequence.INTERP)
   private static void list(ExecutionContext ctx, MushObject player, Database db, String arg) {
-    Switch option = search(db, player, AccessDirectives.listOptions(db), arg == null ? "" : arg);
+    Switch option =
+        CommandAccess.searchNametab(
+            db, player, AccessDirectives.listOptions(db), arg == null ? "" : arg);
     if (option == null) {
       displayNametab(
           ctx, player, db, AccessDirectives.listOptions(db), "Unknown option.  Use one of:", true);
@@ -208,7 +210,7 @@ public final class ListCommands {
       perms = CommandAccess.WIZARD,
       callSequence = CallSequence.ONE_ARG | CallSequence.INTERP)
   private static void listFile(ExecutionContext ctx, MushObject player, Database db, String arg) {
-    Switch file = search(db, player, FILES, arg == null ? "" : arg);
+    Switch file = CommandAccess.searchNametab(db, player, FILES, arg == null ? "" : arg);
     if (file == null) {
       displayNametab(ctx, player, db, FILES, "Unknown file.  Use one of:", true);
       return;
@@ -217,21 +219,6 @@ public final class ListCommands {
   }
 
   // --- C's name table helpers (htab.c) ---
-
-  /** {@code search_nametab}: the first entry {@code name} abbreviates, if the player may use it. */
-  static Switch search(Database db, MushObject player, List<Switch> table, String name) {
-    for (Switch entry : table) {
-      if (CommandAccess.minmatch(name, entry.name(), entry.minLength())) {
-        return CommandAccess.check(db, player, entry.perms()) ? entry : null;
-      }
-    }
-    return null;
-  }
-
-  private static boolean god(MushObject player) {
-    return player.getDbRef().equals(Database.GOD);
-  }
-
   /** {@code display_nametab}: the prefix and every name the player may use. */
   static void displayNametab(
       ExecutionContext ctx,
@@ -243,7 +230,7 @@ public final class ListCommands {
     StringBuilder out = new StringBuilder(prefix);
     boolean gotOne = false;
     for (Switch entry : table) {
-      if (god(player) || CommandAccess.check(db, player, entry.perms())) {
+      if (AttributeAccess.isGod(player) || CommandAccess.check(db, player, entry.perms())) {
         out.append(' ').append(entry.name());
         gotOne = true;
       }
@@ -280,7 +267,7 @@ public final class ListCommands {
   private static void listAccess(
       ExecutionContext ctx, MushObject player, Database db, String prefix, int perms) {
     StringBuilder out = new StringBuilder(prefix);
-    boolean god = god(player);
+    boolean god = AttributeAccess.isGod(player);
     for (CommandAccess.Bits name : CommandAccess.names()) {
       if ((perms & name.bits()) != 0 && (god || CommandAccess.check(db, player, name.perms()))) {
         out.append(' ').append(name.name());
@@ -293,7 +280,7 @@ public final class ListCommands {
   private static String attributeFlags(
       Database db, MushObject player, String prefix, Set<AttributeFlag> flags) {
     StringBuilder out = new StringBuilder(prefix);
-    boolean god = god(player);
+    boolean god = AttributeAccess.isGod(player);
     for (Switch entry : AttributeCommands.DEFINITION_FLAG_NAMES) {
       if (flags.contains(AttributeFlag.values()[entry.key()])
           && (god || CommandAccess.check(db, player, entry.perms()))) {
@@ -416,7 +403,7 @@ public final class ListCommands {
     boolean wizard = AttributeAccess.isWizard(db, player);
     for (Flag flag : Flag.values()) {
       if (flag.visibility() == Flag.Visibility.WIZARD && !wizard
-          || flag.visibility() == Flag.Visibility.GOD && !god(player)) {
+          || flag.visibility() == Flag.Visibility.GOD && !AttributeAccess.isGod(player)) {
         continue;
       }
       out.append(' ').append(flag.name()).append('(').append(flag.getSymbol()).append(')');
@@ -501,7 +488,7 @@ public final class ListCommands {
     for (ConfigDirective directive : ConfigDirectives.all()) {
       int perms =
           read ? config.readPermissions(directive.name()) : config.setPermissions(directive.name());
-      if (god(player) || CommandAccess.check(db, player, perms)) {
+      if (AttributeAccess.isGod(player) || CommandAccess.check(db, player, perms)) {
         listAccess(ctx, player, db, directive.name() + ":", perms);
       }
     }

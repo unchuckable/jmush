@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.comsys;
 
+import com.github.unchuckable.jmush.clib.CBuffers;
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.command.CallSequence;
@@ -63,7 +64,7 @@ final class ComsysCommands {
   private static boolean checkOwned(ExecutionContext ctx, Channel chp) {
     MushObject player = ctx.getExecutor();
     if (!Comsys.commAll(ctx.database(), player) && !player.getDbRef().equals(chp.owner)) {
-      Notify.notify(ctx, player, Comsys.NOPERM_MESSAGE);
+      Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
       return false;
     }
     return true;
@@ -95,7 +96,7 @@ final class ComsysCommands {
       return;
     }
     if (!Comsys.commAll(db, player)) {
-      notify(ctx, Comsys.NOPERM_MESSAGE);
+      notify(ctx, Matching.NOPERM_MESSAGE);
       return;
     }
     if (!Comsys.okChannelString(name, 20, true)) {
@@ -270,7 +271,7 @@ final class ComsysCommands {
               "["
                   + chp.name
                   + "] "
-                  + Comsys.cut(player.getName(), Comsys.SBUF_SIZE - 1)
+                  + Comsys.cut(player.getName(), CBuffers.SBUF_SIZE - 1)
                   + " boots "
                   + thing.getName()
                   + " off the channel."),

@@ -14,6 +14,7 @@ import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Hearing;
 import com.github.unchuckable.jmush.mushcode.Locks;
@@ -178,14 +179,8 @@ final class SetCommands {
    */
   static AttributeFlag searchNametab(
       Database db, MushObject player, List<Switch> table, String name) {
-    for (Switch entry : table) {
-      if (entry.matches(name)) {
-        return CommandAccess.check(db, player, entry.perms())
-            ? AttributeFlag.values()[entry.key()]
-            : null;
-      }
-    }
-    return null;
+    Switch entry = CommandAccess.searchNametab(db, player, table, name);
+    return entry == null ? null : AttributeFlag.values()[entry.key()];
   }
 
   /** {@code do_set}'s {@code obj=attr:value} (or {@code attr:_obj/attr}, copying a value). */
@@ -526,7 +521,7 @@ final class SetCommands {
     }
     for (int i = 0; i < keyText.length(); i++) {
       char c = keyText.charAt(i);
-      if (c == '\t' || c == '\r' || c == '\n' || c == 27) {
+      if (c == '\t' || c == '\r' || c == '\n' || c == Ansi.ESC) {
         Notify.notifyQuiet(ctx, player, "That is not a valid lock.");
         return;
       }
@@ -646,14 +641,7 @@ final class SetCommands {
       String result = editString(ctx, current.text(), from, to);
       String shown =
           db.config().ansiColors()
-              ? editString(
-                  ctx,
-                  current.text(),
-                  from,
-                  AttributeView.ANSI_HILITE
-                      + to
-                      + AttributeView.ANSI_NORMAL
-                      + AttributeView.ANSI_NORMAL)
+              ? editString(ctx, current.text(), from, Ansi.HILITE + to + Ansi.NORMAL + Ansi.NORMAL)
               : result;
       if (attribute == BuiltinAttributes.FORWARDLIST) {
         result = checkForwardList(ctx, player, result);

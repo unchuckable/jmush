@@ -47,11 +47,8 @@ public enum ControlFlag {
    * null}.
    */
   public static ControlFlag find(String typed) {
-    int n = typed.length();
     for (ControlFlag flag : values()) {
-      if (n <= flag.cName.length()
-          && CLocale.regionMatchesIgnoreCase(typed, 0, flag.cName, 0, n)
-          && (n >= flag.minLength || n == flag.cName.length())) {
+      if (CLocale.minmatch(typed, flag.cName, flag.minLength)) {
         return flag;
       }
     }

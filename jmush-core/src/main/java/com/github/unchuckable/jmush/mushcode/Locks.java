@@ -64,20 +64,11 @@ public final class Locks {
    */
   public static AttributeDefinition lockType(String name) {
     for (LockName lock : LOCK_NAMES) {
-      if (minmatch(name, lock.name(), lock.minLength())) {
+      if (CLocale.minmatch(name, lock.name(), lock.minLength())) {
         return lock.attribute();
       }
     }
     return null;
-  }
-
-  /** {@code minmatch}: {@code str} is a prefix of {@code target}, at least {@code min} long. */
-  private static boolean minmatch(String str, String target, int min) {
-    if (str.length() > target.length()
-        || !CLocale.regionMatchesIgnoreCase(str, 0, target, 0, str.length())) {
-      return false;
-    }
-    return str.length() == target.length() || str.length() >= min;
   }
 
   /** The stored text of {@code thing}'s lock {@code lock} ({@code atr_get}: not inherited). */

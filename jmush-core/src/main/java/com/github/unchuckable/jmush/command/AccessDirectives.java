@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.ModifyBits;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
@@ -136,33 +137,6 @@ public final class AccessDirectives {
     };
   }
 
-  /**
-   * {@code cf_modify_bits} over {@code access_nametab}: {@code perms[0]} changed, C's status
-   * ({@code cf_status_from_succfail}) returned.
-   */
-  static int accessBits(int[] perms, String names, Consumer<String> tell) {
-    int[] failures = {0};
-    perms[0] =
-        CommandAccess.modifyBits(
-            perms[0],
-            names,
-            entry -> {
-              failures[0]++;
-              tell.accept("Entry " + entry + " not found");
-            });
-    return status(new StringTokenizer(names, " \t").countTokens(), failures[0], tell);
-  }
-
-  private static int status(int words, int failures, Consumer<String> tell) {
-    if (words > failures) {
-      return failures == 0 ? 0 : 1;
-    }
-    if (failures == 0) {
-      tell.accept("Nothing to set");
-    }
-    return -1;
-  }
-
   private static Set<AttributeFlag> copy(Set<AttributeFlag> flags) {
     Set<AttributeFlag> copy = EnumSet.noneOf(AttributeFlag.class);
     copy.addAll(flags);
@@ -171,30 +145,22 @@ public final class AccessDirectives {
 
   /** {@code cf_modify_bits} over {@code attraccess_nametab}. */
   private static int attributeFlags(Set<AttributeFlag> flags, String names, Consumer<String> tell) {
-    StringTokenizer words = new StringTokenizer(names, " \t");
-    int count = words.countTokens();
-    int failures = 0;
-    while (words.hasMoreTokens()) {
-      String word = words.nextToken();
-      boolean negate = word.charAt(0) == '!';
-      String name = negate ? word.substring(1) : word;
-      Switch found = null;
-      for (Switch entry : AttributeCommands.DEFINITION_FLAG_NAMES) {
-        if (CommandAccess.minmatch(name, entry.name(), entry.minLength())) {
-          found = entry;
-          break;
-        }
-      }
-      if (found == null) {
-        failures++;
-        tell.accept("Entry " + name + " not found");
-      } else if (negate) {
-        flags.remove(ATTRIBUTE_FLAGS[found.key()]);
-      } else {
-        flags.add(ATTRIBUTE_FLAGS[found.key()]);
-      }
-    }
-    return status(count, failures, tell);
+    return ModifyBits.forEachWord(
+        names,
+        (name, clear) -> {
+          Switch entry = Switch.find(AttributeCommands.DEFINITION_FLAG_NAMES, name);
+          if (entry == null) {
+            return false;
+          }
+          AttributeFlag flag = ATTRIBUTE_FLAGS[entry.key()];
+          if (clear) {
+            flags.remove(flag);
+          } else {
+            flags.add(flag);
+          }
+          return true;
+        },
+        tell);
   }
 
   /** The first word of {@code value} and, after the whitespace, the rest. */
@@ -236,7 +202,7 @@ public final class AccessDirectives {
       if (entry == null) {
         continue;
       }
-      if (accessBits(new int[] {entry.perms()}, names, tell) != 0) {
+      if (CommandAccess.modifyBits(entry.perms(), names, tell).status() != ModifyBits.SUCCESS) {
         return -1;
       }
       table.access(command + " " + names, message -> {});
@@ -329,9 +295,8 @@ public final class AccessDirectives {
       tell.accept("Function " + parts[0] + " not found");
       return -1;
     }
-    int[] perms = {current};
-    int status = accessBits(perms, parts[1], tell);
-    int changed = perms[0];
+    ModifyBits.Result result = CommandAccess.modifyBits(current, parts[1], tell);
+    int changed = result.bits();
     if (changed != current) {
       functions.setPermissions(
           parts[0],
@@ -341,22 +306,20 @@ public final class AccessDirectives {
               : ctx -> CommandAccess.check(ctx.database(), ctx.getExecutor(), changed));
       parser.clearCache();
     }
-    return status;
+    return result.status();
   }
 
   /** {@code cf_ntab_access}. */
   private static int nameTable(List<Switch> table, String value, Consumer<String> tell) {
     String[] parts = nameAndRest(value);
-    for (int i = 0; i < table.size(); i++) {
-      Switch entry = table.get(i);
-      if (CommandAccess.minmatch(parts[0], entry.name(), entry.minLength())) {
-        int[] perms = {entry.perms()};
-        int status = accessBits(perms, parts[1], tell);
-        table.set(i, new Switch(entry.name(), entry.minLength(), perms[0], entry.key()));
-        return status;
-      }
+    int i = Switch.indexIn(table, parts[0]);
+    if (i < 0) {
+      tell.accept("Entry " + parts[0] + " not found");
+      return ModifyBits.FAILURE;
     }
-    tell.accept("Entry " + parts[0] + " not found");
-    return -1;
+    Switch entry = table.get(i);
+    ModifyBits.Result result = CommandAccess.modifyBits(entry.perms(), parts[1], tell);
+    table.set(i, new Switch(entry.name(), entry.minLength(), result.bits(), entry.key()));
+    return result.status();
   }
 }

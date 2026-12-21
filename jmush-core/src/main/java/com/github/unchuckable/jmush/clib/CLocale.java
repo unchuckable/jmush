@@ -84,6 +84,18 @@ public final class CLocale {
     return new String(chars);
   }
 
+  /**
+   * {@code minmatch(typed, name, minlen)}: all of {@code typed} starts {@code name} (case ignored),
+   * and it is at least {@code minLength} long unless it's the whole name -- how C's name tables
+   * ({@code search_nametab}) take abbreviations.
+   */
+  public static boolean minmatch(String typed, String name, int minLength) {
+    int n = typed.length();
+    return n <= name.length()
+        && regionMatchesIgnoreCase(typed, 0, name, 0, n)
+        && (n >= minLength || n == name.length());
+  }
+
   /** Equal ignoring ASCII case only ({@code strcasecmp} in the C locale). */
   public static boolean equalsIgnoreCase(String a, String b) {
     return a.length() == b.length() && regionMatchesIgnoreCase(a, 0, b, 0, a.length());

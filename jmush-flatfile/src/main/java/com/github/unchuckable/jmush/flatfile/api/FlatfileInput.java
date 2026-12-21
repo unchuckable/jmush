@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.flatfile.api;
 
+import com.github.unchuckable.jmush.clib.CBuffers;
 import com.github.unchuckable.jmush.clib.CNumbers;
 
 /**
@@ -11,10 +12,9 @@ public final class FlatfileInput {
   /** {@code EOF}. */
   public static final int EOF = -1;
 
-  /** {@code SBUF_SIZE}: {@code getref}'s {@code fgets} reads at most this minus one. */
-  private static final int SBUF_SIZE = 64;
-
+  /** {@code CBuffers.SBUF_SIZE}: {@code getref}'s {@code fgets} reads at most this minus one. */
   private final String text;
+
   private int pos;
 
   public FlatfileInput(String text) {
@@ -49,7 +49,7 @@ public final class FlatfileInput {
   /** {@code getref}: {@code fgets} a line (at most 63 characters) and {@code atoi} it. */
   public int getref() {
     int start = pos;
-    while (pos < text.length() && pos - start < SBUF_SIZE - 1) {
+    while (pos < text.length() && pos - start < CBuffers.SBUF_SIZE - 1) {
       if (text.charAt(pos++) == '\n') {
         break;
       }

@@ -13,7 +13,6 @@ import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
-import java.util.Set;
 
 /**
  * Raw database repair: {@code db.c}'s {@code @fixdb}, which sets an object's fields directly (no
@@ -66,7 +65,8 @@ final class RepairCommands {
       })
   private static void fixdb(
       ExecutionContext ctx, MushObject player, Database db, int key, String what, String value) {
-    MushObject thing = noisyMatch(ctx, player, what);
+    MushObject thing =
+        Matching.noisyMatch(ctx, what == null ? "" : what, null, ObjectMatching.NO_OPTIONS);
     if (thing == null) {
       return;
     }
@@ -75,7 +75,8 @@ final class RepairCommands {
     int pennies = 0;
     switch (key) {
       case FIXDB_OWNER, FIXDB_LOC, FIXDB_CON, FIXDB_EXITS, FIXDB_NEXT -> {
-        MushObject found = noisyMatch(ctx, player, arg2);
+        MushObject found =
+            Matching.noisyMatch(ctx, arg2 == null ? "" : arg2, null, ObjectMatching.NO_OPTIONS);
         res = found == null ? DbRef.NOTHING : found.getDbRef();
       }
       case FIXDB_PENNIES -> pennies = CNumbers.atoi(arg2);
@@ -152,18 +153,6 @@ final class RepairCommands {
     }
     thing.setName(name);
     return true;
-  }
-
-  /** {@code init_match(..., NOTYPE)}, {@code match_everything(0)}, {@code noisy_match_result}. */
-  private static MushObject noisyMatch(ExecutionContext ctx, MushObject player, String what) {
-    ObjectMatching md = ObjectMatching.init(ctx, player, what == null ? "" : what, null);
-    md.matchEverything(Set.of());
-    MushObject found = md.result();
-    if (found == null) {
-      Notify.notify(
-          ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
-    }
-    return found;
   }
 
   /**

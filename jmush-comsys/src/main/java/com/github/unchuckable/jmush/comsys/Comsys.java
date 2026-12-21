@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.comsys;
 
+import com.github.unchuckable.jmush.clib.CBuffers;
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.command.Looking;
 import com.github.unchuckable.jmush.model.AttributeAccess;
@@ -11,11 +12,13 @@ import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
+import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Html;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Locks;
+import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -35,15 +38,6 @@ import java.util.Map;
 final class Comsys {
 
   static final String NO_CHAN_MSG = "That is not a valid channel name.";
-  static final String NOPERM_MESSAGE = "Permission denied.";
-
-  /** {@code MBUF_SIZE}, {@code SBUF_SIZE}. */
-  static final int MBUF_SIZE = 400;
-
-  static final int SBUF_SIZE = 64;
-
-  private static final char ESC = 0x1b;
-  private static final String ANSI_NORMAL = ESC + "[0m";
 
   /** The listing order of channels (see the class javadoc). */
   static final Comparator<Channel> ALPHABETICAL =
@@ -132,14 +126,16 @@ final class Comsys {
     return !isPlayer(x) || (connected(x) && !hidden(x));
   }
 
-  /** {@code ok_channel_string}: non-empty, shorter than {@code maxlen}, no ESC (nor spaces). */
+  /**
+   * {@code ok_channel_string}: non-empty, shorter than {@code maxlen}, no Ansi.ESC (nor spaces).
+   */
   static boolean okChannelString(String s, int maxlen, boolean spacesOk) {
     if (s == null || s.isEmpty() || s.length() > maxlen - 1) {
       return false;
     }
     for (int i = 0; i < s.length(); i++) {
       char c = s.charAt(i);
-      if (c == ESC || (!spacesOk && CLocale.isSpace(c))) {
+      if (c == Ansi.ESC || (!spacesOk && CLocale.isSpace(c))) {
         return false;
       }
     }
@@ -153,10 +149,10 @@ final class Comsys {
 
   /** {@code munge_comtitle}: a colored title is closed with a reset. */
   static String mungeTitle(String title) {
-    if (title.indexOf(ESC) >= 0) {
-      return cut(cut(title, MBUF_SIZE - 5) + ANSI_NORMAL, MBUF_SIZE - 1);
+    if (title.indexOf(Ansi.ESC) >= 0) {
+      return cut(cut(title, CBuffers.MBUF_SIZE - 5) + Ansi.NORMAL, CBuffers.MBUF_SIZE - 1);
     }
-    return cut(title, MBUF_SIZE - 1);
+    return cut(title, CBuffers.MBUF_SIZE - 1);
   }
 
   /** {@code ok_chanperms}: by the type's flag, else the lock, evaluated for the owner. */
@@ -528,7 +524,7 @@ final class Comsys {
     Database db = ctx.database();
     Channel chp = cap.channel;
     if (player.hasFlag(Flag.GAGGED)) {
-      Notify.notify(ctx, player, NOPERM_MESSAGE);
+      Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
       return;
     }
     if (!isListening(player.getDbRef(), chp)) {
@@ -614,7 +610,7 @@ final class Comsys {
 
   /** {@code create_player}'s join: guests to the guests channel, others to the public one. */
   void playerCreated(ExecutionContext ctx, MushObject player, boolean guest) {
-    if (player.getDbRef().equals(Database.GOD)) {
+    if (AttributeAccess.isGod(player)) {
       return;
     }
     if (guest) {

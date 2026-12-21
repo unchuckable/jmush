@@ -26,6 +26,9 @@ public final class Ansi {
    */
   public static final String NORMAL = "\033[0m";
 
+  /** {@code ANSI_HILITE}: bold. */
+  public static final String HILITE = "\033[1m";
+
   /** {@code ANSI_CSI}: what every code starts with. */
   public static final String CSI = ESC + "[";
 

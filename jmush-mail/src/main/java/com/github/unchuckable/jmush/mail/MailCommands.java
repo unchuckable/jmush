@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mail;
 
+import com.github.unchuckable.jmush.clib.CBuffers;
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.command.CallSequence;
@@ -98,8 +99,7 @@ final class MailCommands {
   // PLAYER_NAME_LIMIT - 6, the width of a sender's name
   private static final int NAME_WIDTH = 16;
 
-  // FOLDER_NAME_LEN (MBUF_SIZE)
-  private static final int FOLDER_NAME_LEN = 400;
+  // CBuffers.MBUF_SIZE (MBUF_SIZE)
 
   private static final String DASHES = "--------------------------------";
 
@@ -375,7 +375,7 @@ final class MailCommands {
       return;
     }
     if (!newname.isEmpty()) {
-      if (newname.length() > FOLDER_NAME_LEN) {
+      if (newname.length() > CBuffers.MBUF_SIZE) {
         notify(ctx, player, "MAIL: Folder name too long");
         return;
       }
@@ -456,7 +456,7 @@ final class MailCommands {
       return "unnamed";
     }
     String pat = fld + ":";
-    int old = stringMatchAt(db.text(), folders, pat);
+    int old = NameMatching.stringMatchAt(db.text(), folders, pat);
     if (old < 0) {
       return "unnamed";
     }
@@ -480,7 +480,7 @@ final class MailCommands {
     if (target == null) {
       target = player;
     }
-    int old = str.isEmpty() ? -1 : stringMatchAt(db.text(), str, pat);
+    int old = str.isEmpty() ? -1 : NameMatching.stringMatchAt(db.text(), str, pat);
     String result;
     if (old >= 0 && old < str.length()) {
       int r = old;
@@ -502,27 +502,6 @@ final class MailCommands {
             .objectOwner(target.getOwner())
             .flags(FOLDERS_FLAGS)
             .build());
-  }
-
-  /** {@code string_match}'s position: where {@code sub} starts a word of {@code src}, or -1. */
-  private static int stringMatchAt(TextRules text, String src, String sub) {
-    if (sub.isEmpty()) {
-      return -1;
-    }
-    int i = 0;
-    int n = src.length();
-    while (i < n) {
-      if (NameMatching.stringPrefix(text, src, i, sub)) {
-        return i;
-      }
-      while (i < n && text.isWordChar(src.charAt(i))) {
-        i++;
-      }
-      while (i < n && !text.isWordChar(src.charAt(i))) {
-        i++;
-      }
-    }
-    return -1;
   }
 
   // ---------------------------------------------------------------- reading and listing
@@ -2047,17 +2026,6 @@ final class MailCommands {
     notify(ctx, player, "MAIL: Owner changed for alias.");
   }
 
-  /** {@code parse_dbref}: all digits, else NOTHING. */
-  private static int parseDbref(String s) {
-    for (int i = 0; i < s.length(); i++) {
-      if (!CLocale.isDigit(s.charAt(i))) {
-        return DbRef.NOTHING.number();
-      }
-    }
-    int x = CNumbers.atoi(s);
-    return x >= 0 ? x : DbRef.NOTHING.number();
-  }
-
   /** {@code do_malias_add}. */
   private static void aliasAdd(
       ExecutionContext ctx, Mail mail, MushObject player, String alias, String person) {
@@ -2069,7 +2037,7 @@ final class MailCommands {
     }
     MushObject thing = null;
     if (person.startsWith("#")) {
-      int ref = parseDbref(person.substring(1));
+      int ref = CNumbers.parseDbref(person, 1, person.length());
       thing = ref < 0 ? null : db.get(ref);
       if (thing == null || thing.getType() != ObjectType.PLAYER) {
         notify(ctx, player, "MAIL: Only players may be added.");
@@ -2115,7 +2083,7 @@ final class MailCommands {
     }
     int thing = DbRef.NOTHING.number();
     if (person.startsWith("#")) {
-      thing = parseDbref(person.substring(1));
+      thing = CNumbers.parseDbref(person, 1, person.length());
     }
     if (thing == DbRef.NOTHING.number()) {
       MushObject found = ObjectMatching.lookupPlayer(db, player, person);

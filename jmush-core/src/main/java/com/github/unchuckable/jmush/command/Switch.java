@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import java.util.List;
 
 /**
  * One entry of a command's switch table, C's {@code NAMETAB}: a switch name, how much of it must be
@@ -38,8 +39,22 @@ public record Switch(String name, int minLength, int perms, int key) {
    * ignored), at least {@code minLength} long unless it's the whole name.
    */
   boolean matches(String typed) {
-    int n = typed.length();
-    return CLocale.regionMatchesIgnoreCase(typed, 0, name, 0, n)
-        && (n >= minLength || n == name.length());
+    return CLocale.minmatch(typed, name, minLength);
+  }
+
+  /** The index of the first entry of {@code table} that {@code typed} {@link #matches}, or -1. */
+  static int indexIn(List<Switch> table, String typed) {
+    for (int i = 0; i < table.size(); i++) {
+      if (table.get(i).matches(typed)) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  /** The first entry of {@code table} that {@code typed} {@link #matches}, or null. */
+  static Switch find(List<Switch> table, String typed) {
+    int i = indexIn(table, typed);
+    return i < 0 ? null : table.get(i);
   }
 }

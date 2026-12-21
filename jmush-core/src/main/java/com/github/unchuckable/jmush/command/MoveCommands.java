@@ -35,8 +35,6 @@ final class MoveCommands {
   /** C's {@code NOPERM} status dbref. */
   private static final DbRef NOPERM = new DbRef(-4);
 
-  private static final Set<ObjectMatching.Option> NONE = Set.of();
-
   private MoveCommands() {
     // static helpers, do not instantiate
   }
@@ -216,10 +214,8 @@ final class MoveCommands {
     if (AttributeAccess.longFingers(db, player)) {
       md.matchAbsolute();
     }
-    MushObject thing = md.result();
+    MushObject thing = Matching.noisyResult(ctx, md);
     if (thing == null) {
-      Notify.notify(
-          ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
       return;
     }
     if (thing.getType() == ObjectType.PLAYER || thing.getType() == ObjectType.THING) {
@@ -577,10 +573,8 @@ final class MoveCommands {
     } else {
       ObjectMatching md = ObjectMatching.init(ctx, player, first, null);
       md.matchEverything(Set.of(ObjectMatching.Option.NO_EXITS));
-      victim = md.result();
+      victim = Matching.noisyResult(ctx, md);
       if (victim == null) {
-        Notify.notify(
-            ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
         return;
       }
       to = second;
@@ -601,7 +595,7 @@ final class MoveCommands {
       return;
     }
     ObjectMatching md = ObjectMatching.init(ctx, player, to, null);
-    md.matchEverything(NONE);
+    md.matchEverything(ObjectMatching.NO_OPTIONS);
     MushObject destination = md.result();
     if (destination == null) {
       Notify.notifyQuiet(

@@ -85,10 +85,8 @@ public final class ObjectFunctions {
       return Value.of("#-1 TOO FAR AWAY TO SEE");
     }
     String objectName = it.getName();
-    if (it.getType() == ObjectType.EXIT && objectName.indexOf(';') >= 0) {
-      objectName = objectName.substring(0, objectName.indexOf(';'));
-    }
-    return Value.of(objectName);
+    return Value.of(
+        it.getType() == ObjectType.EXIT ? ObjectNames.firstName(objectName) : objectName);
   }
 
   /**

@@ -24,7 +24,6 @@ import com.github.unchuckable.jmush.mushcode.Verbs;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * The queue commands: {@code @trigger}, {@code @wait}, {@code @notify}, {@code @drain}, {@code
@@ -279,11 +278,9 @@ final class QueueCommands {
    */
   private static MushObject matchSemaphore(ExecutionContext ctx, MushObject player, String what) {
     ObjectMatching md = ObjectMatching.init(ctx, player, what == null ? "" : what, null);
-    md.matchEverything(Set.of());
-    MushObject thing = md.result();
+    md.matchEverything(ObjectMatching.NO_OPTIONS);
+    MushObject thing = Matching.noisyResult(ctx, md);
     if (thing == null) {
-      Notify.notify(
-          ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
       Notify.notify(ctx, player, "No match.");
       return null;
     }

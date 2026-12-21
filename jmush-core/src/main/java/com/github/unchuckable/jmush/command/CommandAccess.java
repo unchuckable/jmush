@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.ModifyBits;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
@@ -173,58 +174,32 @@ public final class CommandAccess {
           new Bits("wizard", 3, WIZARD, WIZARD));
 
   /**
-   * {@code cf_modify_bits} over {@code access_nametab}: {@code perms} with each space- or
-   * tab-separated name's bits set ({@code !name}: cleared). A name that isn't in the table goes to
-   * {@code unknown} -- so does {@code dark}, whose bit C's {@code f > 0} test reads as negative.
+   * {@code search_nametab}: the first entry of {@code table} {@code name} abbreviates, if {@code
+   * player} may use it; else null (C's -1 and -2, which its callers treat alike).
    */
-  public static int modifyBits(int perms, String names, Consumer<String> unknown) {
-    int result = perms;
-    int i = 0;
-    int n = names.length();
-    while (i < n) {
-      while (i < n && (names.charAt(i) == ' ' || names.charAt(i) == '\t')) {
-        i++;
-      }
-      int start = i;
-      while (i < n && names.charAt(i) != ' ' && names.charAt(i) != '\t') {
-        i++;
-      }
-      if (start == i) {
-        break;
-      }
-      String token = names.substring(start, i);
-      boolean negate = token.charAt(0) == '!';
-      String name = negate ? token.substring(1) : token;
-      int bits = 0;
-      for (Bits entry : ACCESS_NAMES) {
-        if (minmatch(name, entry.name(), entry.minLength())) {
-          bits = entry.bits();
-          break;
-        }
-      }
-      if (bits > 0) {
-        result = negate ? result & ~bits : result | bits;
-      } else {
-        unknown.accept(name);
-      }
-    }
-    return result;
+  static Switch searchNametab(Database db, MushObject player, List<Switch> table, String name) {
+    Switch entry = Switch.find(table, name);
+    return entry != null && check(db, player, entry.perms()) ? entry : null;
   }
 
   /**
-   * {@code minmatch(typed, name, minlen)}: all of {@code typed} starts {@code name} (ASCII case
-   * ignored), and is the whole name or at least {@code minLength} long.
+   * {@code cf_modify_bits} over {@code access_nametab}: {@code perms} with each space- or
+   * tab-separated name's bits set ({@code !name}: cleared), and C's status.
    */
-  static boolean minmatch(String typed, String name, int minLength) {
-    int k = 0;
-    while (k < typed.length()
-        && k < name.length()
-        && CLocale.toLower(typed.charAt(k)) == CLocale.toLower(name.charAt(k))) {
-      k++;
+  public static ModifyBits.Result modifyBits(int perms, String names, Consumer<String> tell) {
+    return ModifyBits.bits(perms, names, CommandAccess::accessBits, tell);
+  }
+
+  /**
+   * A name's {@code access_nametab} bits, 0 for none -- and for {@code dark}, whose bit C's {@code
+   * f > 0} test reads as negative.
+   */
+  private static int accessBits(String name) {
+    for (Bits entry : ACCESS_NAMES) {
+      if (CLocale.minmatch(name, entry.name(), entry.minLength())) {
+        return Math.max(entry.bits(), 0);
+      }
     }
-    if (k < typed.length()) {
-      return false;
-    }
-    return k == name.length() || k >= minLength;
+    return 0;
   }
 }

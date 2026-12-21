@@ -12,6 +12,7 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
+import com.github.unchuckable.jmush.model.ObjectNames;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.Ansi;
@@ -34,9 +35,7 @@ final class ItemCommands {
   private static final int DROP_QUIET = 1;
   private static final int GIVE_QUIET = 64;
 
-  /** {@code ANSI_NORMAL}, which {@code inventory} puts after each exit name. */
-  private static final String ANSI_NORMAL = Ansi.ESC + "[0m";
-
+  /** {@code Ansi.NORMAL}, which {@code inventory} puts after each exit name. */
   private ItemCommands() {
     // static helpers, do not instantiate
   }
@@ -442,11 +441,7 @@ final class ItemCommands {
       Notify.notify(ctx, player, "Exits:");
       StringBuilder line = new StringBuilder();
       for (MushObject exit : exits) {
-        String name = exit.getName();
-        int semicolon = name.indexOf(';');
-        line.append(semicolon < 0 ? name : name.substring(0, semicolon))
-            .append(ANSI_NORMAL)
-            .append("  ");
+        line.append(ObjectNames.firstName(exit.getName())).append(Ansi.NORMAL).append("  ");
       }
       Notify.notify(ctx, player, Lbuf.cap(line.toString()));
     }
@@ -635,10 +630,8 @@ final class ItemCommands {
     }
     md.matchMe();
     md.matchHere();
-    MushObject thing = md.result();
+    MushObject thing = Matching.noisyResult(ctx, md);
     if (thing == null) {
-      Notify.notifyQuiet(
-          ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
       return;
     }
     if (!ctx.couldDoit(player, thing, BuiltinAttributes.LUSE)) {

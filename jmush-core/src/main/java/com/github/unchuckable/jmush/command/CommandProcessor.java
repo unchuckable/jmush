@@ -13,6 +13,7 @@ import com.github.unchuckable.jmush.module.Modules;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.ParseTo;
@@ -40,9 +41,6 @@ import java.util.List;
  * isn't interactive and doesn't forbid it -- so a queued {@code think} evaluates twice, as in C.
  */
 public final class CommandProcessor {
-
-  /** {@code NOPERM_MESSAGE}. */
-  static final String NOPERM_MESSAGE = "Permission denied.";
 
   /** What an unmatched command answers. */
   static final String HUH_MESSAGE = "Huh?  (Type \"help\" for help.)";
@@ -289,7 +287,7 @@ public final class CommandProcessor {
       return;
     }
     if (!CommandAccess.check(db, player, perms)) {
-      Notify.notify(ctx, player, NOPERM_MESSAGE);
+      Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
       return;
     }
     if (!AttributeAccess.isBuilder(db, player)
@@ -320,7 +318,7 @@ public final class CommandProcessor {
           return;
         }
         if (!CommandAccess.check(db, player, sw.perms())) {
-          Notify.notify(ctx, player, NOPERM_MESSAGE);
+          Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
           return;
         }
         if (!sw.isMultiple()) {

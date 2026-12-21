@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.clib.CBuffers;
+
 /**
  * C's large buffer ({@code LBUF}, {@code alloc.h}): every string an evaluation builds -- {@code
  * exec()}'s output, a function's result, an argument, a {@code %q} register -- lives in one, so no
@@ -12,13 +14,13 @@ package com.github.unchuckable.jmush.mushcode;
 public final class Lbuf {
 
   /** {@code LBUF_SIZE}. */
-  public static final int SIZE = 8000;
+  public static final int SIZE = CBuffers.LBUF_SIZE;
 
   /** {@code LBUF_SIZE - 1}: the longest string an LBUF holds (the last byte is the NUL). */
   public static final int MAX_LENGTH = SIZE - 1;
 
   /** {@code SBUF_SIZE}. */
-  public static final int SBUF_SIZE = 64;
+  public static final int SBUF_SIZE = CBuffers.SBUF_SIZE;
 
   /**
    * How full a buffer may be when a nested {@code exec()} starts writing into it: past this, C

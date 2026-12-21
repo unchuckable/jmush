@@ -133,4 +133,10 @@ public final class ObjectNames {
     }
     return true;
   }
+
+  /** An exit's displayed name: its name up to the first {@code ;} (the rest are aliases). */
+  public static String firstName(String name) {
+    int semicolon = name.indexOf(';');
+    return semicolon < 0 ? name : name.substring(0, semicolon);
+  }
 }

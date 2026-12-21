@@ -10,10 +10,12 @@ import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.ObjectNames;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Hearing;
+import com.github.unchuckable.jmush.mushcode.Html;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.Verbs;
@@ -39,8 +41,6 @@ public final class Looking {
     NESTED,
     REMOTE
   }
-
-  private static final String ANSI_NORMAL = "\u001b[0m";
 
   private Looking() {
     // static helpers, do not instantiate
@@ -283,7 +283,7 @@ public final class Looking {
               case REMOTE -> thing.getDbRef().toString();
             };
         notifyHtml(
-            ctx, player, "<a xch_cmd=\"look " + target + "\">" + htmlEscape(name) + "</a>\r\n");
+            ctx, player, "<a xch_cmd=\"look " + target + "\">" + Html.escape(name) + "</a>\r\n");
       } else {
         Notify.notify(ctx, player, name);
       }
@@ -338,7 +338,7 @@ public final class Looking {
         if (!exitShows(db, exit, dark)) {
           continue;
         }
-        String name = firstName(exit.getName()) + ANSI_NORMAL;
+        String name = ObjectNames.firstName(exit.getName()) + Ansi.NORMAL;
         if (transparent) {
           Notify.notify(ctx, player, name + leadsTo(db, exit.getLocation()));
         } else {
@@ -349,7 +349,7 @@ public final class Looking {
             list.append("<a xch_cmd=\"")
                 .append(Ansi.strip(name))
                 .append("\">")
-                .append(htmlEscape(name))
+                .append(Html.escape(name))
                 .append("</a>");
           } else {
             list.append(name);
@@ -389,28 +389,6 @@ public final class Looking {
   private static boolean exitShows(Database db, MushObject exit, boolean darkLocation) {
     boolean dark = AttributeAccess.isDark(db, exit);
     return (AttributeAccess.isLight(exit) && !dark) || (!dark && !darkLocation);
-  }
-
-  /** An exit's name up to its first {@code ;}. */
-  static String firstName(String name) {
-    int semicolon = name.indexOf(';');
-    return semicolon < 0 ? name : name.substring(0, semicolon);
-  }
-
-  /** {@code html_escape}: {@code <}, {@code >}, {@code &} and {@code "} as entities. */
-  private static String htmlEscape(String s) {
-    StringBuilder out = new StringBuilder(s.length());
-    for (int i = 0; i < s.length(); i++) {
-      char c = s.charAt(i);
-      switch (c) {
-        case '<' -> out.append("&lt;");
-        case '>' -> out.append("&gt;");
-        case '&' -> out.append("&amp;");
-        case '"' -> out.append("&quot;");
-        default -> out.append(c);
-      }
-    }
-    return out.toString();
   }
 
   /**

@@ -7,6 +7,7 @@ import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Gender;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.ObjectNames;
 import com.github.unchuckable.jmush.model.ObjectType;
 import java.util.Map;
 
@@ -60,10 +61,7 @@ public final class Hearing {
     }
     String name = thing.getName();
     if (thing.getType() == ObjectType.EXIT) {
-      int semicolon = name.indexOf(';');
-      if (semicolon >= 0) {
-        name = name.substring(0, semicolon);
-      }
+      name = ObjectNames.firstName(name);
     }
     String verb = Gender.of(ctx.database(), thing) == Gender.PLURAL ? "are" : "is";
     String message = name + " " + verb + (canHear ? " now listening." : " no longer listening.");

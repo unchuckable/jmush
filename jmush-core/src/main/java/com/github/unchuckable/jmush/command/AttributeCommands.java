@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.AttributeTable;
@@ -143,7 +144,7 @@ public final class AttributeCommands {
       }
       boolean negate = word.charAt(0) == '!';
       String flagName = negate ? word.substring(1) : word;
-      Switch entry = search(db, player, flagName);
+      Switch entry = CommandAccess.searchNametab(db, player, DEFINITION_FLAG_NAMES, flagName);
       if (entry != null) {
         success = true;
         AttributeFlag flag = FLAGS[entry.key()];
@@ -162,16 +163,6 @@ public final class AttributeCommands {
     }
   }
 
-  /** {@code search_nametab}: the first entry {@code name} matches, if the player may use it. */
-  private static Switch search(Database db, MushObject player, String name) {
-    for (Switch entry : DEFINITION_FLAG_NAMES) {
-      if (CommandAccess.minmatch(name, entry.name(), entry.minLength())) {
-        return CommandAccess.check(db, player, entry.perms()) ? entry : null;
-      }
-    }
-    return null;
-  }
-
   /**
    * {@code /info}: {@code NAME(number):} and the definition's flags ({@code listset_nametab}, those
    * the player may see). The number is jmush's persistence id, which counts from 256 like C's but
@@ -180,7 +171,7 @@ public final class AttributeCommands {
   private static String info(Database db, MushObject player, AttributeDefinition definition) {
     StringBuilder out =
         new StringBuilder(definition.name()).append('(').append(definition.id()).append("):");
-    boolean god = player.getDbRef().equals(Database.GOD);
+    boolean god = AttributeAccess.isGod(player);
     for (Switch entry : DEFINITION_FLAG_NAMES) {
       if (definition.hasFlag(FLAGS[entry.key()])
           && (god || CommandAccess.check(db, player, entry.perms()))) {

@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.ModifyBits;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.log.GameLog;
 import com.github.unchuckable.jmush.log.LogCategory;
@@ -234,10 +235,9 @@ public final class AdminCommands {
       return -1;
     }
     int current = read ? config.readPermissions(name) : config.setPermissions(name);
-    int[] bits = {current};
-    int status = AccessDirectives.accessBits(bits, names, tell);
-    config.changePermissions(name, read, bits[0]);
-    return status;
+    ModifyBits.Result result = CommandAccess.modifyBits(current, names, tell);
+    config.changePermissions(name, read, result.bits());
+    return result.status();
   }
 
   /**

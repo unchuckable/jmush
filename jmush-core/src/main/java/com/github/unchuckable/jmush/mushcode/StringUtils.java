@@ -8,8 +8,6 @@ public final class StringUtils {
   /** C's {@code stacklim}: {@code parse_to} remembers at most this many open brackets. */
   public static final int NESTING_LIMIT = 32;
 
-  private static final char ESC = '\033';
-
   private StringUtils() {
     // static helper class, do not instantiate
   }
@@ -82,7 +80,7 @@ public final class StringUtils {
             if (c == '(') {
               closers |= 1 << sp;
               sp++;
-            } else if (c == '[' && (i == 0 || string.charAt(i - 1) != ESC)) {
+            } else if (c == '[' && (i == 0 || string.charAt(i - 1) != Ansi.ESC)) {
               closers &= ~(1 << sp);
               sp++;
             }

@@ -43,7 +43,6 @@ import java.util.Set;
  */
 final class BuildCommands {
 
-  private static final Set<ObjectMatching.Option> NONE = Set.of();
   private static final Set<ObjectMatching.Option> NO_EXITS =
       EnumSet.of(ObjectMatching.Option.NO_EXITS);
   private static final Set<ObjectMatching.Option> LINKABLE =
@@ -294,7 +293,7 @@ final class BuildCommands {
       callSequence = CallSequence.TWO_ARG | CallSequence.FUNCTION)
   private static void parent(
       ExecutionContext ctx, MushObject player, Database db, String what, String parentName) {
-    MushObject thing = noisyMatch(ctx, what, null, NONE);
+    MushObject thing = Matching.noisyMatch(ctx, what, null, ObjectMatching.NO_OPTIONS);
     if (thing == null) {
       return;
     }
@@ -304,7 +303,7 @@ final class BuildCommands {
     }
     MushObject parent = null;
     if (!parentName.isEmpty()) {
-      parent = noisyMatch(ctx, parentName, thing.getType(), NONE);
+      parent = Matching.noisyMatch(ctx, parentName, thing.getType(), ObjectMatching.NO_OPTIONS);
       if (parent == null) {
         return;
       }
@@ -334,23 +333,6 @@ final class BuildCommands {
     }
   }
 
-  /**
-   * {@code init_match(player, name, type); match_everything(key); noisy_match_result()}: the
-   * object, or {@code null} after "I don't see that here."/"I don't know which one you mean!".
-   */
-  private static MushObject noisyMatch(
-      ExecutionContext ctx, String name, ObjectType type, Set<ObjectMatching.Option> key) {
-    MushObject player = ctx.getExecutor();
-    ObjectMatching md = ObjectMatching.init(ctx, player, name, type);
-    md.matchEverything(key);
-    MushObject found = md.result();
-    if (found == null) {
-      Notify.notifyQuiet(
-          ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
-    }
-    return found;
-  }
-
   // --- @link / @unlink ---
 
   /**
@@ -362,7 +344,7 @@ final class BuildCommands {
       perms = CommandAccess.NO_SLAVE | CommandAccess.GBL_BUILD | CommandAccess.NO_GUEST,
       callSequence = CallSequence.TWO_ARG | CallSequence.INTERP | CallSequence.FUNCTION)
   static void link(ExecutionContext ctx, MushObject player, String what, String where) {
-    MushObject thing = noisyMatch(ctx, what, ObjectType.EXIT, NONE);
+    MushObject thing = Matching.noisyMatch(ctx, what, ObjectType.EXIT, ObjectMatching.NO_OPTIONS);
     if (thing == null) {
       return;
     }
@@ -456,7 +438,7 @@ final class BuildCommands {
       Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
       return;
     }
-    MushObject room = noisyMatch(ctx, where, null, NO_EXITS);
+    MushObject room = Matching.noisyMatch(ctx, where, null, NO_EXITS);
     if (!MushObject.isGood(room)) {
       return;
     }
@@ -509,7 +491,7 @@ final class BuildCommands {
       callSequence = CallSequence.ONE_ARG | CallSequence.INTERP | CallSequence.FUNCTION)
   private static void unlink(ExecutionContext ctx, MushObject player, String name) {
     ObjectMatching md = ObjectMatching.init(ctx, player, name, ObjectType.EXIT);
-    md.matchEverything(NONE);
+    md.matchEverything(ObjectMatching.NO_OPTIONS);
     MushObject exit = md.result();
     if (exit == null) {
       Notify.notifyQuiet(
@@ -735,7 +717,7 @@ final class BuildCommands {
     if (!MushObject.isGood(loc)) {
       return;
     }
-    MushObject thing = noisyMatch(ctx, name, null, EnumSet.noneOf(ObjectMatching.Option.class));
+    MushObject thing = Matching.noisyMatch(ctx, name, null, ObjectMatching.NO_OPTIONS);
     if (thing == null) {
       return;
     }

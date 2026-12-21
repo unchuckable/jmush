@@ -29,8 +29,6 @@ final class AttributeView {
   /** {@code is_special} 2: {@code pairs_print}, matching brackets colored by depth. */
   static final int PAIRS = 2;
 
-  static final String ANSI_HILITE = Ansi.ESC + "[1m";
-  static final String ANSI_NORMAL = Ansi.ESC + "[0m";
   private static final String ANSI_RED = Ansi.ESC + "[31m";
   private static final String[] COLORS = {
     Ansi.ESC + "[35m", Ansi.ESC + "[32m", Ansi.ESC + "[33m", Ansi.ESC + "[36m", Ansi.ESC + "[34m"
@@ -68,7 +66,7 @@ final class AttributeView {
     if (!AttributeAccess.controls(ctx, player, thing) && !player.getOwner().equals(owner)) {
       if (!bareDesc) {
         // C's pretty form here has a format with one argument too few; jmush adds nothing
-        notify(ctx, player, ANSI_HILITE + attribute.name() + ":" + ANSI_NORMAL, text, mode);
+        notify(ctx, player, Ansi.HILITE + attribute.name() + ":" + Ansi.NORMAL, text, mode);
         return;
       }
       // C has no return here: the bare description is shown, then again below
@@ -88,11 +86,11 @@ final class AttributeView {
     letter(letters, flags, AttributeFlag.WIZARD, 'w');
     String tag;
     if (!owner.equals(thing.getOwner()) && !owner.equals(DbRef.NOTHING)) {
-      tag = ANSI_HILITE + attribute.name() + " [" + owner + letters + "]:" + ANSI_NORMAL;
+      tag = Ansi.HILITE + attribute.name() + " [" + owner + letters + "]:" + Ansi.NORMAL;
     } else if (!letters.isEmpty()) {
-      tag = ANSI_HILITE + attribute.name() + " [" + letters + "]:" + ANSI_NORMAL;
+      tag = Ansi.HILITE + attribute.name() + " [" + letters + "]:" + Ansi.NORMAL;
     } else if (!bareDesc) {
-      tag = ANSI_HILITE + attribute.name() + ":" + ANSI_NORMAL;
+      tag = Ansi.HILITE + attribute.name() + ":" + Ansi.NORMAL;
     } else {
       tag = null;
     }
@@ -252,7 +250,7 @@ final class AttributeView {
           if (!escaped) {
             depth++;
             open[depth] = c;
-            out.append(COLORS[depth % 5]).append(c).append(ANSI_NORMAL);
+            out.append(COLORS[depth % 5]).append(c).append(Ansi.NORMAL);
           } else {
             out.append(c);
           }
@@ -261,10 +259,10 @@ final class AttributeView {
           if (escaped) {
             out.append(c);
           } else if ((open[depth] & 96) == (c & 96)) {
-            out.append(COLORS[depth % 5]).append(c).append(ANSI_NORMAL);
+            out.append(COLORS[depth % 5]).append(c).append(Ansi.NORMAL);
             depth--;
           } else {
-            out.append(ANSI_HILITE).append(ANSI_RED).append(c).append(ANSI_NORMAL);
+            out.append(Ansi.HILITE).append(ANSI_RED).append(c).append(Ansi.NORMAL);
             out.append(str, pos + 1, str.length());
             return out.toString();
           }
@@ -285,14 +283,14 @@ final class AttributeView {
         case ']', '}', ')' -> {
           depth++;
           close[depth] = c;
-          reversed.append(reverse(ANSI_NORMAL)).append(c).append(reverse(COLORS[depth % 5]));
+          reversed.append(reverse(Ansi.NORMAL)).append(c).append(reverse(COLORS[depth % 5]));
         }
         case '(', '{', '[' -> {
           if ((close[depth] & 96) == (c & 96)) {
-            reversed.append(reverse(ANSI_NORMAL)).append(c).append(reverse(COLORS[depth % 5]));
+            reversed.append(reverse(Ansi.NORMAL)).append(c).append(reverse(COLORS[depth % 5]));
             depth--;
           } else {
-            reversed.append(reverse(ANSI_NORMAL)).append(c).append(reverse(ANSI_HILITE + ANSI_RED));
+            reversed.append(reverse(Ansi.NORMAL)).append(c).append(reverse(Ansi.HILITE + ANSI_RED));
             return str.substring(0, pos) + reversed.reverse();
           }
         }

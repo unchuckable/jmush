@@ -1,6 +1,5 @@
 package com.github.unchuckable.jmush.command;
 
-import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
@@ -86,7 +85,8 @@ public final class CronCommands {
     MushObject thing = target == null ? null : target.thing();
     AttributeDefinition attribute = target == null ? null : target.attribute();
     if (attribute == null) {
-      DbRef ref = what.charAt(0) == '#' ? parseDbref(what) : DbRef.NOTHING;
+      int number = what.charAt(0) == '#' ? CNumbers.parseDbref(what, 1, what.length()) : -1;
+      DbRef ref = number < 0 ? DbRef.NOTHING : DbRef.of(number);
       if (ref.equals(DbRef.NOTHING)) {
         Notify.notify(ctx, player, "No match.");
       }
@@ -100,17 +100,6 @@ public final class CronCommands {
     }
     int count = db.cron().clear(thing.getDbRef(), attribute);
     Notify.notify(ctx, player, "Removed " + count + " cron entries.");
-  }
-
-  /** {@code db.c}'s {@code parse_dbref} after the {@code #}: only digits, else NOTHING. */
-  private static DbRef parseDbref(String what) {
-    for (int i = 1; i < what.length(); i++) {
-      if (!CLocale.isDigit(what.charAt(i))) {
-        return DbRef.NOTHING;
-      }
-    }
-    int x = CNumbers.atoi(what, 1, what.length());
-    return x >= 0 ? DbRef.of(x) : DbRef.NOTHING;
   }
 
   /**

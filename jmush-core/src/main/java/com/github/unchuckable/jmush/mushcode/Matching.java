@@ -10,6 +10,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
+import com.github.unchuckable.jmush.model.ObjectType;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -56,6 +57,29 @@ public final class Matching {
    * {@code match_controlled}: {@link #matchThing}, and then -- for an object the executor doesn't
    * control -- {@value #NOPERM_MESSAGE} and {@code null}.
    */
+  /**
+   * {@code match_status} after {@code noisy_match_result}: {@code md}'s result, or {@code null}
+   * after telling its player C's "I don't see that here." or "I don't know which one you mean!".
+   */
+  public static MushObject noisyResult(ExecutionContext ctx, ObjectMatching md) {
+    MushObject found = md.result();
+    if (found == null) {
+      Notify.notify(ctx, md.player(), md.isAmbiguous() ? AMBIGUOUS_MESSAGE : NOMATCH_MESSAGE);
+    }
+    return found;
+  }
+
+  /**
+   * {@code init_match(player, name, type); match_everything(options); noisy_match_result()} for the
+   * executor; {@code type} may be {@code null} (NOTYPE).
+   */
+  public static MushObject noisyMatch(
+      ExecutionContext ctx, String name, ObjectType type, Set<ObjectMatching.Option> options) {
+    ObjectMatching md = ObjectMatching.init(ctx, ctx.getExecutor(), name, type);
+    md.matchEverything(options);
+    return noisyResult(ctx, md);
+  }
+
   public static MushObject matchControlled(ExecutionContext ctx, String name) {
     MushObject found = matchThing(ctx, name);
     if (MushObject.isGood(found) && !AttributeAccess.controls(ctx, ctx.getExecutor(), found)) {

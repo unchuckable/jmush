@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.config;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.ModifyBits;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -58,47 +59,20 @@ public final class LogOptions {
 
   private LogOptions() {}
 
-  /**
-   * {@code cf_modify_bits}: each space- or tab-separated word ({@code !} clears) names an entry by
-   * {@code minmatch}; unknown ones are told "Entry X not found". Returns the new bits in {@code
-   * bits[0]} and C's status ({@code cf_status_from_succfail}).
-   */
-  public static int modifyBits(List<Entry> table, int[] bits, String value, Consumer<String> tell) {
-    int success = 0;
-    int failure = 0;
-    for (String word : value.split("[ \t]+")) {
-      if (word.isEmpty()) {
-        continue;
-      }
-      boolean negate = word.charAt(0) == '!';
-      String name = negate ? word.substring(1) : word;
-      Entry found = null;
-      for (Entry entry : table) {
-        if (minmatch(name, entry.name(), entry.minLength())) {
-          found = entry;
-          break;
-        }
-      }
-      if (found != null) {
-        bits[0] = negate ? bits[0] & ~found.bit() : bits[0] | found.bit();
-        success++;
-      } else {
-        tell.accept("Entry " + name + " not found");
-        failure++;
-      }
-    }
-    if (success > 0) {
-      return failure == 0 ? 0 : 1;
-    }
-    if (failure == 0) {
-      tell.accept("Nothing to set");
-    }
-    return -1;
-  }
-
-  /** {@code minmatch}: {@code typed} is a prefix of {@code name} at least {@code min} long. */
-  private static boolean minmatch(String typed, String name, int min) {
-    String t = CLocale.toLower(typed);
-    return t.length() >= min && t.length() <= name.length() && name.startsWith(t);
+  /** {@code cf_modify_bits} over {@code table}: {@code bits} changed, and C's status. */
+  public static ModifyBits.Result modifyBits(
+      List<Entry> table, int bits, String value, Consumer<String> tell) {
+    return ModifyBits.bits(
+        bits,
+        value,
+        name -> {
+          for (Entry entry : table) {
+            if (CLocale.minmatch(name, entry.name(), entry.minLength())) {
+              return entry.bit();
+            }
+          }
+          return 0;
+        },
+        tell);
   }
 }

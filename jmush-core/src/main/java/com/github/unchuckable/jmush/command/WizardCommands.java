@@ -88,12 +88,7 @@ final class WizardCommands {
     md.matchNeighbor();
     md.matchAbsolute();
     md.matchPlayer();
-    MushObject found = md.result();
-    if (found == null) {
-      Notify.notify(
-          ctx, player, md.isAmbiguous() ? Matching.AMBIGUOUS_MESSAGE : Matching.NOMATCH_MESSAGE);
-    }
-    return found;
+    return Matching.noisyResult(ctx, md);
   }
 
   private static String connections(int count) {
