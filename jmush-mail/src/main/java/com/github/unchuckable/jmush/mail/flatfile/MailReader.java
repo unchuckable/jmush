@@ -10,8 +10,10 @@ import com.github.unchuckable.jmush.persist.Section;
 import com.github.unchuckable.jmush.persist.TableRows;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * C's {@code load_mail} and {@code load_malias}: a TinyMUSH 3.0 {@code mail.db} into the mail
@@ -114,9 +116,13 @@ final class MailReader {
     // C keeps them in recipient order (its hash table, dumped by dbref)
     mail.sort((a, b) -> Integer.compare(a.integer("recipient"), b.integer("recipient")));
     List<Row> messages = new ArrayList<>();
+    Set<Integer> used = new HashSet<>();
+    for (Row m : mail) {
+      used.add(m.integer("number"));
+    }
     texts.keySet().stream()
         .sorted()
-        .filter(n -> mail.stream().anyMatch(m -> m.integer("number") == n))
+        .filter(used::contains)
         .forEach(n -> messages.add(MailSection.MESSAGE.row(n, texts.get(n))));
     List<Row> aliases = new ArrayList<>();
     List<Row> members = new ArrayList<>();

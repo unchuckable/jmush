@@ -1657,7 +1657,7 @@ public final class MushConfig {
       return;
     }
     if (name.equals("module")) {
-      addModule(value.trim(), source);
+      addModule(CLocale.strip(value), source);
       return;
     }
     Setting setting = Setting.BY_NAME.get(name);
@@ -1709,8 +1709,8 @@ public final class MushConfig {
           addLine(name, value, source);
       case "signal_action" -> {
         // cf_option over sigactions_nametab: "exit" (at least "exi"), "default" (at least "d")
-        String v = CLocale.toLower(value.strip());
-        if (!v.isEmpty() && v.length() >= 3 && "exit".startsWith(v)) {
+        String v = CLocale.toLower(CLocale.strip(value));
+        if (v.length() >= 3 && "exit".startsWith(v)) {
           signalActionExit = true;
         } else if (!v.isEmpty() && "default".startsWith(v)) {
           signalActionExit = false;
@@ -1913,13 +1913,6 @@ public final class MushConfig {
     }
   }
 
-  /** {@code cf_cmd_alias}'s parsing; resolving against the command table is the table's job. */
-  /**
-   * {@code add_helpfile}: the first two words (split like {@code alias} lines) are the command and
-   * the path. C crashes on a line without a path and refuses one longer than an SBUF; a command
-   * that is already a help file keeps its first file in C (only the handler is repointed), so a
-   * repeat is reported and ignored. A built-in command's name is reported by the command table.
-   */
   /** {@code cf_site}: a rule at the end of its list (config lines apply in order). */
   private void site(List<SiteRule> list, String name, String value, Source source, int flag) {
     try {
@@ -1930,6 +1923,12 @@ public final class MushConfig {
     }
   }
 
+  /**
+   * {@code add_helpfile}: the first two words (split like {@code alias} lines) are the command and
+   * the path. C crashes on a line without a path and refuses one longer than an SBUF; a command
+   * that is already a help file keeps its first file in C (only the handler is repointed), so a
+   * repeat is reported and ignored. A built-in command's name is reported by the command table.
+   */
   private void helpFile(String name, String value, Source source, boolean raw) {
     String[] parts =
         ALIAS_SEPARATORS.splitAsStream(value).filter(p -> !p.isEmpty()).toArray(String[]::new);
@@ -1959,6 +1958,7 @@ public final class MushConfig {
     sources.put(name + " " + parts[0], source);
   }
 
+  /** {@code cf_cmd_alias}'s parsing; resolving against the command table is the table's job. */
   private void commandAlias(String name, String value, Source source) {
     String[] parts = aliasParts(name, value, source);
     if (parts == null) {

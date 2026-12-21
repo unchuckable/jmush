@@ -273,6 +273,9 @@ public final class SqliteStore implements Store {
     } catch (SQLException e) {
       Files.deleteIfExists(next);
       throw new IOException("can't write " + next + ": " + e.getMessage(), e);
+    } catch (RuntimeException e) {
+      Files.deleteIfExists(next);
+      throw e;
     }
     try (FileChannel channel = FileChannel.open(next, StandardOpenOption.WRITE)) {
       channel.force(true);

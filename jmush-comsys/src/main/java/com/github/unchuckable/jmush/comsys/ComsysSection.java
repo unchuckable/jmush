@@ -91,7 +91,7 @@ public final class ComsysSection implements SectionHandler {
   @Override
   public void load(Database db, Section saved) {
     Comsys comsys = Comsys.of(db);
-    comsys.clear();
+    comsys.reset();
     Perspective pv = Perspective.withoutLocks(db);
     for (Row row : saved.rows(CHANNEL.name())) {
       Channel chp = comsys.create(row.text("name"), DbRef.of(row.integer("owner")));

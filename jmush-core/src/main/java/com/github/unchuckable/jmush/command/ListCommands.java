@@ -963,7 +963,8 @@ public final class ListCommands {
     FunctionRegistry functions = ctx.parser().functions();
     Notify.raw(ctx, player, "Hash Stats      " + HASH_HEADER);
     Notify.raw(ctx, player, hashLine("Commands", processor == null ? 0 : processor.table().size()));
-    Notify.raw(ctx, player, hashLine("Logged-out Cmds", 9));
+    Notify.raw(
+        ctx, player, hashLine("Logged-out Cmds", AccessDirectives.loggedOutCommands(db).size()));
     Notify.raw(ctx, player, hashLine("Functions", functions.size()));
     Notify.raw(ctx, player, hashLine("User Functions", functions.userFunctions().size()));
     Notify.raw(ctx, player, hashLine("Flags", Flag.values().length));

@@ -252,7 +252,6 @@ public final class CommandProcessor {
     }
   }
 
-  /** A command entry: who, where and what (the command and suspect ones, and Huh?s). */
   /**
    * The command that started last and who ran it ({@code Name(#n): command}), {@code null} before
    * any: for C's {@code report()} when the server fails, it is the failing command or its innermost
@@ -263,6 +262,7 @@ public final class CommandProcessor {
     return player == null ? null : GameLog.object(player) + ": " + lastCommand;
   }
 
+  /** A command entry: who, where and what (the command and suspect ones, and Huh?s). */
   void logCommand(LogCategory category, MushObject player, String command) {
     GameLog.at(db.config(), category)
         .addKeyValue("player", GameLog.object(player))

@@ -106,6 +106,18 @@ public final class FunctionRegistry {
     public MushFunctionHandler handlerFor(EvalFlags flags) {
       return userFunction == null ? handler : userFunction.handler(flags, guard);
     }
+
+    /** An {@code @function}'s entry for callers {@code guard} accepts: every handler checks it. */
+    FunctionEntry withGuard(Predicate<ExecutionContext> guard) {
+      return new FunctionEntry(
+          userFunction.handler(EvalFlags.DEFAULT, guard),
+          catenateArgs,
+          lazy,
+          rawArgs,
+          userFunction,
+          fixedArgs,
+          guard);
+    }
   }
 
   /** {@link FunctionEntry#fixedArgs} of a function whose body checks the count (C's varargs). */
@@ -335,17 +347,17 @@ public final class FunctionRegistry {
    */
   public void define(UserFunction function) {
     FunctionEntry old = userFunctions.get(CLocale.toLower(function.name()));
-    MushFunctionHandler handler = function.handler(EvalFlags.DEFAULT, null);
+    Predicate<ExecutionContext> guard = old == null ? null : old.guard();
     userFunctions.put(
         CLocale.toLower(function.name()),
         new FunctionEntry(
-            handler,
+            function.handler(EvalFlags.DEFAULT, guard),
             false,
             function.noEval(),
             function.noEval(),
             function,
             VARIABLE_ARGS,
-            old == null ? null : old.guard()));
+            guard));
   }
 
   /**
@@ -373,17 +385,7 @@ public final class FunctionRegistry {
     String key = CLocale.toLower(name);
     permissions.put(key, perms);
     if (!names.contains(key)) {
-      FunctionEntry old = userFunctions.get(key);
-      userFunctions.put(
-          key,
-          new FunctionEntry(
-              old.handler(),
-              old.catenateArgs(),
-              old.lazy(),
-              old.rawArgs(),
-              old.userFunction(),
-              old.fixedArgs(),
-              allowed));
+      userFunctions.computeIfPresent(key, (k, old) -> old.withGuard(allowed));
       return;
     }
     FunctionEntry current = functions.get(key);

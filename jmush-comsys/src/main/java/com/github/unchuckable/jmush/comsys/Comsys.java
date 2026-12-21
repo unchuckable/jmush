@@ -330,9 +330,8 @@ final class Comsys {
 
   // ---------------------------------------------------------------- operations
 
-  /** {@code do_ccreate}'s creation, without its checks and message. */
   /** Forgets every channel and alias, before a saved state is loaded. */
-  void clear() {
+  void reset() {
     channels.clear();
     aliases.clear();
     aliasLists.clear();
@@ -344,6 +343,7 @@ final class Comsys {
     aliasLists.computeIfAbsent(cap.player, k -> new ArrayList<>()).add(cap);
   }
 
+  /** {@code do_ccreate}'s creation, without its checks and message. */
   Channel create(String name, DbRef owner) {
     Channel chp = new Channel(name, owner);
     channels.put(name, chp);

@@ -701,7 +701,7 @@ final class SpeechCommands {
       ExecutionContext frame = ctx.withFrame(target, player, List.of());
       String reply = ctx.parser().evaluate(frame, text, EvalFlags.DEFAULT).asString();
       if (!reply.isEmpty()) {
-        LocalTime now = LocalTime.now(db.clock());
+        LocalTime now = LocalTime.ofInstant(ctx.command().now(db.clock()), db.clock().getZone());
         Notify.notifyWithCause(
             ctx, player, target, tag + " message from " + target.getName() + ": " + reply);
         Notify.notifyWithCause(

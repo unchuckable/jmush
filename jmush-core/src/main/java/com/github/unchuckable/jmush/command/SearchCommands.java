@@ -22,8 +22,8 @@ import java.util.List;
 
 /**
  * {@code walkdb.c}'s and {@code look.c}'s database walks: {@code @search}, {@code @find}, {@code
- * @stats} and {@code @entrances}, each costing {@code search_cost}. Not yet: {@code @mark}/{@code
- * @unmark}/{@code @markall}/{@code @apply_marked} (C's mark bits).
+ * @stats} and {@code @entrances}, each costing {@code search_cost}; and the mark bits: {@code
+ * @mark}, {@code @mark_all} and {@code @apply_marked}.
  */
 final class SearchCommands {
 
@@ -69,7 +69,8 @@ final class SearchCommands {
     }
     List<MushObject> found = search.perform(ctx);
     if (key != SRCH_SEARCH) {
-      // search_mark: SRCH_MARK, or SRCH_UNMARK with /clear
+      // search_mark: only the bare @mark has SRCH_MARK; /set and /clear pass C's MARK_SET and
+      // MARK_CLEAR, which search_mark takes for unmarking
       boolean mark = key == SRCH_MARK;
       BitSet marks = db.marks();
       int changed = 0;

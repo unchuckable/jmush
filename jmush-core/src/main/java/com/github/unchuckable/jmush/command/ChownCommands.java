@@ -29,8 +29,8 @@ import java.util.Set;
 
 /**
  * Ownership: {@code set.c}'s {@code @chown} (objects and attributes) and {@code @chzone} (which
- * strips like it), and {@code walkdb.c}'s {@code @chownall} ({@code chown_all}). Quotas aren't
- * honored ({@code quotas} is off by default), so only the money moves.
+ * strips like it), and {@code walkdb.c}'s {@code @chownall} ({@code chown_all}). The new owner pays
+ * the object's deposit and, with {@code quotas} on, its quota; the old one gets both back.
  */
 final class ChownCommands {
 

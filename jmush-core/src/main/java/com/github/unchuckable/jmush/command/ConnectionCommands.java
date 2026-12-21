@@ -15,8 +15,8 @@ import java.util.List;
  * The connection commands a connected player can type -- C's {@code logged_out} entries ({@code
  * quit}, {@code logout}, {@code who}, {@code doing}, {@code session}, {@code outputprefix}, {@code
  * outputsuffix}, {@code puebloclient}); they act on the typing connection through the database's
- * {@link com.github.unchuckable.jmush.model.Connections}. ({@code info} isn't ported yet.) Also
- * {@code netcommon.c}'s {@code @doing}.
+ * {@link com.github.unchuckable.jmush.model.Connections}; and {@code info}. Also {@code
+ * netcommon.c}'s {@code @doing}.
  */
 final class ConnectionCommands {
 

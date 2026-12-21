@@ -25,7 +25,8 @@ import org.slf4j.event.Level;
 
 /**
  * {@code wiz.c}'s administration commands: {@code @enable}/{@code @disable}, {@code @boot}, {@code
- * @toad}, {@code @newpassword}, {@code @poor}, {@code @cut}, {@code @motd} and {@code @listmotd}
+ * @toad}, {@code @newpassword}, {@code @readcache}, {@code @poor}, {@code @cut}, {@code @motd} and
+ * {@code @listmotd}
  * ({@code @teleport} and {@code @force} are in {@link MoveCommands} and {@link ControlCommands}).
  */
 final class WizardCommands {
@@ -412,8 +413,13 @@ final class WizardCommands {
           Notify.notifyQuiet(ctx, player, "Down MOTD: " + config.downMotdMessage());
           Notify.notifyQuiet(ctx, player, "Full MOTD: " + config.fullMotdMessage());
         } else {
-          // a guest would get the guest connect file (guests aren't modeled)
-          db.connections().sendFile(player, Connections.TextFile.MOTD);
+          // do_motd: a guest gets the guest file instead
+          db.connections()
+              .sendFile(
+                  player,
+                  player.hasPower(Power.GUEST)
+                      ? Connections.TextFile.GUEST
+                      : Connections.TextFile.MOTD);
           Notify.notifyQuiet(ctx, player, config.motdMessage());
         }
       }

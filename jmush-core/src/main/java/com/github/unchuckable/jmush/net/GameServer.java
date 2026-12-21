@@ -1925,17 +1925,17 @@ public final class GameServer implements Connections {
     }
   }
 
-  /**
-   * {@code queue_string}: with {@code ansi_colors} on, a player without the ANSI flag gets the
-   * codes stripped (a connection not logged in reads player #0, never ANSI). Not yet: NOBLEED's
-   * {@code normal_to_white}.
-   */
   /** {@link #queueString} and a CRLF. */
   void queueLine(Descriptor d, String text) {
     queueString(d, text);
     d.queueRaw("\r\n");
   }
 
+  /**
+   * {@code queue_string}: with {@code ansi_colors} on, a player without the ANSI flag gets the
+   * codes stripped (a connection not logged in reads player #0, never ANSI). Not yet: NOBLEED's
+   * {@code normal_to_white}.
+   */
   void queueString(Descriptor d, String text) {
     String out = text;
     if (config.ansiColors()

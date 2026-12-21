@@ -99,7 +99,6 @@ public interface Connections {
     return 0;
   }
 
-  /** {@code get_doing}: the {@code @doing} of {@code player}'s first connection, or null. */
   /** {@code @shutdown}: stops the server after this command (the final dump follows). */
   default void shutdown() {}
 
@@ -130,6 +129,7 @@ public interface Connections {
     return null;
   }
 
+  /** {@code get_doing}: the {@code @doing} of {@code player}'s first connection, or null. */
   default String doing(MushObject player) {
     return null;
   }

@@ -194,7 +194,6 @@ public final class Database {
     return clock;
   }
 
-  /** The command queue ({@code mudstate}'s queues): runtime state, never saved. */
   /** Whether a global control flag is on ({@code mudconf.control_flags}). */
   public boolean isEnabled(ControlFlag flag) {
     return controlFlags.contains(flag);
@@ -280,6 +279,7 @@ public final class Database {
     return "0 " + config.eventsDailyHour() + " * * *";
   }
 
+  /** The command queue ({@code mudstate}'s queues): runtime state, never saved. */
   public CommandQueue queue() {
     return queue;
   }

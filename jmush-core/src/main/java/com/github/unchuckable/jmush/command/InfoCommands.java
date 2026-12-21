@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.command;
 
+import com.github.unchuckable.jmush.log.GameLog;
+import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.MushObject;
@@ -70,8 +72,8 @@ public final class InfoCommands {
   /**
    * {@code @timecheck}: each object whose queued commands took time, as {@code #n<tab>msecs}, then
    * the total since the counters were cleared ({@code /screen}); {@code /reset} clears them. No
-   * switch means both; {@code /log} writes nothing, as jmush has no log yet. The times are wall
-   * time, as C's (without {@code TRACK_USER_TIME}).
+   * switch means both; {@code /log} writes each object's time into the {@code time_usage} log too.
+   * The times are wall time, as C's (without {@code TRACK_USER_TIME}).
    */
   @MushCommand(
       name = "@timecheck",
@@ -100,6 +102,8 @@ public final class InfoCommands {
   private static void timecheck(ExecutionContext ctx, MushObject player, Database db, int key) {
     boolean screen = key == 0 || (key & TIMECHECK_SCREEN) != 0;
     boolean clear = key == 0 || (key & TIMECHECK_RESET) != 0;
+    boolean log =
+        (key & TIMECHECK_LOG) != 0 && GameLog.enabled(db.config(), LogCategory.TIME_USAGE);
     int counted = 0;
     long total = 0;
     for (int n = 0; n < db.top(); n++) {
@@ -112,6 +116,12 @@ public final class InfoCommands {
       total += msecs;
       if (screen) {
         Notify.raw(ctx, player, "#" + n + "\t" + msecs);
+      }
+      if (log) {
+        GameLog.at(db.config(), LogCategory.TIME_USAGE)
+            .addKeyValue("object", "#" + n)
+            .addKeyValue("millis", msecs)
+            .log("time used");
       }
       if (clear) {
         db.clearTimeUsed(n);
@@ -131,6 +141,12 @@ public final class InfoCommands {
               + (int) seconds
               + " seconds.");
     }
+    GameLog.at(db.config(), LogCategory.WIZARD)
+        .addKeyValue("player", GameLog.object(player))
+        .addKeyValue("objects", counted)
+        .addKeyValue("millis", total)
+        .addKeyValue("seconds", seconds)
+        .log("@timecheck");
     if (clear) {
       db.setTimeCountFrom(now);
     }

@@ -34,7 +34,7 @@ import java.util.Set;
  * {@code set.c}'s setting commands: {@code @set} (flags, attribute flags, {@code attr:value}),
  * {@code @wipe}, {@code @lock}/{@code @unlock}, {@code &attr}, the {@code @<attribute>} commands
  * {@code init_cmdtab} makes for every built-in attribute without {@code AF_NOCMD}, and {@code
- * @edit}, {@code @cpattr} and {@code @mvattr}. Not yet: {@code @power}.
+ * @edit}, {@code @cpattr} and {@code @mvattr}. {@code @power} is in {@link PlayerCommands}.
  */
 final class SetCommands {
 

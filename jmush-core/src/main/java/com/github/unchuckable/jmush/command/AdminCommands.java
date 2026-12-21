@@ -25,8 +25,7 @@ import java.util.regex.Pattern;
  * The directives whose tables live outside the configuration are handled here: {@code access} and
  * {@code alias} (the command table), {@code flag_alias}, {@code attr_alias} and {@code
  * function_alias} ({@code cf_alias}), and {@code config_access}/{@code config_read_access} ({@code
- * cf_cf_access}), whose file lines {@link #applyConfigAccess} applies at startup. C's log lines
- * aren't written.
+ * cf_cf_access}), whose file lines {@link #applyConfigAccess} applies at startup.
  */
 public final class AdminCommands {
 

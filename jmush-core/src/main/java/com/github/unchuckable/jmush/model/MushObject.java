@@ -149,7 +149,6 @@ public class MushObject {
     return this;
   }
 
-  /** An unmodifiable view; it reflects later changes made through this object. */
   /** Clears a power. */
   public MushObject removePower(Power power) {
     changed();
@@ -157,6 +156,7 @@ public class MushObject {
     return this;
   }
 
+  /** An unmodifiable view; it reflects later changes made through this object. */
   public Set<Power> getPowers() {
     return Collections.unmodifiableSet(powers);
   }

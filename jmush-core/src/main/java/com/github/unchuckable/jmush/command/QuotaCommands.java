@@ -17,8 +17,8 @@ import com.github.unchuckable.jmush.mushcode.Notify;
 import java.util.Locale;
 
 /**
- * {@code quota.c}: {@code @quota}, which shows and sets building quotas (see {@link Quotas}). C's
- * wizard log lines aren't written (jmush has no log yet).
+ * {@code quota.c}: {@code @quota}, which shows and sets building quotas (see {@link Quotas}).
+ * Changes are logged in the wizard category.
  */
 public final class QuotaCommands {
 

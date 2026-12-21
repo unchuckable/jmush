@@ -92,6 +92,7 @@ public final class Snapshots {
    *
    * @throws IllegalArgumentException if a record doesn't fit (a duplicate or invalid attribute
    *     definition, a value of an unknown attribute, a dbref out of range)
+   * @throws IllegalStateException if {@code db} isn't empty
    */
   public static void restore(
       Database db, List<DefinitionRecord> definitions, List<ObjectRecord> objects) {

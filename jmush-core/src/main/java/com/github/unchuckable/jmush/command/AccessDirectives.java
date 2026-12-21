@@ -13,7 +13,6 @@ import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.StringTokenizer;
@@ -295,8 +294,20 @@ public final class AccessDirectives {
   private static Flag.Setter setter(String kind, StringTokenizer words, Consumer<String> tell) {
     String name = words.hasMoreTokens() ? words.nextToken() : "(null)";
     switch (name) {
-      case "any", "wizard", "god", "restrict_player", "privileged" -> {
-        return Flag.Setter.valueOf(name.toUpperCase(Locale.ROOT));
+      case "any" -> {
+        return Flag.Setter.ANY;
+      }
+      case "wizard" -> {
+        return Flag.Setter.WIZARD;
+      }
+      case "god" -> {
+        return Flag.Setter.GOD;
+      }
+      case "restrict_player" -> {
+        return Flag.Setter.RESTRICT_PLAYER;
+      }
+      case "privileged" -> {
+        return Flag.Setter.PRIVILEGED;
       }
       case "royalty" -> {
         return Flag.Setter.WIZ_ROYALTY;

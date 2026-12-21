@@ -48,8 +48,7 @@ final class Descriptor {
   private long receivedTold;
 
   // output the relay may not have: the blocks sent or begun, oldest first, after the first
-  // sentAcked bytes
-  // of the session; and the relay's count
+  // sentAcked bytes of the session; and the relay's count
   private final Deque<ByteBuffer> sent = new ArrayDeque<>();
   long sentAcked;
   private long relayReceived;

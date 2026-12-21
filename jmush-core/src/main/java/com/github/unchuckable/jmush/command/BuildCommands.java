@@ -35,10 +35,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * {@code create.c}/{@code set.c}'s object commands: {@code @create}, {@code @name}, {@code
- * @parent}, {@code @link} and {@code @unlink}. Not yet: {@code @dig}, {@code @open}, {@code
- * @clone}, {@code @destroy}, {@code @chown}, {@code @alias}; quotas, the {@code *_flags}/{@code
- * *_parent} directives, and the free list (objects are always made at the top of the database).
+ * {@code create.c}/{@code set.c}'s object commands: {@code @create}, {@code @dig}, {@code @open},
+ * {@code @clone}, {@code @name}, {@code @parent}, {@code @link} and {@code @unlink}, with {@code
+ * create_obj}'s costs, quotas, default flags and freelist reuse ({@link #createObject}).
+ * {@code @destroy} is in {@link DestroyCommands}, {@code @chown} in {@link ChownCommands}, {@code
+ * @alias} in {@link PlayerCommands}.
  */
 final class BuildCommands {
 
@@ -902,7 +903,10 @@ final class BuildCommands {
     }
   }
 
-  /** {@code Write_attr}: {@code Set_attr} for {@code atr_cpy}, ignoring CONSTANT and NOCLONE. */
+  /**
+   * {@code Write_attr}: {@code Set_attr} for {@code atr_cpy}: never INTERNAL or NOCLONE attributes,
+   * and CONSTANT isn't checked.
+   */
   private static boolean writeAttr(
       ExecutionContext ctx,
       MushObject p,

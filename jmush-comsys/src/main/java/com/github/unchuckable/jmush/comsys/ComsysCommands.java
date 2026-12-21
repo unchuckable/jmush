@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.comsys;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.command.CallSequence;
 import com.github.unchuckable.jmush.command.CommandAccess;
@@ -157,7 +158,7 @@ final class ComsysCommands {
         arg = arg.substring(1);
       }
       int flag =
-          switch (arg.toLowerCase(Locale.ROOT)) {
+          switch (CLocale.toLower(arg)) {
             case "public" -> Channel.PUBLIC;
             case "loud" -> Channel.LOUD;
             case "p_join" -> Channel.P_JOIN;

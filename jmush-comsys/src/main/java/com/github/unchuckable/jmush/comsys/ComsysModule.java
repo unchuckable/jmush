@@ -15,8 +15,9 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
  * channels, per-player aliases typed as {@code <alias> <message>}, the {@code @c...} administration
  * commands and {@code cwho()}. Enabled with {@code module comsys}; reads C's {@code have_comsys},
  * {@code public_channel}/{@code guests_channel} and {@code public_calias}/{@code guests_calias}.
- * Nothing is saved yet ({@code comsys_database} stays unhonored): every start has C's fresh {@code
- * make_vanilla_comsys} state, the public and guests channels.
+ * Its state is saved as the module's section ({@link ComsysSection}; {@code comsys_database} stays
+ * unhonored); a new game starts with C's fresh {@code make_vanilla_comsys} state, the public and
+ * guests channels.
  */
 public final class ComsysModule implements MushModule {
 

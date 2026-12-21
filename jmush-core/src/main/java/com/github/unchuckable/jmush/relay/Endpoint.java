@@ -9,6 +9,8 @@ public record Endpoint(String host, int port) {
     String host = colon < 0 ? "127.0.0.1" : text.substring(0, colon);
     if (host.startsWith("[") && host.endsWith("]")) {
       host = host.substring(1, host.length() - 1);
+    } else if (host.indexOf(':') >= 0) {
+      host = ""; // an IPv6 address needs its brackets: "::1" isn't host "::", port 1
     }
     try {
       int port = Integer.parseInt(text.substring(colon + 1));

@@ -65,8 +65,8 @@ public final class Modules {
 
   /**
    * Installs {@code modules} into one game, in order. A module whose installation throws is
-   * reported on the config ({@code MODULE_PROBLEM}) and left out, along with anything it had
-   * registered.
+   * reported on the config ({@code MODULE_PROBLEM}) and left out: the commands, functions and hooks
+   * it had registered are dropped, but state it put on the database and settings it claimed stay.
    */
   public static Modules install(MushConfig config, Database db, List<MushModule> modules) {
     List<MushModule> installed = new ArrayList<>();
