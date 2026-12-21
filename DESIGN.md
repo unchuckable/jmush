@@ -1509,7 +1509,12 @@ handful of commands needed for a minimal experience, not the full command table.
   cache (same key, different compiled-value type). A host-function bridge exposes game
   operations to Lua through the same permission checks `MushFunction`s already enforce.
   This takes the place of 3.0's Tcl integration, which jmush leaves out (see the divergences).
-- **HTTP API: webhooks run as the requesting player** (designed 2026-12-21, not built; replaces the
+- **HTTP API: webhooks run as the requesting player** (designed 2026-12-21; first implementation
+  built 2026-12-21 as `jmush-http`, see CLAUDE.md -- its simplifications: keys are per player,
+  dying with the last connection, not per connection; the settings are read at startup, not
+  `@admin`-able; the code runs as the player's typed commands (split at `;` like a queued
+  command list), so request data is evaluated once, and `$`-commands it types queue their actions
+  in the request; read-only contexts not built; replaces the
   earlier REST/OpenAPI sketch). An API request is the player typing commands -- run as the
   player, with the player's powers -- so it grants nothing the player couldn't do from a client.
   - *Packaging* (the listener and both `/health`s built 2026-12-21): the core server gets a small HTTP listener (`http_listen`, the JDK's

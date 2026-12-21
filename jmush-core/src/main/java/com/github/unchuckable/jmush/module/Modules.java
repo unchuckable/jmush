@@ -30,6 +30,7 @@ public final class Modules {
           new PlayerListener[0],
           new ObjectListener[0],
           new DumpListener[0],
+          Map.of(),
           Map.of());
 
   private final List<MushModule> installed;
@@ -41,6 +42,7 @@ public final class Modules {
   private final ObjectListener[] objectListeners;
   private final DumpListener[] dumpListeners;
   private final Map<String, SectionHandler> sections;
+  private final Map<String, HttpRoute> httpRoutes;
 
   private Modules(
       List<MushModule> installed,
@@ -51,8 +53,10 @@ public final class Modules {
       PlayerListener[] playerListeners,
       ObjectListener[] objectListeners,
       DumpListener[] dumpListeners,
-      Map<String, SectionHandler> sections) {
+      Map<String, SectionHandler> sections,
+      Map<String, HttpRoute> httpRoutes) {
     this.sections = sections;
+    this.httpRoutes = httpRoutes;
     this.installed = installed;
     this.commands = commands;
     this.functionProviders = functionProviders;
@@ -78,6 +82,7 @@ public final class Modules {
     List<ObjectListener> objects = new ArrayList<>();
     List<DumpListener> dumps = new ArrayList<>();
     Map<String, SectionHandler> sections = new LinkedHashMap<>();
+    Map<String, HttpRoute> routes = new LinkedHashMap<>();
     for (MushModule module : modules) {
       ModuleContext context = new ModuleContext(module, config, db);
       try {
@@ -97,6 +102,15 @@ public final class Modules {
       if (context.section != null) {
         sections.put(module.name(), context.section);
       }
+      context.httpRoutes.forEach(
+          (prefix, route) -> {
+            if (routes.putIfAbsent(prefix, route) != null) {
+              ModuleLoader.problem(
+                  config,
+                  module.name(),
+                  module.name() + ": HTTP prefix " + prefix + " already taken");
+            }
+          });
     }
     return new Modules(
         List.copyOf(installed),
@@ -107,7 +121,13 @@ public final class Modules {
         players.toArray(new PlayerListener[0]),
         objects.toArray(new ObjectListener[0]),
         dumps.toArray(new DumpListener[0]),
-        Collections.unmodifiableMap(sections));
+        Collections.unmodifiableMap(sections),
+        Collections.unmodifiableMap(routes));
+  }
+
+  /** The modules' HTTP routes by path prefix ({@code ModuleContext.http}). */
+  public Map<String, HttpRoute> httpRoutes() {
+    return httpRoutes;
   }
 
   /** The modules' saved state, by module name ({@code ModuleContext.persistent}), in hook order. */

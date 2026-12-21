@@ -43,6 +43,9 @@ public final class CommandQueue {
     private final List<String> args;
     private final String[] registers;
 
+    /** The request it runs for, or {@code null}. */
+    private RequestContext request;
+
     /**
      * @param player who runs the commands
      * @param cause who caused them ({@code %#})
@@ -98,6 +101,16 @@ public final class CommandQueue {
       return registers.clone();
     }
 
+    /** The request it runs for, if still open; else {@code null}. */
+    public RequestContext request() {
+      return request != null && request.isOpen() ? request : null;
+    }
+
+    /** Makes it run for {@code request} ({@code null}: none). */
+    public void setRequest(RequestContext request) {
+      this.request = request;
+    }
+
     /** Takes it away from its player: halted, or about to run. */
     public void clearPlayer() {
       player = DbRef.NOTHING;
@@ -136,6 +149,13 @@ public final class CommandQueue {
       int wait,
       DbRef semaphore,
       AttributeDefinition attribute) {
+    if (entry.request != null) {
+      if (entry.request.isOpen()) {
+        entry.request.entryQueued();
+      } else {
+        entry.request = null;
+      }
+    }
     if (wait != 0) {
       entry.waitUntil = now + wait;
     }
@@ -200,6 +220,7 @@ public final class CommandQueue {
             give(db, entry);
           } else {
             refund(db, entry);
+            done(entry);
           }
         }
         if (mode == NotifyMode.FIRST && released >= count) {
@@ -227,9 +248,17 @@ public final class CommandQueue {
         drained++;
         it.remove();
         refund(db, entry);
+        done(entry);
       }
     }
     return drained;
+  }
+
+  /** An entry ran or was dropped: one less for its request. */
+  private static void done(Entry entry) {
+    if (entry != null && entry.request != null) {
+      entry.request.entryDone();
+    }
   }
 
   /** A discarded entry: its {@code wait_cost} back to its player, and one off the owner's count. */
@@ -275,7 +304,7 @@ public final class CommandQueue {
 
   /** Removes the player queue's first entry, after it ran. */
   public void removeTop() {
-    playerQueue.pollFirst();
+    done(playerQueue.pollFirst());
   }
 
   /**
@@ -429,6 +458,7 @@ public final class CommandQueue {
         halted++;
         countOwner(db, perOwner, entry);
         it.remove();
+        done(entry);
       }
     }
     for (Iterator<Entry> it = semaphoreQueue.iterator(); it.hasNext(); ) {
@@ -437,6 +467,7 @@ public final class CommandQueue {
         halted++;
         countOwner(db, perOwner, entry);
         it.remove();
+        done(entry);
         MushObject semaphore = db.get(entry.semaphore);
         if (semaphore != null && entry.attribute != null) {
           addTo(db, db.get(ownerTarget), semaphore, -1, entry.attribute);

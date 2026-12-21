@@ -11,7 +11,7 @@ WORKDIR /src
 COPY . .
 # tests run in CI, not here
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -q package -DskipTests -pl jmush-core,jmush-comsys,jmush-mail -am \
+    mvn -B -q package -DskipTests -pl jmush-core,jmush-comsys,jmush-mail,jmush-http -am \
  && mvn -B -q dependency:copy-dependencies -pl jmush-core -DincludeScope=runtime \
       -DoutputDirectory=/out/lib \
  && find jmush-core/target -maxdepth 1 -name 'jmush-core-*.jar' ! -name '*-tests.jar' \

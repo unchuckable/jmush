@@ -73,7 +73,8 @@ public final class QueueRunner {
                 && cursor.skip('|')) {
               pipes++;
               ExecutionContext ctx =
-                  processor.process(player, enactor, false, command, args, piped, true);
+                  processor.process(
+                      player, enactor, false, command, args, piped, true, entry.request());
               if (ran != null) {
                 ran.add(ctx);
               }
@@ -87,7 +88,8 @@ public final class QueueRunner {
               continue; // C hands process_command a NULL, which does nothing
             }
             ExecutionContext ctx =
-                processor.process(player, enactor, false, command, args, piped, false);
+                processor.process(
+                    player, enactor, false, command, args, piped, false, entry.request());
             if (ran != null) {
               ran.add(ctx);
             }

@@ -38,6 +38,9 @@ final class ProgramCommands {
       callSequence = CallSequence.TWO_ARG | CallSequence.INTERP)
   static void program(
       ExecutionContext ctx, MushObject player, Database db, String name, String command) {
+    if (Notify.refusedInRequest(ctx, player)) {
+      return;
+    }
     if (name == null || name.isEmpty()) {
       Notify.notify(ctx, player, "No players specified.");
       return;

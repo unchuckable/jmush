@@ -122,6 +122,15 @@ public interface Connections {
     return 0;
   }
 
+  /**
+   * Takes one command from {@code player}'s command quota (a request of the HTTP API costs one, as
+   * a typed line does) -- from a connection that has some left; false if none has. True without a
+   * server.
+   */
+  default boolean spendQuota(MushObject player) {
+    return true;
+  }
+
   /** {@code @shutdown}: stops the server after this command (the final dump follows). */
   default void shutdown() {}
 

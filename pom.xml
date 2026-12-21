@@ -15,6 +15,7 @@
     <module>jmush-flatfile</module>
     <module>jmush-comsys</module>
     <module>jmush-mail</module>
+    <module>jmush-http</module>
   </modules>
   <properties>
   	<maven.compiler.release>21</maven.compiler.release>

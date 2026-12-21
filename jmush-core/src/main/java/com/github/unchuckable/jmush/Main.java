@@ -7,6 +7,7 @@ import com.github.unchuckable.jmush.log.GameLog;
 import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Players;
+import com.github.unchuckable.jmush.module.HttpRoute;
 import com.github.unchuckable.jmush.module.ModuleLoader;
 import com.github.unchuckable.jmush.module.MushModule;
 import com.github.unchuckable.jmush.net.GameServer;
@@ -23,6 +24,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -126,6 +128,14 @@ public final class Main {
       GameLog.at(config, LogCategory.STARTUP)
           .addKeyValue("address", at.host() + ":" + http.port())
           .log("answering HTTP");
+      for (Map.Entry<String, HttpRoute> route : game.modules().httpRoutes().entrySet()) {
+        HttpRoute handler = route.getValue();
+        http.route(route.getKey(), exchange -> handler.handle(exchange, server));
+      }
+    } else if (!game.modules().httpRoutes().isEmpty()) {
+      GameLog.at(config, LogCategory.STARTUP, Level.WARN)
+          .addKeyValue("prefixes", game.modules().httpRoutes().keySet())
+          .log("modules' HTTP routes not served: http_listen is empty");
     }
     int port = server.bind(new InetSocketAddress(config.port()));
     GameLog.at(config, LogCategory.SERVER)

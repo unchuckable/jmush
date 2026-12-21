@@ -8,6 +8,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.RequestContext;
 import com.github.unchuckable.jmush.module.Modules;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
@@ -136,6 +137,19 @@ public final class CommandProcessor {
       List<Value> args,
       String pipeInput,
       boolean capture) {
+    return process(player, cause, interactive, command, args, pipeInput, capture, null);
+  }
+
+  /** {@link #process} for a queue entry that runs for {@code request} (null: none). */
+  public ExecutionContext process(
+      MushObject player,
+      MushObject cause,
+      boolean interactive,
+      String command,
+      List<Value> args,
+      String pipeInput,
+      boolean capture,
+      RequestContext request) {
     ExecutionContext ctx =
         ExecutionContext.builder()
             .parser(parser)
@@ -146,6 +160,7 @@ public final class CommandProcessor {
             .sink(sink)
             .build();
     ctx.command().setPipeInput(pipeInput);
+    ctx.command().setRequest(request);
     if (capture) {
       ctx.command().startPipe(player.getDbRef());
     }

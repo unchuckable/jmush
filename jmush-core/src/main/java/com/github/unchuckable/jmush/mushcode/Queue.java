@@ -74,6 +74,8 @@ public final class Queue {
     }
     CommandQueue.Entry entry =
         new CommandQueue.Entry(player.getDbRef(), cause.getDbRef(), command, args, registers);
+    // what a request's command queues runs for the request too
+    entry.setRequest(ctx.command().request());
     queue.add(
         db,
         entry,

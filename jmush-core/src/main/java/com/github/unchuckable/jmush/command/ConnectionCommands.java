@@ -71,6 +71,9 @@ final class ConnectionCommands {
         @CommandSwitch(name = "poll", minLength = 1, key = DOING_POLL)
       })
   static void doing(ExecutionContext ctx, MushObject player, Database db, int key, String arg) {
+    if (Notify.refusedInRequest(ctx, player)) {
+      return;
+    }
     boolean quiet = player.hasFlag(Flag.QUIET);
     if (key == DOING_MESSAGE) {
       Doing sane = saneDoing(db, arg);

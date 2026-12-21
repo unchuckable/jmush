@@ -576,4 +576,19 @@ public final class Notify {
     }
     return result;
   }
+
+  /** What a command that needs a connection says in a request ({@link #refusedInRequest}). */
+  public static final String NEEDS_CONNECTION = "Sorry, that needs a connection.";
+
+  /**
+   * For commands that act on the player's connections ({@code @doing}, {@code @program}): in a
+   * request's context (the HTTP API) tells {@code player} so and returns true.
+   */
+  public static boolean refusedInRequest(ExecutionContext ctx, MushObject player) {
+    if (ctx.command().request() == null) {
+      return false;
+    }
+    notify(ctx, player, NEEDS_CONNECTION);
+    return true;
+  }
 }

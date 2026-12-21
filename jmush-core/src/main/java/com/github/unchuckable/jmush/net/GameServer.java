@@ -256,6 +256,17 @@ public final class GameServer implements Executor, Connections {
    * task given when the loop doesn't run never runs. Callable from any thread.
    */
   @Override
+  public boolean spendQuota(MushObject player) {
+    for (Descriptor d : descriptors) {
+      if (d.player == player && d.quota > 0) {
+        d.quota--;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @Override
   public void execute(Runnable task) {
     tasks.add(task);
     Selector s = selector;

@@ -7,7 +7,9 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.persist.SectionHandler;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * What a module's {@link MushModule#install} works with: the game's configuration and database, and
@@ -29,6 +31,7 @@ public final class ModuleContext {
   final List<ObjectListener> objectListeners = new ArrayList<>();
   final List<DumpListener> dumpListeners = new ArrayList<>();
   SectionHandler section;
+  final Map<String, HttpRoute> httpRoutes = new LinkedHashMap<>();
 
   ModuleContext(MushModule module, MushConfig config, Database database) {
     this.module = module;
@@ -100,6 +103,14 @@ public final class ModuleContext {
 
   public void dumpListener(DumpListener listener) {
     dumpListeners.add(listener);
+  }
+
+  /**
+   * Serves the HTTP requests whose path starts with {@code prefix} (such as {@code "/api/"}) with
+   * {@code route}, when the server answers HTTP ({@code http_listen}).
+   */
+  public void http(String prefix, HttpRoute route) {
+    httpRoutes.put(prefix, route);
   }
 
   /**

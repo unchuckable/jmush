@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.mushcode;
 
 import com.github.unchuckable.jmush.model.CommandQueue;
 import com.github.unchuckable.jmush.model.DbRef;
+import com.github.unchuckable.jmush.model.RequestContext;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -125,6 +126,9 @@ public final class CommandState {
   /** C's {@code mudstate.ntfy_nest_lev}: {@code notify_check} calls in progress. */
   private int notifyNesting;
 
+  /** The request this command runs for (its player's messages are captured), or null. */
+  private RequestContext request;
+
   /** Where notifications go instead of being queued here (a server's connections); or null. */
   private Sink sink;
 
@@ -193,7 +197,26 @@ public final class CommandState {
       }
       return;
     }
+    if (divertedTo(target)) {
+      request.capture(message);
+      return;
+    }
     deliver(target, message);
+  }
+
+  /** Makes this command run for {@code request} (null: none). */
+  public void setRequest(RequestContext request) {
+    this.request = request;
+  }
+
+  /** The request this command runs for, if it's still open; else {@code null}. */
+  public RequestContext request() {
+    return request != null && request.isOpen() ? request : null;
+  }
+
+  /** Whether {@code target}'s messages go to this command's request instead of being delivered. */
+  private boolean divertedTo(DbRef target) {
+    return request != null && request.isOpen() && target.equals(request.player());
   }
 
   /**
@@ -248,6 +271,9 @@ public final class CommandState {
       }
       return;
     }
+    if (divertedTo(target)) {
+      return; // a request's answer is plain text
+    }
     if (sink != null) {
       sink.notifyHtml(target, message);
     } else {
@@ -259,6 +285,8 @@ public final class CommandState {
   public void notifyNewline(DbRef target) {
     if (pipesFor(target)) {
       Lbuf.appendTruncating(pipeOutput, "\r\n");
+    } else if (divertedTo(target)) {
+      request.capture("");
     } else if (sink != null) {
       sink.notifyNewline(target);
     } else {
