@@ -1,6 +1,5 @@
 package com.github.unchuckable.jmush.net;
 
-import com.github.unchuckable.jmush.clib.CBuffers;
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.command.AccessDirectives;
@@ -8,65 +7,46 @@ import com.github.unchuckable.jmush.command.CommandProcessor;
 import com.github.unchuckable.jmush.command.CronCommands;
 import com.github.unchuckable.jmush.command.Destruction;
 import com.github.unchuckable.jmush.command.DumpCommands;
-import com.github.unchuckable.jmush.command.Guests;
-import com.github.unchuckable.jmush.command.Looking;
 import com.github.unchuckable.jmush.command.QueueRunner;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.config.SiteRule;
 import com.github.unchuckable.jmush.log.GameLog;
 import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeAccess;
-import com.github.unchuckable.jmush.model.AttributeDefinition;
-import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.CTime;
-import com.github.unchuckable.jmush.model.CommandQueue;
 import com.github.unchuckable.jmush.model.Connections;
 import com.github.unchuckable.jmush.model.ControlFlag;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
-import com.github.unchuckable.jmush.model.Locations;
-import com.github.unchuckable.jmush.model.LoginData;
 import com.github.unchuckable.jmush.model.MushObject;
-import com.github.unchuckable.jmush.model.ObjectMatching;
-import com.github.unchuckable.jmush.model.ObjectType;
-import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.CommandState;
-import com.github.unchuckable.jmush.mushcode.ExecutionContext;
-import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Matching;
-import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.Queue;
 import com.github.unchuckable.jmush.mushcode.Verbs;
 import com.github.unchuckable.jmush.mushcode.functions.builtin.InfoFunctions;
 import com.github.unchuckable.jmush.relay.Frames;
-import com.github.unchuckable.jmush.relay.Handshake;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.net.StandardSocketOptions;
-import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.slf4j.event.Level;
 
 /**
  * The game's network loop: {@code bsd.c}'s {@code shovechars} with {@code netcommon.c}'s command
@@ -79,6 +59,9 @@ import org.slf4j.event.Level;
  * {@link com.github.unchuckable.jmush.mushcode.CommandState.Sink sink} and the database's {@link
  * Connections}, so a message to a connected player is queued on each of its connections as it's
  * made.
+ *
+ * <p>The relay's side lives in {@link RelaySessions}, logging in and the connect/disconnect
+ * announcements in {@link Logins}.
  *
  * <p>Not yet: hostname lookups.
  */
@@ -116,36 +99,6 @@ public final class GameServer implements Connections {
       Arrays.stream(LoggedOutCommand.values())
           .collect(Collectors.toUnmodifiableMap(Enum::name, Function.identity()));
 
-  /** {@code CBuffers.MBUF_SIZE}: a longer connect line is no connect at all. */
-  /** As many clients as may come back at once after a restart without waiting. */
-  private static final int RELAY_BACKLOG = 1024;
-
-  /** How long a restart waits for the relay to let go of the connections. */
-  private static final long HAND_OVER_MILLIS = 2000;
-
-  /** More relay connections than this in the handshake at once are turned away. */
-  private static final int MAX_ARRIVALS = 2048;
-
-  /** Refused relay connections are logged once in this time. */
-  private static final long REFUSAL_LOG_MILLIS = 60_000;
-
-  /** A relay connection still in the {@link Handshake}. */
-  private static final class Arrival {
-    final SocketChannel channel;
-    final SelectionKey key;
-    final String nonce = Handshake.nonce();
-    final long since = Frames.millis();
-    final StringBuilder line = new StringBuilder();
-
-    Arrival(SocketChannel channel, SelectionKey key) {
-      this.channel = channel;
-      this.key = key;
-    }
-  }
-
-  /** A relay connection after our CLOSE, until the relay closes it too. */
-  private record Ending(SocketChannel channel, SelectionKey key, String session, long since) {}
-
   private final Database db;
   private final MushConfig config;
   private final CommandProcessor processor;
@@ -155,27 +108,15 @@ public final class GameServer implements Connections {
   /** {@code descriptor_list}: newest first, as C links new descriptors in front. */
   private final List<Descriptor> descriptors = new ArrayList<>();
 
+  /** The relay's connections and sessions. */
+  final RelaySessions relay = new RelaySessions(this);
+
+  private final Logins logins;
+
   private final ByteBuffer readBuffer = ByteBuffer.allocate(8000);
   private Selector selector;
   private ServerSocketChannel listener;
   private SelectionKey listenerKey;
-
-  // the relay's side: its listening socket, connections in the handshake and after their end
-  private byte[] relaySecret;
-  private ServerSocketChannel relayListener;
-  private SelectionKey relayListenerKey;
-  private final List<Arrival> arrivals = new ArrayList<>();
-  private final List<Ending> endings = new ArrayList<>();
-  private long lastRefusal = Frames.millis() - REFUSAL_LOG_MILLIS;
-
-  /** Sessions that are over, until the relay is known to have heard. */
-  private final Set<String> closedSessions = new HashSet<>();
-
-  /** How long a session waits for the relay, after a restart or a lost connection. */
-  long sessionWait = 60_000;
-
-  long heartbeat = Frames.HEARTBEAT_MILLIS;
-  long silence = Frames.SILENCE_MILLIS;
 
   private RestartState restored;
   private RestartState handedOver;
@@ -209,6 +150,7 @@ public final class GameServer implements Connections {
     this.files = files;
     this.who = new WhoList(this);
     this.queue = new QueueRunner(processor);
+    this.logins = new Logins(this, processor, files);
     db.setConnections(this);
     processor.setSink(
         new CommandState.Sink() {
@@ -256,12 +198,7 @@ public final class GameServer implements Connections {
    */
   public int bindRelay(SocketAddress address, byte[] secret) throws IOException {
     openSelector();
-    relaySecret = secret.clone();
-    relayListener = ServerSocketChannel.open();
-    relayListener.bind(address, RELAY_BACKLOG);
-    relayListener.configureBlocking(false);
-    relayListenerKey = relayListener.register(selector, SelectionKey.OP_ACCEPT);
-    return ((InetSocketAddress) relayListener.getLocalAddress()).getPort();
+    return relay.bind(selector, address, secret);
   }
 
   /** Takes over {@code state}'s sessions ({@code load_restart_db}). Call it before {@link #run}. */
@@ -271,34 +208,9 @@ public final class GameServer implements Connections {
         Instant.ofEpochSecond(state.startTime()), db.clock().instant(), state.restarts() + 1);
     db.setDoingHeader(state.doingHeader());
     recordPlayers = state.recordPlayers();
-    closedSessions.addAll(state.closed());
-    for (RestartState.Session s : state.sessions()) {
-      MushObject player = RestartState.playerOf(db, s);
-      if (s.player() >= 0 && player == null) {
-        closedSessions.add(s.key());
-        continue;
-      }
-      Descriptor d = new Descriptor(null, s.key(), s.address(), s.number(), config.outputLimit());
-      d.startLogin(s.connectedAt(), config.retryLimit(), config.commandQuotaMax());
-      d.player = player;
-      d.lastTime = s.lastTime();
-      d.commandCount = s.commandCount();
-      d.timeout = s.timeout();
-      d.inetAddress = parseAddress(s.address());
-      d.hostInfo = s.hostInfo();
-      d.autoDark = s.autoDark();
-      d.puebloClient = s.puebloClient();
-      d.gone = s.gone();
-      d.awaySince = Frames.millis();
-      d.doing = s.doing();
-      d.outputPrefix = s.outputPrefix();
-      d.outputSuffix = s.outputSuffix();
-      d.received = s.received();
-      d.restoreSent(s.sentAcked(), s.sent());
-      d.queueWrite(s.output());
-      d.receive(s.input(), s.input().length);
+    for (Descriptor d : relay.restore(state)) {
       descriptors.add(d);
-      nextNumber = Math.max(nextNumber, s.number() + 1);
+      nextNumber = Math.max(nextNumber, d.number + 1);
     }
     state.markConnected(db);
   }
@@ -310,7 +222,7 @@ public final class GameServer implements Connections {
 
   @Override
   public boolean canRestart() {
-    return relayListener != null;
+    return relay.isListening();
   }
 
   @Override
@@ -481,15 +393,7 @@ public final class GameServer implements Connections {
       if (ready.contains(listenerKey) && listenerKey.isAcceptable()) {
         accept();
       }
-      if (relayListenerKey != null && ready.contains(relayListenerKey)) {
-        acceptRelay();
-      }
-      for (Arrival arrival : List.copyOf(arrivals)) {
-        if (ready.contains(arrival.key)) {
-          greet(arrival);
-        }
-      }
-      readEndings(ready);
+      relay.ready(selector, ready);
       // in descriptor-list order, as C; a copy, since a failed socket leaves the list
       for (Descriptor d : List.copyOf(descriptors)) {
         SelectionKey key = d.key;
@@ -507,13 +411,13 @@ public final class GameServer implements Connections {
           if (key.isValid() && key.isWritable() && !d.flush()) {
             shutdownSocket(d, Reason.SOCKDIED);
           }
-        } else if ((key.isReadable() && !readSession(d)) || (key.isWritable() && !d.flush())) {
-          detach(d);
+        } else if ((key.isReadable() && !relay.read(d)) || (key.isWritable() && !d.flush())) {
+          RelaySessions.detach(d);
         }
       }
       // after reading: what came while this thread was busy isn't silence
       if (tick) {
-        checkRelay();
+        relay.check();
       }
       ready.clear();
     }
@@ -527,13 +431,8 @@ public final class GameServer implements Connections {
    */
   private void closeDown(Throwable failure) throws IOException {
     List<Exception> problems = new ArrayList<>();
-    if (relayListener != null) {
-      // first, so the relay waits for the next server instead of coming back to this one
-      attempt(problems, relayListener::close);
-      for (Arrival arrival : arrivals) {
-        closeQuietly(arrival.channel);
-      }
-    }
+    // first, so the relay waits for the next server instead of coming back to this one
+    attempt(problems, relay::closeListener);
     // close_sockets(0, "Going down - Bye")
     for (Descriptor d : List.copyOf(descriptors)) {
       if (!restarting || d.session == null) {
@@ -549,7 +448,7 @@ public final class GameServer implements Connections {
             });
       }
     }
-    attempt(problems, this::handOver);
+    attempt(problems, () -> handedOver = relay.handOver(selector, restarting));
     if (listener != null) {
       attempt(problems, listener::close);
     }
@@ -583,100 +482,16 @@ public final class GameServer implements Connections {
   private void closeAfterFailure(Descriptor d) {
     d.flush();
     d.closed = true;
-    if (d.session != null && d.sendClose()) {
-      end(d.channel, d.key, d.session);
-    } else {
-      if (d.session != null) {
-        closedSessions.add(d.session);
-      }
-      if (d.channel != null) {
-        closeQuietly(d.channel);
-      }
+    boolean closeSent = false;
+    if (d.session != null) {
+      closeSent = d.sendClose();
+      relay.end(d, closeSent);
+    }
+    if (!closeSent && d.channel != null) {
+      closeQuietly(d.channel);
     }
     d.clearQueues();
     descriptors.remove(d);
-  }
-
-  /**
-   * {@code dump_restart_db}: ends this side of every relay connection, takes in what the relay had
-   * still sent, and records the sessions. Nobody is told anything: their connections live on.
-   * Without a restart it only lets the relay hear the last CLOSEs.
-   */
-  private void handOver() throws IOException {
-    Set<Descriptor> open = new HashSet<>();
-    for (Descriptor d : descriptors) {
-      if (d.channel != null) {
-        d.ping();
-        d.flush();
-        try {
-          d.channel.shutdownOutput();
-          d.key.interestOps(SelectionKey.OP_READ);
-          open.add(d);
-        } catch (IOException e) {
-          closeQuietly(d.channel);
-        }
-      }
-    }
-    long start = Frames.millis();
-    while (!open.isEmpty() || !endings.isEmpty()) {
-      long left = HAND_OVER_MILLIS - (Frames.millis() - start);
-      if (left <= 0) {
-        break;
-      }
-      selector.select(left);
-      Set<SelectionKey> ready = selector.selectedKeys();
-      for (Descriptor d : List.copyOf(open)) {
-        if (ready.contains(d.key) && !readSession(d)) {
-          closeQuietly(d.channel);
-          open.remove(d);
-        }
-      }
-      readEndings(ready);
-      ready.clear();
-    }
-    for (Ending ending : endings) {
-      closeQuietly(ending.channel());
-    }
-    if (!restarting) {
-      return;
-    }
-    List<RestartState.Session> sessions = new ArrayList<>();
-    for (Descriptor d : descriptors) {
-      if (d.channel != null) {
-        detach(d);
-      }
-      sessions.add(
-          new RestartState.Session(
-              d.session,
-              d.address,
-              d.number,
-              d.player == null ? -1 : d.player.getDbRef().number(),
-              d.player == null ? null : d.player.getName(),
-              d.connectedAt,
-              d.lastTime,
-              d.commandCount,
-              d.timeout,
-              d.hostInfo,
-              d.autoDark,
-              d.puebloClient,
-              d.gone,
-              d.doing,
-              d.outputPrefix,
-              d.outputSuffix,
-              d.received,
-              d.sentAcked,
-              d.sentOutput(),
-              d.unreadInput(),
-              d.unsentOutput()));
-    }
-    handedOver =
-        new RestartState(
-            db.startTime().getEpochSecond(),
-            db.restarts(),
-            db.doingHeader(),
-            recordPlayers,
-            sessions,
-            List.copyOf(closedSessions));
   }
 
   private void broadcastAll(String message) {
@@ -688,172 +503,7 @@ public final class GameServer implements Connections {
     }
   }
 
-  private void acceptRelay() throws IOException {
-    for (SocketChannel channel = relayListener.accept();
-        channel != null;
-        channel = relayListener.accept()) {
-      if (arrivals.size() >= MAX_ARRIVALS) {
-        closeQuietly(channel);
-        continue;
-      }
-      try {
-        channel.configureBlocking(false);
-        channel.setOption(StandardSocketOptions.TCP_NODELAY, true);
-        channel.setOption(StandardSocketOptions.SO_SNDBUF, Frames.SOCKET_BUFFER);
-        Arrival arrival = new Arrival(channel, channel.register(selector, SelectionKey.OP_READ));
-        say(channel, Handshake.VERSION + " " + arrival.nonce);
-        arrivals.add(arrival);
-      } catch (IOException e) {
-        closeQuietly(channel);
-      }
-    }
-  }
-
-  /** A line of the handshake, which a new connection always has room for. */
-  private static void say(SocketChannel channel, String line) throws IOException {
-    ByteBuffer bytes = ByteBuffer.wrap((line + "\n").getBytes(StandardCharsets.ISO_8859_1));
-    channel.write(bytes);
-    if (bytes.hasRemaining()) {
-      throw new IOException("no room");
-    }
-  }
-
-  /** Reads {@code arrival}'s line, no further; with the right proof it becomes a connection. */
-  private void greet(Arrival arrival) {
-    try {
-      if (Handshake.readLine(arrival.channel, arrival.line)) {
-        arrivals.remove(arrival);
-        welcomeSession(arrival);
-      }
-    } catch (IOException e) {
-      arrivals.remove(arrival);
-      closeQuietly(arrival.channel);
-    }
-  }
-
-  /** A relay session: one that is or was here already, one that's over, or a new client. */
-  private void welcomeSession(Arrival arrival) throws IOException {
-    String[] words = arrival.line.toString().split(" ");
-    if (words.length != 6
-        || !words[0].equals(Handshake.VERSION)
-        || !Handshake.matches(
-            Handshake.relayProof(
-                relaySecret, arrival.nonce, words[1], words[2], words[3], words[4]),
-            words[5])) {
-      if (Frames.millis() - lastRefusal >= REFUSAL_LOG_MILLIS) {
-        lastRefusal = Frames.millis();
-        GameLog.at(config, LogCategory.SECURITY, Level.WARN)
-            .addKeyValue("address", arrival.channel.getRemoteAddress())
-            .log("refused a relay connection: it doesn't know the secret");
-      }
-      throw new IOException("not our relay");
-    }
-    String session = words[2];
-    Descriptor known = null;
-    for (Descriptor d : descriptors) {
-      if (session.equals(d.session)) {
-        known = d;
-      }
-    }
-    String received = Long.toString(known == null ? Handshake.NEW_SESSION : known.received);
-    String proof = Handshake.serverProof(relaySecret, arrival.nonce, words[1], session, received);
-    say(arrival.channel, Handshake.VERSION + " " + received + " " + proof);
-    if (known != null) {
-      if (known.channel != null) {
-        detach(known); // the relay has noticed first that the old connection is dead
-      }
-      known.resume(Handshake.count(words[4]));
-      known.attach(arrival.channel, arrival.key, Frames.millis());
-      known.flush(); // at once: what is begun isn't dropped
-      return;
-    }
-    if (closedSessions.contains(session)) {
-      arrival.channel.write(Frames.close());
-      end(arrival.channel, arrival.key, session);
-      return;
-    }
-    connect(arrival.channel, arrival.key, session, parseAddress(words[3]), words[3]);
-  }
-
-  /** {@code d}'s relay connection is lost; the session waits for the next one. */
-  private static void detach(Descriptor d) {
-    closeQuietly(d.channel);
-    d.detach(Frames.millis());
-  }
-
-  /**
-   * After CLOSE: waits for the relay to close, since closing first with something of the client's
-   * unread would make TCP forget what's still on the way.
-   */
-  private void end(SocketChannel channel, SelectionKey key, String session) {
-    closedSessions.add(session);
-    try {
-      channel.shutdownOutput();
-      key.interestOps(SelectionKey.OP_READ);
-      endings.add(new Ending(channel, key, session, Frames.millis()));
-    } catch (IOException e) {
-      closeQuietly(channel);
-    }
-  }
-
-  private void readEndings(Set<SelectionKey> ready) {
-    for (Ending ending : List.copyOf(endings)) {
-      if (!ready.contains(ending.key())) {
-        continue;
-      }
-      try {
-        if (ending.channel().read(readBuffer.clear()) >= 0) {
-          continue;
-        }
-        closedSessions.remove(ending.session());
-      } catch (IOException e) {
-        // whether it heard is open: the session stays in closedSessions
-      }
-      endings.remove(ending);
-      closeQuietly(ending.channel());
-    }
-  }
-
-  /** Once a second: signs of life, and giving up on connections and sessions without any. */
-  private void checkRelay() {
-    long now = Frames.millis();
-    for (Descriptor d : List.copyOf(descriptors)) {
-      if (d.session == null) {
-        continue;
-      }
-      if (d.channel == null) {
-        if (now - d.awaySince > sessionWait) {
-          shutdownSocket(d, Reason.SOCKDIED);
-        }
-      } else if (now - d.lastHeard > silence) {
-        detach(d);
-      } else if (now - d.lastSent >= heartbeat && !d.hasOutput()) {
-        d.ping();
-      }
-    }
-    for (Arrival arrival : List.copyOf(arrivals)) {
-      if (now - arrival.since > Frames.HANDSHAKE_MILLIS) {
-        arrivals.remove(arrival);
-        closeQuietly(arrival.channel);
-      }
-    }
-    for (Ending ending : List.copyOf(endings)) {
-      if (now - ending.since() > Frames.HANDSHAKE_MILLIS) {
-        endings.remove(ending);
-        closeQuietly(ending.channel());
-      }
-    }
-  }
-
-  private static InetAddress parseAddress(String address) {
-    try {
-      return InetAddress.getByName(address); // a literal: no lookup
-    } catch (UnknownHostException e) {
-      return null;
-    }
-  }
-
-  private static void closeQuietly(SocketChannel channel) {
+  static void closeQuietly(SocketChannel channel) {
     try {
       channel.close();
     } catch (IOException e) {
@@ -922,7 +572,7 @@ public final class GameServer implements Connections {
   }
 
   /** {@code new_connection}: a client on {@code channel}, its own or the relay's for it. */
-  private void connect(
+  void connect(
       SocketChannel channel,
       SelectionKey key,
       String session,
@@ -944,7 +594,7 @@ public final class GameServer implements Connections {
         }
         if (session != null) {
           channel.write(Frames.close());
-          end(channel, key, session);
+          relay.end(channel, key, session);
           return;
         }
       } catch (IOException e) {
@@ -966,22 +616,6 @@ public final class GameServer implements Connections {
         .addKeyValue("relayed", session != null)
         .log("connection opened");
     welcome(d);
-  }
-
-  /** Reads what the relay sends; false if the connection is lost. */
-  private boolean readSession(Descriptor d) {
-    try {
-      if (d.channel.read(readBuffer.clear()) < 0) {
-        return false;
-      }
-      d.lastHeard = Frames.millis();
-      if (d.receiveFrames(readBuffer.flip())) {
-        undoAutoDark(d);
-      }
-      return true;
-    } catch (IOException e) {
-      return false;
-    }
   }
 
   private boolean read(Descriptor d) {
@@ -1014,7 +648,7 @@ public final class GameServer implements Connections {
   // --- commands --------------------------------------------------------------------------------
 
   /** {@code handle_prog}'s prompt, ended by telnet's GOAHEAD. */
-  private static final String PROGRAM_PROMPT = "> \377\371";
+  static final String PROGRAM_PROMPT = "> \377\371";
 
   /**
    * {@code handle_prog}: {@code line} answers the player's {@code @program} -- its commands are
@@ -1085,7 +719,7 @@ public final class GameServer implements Connections {
     LoggedOutCommand loggedOut =
         d.isConnected() ? null : LOGGED_OUT.get(command.substring(0, space));
     if (loggedOut == null && !d.isConnected()) {
-      checkConnect(d, command);
+      logins.checkConnect(d, command);
       return;
     }
     d.commandCount++;
@@ -1140,7 +774,7 @@ public final class GameServer implements Connections {
   }
 
   /** {@code d->timeout}: the player's {@code Timeout} attribute, else {@code idle_timeout}. */
-  private int timeoutFor(MushObject player) {
+  int timeoutFor(MushObject player) {
     int timeout =
         CNumbers.atoi(AttributeAccess.getInherited(db, player, BuiltinAttributes.TIMEOUT).text());
     return timeout > 0 ? timeout : config.idleTimeout();
@@ -1186,7 +820,7 @@ public final class GameServer implements Connections {
     }
   }
 
-  private static void undoAutoDark(Descriptor d) {
+  static void undoAutoDark(Descriptor d) {
     if (d.autoDark) {
       d.autoDark = false;
       d.player.removeFlag(Flag.DARK);
@@ -1318,7 +952,7 @@ public final class GameServer implements Connections {
   /**
    * {@code welcome_user}: Pueblo's greeting (3.0 builds with PUEBLO_SUPPORT), the connect screen.
    */
-  private void welcome(Descriptor d) {
+  void welcome(Descriptor d) {
     d.queueRaw(PUEBLO_SUPPORT_MSG);
     boolean registration = (d.hostInfo & SiteRule.REGISTRATION) != 0;
     d.queueWrite(files.get(registration ? TextFile.REGISTER : TextFile.CONNECT));
@@ -1335,207 +969,7 @@ public final class GameServer implements Connections {
     return files.reload();
   }
 
-  /** {@code check_connect}: a line from a connection not logged in. */
-  private void checkConnect(Descriptor d, String msg) {
-    d.inputTotal -= msg.length() + 1;
-    ConnectLine line = parseConnect(msg);
-    String command = line.command();
-    // max_players: negative means no limit; C's two tests differ -- connecting is refused at the
-    // maximum (nplayers < max), creating only past it (nplayers > max)
-    int max = config.maxPlayers();
-    if (command.startsWith("co") || command.startsWith("cd")) {
-      String user = line.user();
-      String password = line.password();
-      if (Guests.wanted(db, user) && db.isEnabled(ControlFlag.LOGINS)) {
-        String guest = Guests.make(processor, d::queueRaw);
-        if (guest == null) {
-          d.queueRaw("All guests are tied up, please try again later.\n");
-          return;
-        }
-        user = guest;
-        password = config.guestPrefix();
-      }
-      boolean full = max >= 0 && connectedCount() >= max;
-      MushObject player = connectPlayer(d, user, password);
-      if (player == null) {
-        GameLog.at(config, LogCategory.SECURITY, Level.WARN)
-            .addKeyValue("name", user)
-            .addKeyValue("descriptor", d.number)
-            .addKeyValue("address", d.address)
-            .log("failed login");
-        d.queueRaw(CONNECT_FAIL);
-        if (--d.retriesLeft <= 0) {
-          shutdownSocket(d, Reason.BADLOGIN);
-        }
-      } else if ((db.isEnabled(ControlFlag.LOGINS) && !full)
-          || AttributeAccess.isWizard(db, player)
-          || AttributeAccess.isRoyalty(player)
-          || AttributeAccess.isGod(player)) {
-        if (command.startsWith("cd") && AttributeAccess.isWizard(db, player)) {
-          player.addFlag(Flag.DARK);
-        }
-        if (player.hasPower(Power.GUEST) && (d.hostInfo & SiteRule.NO_GUEST) != 0) {
-          failConnection(d, TextFile.BADSITE, config.downMotdMessage(), Reason.GAMEDOWN);
-          return;
-        }
-        if (player.hasPower(Power.GUEST)) {
-          logIn(d, player, TextFile.GUEST);
-          return;
-        }
-        AttributeValue last = player.getAttribute(BuiltinAttributes.LAST);
-        boolean newUser = last == null || last.text().isEmpty();
-        TextFile motd = newUser ? TextFile.NEWUSER : TextFile.MOTD;
-        if (AttributeAccess.isWizard(db, player)) {
-          logIn(d, player, motd, TextFile.WIZMOTD);
-        } else {
-          logIn(d, player, motd);
-        }
-      } else if (!db.isEnabled(ControlFlag.LOGINS)) {
-        failConnection(d, TextFile.DOWN, config.downMotdMessage(), Reason.GAMEDOWN);
-      } else {
-        failConnection(d, TextFile.FULL, config.fullMotdMessage(), Reason.GAMEFULL);
-      }
-    } else if (command.startsWith("cr")) {
-      if (!db.isEnabled(ControlFlag.LOGINS)) {
-        failConnection(d, TextFile.DOWN, config.downMotdMessage(), Reason.GAMEDOWN);
-        return;
-      }
-      if (max >= 0 && connectedCount() > max) {
-        failConnection(d, TextFile.FULL, config.fullMotdMessage(), Reason.GAMEFULL);
-        return;
-      }
-      if ((d.hostInfo & SiteRule.REGISTRATION) != 0) {
-        d.queueWrite(files.get(TextFile.CREATE_REGISTER));
-        return;
-      }
-      MushObject player = Players.create(db, line.user(), line.password(), false, message -> {});
-      if (player == null) {
-        GameLog.at(config, LogCategory.CREATE)
-            .addKeyValue("name", line.user())
-            .addKeyValue("descriptor", d.number)
-            .addKeyValue("address", d.address)
-            .log("player creation refused");
-        d.queueRaw(CREATE_FAIL);
-      } else {
-        GameLog.at(config, LogCategory.CREATE)
-            .addKeyValue("player", GameLog.object(player))
-            .addKeyValue("descriptor", d.number)
-            .addKeyValue("address", d.address)
-            .log("player created at login");
-        processor.modules().playerCreated(processor.context(player), player, false);
-        Locations.move(db, player, Players.startRoom(db));
-        logIn(d, player, TextFile.NEWUSER);
-      }
-    } else {
-      welcome(d);
-    }
-  }
-
-  /**
-   * {@code failconn}: a refused login or creation sees the file ({@code down_file} or {@code
-   * full_file}) and the one-line message, and is disconnected.
-   */
-  private void failConnection(Descriptor d, TextFile file, String message, Reason reason) {
-    GameLog.at(config, LogCategory.LOGINS)
-        .addKeyValue("descriptor", d.number)
-        .addKeyValue("address", d.address)
-        .addKeyValue("reason", reason.name().toLowerCase(java.util.Locale.ROOT))
-        .log("login refused");
-    d.queueWrite(files.get(file));
-    if (!message.isEmpty()) {
-      d.queueRaw(message);
-      d.queueRaw("\r\n");
-    }
-    shutdownSocket(d, reason);
-  }
-
-  /** {@code player} logs in on {@code d}: the given screens, then {@code announce_connect}. */
-  private void logIn(Descriptor d, MushObject player, TextFile... screens) {
-    // a player in an @program is in it on the new connection too
-    d.program = program(player);
-    d.logIn(player, now());
-    GameLog.at(config, LogCategory.LOGINS)
-        .addKeyValue("player", GameLog.object(player))
-        .addKeyValue("descriptor", d.number)
-        .addKeyValue("address", d.address)
-        .log("connected");
-    for (TextFile screen : screens) {
-      d.queueWrite(files.get(screen));
-    }
-    announceConnect(player, d);
-    if (d.program != null) {
-      d.queueRaw(PROGRAM_PROMPT);
-    }
-  }
-
-  /** {@code parse_connect}'s three words; all empty for a line that isn't one. */
-  record ConnectLine(String command, String user, String password) {
-    static final ConnectLine EMPTY = new ConnectLine("", "", "");
-  }
-
-  /** {@code parse_connect}: command, user (in quotes with player_name_spaces), password. */
-  ConnectLine parseConnect(String msg) {
-    if (msg.length() > CBuffers.MBUF_SIZE) {
-      return ConnectLine.EMPTY;
-    }
-    int n = msg.length();
-    int start = CLocale.skipSpace(msg, 0);
-    int p = CLocale.skipNonSpace(msg, start);
-    String command = msg.substring(start, p);
-    p = CLocale.skipSpace(msg, p);
-    String user;
-    if (config.playerNameSpaces() && p < n && msg.charAt(p) == '"') {
-      StringBuilder quoted = new StringBuilder();
-      while (p < n && (msg.charAt(p) == '"' || CLocale.isSpace(msg.charAt(p)))) {
-        p++;
-      }
-      while (p < n && msg.charAt(p) != '"') {
-        while (p < n && !CLocale.isSpace(msg.charAt(p)) && msg.charAt(p) != '"') {
-          quoted.append(msg.charAt(p++));
-        }
-        if (p < n && msg.charAt(p) == '"') {
-          break;
-        }
-        p = CLocale.skipSpace(msg, p);
-        if (p < n && msg.charAt(p) != '"') {
-          quoted.append(' ');
-        }
-      }
-      while (p < n && msg.charAt(p) == '"') {
-        p++;
-      }
-      user = quoted.toString();
-    } else {
-      start = p;
-      p = CLocale.skipNonSpace(msg, p);
-      user = msg.substring(start, p);
-    }
-    start = CLocale.skipSpace(msg, p);
-    p = CLocale.skipNonSpace(msg, start);
-    return new ConnectLine(command, user, msg.substring(start, p));
-  }
-
-  /**
-   * {@code connect_player}: the player, if the password fits (a wrong one is recorded in its login
-   * record); its {@code Last} becomes now.
-   */
-  private MushObject connectPlayer(Descriptor d, String name, String password) {
-    MushObject player = ObjectMatching.lookupPlayer(db, null, name, false);
-    if (player == null) {
-      return null;
-    }
-    if (!Players.checkPassword(player, password)) {
-      LoginData record = loginData(player);
-      record.recordBad(d.address, CTime.ctime(db.clock().instant(), db.clock().getZone()));
-      player.setAttribute(BuiltinAttributes.LOGINDATA, record.encode());
-      return null;
-    }
-    Instant now = db.clock().instant();
-    player.setAttribute(BuiltinAttributes.LAST, CTime.ctime(now, db.clock().getZone()));
-    return player;
-  }
-
-  private int connectedCount() {
+  int connectedCount() {
     int count = 0;
     for (Descriptor d : descriptors) {
       if (d.isConnected()) {
@@ -1545,7 +979,7 @@ public final class GameServer implements Connections {
     return count;
   }
 
-  private int connectionsOf(MushObject player) {
+  int connectionsOf(MushObject player) {
     int count = 0;
     for (Descriptor d : descriptors) {
       if (d.player == player) {
@@ -1553,150 +987,6 @@ public final class GameServer implements Connections {
       }
     }
     return count;
-  }
-
-  /** {@code announce_connect}. */
-  private void announceConnect(MushObject player, Descriptor d) {
-    d.timeout = timeoutFor(player);
-    recordPlayers = Math.max(recordPlayers, connectedCount());
-    player.addFlag(Flag.CONNECTED);
-    if (d.puebloClient) {
-      player.addFlag(Flag.HTML);
-    }
-    boolean ansi = config.ansiColors();
-    if (!config.motdMessage().isEmpty()) {
-      rawNotify(
-          player,
-          ansi
-              ? "\n" + Ansi.HILITE + "MOTD:" + Ansi.NORMAL + " " + config.motdMessage() + "\n"
-              : "\nMOTD: " + config.motdMessage() + "\n");
-    }
-    if (AttributeAccess.isWizard(db, player)) {
-      if (!config.wizardMotdMessage().isEmpty()) {
-        rawNotify(
-            player,
-            ansi
-                ? Ansi.HILITE + "WIZMOTD:" + Ansi.NORMAL + " " + config.wizardMotdMessage() + "\n"
-                : "WIZMOTD: " + config.wizardMotdMessage() + "\n");
-      }
-      if (!db.isEnabled(ControlFlag.LOGINS)) {
-        rawNotify(player, "*** Logins are disabled.");
-      }
-    }
-    AttributeValue pageLock = player.getAttribute(BuiltinAttributes.LPAGE);
-    if (pageLock != null && !pageLock.text().isEmpty()) {
-      rawNotify(player, "Your PAGE LOCK is set.  You may be unable to receive some pages.");
-    }
-    player.removeFlag(Flag.VACATION);
-    String message;
-    if (connectionsOf(player) < 2) {
-      message = player.getName() + " has connected.";
-      broadcast(
-          Flag.WATCHER,
-          "GAME: "
-              + player.getName()
-              + (player.hasFlag(Flag.DARK) ? " has DARK-connected." : " has connected."));
-    } else {
-      message = player.getName() + " has reconnected.";
-      broadcast(Flag.WATCHER, "GAME: " + player.getName() + " has reconnected.");
-    }
-    announce(player, message);
-    processor.modules().connected(processor.context(player), player);
-    if (player.hasFlag(Flag.SUSPECT)) {
-      broadcast(Flag.WIZARD, "[Suspect] " + player.getName() + " has connected.");
-    }
-    if ((d.hostInfo & SiteRule.SUSPECT) != 0) {
-      broadcast(
-          Flag.WIZARD, "[Suspect site: " + d.address + "] " + player.getName() + " has connected.");
-    }
-    connectActions(player, BuiltinAttributes.ACONNECT, List.of());
-    recordLogin(player, d);
-    Looking.lookIn(
-        processor.context(player),
-        player,
-        player.getLocation(),
-        Looking.SHOW_EXITS | Looking.OBEY_TERSE | Looking.SHOW_VRML);
-  }
-
-  private static LoginData loginData(MushObject player) {
-    AttributeValue value = player.getAttribute(BuiltinAttributes.LOGINDATA);
-    return LoginData.decode(value == null ? "" : value.text());
-  }
-
-  /**
-   * {@code record_login}'s success: the player hears of failed attempts since its last login and
-   * where that came from, and {@code Logindata} and {@code Lastsite} are updated.
-   */
-  private void recordLogin(MushObject player, Descriptor d) {
-    ExecutionContext ctx = processor.context(player);
-    LoginData record = loginData(player);
-    if (record.newBad() > 0) {
-      int n = record.newBad();
-      Notify.notify(
-          ctx,
-          player,
-          "**** "
-              + n
-              + " failed connect"
-              + (n == 1 ? "" : "s")
-              + " since your last successful connect. ****");
-      LoginData.Entry last = record.bad(0);
-      Notify.notify(
-          ctx, player, "Most recent attempt was from " + last.host() + " on " + last.time() + ".");
-    }
-    if (record.good(0).isSet()) {
-      LoginData.Entry last = record.good(0);
-      Notify.notify(
-          ctx, player, "Last connect was from " + last.host() + " on " + last.time() + ".");
-    }
-    processor.modules().loggedIn(ctx, player);
-    record.recordGood(d.address, CTime.ctime(db.clock().instant(), db.clock().getZone()));
-    player.setAttribute(BuiltinAttributes.LASTSITE, d.address);
-    player.setAttribute(BuiltinAttributes.LOGINDATA, record.encode());
-  }
-
-  /**
-   * Queues {@code attribute} ({@code @aconnect} or {@code @adisconnect}) caused by {@code player}:
-   * the player's own, the master room's and its contents' ({@code use_global_aconn}; with {@code
-   * global_aconn_uselocks} only those whose USE lock it passes), and its location's zone's -- a
-   * zone thing's own, a zone room's contents'. No registers, as C passes none.
-   */
-  private void connectActions(MushObject player, AttributeDefinition attribute, List<String> args) {
-    ExecutionContext ctx = processor.context(player);
-    queueAction(ctx, player, player, attribute, args);
-    MushObject master = db.get(config.masterRoom());
-    if (MushObject.isGood(master) && config.useGlobalAconn()) {
-      queueAction(ctx, master, player, attribute, args);
-      for (MushObject obj : Locations.contents(db, master)) {
-        if (!config.globalAconnUselocks()
-            || Locks.couldDoit(ctx, player, obj, BuiltinAttributes.LUSE)) {
-          queueAction(ctx, obj, player, attribute, args);
-        }
-      }
-    }
-    MushObject loc = db.get(player.getLocation());
-    MushObject zone = loc == null ? null : db.get(loc.getZone());
-    if (config.haveZones() && MushObject.isGood(zone)) {
-      if (zone.getType() == ObjectType.THING) {
-        queueAction(ctx, zone, player, attribute, args);
-      } else if (zone.getType() == ObjectType.ROOM) {
-        for (MushObject obj : Locations.contents(db, zone)) {
-          queueAction(ctx, obj, player, attribute, args);
-        }
-      }
-    }
-  }
-
-  private void queueAction(
-      ExecutionContext ctx,
-      MushObject obj,
-      MushObject player,
-      AttributeDefinition attribute,
-      List<String> args) {
-    String action = AttributeAccess.getInherited(db, obj, attribute).text();
-    if (!action.isEmpty()) {
-      Queue.waitQue(ctx, obj, player, 0, null, null, action, args, CommandQueue.emptyRegisters());
-    }
   }
 
   /** {@code do_dbck(NOTHING, NOTHING, 0)}: no one hears "Done.". */
@@ -1737,56 +1027,6 @@ public final class GameServer implements Connections {
     }
   }
 
-  /** {@code announce_disconnect}. */
-  private void announceDisconnect(Descriptor d, String reason) {
-    MushObject player = d.player;
-    if (player.hasFlag(Flag.SUSPECT)) {
-      broadcast(Flag.WIZARD, "[Suspect] " + player.getName() + " has disconnected.");
-    }
-    if ((d.hostInfo & SiteRule.SUSPECT) != 0) {
-      broadcast(
-          Flag.WIZARD,
-          "[Suspect site: " + d.address + "] " + player.getName() + " has disconnected.");
-    }
-    if (connectionsOf(player) < 2) {
-      announce(player, player.getName() + " has disconnected.");
-      processor.modules().disconnecting(processor.context(player), player);
-      broadcast(Flag.WATCHER, "GAME: " + player.getName() + " has disconnected.");
-      player.removeFlag(Flag.CONNECTED);
-      player.removeFlag(Flag.HTML);
-      processor.modules().disconnected(processor.context(player), player);
-      connectActions(player, BuiltinAttributes.ADISCONNECT, List.of(reason));
-      undoAutoDark(d);
-      if (player.hasPower(Power.GUEST)) {
-        player.addFlag(Flag.DARK);
-      }
-    } else {
-      announce(player, player.getName() + " has partially disconnected.");
-      broadcast(Flag.WATCHER, "GAME: " + player.getName() + " has partially disconnected.");
-    }
-  }
-
-  /** The connect/disconnect {@code notify_check}: the player's surroundings, as the enactor. */
-  private void announce(MushObject player, String message) {
-    int key = Notify.INV;
-    boolean hidden = player.hasFlag(Flag.DARK) && AttributeAccess.canHide(db, player);
-    if (!player.getLocation().equals(DbRef.NOTHING) && !hidden) {
-      key |= Notify.NBR | Notify.NBR_EXITS | Notify.LOC | Notify.FWDLIST;
-    }
-    ExecutionContext ctx = processor.context(player);
-    Notify.notifyCheck(ctx, player, player, message, key);
-  }
-
-  /** {@code raw_broadcast}: to every logged-in connection whose player has {@code flag}. */
-  private void broadcast(Flag flag, String message) {
-    for (Descriptor d : List.copyOf(descriptors)) {
-      if (d.isConnected() && d.player.hasFlag(flag)) {
-        queueLine(d, message);
-        d.flush();
-      }
-    }
-  }
-
   // --- ending connections ----------------------------------------------------------------------
 
   /** {@code shutdownsock}. */
@@ -1802,7 +1042,7 @@ public final class GameServer implements Connections {
       if (reason != Reason.LOGOUT && reason != Reason.SOCKDIED) {
         d.queueWrite(files.get(TextFile.QUIT));
       }
-      announceDisconnect(d, reason.message);
+      logins.announceDisconnect(d, reason.message);
       // the player's last connection takes its @program with it
       if (d.program != null && connectionsOf(d.player) < 2) {
         endProgram(d.player);
@@ -1819,15 +1059,13 @@ public final class GameServer implements Connections {
       return;
     }
     d.closed = true;
-    if (d.session != null && reason != Reason.SOCKDIED && d.sendClose()) {
-      end(d.channel, d.key, d.session);
-    } else {
-      if (d.session != null && reason != Reason.SOCKDIED) {
-        closedSessions.add(d.session);
-      }
-      if (d.channel != null) {
-        closeQuietly(d.channel);
-      }
+    boolean closeSent = false;
+    if (d.session != null && reason != Reason.SOCKDIED) {
+      closeSent = d.sendClose();
+      relay.end(d, closeSent);
+    }
+    if (!closeSent && d.channel != null) {
+      closeQuietly(d.channel);
     }
     d.clearQueues();
     descriptors.remove(d);
@@ -1888,7 +1126,7 @@ public final class GameServer implements Connections {
     }
   }
 
-  private void rawNotify(MushObject player, String message) {
+  void rawNotify(MushObject player, String message) {
     if (message.isEmpty() || !player.hasFlag(Flag.CONNECTED)) {
       return;
     }

@@ -158,8 +158,8 @@ class RestartTest {
                 .with(TextFile.CONNECT, "CONNECT SCREEN\n")
                 .with(TextFile.QUIT, "BYE\n"));
     state.ifPresent(server::restore);
-    server.heartbeat = 200;
-    server.silence = 1500;
+    server.relay.heartbeat = 200;
+    server.relay.silence = 1500;
     link.server = server.bindRelay(new InetSocketAddress("127.0.0.1", 0), SECRET);
     serverThread = start(server::run);
   }
@@ -659,7 +659,7 @@ class RestartTest {
   void aSessionTheRelayDoesNotBringBackEnds() throws Exception {
     startServer();
     Client wiz = wizard();
-    server.sessionWait = 500;
+    server.relay.sessionWait = 500;
     wiz.send("@pcreate Bob=secret\nthink made\n");
     wiz.until("made\r\n");
     Relay other = relay(link.port(), SECRET);
