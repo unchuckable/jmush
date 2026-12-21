@@ -18,6 +18,19 @@ public final class Queue {
   }
 
   /**
+   * {@code wait_que} without a delay or semaphore: {@code command} runs as soon as its turn comes.
+   */
+  public static void add(
+      ExecutionContext ctx,
+      MushObject player,
+      MushObject cause,
+      String command,
+      List<String> args,
+      String[] registers) {
+    waitQue(ctx, player, cause, 0, null, null, command, args, registers);
+  }
+
+  /**
    * {@code wait_que(player, cause, wait, sem, attr, command, args, regs)}: queues {@code command}
    * for {@code player} -- unless it's HALTED, its owner can't pay {@code wait_cost} (now and then a
    * penny more, {@code machine_command_cost}), or the owner has too many entries queued (then all

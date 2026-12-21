@@ -398,7 +398,7 @@ final class Logins {
       List<String> args) {
     String action = AttributeAccess.getInherited(db, obj, attribute).text();
     if (!action.isEmpty()) {
-      Queue.waitQue(ctx, obj, player, 0, null, null, action, args, CommandQueue.emptyRegisters());
+      Queue.add(ctx, obj, player, action, args, CommandQueue.emptyRegisters());
     }
   }
 

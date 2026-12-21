@@ -30,20 +30,64 @@ public final class Verbs {
   }
 
   /**
-   * {@code did_it(player, thing, what, def, owhat, odef, awhat, args)}: a {@code null} attribute is
-   * C's {@code A_NULL} (nothing, not even the default); a {@code null} default means none.
+   * Starts a {@code did_it}: {@code player} acting on {@code thing}, then {@link DidIt#perform}.
    */
-  public static void perform(
-      ExecutionContext ctx,
-      MushObject player,
-      MushObject thing,
-      AttributeDefinition what,
-      String def,
-      AttributeDefinition owhat,
-      String odef,
-      AttributeDefinition awhat,
-      List<String> args) {
-    perform(ctx, player, thing, what, def, owhat, odef, awhat, args, false);
+  public static DidIt didIt(ExecutionContext ctx, MushObject player, MushObject thing) {
+    return new DidIt(ctx, player, thing);
+  }
+
+  /**
+   * {@code did_it(player, thing, what, def, owhat, odef, awhat, args)}: a {@code null} attribute is
+   * C's {@code A_NULL} (nothing, not even the default); a {@code null} default means none. Each
+   * part is optional: the actor's message ({@link #message}), the others' ({@link #others}), the
+   * action ({@link #action}) and its arguments ({@link #args}).
+   */
+  public static final class DidIt {
+    private final ExecutionContext ctx;
+    private final MushObject player;
+    private final MushObject thing;
+    private AttributeDefinition what;
+    private String def;
+    private AttributeDefinition owhat;
+    private String odef;
+    private AttributeDefinition awhat;
+    private List<String> args = List.of();
+
+    private DidIt(ExecutionContext ctx, MushObject player, MushObject thing) {
+      this.ctx = ctx;
+      this.player = player;
+      this.thing = thing;
+    }
+
+    /** What the actor sees: {@code what}'s text, else {@code def} (either may be null). */
+    public DidIt message(AttributeDefinition what, String def) {
+      this.what = what;
+      this.def = def;
+      return this;
+    }
+
+    /** What the others in the location see, after the actor's name. */
+    public DidIt others(AttributeDefinition owhat, String odef) {
+      this.owhat = owhat;
+      this.odef = odef;
+      return this;
+    }
+
+    /** The action attribute, queued for {@code thing}. */
+    public DidIt action(AttributeDefinition awhat) {
+      this.awhat = awhat;
+      return this;
+    }
+
+    /** The action's {@code %0}-{@code %9}. */
+    public DidIt args(List<String> args) {
+      this.args = args;
+      return this;
+    }
+
+    public void perform() {
+      Verbs.perform(ctx, player, thing, what, def, owhat, odef, awhat, args, false);
+    }
   }
 
   /**
@@ -127,17 +171,6 @@ public final class Verbs {
   }
 
   /** {@code did_it} with no arguments ({@code (char **)NULL, 0}). */
-  public static void perform(
-      ExecutionContext ctx,
-      MushObject player,
-      MushObject thing,
-      AttributeDefinition what,
-      String def,
-      AttributeDefinition owhat,
-      String odef,
-      AttributeDefinition awhat) {
-    perform(ctx, player, thing, what, def, owhat, odef, awhat, List.of());
-  }
 
   /**
    * The action attribute: with {@code Charges} set, one is used up per action, and once none are
@@ -168,7 +201,7 @@ public final class Verbs {
         }
       }
     }
-    Queue.waitQue(ctx, thing, player, 0, null, null, act, args, ctx.command().registerTexts());
+    Queue.add(ctx, thing, player, act, args, ctx.command().registerTexts());
   }
 
   /** {@code exec(thing, player, EV_EVAL | EV_FIGNORE | EV_TOP, text, args)}. */

@@ -1519,8 +1519,10 @@ final class MailCommands {
       notify(ctx, player, "MAIL: You sent your message to " + to.getName() + ".");
     }
     notify(ctx, to, "MAIL: You have a new message from " + player.getName() + ".");
-    Verbs.perform(
-        ctx, player, to, BuiltinAttributes.MAIL, null, null, null, BuiltinAttributes.AMAIL);
+    Verbs.didIt(ctx, player, to)
+        .message(BuiltinAttributes.MAIL, null)
+        .action(BuiltinAttributes.AMAIL)
+        .perform();
   }
 
   // ---------------------------------------------------------------- administration

@@ -136,13 +136,10 @@ final class AddedCommand implements CommandHandler {
       if (args != null
           && (!config.addcommandsObeyUselocks()
               || Locks.couldDoit(ctx, player, thing, BuiltinAttributes.LUSE))) {
-        Queue.waitQue(
+        Queue.add(
             ctx,
             thing,
             player,
-            0,
-            null,
-            null,
             text.substring(colon + 1),
             Arrays.asList(args),
             ctx.command().registerTexts());

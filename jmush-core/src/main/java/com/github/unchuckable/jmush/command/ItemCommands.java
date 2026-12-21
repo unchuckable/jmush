@@ -120,27 +120,21 @@ final class ItemCommands {
       }
       Movement.viaGeneric(ctx, thing, player.getDbRef(), player, 0);
       Notify.notify(ctx, thing, "Taken.");
-      Verbs.perform(
-          ctx,
-          player,
-          thing,
-          BuiltinAttributes.SUCC,
-          "Taken.",
-          quiet ? null : BuiltinAttributes.OSUCC,
-          null,
-          quiet ? null : BuiltinAttributes.ASUCC);
+      Verbs.didIt(ctx, player, thing)
+          .message(BuiltinAttributes.SUCC, "Taken.")
+          .others(quiet ? null : BuiltinAttributes.OSUCC, null)
+          .action(quiet ? null : BuiltinAttributes.ASUCC)
+          .perform();
     } else {
-      Verbs.perform(
-          ctx,
-          player,
-          thing,
-          BuiltinAttributes.FAIL,
-          thingLoc.equals(player.getLocation())
-              ? "You can't pick that up."
-              : "You can't take that from there.",
-          quiet ? null : BuiltinAttributes.OFAIL,
-          null,
-          quiet ? null : BuiltinAttributes.AFAIL);
+      Verbs.didIt(ctx, player, thing)
+          .message(
+              BuiltinAttributes.FAIL,
+              thingLoc.equals(player.getLocation())
+                  ? "You can't pick that up."
+                  : "You can't take that from there.")
+          .others(quiet ? null : BuiltinAttributes.OFAIL, null)
+          .action(quiet ? null : BuiltinAttributes.AFAIL)
+          .perform();
     }
   }
 
@@ -178,29 +172,21 @@ final class ItemCommands {
       case THING, PLAYER -> {
         if ((!thing.getLocation().equals(player.getDbRef()) && !wizard)
             || !Locks.couldDoit(ctx, player, thing, BuiltinAttributes.LDROP)) {
-          Verbs.perform(
-              ctx,
-              player,
-              thing,
-              BuiltinAttributes.DFAIL,
-              "You can't drop that.",
-              BuiltinAttributes.ODFAIL,
-              null,
-              BuiltinAttributes.ADFAIL);
+          Verbs.didIt(ctx, player, thing)
+              .message(BuiltinAttributes.DFAIL, "You can't drop that.")
+              .others(BuiltinAttributes.ODFAIL, null)
+              .action(BuiltinAttributes.ADFAIL)
+              .perform();
           return;
         }
         Movement.viaGeneric(ctx, thing, player.getLocation(), player, 0);
         Notify.notify(ctx, thing, "Dropped.");
         boolean quiet = (key & DROP_QUIET) != 0 && AttributeAccess.controls(ctx, player, thing);
-        Verbs.perform(
-            ctx,
-            player,
-            thing,
-            BuiltinAttributes.DROP,
-            "Dropped.",
-            quiet ? null : BuiltinAttributes.ODROP,
-            "dropped " + thing.getName() + ".",
-            quiet ? null : BuiltinAttributes.ADROP);
+        Verbs.didIt(ctx, player, thing)
+            .message(BuiltinAttributes.DROP, "Dropped.")
+            .others(quiet ? null : BuiltinAttributes.ODROP, "dropped " + thing.getName() + ".")
+            .action(quiet ? null : BuiltinAttributes.ADROP)
+            .perform();
         Movement.droppedDropto(ctx, thing, player);
       }
       case EXIT -> {
@@ -290,27 +276,21 @@ final class ItemCommands {
       return;
     }
     if (!Locks.couldDoit(ctx, giver, thing, BuiltinAttributes.LGIVE)) {
-      Verbs.perform(
-          ctx,
-          giver,
-          thing,
-          BuiltinAttributes.GFAIL,
-          "You can't give " + thing.getName() + " away.",
-          BuiltinAttributes.OGFAIL,
-          null,
-          BuiltinAttributes.AGFAIL);
+      Verbs.didIt(ctx, giver, thing)
+          .message(BuiltinAttributes.GFAIL, "You can't give " + thing.getName() + " away.")
+          .others(BuiltinAttributes.OGFAIL, null)
+          .action(BuiltinAttributes.AGFAIL)
+          .perform();
       return;
     }
     if (!Locks.couldDoit(ctx, thing, recipient, BuiltinAttributes.LRECEIVE)) {
-      Verbs.perform(
-          ctx,
-          giver,
-          recipient,
-          BuiltinAttributes.RFAIL,
-          recipient.getName() + " doesn't want " + thing.getName() + ".",
-          BuiltinAttributes.ORFAIL,
-          null,
-          BuiltinAttributes.ARFAIL);
+      Verbs.didIt(ctx, giver, recipient)
+          .message(
+              BuiltinAttributes.RFAIL,
+              recipient.getName() + " doesn't want " + thing.getName() + ".")
+          .others(BuiltinAttributes.ORFAIL, null)
+          .action(BuiltinAttributes.ARFAIL)
+          .perform();
       return;
     }
     Movement.viaGeneric(ctx, thing, recipient.getDbRef(), giver, 0);
@@ -322,24 +302,16 @@ final class ItemCommands {
       Notify.notifyWithCause(
           ctx, thing, giver, giver.getName() + " gave you to " + recipient.getName() + ".");
     }
-    Verbs.perform(
-        ctx,
-        giver,
-        thing,
-        BuiltinAttributes.DROP,
-        null,
-        BuiltinAttributes.ODROP,
-        null,
-        BuiltinAttributes.ADROP);
-    Verbs.perform(
-        ctx,
-        recipient,
-        thing,
-        BuiltinAttributes.SUCC,
-        null,
-        BuiltinAttributes.OSUCC,
-        null,
-        BuiltinAttributes.ASUCC);
+    Verbs.didIt(ctx, giver, thing)
+        .message(BuiltinAttributes.DROP, null)
+        .others(BuiltinAttributes.ODROP, null)
+        .action(BuiltinAttributes.ADROP)
+        .perform();
+    Verbs.didIt(ctx, recipient, thing)
+        .message(BuiltinAttributes.SUCC, null)
+        .others(BuiltinAttributes.OSUCC, null)
+        .action(BuiltinAttributes.ASUCC)
+        .perform();
   }
 
   /**
@@ -411,15 +383,11 @@ final class ItemCommands {
       Money.giveTo(db, giver, amount - cost);
     }
     Money.giveTo(db, recipient, cost);
-    Verbs.perform(
-        ctx,
-        giver,
-        recipient,
-        BuiltinAttributes.PAY,
-        null,
-        BuiltinAttributes.OPAY,
-        null,
-        BuiltinAttributes.APAY);
+    Verbs.didIt(ctx, giver, recipient)
+        .message(BuiltinAttributes.PAY, null)
+        .others(BuiltinAttributes.OPAY, null)
+        .action(BuiltinAttributes.APAY)
+        .perform();
   }
 
   // --- inventory, score ---
@@ -549,15 +517,11 @@ final class ItemCommands {
         .addKeyValue("victim", GameLog.object(victim))
         .addKeyValue("slay", key != KILL_KILL)
         .log("kill");
-    Verbs.perform(
-        ctx,
-        player,
-        victim,
-        BuiltinAttributes.KILL,
-        "You killed " + victim.getName() + "!",
-        BuiltinAttributes.OKILL,
-        "killed " + victim.getName() + "!",
-        BuiltinAttributes.AKILL);
+    Verbs.didIt(ctx, player, victim)
+        .message(BuiltinAttributes.KILL, "You killed " + victim.getName() + "!")
+        .others(BuiltinAttributes.OKILL, "killed " + victim.getName() + "!")
+        .action(BuiltinAttributes.AKILL)
+        .perform();
     Notify.notifyWithCause(ctx, victim, player, player.getName() + " killed you!");
     if (key == KILL_KILL) {
       cost /= 2; // the victim gets half
@@ -635,15 +599,11 @@ final class ItemCommands {
       return;
     }
     if (!ctx.couldDoit(player, thing, BuiltinAttributes.LUSE)) {
-      Verbs.perform(
-          ctx,
-          player,
-          thing,
-          BuiltinAttributes.UFAIL,
-          "You can't figure out how to use that.",
-          BuiltinAttributes.OUFAIL,
-          null,
-          BuiltinAttributes.AUFAIL);
+      Verbs.didIt(ctx, player, thing)
+          .message(BuiltinAttributes.UFAIL, "You can't figure out how to use that.")
+          .others(BuiltinAttributes.OUFAIL, null)
+          .action(BuiltinAttributes.AUFAIL)
+          .perform();
       return;
     }
     boolean doit =
@@ -651,15 +611,11 @@ final class ItemCommands {
             || !AttributeAccess.getInherited(db, thing, BuiltinAttributes.OUSE).text().isEmpty()
             || !AttributeAccess.getInherited(db, thing, BuiltinAttributes.AUSE).text().isEmpty();
     if (doit) {
-      Verbs.perform(
-          ctx,
-          player,
-          thing,
-          BuiltinAttributes.USE,
-          "You use " + thing.getName(),
-          BuiltinAttributes.OUSE,
-          "uses " + thing.getName(),
-          BuiltinAttributes.AUSE);
+      Verbs.didIt(ctx, player, thing)
+          .message(BuiltinAttributes.USE, "You use " + thing.getName())
+          .others(BuiltinAttributes.OUSE, "uses " + thing.getName())
+          .action(BuiltinAttributes.AUSE)
+          .perform();
     } else {
       Notify.notifyQuiet(ctx, player, "You can't figure out how to use that.");
     }

@@ -234,15 +234,11 @@ final class MoveCommands {
       ExecutionContext ctx, MushObject player, MushObject thing, boolean quiet) {
     Database db = ctx.database();
     if (!isEnterOk(thing) && !AttributeAccess.controls(ctx, player, thing)) {
-      Verbs.perform(
-          ctx,
-          player,
-          thing,
-          BuiltinAttributes.EFAIL,
-          Matching.NOPERM_MESSAGE,
-          quiet ? null : BuiltinAttributes.OEFAIL,
-          null,
-          quiet ? null : BuiltinAttributes.AEFAIL);
+      Verbs.didIt(ctx, player, thing)
+          .message(BuiltinAttributes.EFAIL, Matching.NOPERM_MESSAGE)
+          .others(quiet ? null : BuiltinAttributes.OEFAIL, null)
+          .action(quiet ? null : BuiltinAttributes.AEFAIL)
+          .perform();
     } else if (player == thing) {
       Notify.notify(ctx, player, "You can't enter yourself!");
     } else if (Locks.couldDoit(ctx, player, thing, BuiltinAttributes.LENTER)) {
@@ -251,15 +247,11 @@ final class MoveCommands {
       Movement.divest(ctx, player);
       Movement.stickyDropto(ctx, loc, player);
     } else {
-      Verbs.perform(
-          ctx,
-          player,
-          thing,
-          BuiltinAttributes.EFAIL,
-          "You can't enter that.",
-          quiet ? null : BuiltinAttributes.OEFAIL,
-          null,
-          quiet ? null : BuiltinAttributes.AEFAIL);
+      Verbs.didIt(ctx, player, thing)
+          .message(BuiltinAttributes.EFAIL, "You can't enter that.")
+          .others(quiet ? null : BuiltinAttributes.OEFAIL, null)
+          .action(quiet ? null : BuiltinAttributes.AEFAIL)
+          .perform();
     }
   }
 
@@ -279,15 +271,11 @@ final class MoveCommands {
     if (Locks.couldDoit(ctx, player, loc, BuiltinAttributes.LLEAVE)) {
       Movement.viaGeneric(ctx, player, loc.getLocation(), null, quiet ? Movement.HUSH_LEAVE : 0);
     } else {
-      Verbs.perform(
-          ctx,
-          player,
-          loc,
-          BuiltinAttributes.LFAIL,
-          "You can't leave.",
-          quiet ? null : BuiltinAttributes.OLFAIL,
-          null,
-          quiet ? null : BuiltinAttributes.ALFAIL);
+      Verbs.didIt(ctx, player, loc)
+          .message(BuiltinAttributes.LFAIL, "You can't leave.")
+          .others(quiet ? null : BuiltinAttributes.OLFAIL, null)
+          .action(quiet ? null : BuiltinAttributes.ALFAIL)
+          .perform();
     }
   }
 
@@ -625,15 +613,11 @@ final class MoveCommands {
         if (player != victim) {
           Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
         }
-        Verbs.perform(
-            ctx,
-            victim,
-            destination,
-            BuiltinAttributes.TFAIL,
-            "You can't teleport there!",
-            BuiltinAttributes.OTFAIL,
-            null,
-            BuiltinAttributes.ATFAIL);
+        Verbs.didIt(ctx, victim, destination)
+            .message(BuiltinAttributes.TFAIL, "You can't teleport there!")
+            .others(BuiltinAttributes.OTFAIL, null)
+            .action(BuiltinAttributes.ATFAIL)
+            .perform();
         return;
       }
       int hush = (key & TELEPORT_QUIET) != 0 ? Movement.HUSH_ENTER | Movement.HUSH_LEAVE : 0;

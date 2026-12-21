@@ -49,16 +49,7 @@ final class ControlCommands {
 
   /** {@code wait_que(player, cause, 0, NOTHING, 0, command, cargs, global_regs)}. */
   static void queue(ExecutionContext ctx, MushObject player, MushObject cause, String command) {
-    Queue.waitQue(
-        ctx,
-        player,
-        cause,
-        0,
-        null,
-        null,
-        command,
-        ctx.argumentTexts(),
-        ctx.command().registerTexts());
+    Queue.add(ctx, player, cause, command, ctx.argumentTexts(), ctx.command().registerTexts());
   }
 
   // --- @force, # ---

@@ -141,15 +141,11 @@ public final class Looking {
     if (loc.getType() == ObjectType.ROOM) {
       boolean passes = Locks.couldDoit(ctx, player, loc, BuiltinAttributes.LOCK);
       AttributeDefinition pattr = passes ? BuiltinAttributes.SUCC : BuiltinAttributes.FAIL;
-      Verbs.perform(
-          ctx,
-          player,
-          loc,
-          terse ? null : pattr,
-          null,
-          passes ? BuiltinAttributes.OSUCC : BuiltinAttributes.OFAIL,
-          null,
-          passes ? BuiltinAttributes.ASUCC : BuiltinAttributes.AFAIL);
+      Verbs.didIt(ctx, player, loc)
+          .message(terse ? null : pattr, null)
+          .others(passes ? BuiltinAttributes.OSUCC : BuiltinAttributes.OFAIL, null)
+          .action(passes ? BuiltinAttributes.ASUCC : BuiltinAttributes.AFAIL)
+          .perform();
     }
     if ((key & SHOW_ATTRIBUTES) != 0 && !db.config().quietLook() && !terse) {
       lookAttributes(ctx, player, loc);
@@ -172,15 +168,11 @@ public final class Looking {
       Notify.notify(ctx, player, unparseObject(ctx, player, thing.getDbRef(), true));
     }
     if (obeyTerse && player.hasFlag(Flag.TERSE)) {
-      Verbs.perform(
-          ctx,
-          player,
-          thing,
-          null,
-          "You see nothing special.",
-          BuiltinAttributes.ODESC,
-          null,
-          BuiltinAttributes.ADESC);
+      Verbs.didIt(ctx, player, thing)
+          .message(null, "You see nothing special.")
+          .others(BuiltinAttributes.ODESC, null)
+          .action(BuiltinAttributes.ADESC)
+          .perform();
     } else {
       showADesc(ctx, player, thing, "You see nothing special.");
     }
@@ -193,22 +185,20 @@ public final class Looking {
   /** {@code show_desc}: a location's description ({@code Idesc} from inside a non-room). */
   static void showDesc(ExecutionContext ctx, MushObject player, MushObject loc, int key) {
     if ((key & OBEY_TERSE) != 0 && player.hasFlag(Flag.TERSE)) {
-      Verbs.perform(
-          ctx, player, loc, null, null, BuiltinAttributes.ODESC, null, BuiltinAttributes.ADESC);
+      Verbs.didIt(ctx, player, loc)
+          .others(BuiltinAttributes.ODESC, null)
+          .action(BuiltinAttributes.ADESC)
+          .perform();
     } else if (loc.getType() != ObjectType.ROOM
         && (key & INNER_DESC) != 0
         && !AttributeAccess.getInherited(ctx.database(), loc, BuiltinAttributes.IDESC)
             .text()
             .isEmpty()) {
-      Verbs.perform(
-          ctx,
-          player,
-          loc,
-          BuiltinAttributes.IDESC,
-          null,
-          BuiltinAttributes.ODESC,
-          null,
-          BuiltinAttributes.ADESC);
+      Verbs.didIt(ctx, player, loc)
+          .message(BuiltinAttributes.IDESC, null)
+          .others(BuiltinAttributes.ODESC, null)
+          .action(BuiltinAttributes.ADESC)
+          .perform();
     } else {
       showADesc(ctx, player, loc, null);
     }
@@ -233,8 +223,11 @@ public final class Looking {
     if (indent) {
       ctx.command().notifyNewline(player.getDbRef());
     }
-    Verbs.perform(
-        ctx, player, loc, desc, def, BuiltinAttributes.ODESC, null, BuiltinAttributes.ADESC);
+    Verbs.didIt(ctx, player, loc)
+        .message(desc, def)
+        .others(BuiltinAttributes.ODESC, null)
+        .action(BuiltinAttributes.ADESC)
+        .perform();
     if (indent) {
       ctx.command().notifyNewline(player.getDbRef());
     }
@@ -253,7 +246,7 @@ public final class Looking {
     Database db = ctx.database();
     if (db.config().formatContents()
         && !AttributeAccess.getInherited(db, loc, BuiltinAttributes.LCON_FMT).text().isEmpty()) {
-      Verbs.perform(ctx, player, loc, BuiltinAttributes.LCON_FMT, null, null, null, null);
+      Verbs.didIt(ctx, player, loc).message(BuiltinAttributes.LCON_FMT, null).perform();
       return;
     }
     boolean canSeeLocation =
@@ -307,7 +300,7 @@ public final class Looking {
     }
     if (db.config().formatExits()
         && !AttributeAccess.getInherited(db, loc, BuiltinAttributes.LEXITS_FMT).text().isEmpty()) {
-      Verbs.perform(ctx, player, loc, BuiltinAttributes.LEXITS_FMT, null, null, null, null);
+      Verbs.didIt(ctx, player, loc).message(BuiltinAttributes.LEXITS_FMT, null).perform();
       return;
     }
     boolean dark = AttributeAccess.isDark(db, loc);

@@ -231,17 +231,11 @@ public final class Notify {
             && Locks.couldDoit(ctx, sender, target, BuiltinAttributes.LUSE);
     if (forMe && passListen && passUseLock) {
       List<String> args = trimTrailingEmpty(listenArgs);
-      Verbs.perform(
-          ctx,
-          sender,
-          target,
-          null,
-          null,
-          null,
-          null,
-          sender != target ? BuiltinAttributes.AHEAR : BuiltinAttributes.AMHEAR,
-          args);
-      Verbs.perform(ctx, sender, target, null, null, null, null, BuiltinAttributes.AAHEAR, args);
+      Verbs.didIt(ctx, sender, target)
+          .action(sender != target ? BuiltinAttributes.AHEAR : BuiltinAttributes.AMHEAR)
+          .args(args)
+          .perform();
+      Verbs.didIt(ctx, sender, target).action(BuiltinAttributes.AAHEAR).args(args).perform();
     }
     if (forMe && passUseLock && sender != target && target.hasFlag(Flag.MONITOR)) {
       CommandPatterns.match(ctx, target, sender, CommandPatterns.LISTEN, msg, msg, false);

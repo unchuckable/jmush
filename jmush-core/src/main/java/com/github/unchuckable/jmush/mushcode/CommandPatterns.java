@@ -116,13 +116,10 @@ public final class CommandPatterns {
       String[] args = pattern.match(subject);
       if (args != null) {
         match = 1;
-        Queue.waitQue(
+        Queue.add(
             ctx,
             thing,
             player,
-            0,
-            null,
-            null,
             pattern.command,
             Arrays.asList(args),
             ctx.command().registerTexts());

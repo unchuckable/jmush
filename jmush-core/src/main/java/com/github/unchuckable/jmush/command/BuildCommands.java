@@ -844,7 +844,7 @@ final class BuildCommands {
       if ((key & CLONE_PARENT) == 0) {
         clone.setParent(thing.getParent());
       }
-      Verbs.perform(ctx, player, clone, null, null, null, null, BuiltinAttributes.ACLONE);
+      Verbs.didIt(ctx, player, clone).action(BuiltinAttributes.ACLONE).perform();
     } else {
       if ((key & CLONE_PARENT) == 0 && (AttributeAccess.controls(ctx, player, thing) || parentOk)) {
         clone.setParent(thing.getParent());

@@ -670,13 +670,10 @@ public final class GameServer implements Connections {
     endProgram(player);
     MushObject programmer = db.get(program.programmer());
     if (MushObject.isGood(programmer)) {
-      Queue.waitQue(
+      Queue.add(
           processor.context(programmer),
           programmer,
           player,
-          0,
-          null,
-          null,
           commands,
           List.of(line),
           program.registers());
@@ -1010,16 +1007,9 @@ public final class GameServer implements Connections {
       queue.runTop(10);
       MushObject owner = db.get(thing.getOwner());
       if (thing.hasFlag(Flag.HAS_STARTUP) && owner != null) {
-        Verbs.perform(
-            processor.context(owner),
-            owner,
-            thing,
-            null,
-            null,
-            null,
-            null,
-            BuiltinAttributes.STARTUP,
-            List.of());
+        Verbs.didIt(processor.context(owner), owner, thing)
+            .action(BuiltinAttributes.STARTUP)
+            .perform();
         db.queue().second(db, db.clock().instant().getEpochSecond());
         queue.runTop(10);
       }

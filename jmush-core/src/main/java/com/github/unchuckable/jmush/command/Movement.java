@@ -87,22 +87,21 @@ final class Movement {
       Looking.notifyHtml(ctx, thing, "<xch_page clear=links>");
     }
     boolean quiet = unseen(db, thing, loc, canHear) || (hush & HUSH_LEAVE) != 0;
-    Verbs.perform(
-        ctx,
-        thing,
-        loc,
-        !db.config().terseShowsMoveMessages() && thing.hasFlag(Flag.TERSE)
-            ? null
-            : BuiltinAttributes.LEAVE,
-        null,
-        quiet ? null : BuiltinAttributes.OLEAVE,
-        null,
-        !quiet || (db.config().darkActions() && (hush & HUSH_LEAVE) == 0)
-            ? BuiltinAttributes.ALEAVE
-            : null);
+    Verbs.didIt(ctx, thing, loc)
+        .message(
+            !db.config().terseShowsMoveMessages() && thing.hasFlag(Flag.TERSE)
+                ? null
+                : BuiltinAttributes.LEAVE,
+            null)
+        .others(quiet ? null : BuiltinAttributes.OLEAVE, null)
+        .action(
+            !quiet || (db.config().darkActions() && (hush & HUSH_LEAVE) == 0)
+                ? BuiltinAttributes.ALEAVE
+                : null)
+        .perform();
     MushObject destination = db.get(target);
     if (!target.equals(DbRef.NOTHING) && !quiet && destination != null) {
-      Verbs.perform(ctx, thing, destination, null, null, BuiltinAttributes.OXENTER, null, null);
+      Verbs.didIt(ctx, thing, destination).others(BuiltinAttributes.OXENTER, null).perform();
     }
     if (!quiet && !thing.hasFlag(Flag.BLIND) && !loc.hasFlag(Flag.BLIND)) {
       if ((!AttributeAccess.isDark(db, thing) && !AttributeAccess.isDark(db, loc))
@@ -131,22 +130,21 @@ final class Movement {
     }
     Looking.showVrmlUrl(ctx, thing, loc);
     boolean quiet = unseen(db, thing, loc, canHear) || (hush & HUSH_ENTER) != 0;
-    Verbs.perform(
-        ctx,
-        thing,
-        loc,
-        !db.config().terseShowsMoveMessages() && thing.hasFlag(Flag.TERSE)
-            ? null
-            : BuiltinAttributes.ENTER,
-        null,
-        quiet ? null : BuiltinAttributes.OENTER,
-        null,
-        !quiet || (db.config().darkActions() && (hush & HUSH_ENTER) == 0)
-            ? BuiltinAttributes.AENTER
-            : null);
+    Verbs.didIt(ctx, thing, loc)
+        .message(
+            !db.config().terseShowsMoveMessages() && thing.hasFlag(Flag.TERSE)
+                ? null
+                : BuiltinAttributes.ENTER,
+            null)
+        .others(quiet ? null : BuiltinAttributes.OENTER, null)
+        .action(
+            !quiet || (db.config().darkActions() && (hush & HUSH_ENTER) == 0)
+                ? BuiltinAttributes.AENTER
+                : null)
+        .perform();
     MushObject source = db.get(src);
     if (!src.equals(DbRef.NOTHING) && !quiet && source != null) {
-      Verbs.perform(ctx, thing, source, null, null, BuiltinAttributes.OXLEAVE, null, null);
+      Verbs.didIt(ctx, thing, source).others(BuiltinAttributes.OXLEAVE, null).perform();
     }
     if (!quiet
         && canHear
@@ -187,15 +185,11 @@ final class Movement {
     boolean canHear = Hearing.isHearer(ctx, thing);
     leaveLocation(ctx, thing, target, cause, canHear, hush);
     moveObject(ctx, thing, target);
-    Verbs.perform(
-        ctx,
-        thing,
-        thing,
-        BuiltinAttributes.MOVE,
-        null,
-        BuiltinAttributes.OMOVE,
-        null,
-        BuiltinAttributes.AMOVE);
+    Verbs.didIt(ctx, thing, thing)
+        .message(BuiltinAttributes.MOVE, null)
+        .others(BuiltinAttributes.OMOVE, null)
+        .action(BuiltinAttributes.AMOVE)
+        .perform();
     enterLocation(ctx, thing, src, cause, canHear, hush);
   }
 
@@ -214,35 +208,23 @@ final class Movement {
     boolean quiet = darkWizard(db, thing) || (hush & HUSH_EXIT) != 0;
     boolean action = !quiet || (db.config().darkActions() && (hush & HUSH_EXIT) == 0);
     boolean terse = !db.config().terseShowsMoveMessages() && thing.hasFlag(Flag.TERSE);
-    Verbs.perform(
-        ctx,
-        thing,
-        exit,
-        terse ? null : BuiltinAttributes.SUCC,
-        null,
-        quiet ? null : BuiltinAttributes.OSUCC,
-        null,
-        action ? BuiltinAttributes.ASUCC : null);
+    Verbs.didIt(ctx, thing, exit)
+        .message(terse ? null : BuiltinAttributes.SUCC, null)
+        .others(quiet ? null : BuiltinAttributes.OSUCC, null)
+        .action(action ? BuiltinAttributes.ASUCC : null)
+        .perform();
     leaveLocation(ctx, thing, target, cause, canHear, hush);
     moveObject(ctx, thing, target);
-    Verbs.perform(
-        ctx,
-        thing,
-        exit,
-        terse ? null : BuiltinAttributes.DROP,
-        null,
-        quiet ? null : BuiltinAttributes.ODROP,
-        null,
-        action ? BuiltinAttributes.ADROP : null);
-    Verbs.perform(
-        ctx,
-        thing,
-        thing,
-        BuiltinAttributes.MOVE,
-        null,
-        BuiltinAttributes.OMOVE,
-        null,
-        BuiltinAttributes.AMOVE);
+    Verbs.didIt(ctx, thing, exit)
+        .message(terse ? null : BuiltinAttributes.DROP, null)
+        .others(quiet ? null : BuiltinAttributes.ODROP, null)
+        .action(action ? BuiltinAttributes.ADROP : null)
+        .perform();
+    Verbs.didIt(ctx, thing, thing)
+        .message(BuiltinAttributes.MOVE, null)
+        .others(BuiltinAttributes.OMOVE, null)
+        .action(BuiltinAttributes.AMOVE)
+        .perform();
     enterLocation(ctx, thing, src, cause, canHear, hush);
     stickyDropto(ctx, db.get(src), thing);
   }
@@ -268,15 +250,11 @@ final class Movement {
             failure = "You can't be teleported out!";
             Notify.notifyQuiet(ctx, cause, "You can't teleport that out!");
           }
-          Verbs.perform(
-              ctx,
-              thing,
-              source,
-              BuiltinAttributes.TOFAIL,
-              failure,
-              BuiltinAttributes.OTOFAIL,
-              null,
-              BuiltinAttributes.ATOFAIL);
+          Verbs.didIt(ctx, thing, source)
+              .message(BuiltinAttributes.TOFAIL, failure)
+              .others(BuiltinAttributes.OTOFAIL, null)
+              .action(BuiltinAttributes.ATOFAIL)
+              .perform();
           return false;
         }
         if (current.getType() == ObjectType.ROOM) {
@@ -291,30 +269,22 @@ final class Movement {
     DbRef target = resolve(thing, dest);
     boolean canHear = Hearing.isHearer(ctx, thing);
     if ((hush & HUSH_LEAVE) == 0) {
-      Verbs.perform(ctx, thing, thing, null, null, BuiltinAttributes.OXTPORT, null, null);
+      Verbs.didIt(ctx, thing, thing).others(BuiltinAttributes.OXTPORT, null).perform();
     }
     leaveLocation(ctx, thing, target, null, canHear, hush);
     moveObject(ctx, thing, target);
     if ((hush & HUSH_ENTER) == 0) {
-      Verbs.perform(
-          ctx,
-          thing,
-          thing,
-          BuiltinAttributes.TPORT,
-          null,
-          BuiltinAttributes.OTPORT,
-          null,
-          BuiltinAttributes.ATPORT);
+      Verbs.didIt(ctx, thing, thing)
+          .message(BuiltinAttributes.TPORT, null)
+          .others(BuiltinAttributes.OTPORT, null)
+          .action(BuiltinAttributes.ATPORT)
+          .perform();
     }
-    Verbs.perform(
-        ctx,
-        thing,
-        thing,
-        BuiltinAttributes.MOVE,
-        null,
-        BuiltinAttributes.OMOVE,
-        null,
-        BuiltinAttributes.AMOVE);
+    Verbs.didIt(ctx, thing, thing)
+        .message(BuiltinAttributes.MOVE, null)
+        .others(BuiltinAttributes.OMOVE, null)
+        .action(BuiltinAttributes.AMOVE)
+        .perform();
     enterLocation(ctx, thing, src, null, canHear, hush);
     divest(ctx, thing);
     stickyDropto(ctx, source, thing);
@@ -391,15 +361,11 @@ final class Movement {
     } else {
       boolean dark = AttributeAccess.isDark(db, player);
       boolean hushed = (hush & HUSH_EXIT) != 0;
-      Verbs.perform(
-          ctx,
-          player,
-          exit,
-          BuiltinAttributes.FAIL,
-          failure,
-          dark || hushed ? null : BuiltinAttributes.OFAIL,
-          null,
-          hushed || (dark && !db.config().darkActions()) ? null : BuiltinAttributes.AFAIL);
+      Verbs.didIt(ctx, player, exit)
+          .message(BuiltinAttributes.FAIL, failure)
+          .others(dark || hushed ? null : BuiltinAttributes.OFAIL, null)
+          .action(hushed || (dark && !db.config().darkActions()) ? null : BuiltinAttributes.AFAIL)
+          .perform();
     }
   }
 

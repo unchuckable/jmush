@@ -181,16 +181,8 @@ public final class CronCommands {
       }
       String command = AttributeAccess.getInherited(db, obj, e.attribute()).text();
       if (!command.isEmpty()) {
-        Queue.waitQue(
-            processor.context(obj),
-            obj,
-            obj,
-            0,
-            null,
-            null,
-            command,
-            List.of(),
-            CommandQueue.emptyRegisters());
+        Queue.add(
+            processor.context(obj), obj, obj, command, List.of(), CommandQueue.emptyRegisters());
       }
     }
   }

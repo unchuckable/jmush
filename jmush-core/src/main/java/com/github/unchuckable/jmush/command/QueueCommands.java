@@ -190,7 +190,7 @@ final class QueueCommands {
       Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
       return;
     }
-    Verbs.perform(ctx, player, target.thing(), null, null, null, null, target.attribute(), args);
+    Verbs.didIt(ctx, player, target.thing()).action(target.attribute()).args(args).perform();
     if ((key & TRIG_QUIET) == 0 && !player.hasFlag(Flag.QUIET)) {
       Notify.notifyQuiet(ctx, player, "Triggered.");
     }
