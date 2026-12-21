@@ -22,6 +22,7 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * A {@link Store} in an SQLite file. A save never touches the current file: it copies it ({@code
@@ -512,16 +514,10 @@ public final class SqliteStore implements Store {
 
   /** Enum values as space-separated Java names, in declaration order. */
   private static String join(Collection<? extends Enum<?>> values) {
-    StringBuilder sb = new StringBuilder();
-    List<Enum<?>> sorted = new ArrayList<>(values);
-    sorted.sort((a, b) -> Integer.compare(a.ordinal(), b.ordinal()));
-    for (Enum<?> value : sorted) {
-      if (!sb.isEmpty()) {
-        sb.append(' ');
-      }
-      sb.append(value.name());
-    }
-    return sb.toString();
+    return values.stream()
+        .sorted(Comparator.comparingInt(Enum::ordinal))
+        .map(Enum::name)
+        .collect(Collectors.joining(" "));
   }
 
   private static <E extends Enum<E>> Set<E> names(Class<E> type, String text) {

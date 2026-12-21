@@ -779,25 +779,21 @@ final class ExamineCommands {
    * after it, but tests the pointer rather than the character, so any {@code ^} value counts).
    */
   private static boolean monitorListens(MushObject what) {
-    if (!what.hasFlag(Flag.MONITOR)) {
-      return false;
-    }
-    for (var entry : what.getAttributes().entrySet()) {
-      if (!entry.getKey().hasFlag(AttributeFlag.NOPROG)
-          && !entry.getValue().hasFlag(AttributeFlag.NOPROG)
-          && entry.getValue().text().startsWith("^")) {
-        return true;
-      }
-    }
-    return false;
+    return what.hasFlag(Flag.MONITOR) && hasOwnPattern(what, '^');
   }
 
   /** {@code Commer}: a {@code $}-command among the object's own attributes. */
   private static boolean hasCommands(MushObject thing) {
+    return hasOwnPattern(thing, '$');
+  }
+
+  /** Whether one of {@code thing}'s own values, not NOPROG, starts with {@code token}. */
+  private static boolean hasOwnPattern(MushObject thing, char token) {
     for (var entry : thing.getAttributes().entrySet()) {
       if (!entry.getKey().hasFlag(AttributeFlag.NOPROG)
           && !entry.getValue().hasFlag(AttributeFlag.NOPROG)
-          && entry.getValue().text().startsWith("$")) {
+          && !entry.getValue().text().isEmpty()
+          && entry.getValue().text().charAt(0) == token) {
         return true;
       }
     }
