@@ -121,7 +121,7 @@ public final class CommandQueue {
   /** Ten empty register texts. */
   public static String[] emptyRegisters() {
     String[] texts = new String[REGISTER_COUNT];
-    java.util.Arrays.fill(texts, "");
+    Arrays.fill(texts, "");
     return texts;
   }
 

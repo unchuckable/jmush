@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.config.ConfigDirective;
 import com.github.unchuckable.jmush.config.ConfigDirectives;
 import com.github.unchuckable.jmush.config.LogOptions;
@@ -28,7 +29,9 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -118,7 +121,7 @@ public final class ListCommands {
   }
 
   private static List<AttributeDefinition> attributeOrder() {
-    java.util.Map<String, AttributeDefinition> byName = new java.util.HashMap<>();
+    Map<String, AttributeDefinition> byName = new HashMap<>();
     for (AttributeDefinition definition : BuiltinAttributes.ALL) {
       byName.put(definition.name(), definition);
     }
@@ -583,7 +586,7 @@ public final class ListCommands {
 
   /** {@code mudconf.<field>} as a number, through the directive that sets it. */
   private static int number(MushConfig config, String field) {
-    return com.github.unchuckable.jmush.clib.CNumbers.atoi(text(config, field));
+    return CNumbers.atoi(text(config, field));
   }
 
   private static String text(MushConfig config, String field) {
@@ -751,10 +754,7 @@ public final class ListCommands {
         continue;
       }
       MushConfig.ConfigValue value = config.display(directive.name());
-      boolean on =
-          value != null
-              && value.value() != null
-              && com.github.unchuckable.jmush.clib.CNumbers.atoi(value.value()) != 0;
+      boolean on = value != null && value.value() != null && CNumbers.atoi(value.value()) != 0;
       String help = directive.description();
       Notify.raw(
           ctx, player, String.format("%-25s %c %s?", directive.name(), on ? 'Y' : 'N', help));

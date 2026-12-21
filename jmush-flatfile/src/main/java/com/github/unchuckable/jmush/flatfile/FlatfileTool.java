@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ServiceConfigurationError;
 
 /**
  * The {@code jmush-flatfile} command. {@code import <flatfile> <jmush.db> [<module>=<file> ...]}
@@ -52,7 +53,7 @@ public final class FlatfileTool {
     Map<String, ModuleFileConverter> converters;
     try {
       converters = converters(moduleDirectories(args), err);
-    } catch (UncheckedIOException | java.util.ServiceConfigurationError e) {
+    } catch (UncheckedIOException | ServiceConfigurationError e) {
       err.println("jmush-flatfile: " + e.getMessage());
       return 1;
     }

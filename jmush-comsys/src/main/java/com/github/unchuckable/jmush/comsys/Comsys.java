@@ -25,6 +25,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * One game's comsys: {@code comsys.c}'s channels, aliases and per-player alias lists, and the
@@ -85,7 +86,7 @@ final class Comsys {
   }
 
   /** The players with aliases. */
-  java.util.Set<DbRef> aliasPlayers() {
+  Set<DbRef> aliasPlayers() {
     return aliasLists.keySet();
   }
 

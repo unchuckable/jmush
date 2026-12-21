@@ -42,6 +42,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -1063,7 +1064,7 @@ public final class GameServer implements Connections {
 
   /** The log entries for a connection that ends or logs out. */
   private void logClosing(Descriptor d, Reason reason) {
-    String why = reason.name().toLowerCase(java.util.Locale.ROOT);
+    String why = reason.name().toLowerCase(Locale.ROOT);
     if (d.isConnected()) {
       MushObject player = d.player;
       GameLog.at(config, LogCategory.LOGINS)

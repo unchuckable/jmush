@@ -353,7 +353,7 @@ public final class AttributeAccess {
    * without a type -- C's TYPE_ROOM bits, {@code 0}, so an {@code R}.
    */
   public static String flagString(
-      Database db, MushObject player, ObjectType type, java.util.Set<Flag> flags) {
+      Database db, MushObject player, ObjectType type, Set<Flag> flags) {
     StringBuilder out = new StringBuilder();
     char letter = (type == null ? ObjectType.ROOM : type).letter();
     if (letter != ' ') {

@@ -34,6 +34,7 @@ import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.Queue;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import org.slf4j.event.Level;
 
 /**
@@ -162,7 +163,7 @@ final class Logins {
     GameLog.at(config, LogCategory.LOGINS)
         .addKeyValue("descriptor", d.number)
         .addKeyValue("address", d.address)
-        .addKeyValue("reason", reason.name().toLowerCase(java.util.Locale.ROOT))
+        .addKeyValue("reason", reason.name().toLowerCase(Locale.ROOT))
         .log("login refused");
     d.queueWrite(files.get(file));
     if (!message.isEmpty()) {

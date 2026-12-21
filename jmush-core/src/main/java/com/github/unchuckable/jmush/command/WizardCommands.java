@@ -21,6 +21,7 @@ import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import java.util.List;
+import java.util.Locale;
 import org.slf4j.event.Level;
 
 /**
@@ -60,7 +61,7 @@ final class WizardCommands {
     db.setEnabled(flag, enable);
     GameLog.at(db.config(), LogCategory.CONFIG_CHANGES)
         .addKeyValue("player", GameLog.object(player))
-        .addKeyValue("flag", flag.name().toLowerCase(java.util.Locale.ROOT))
+        .addKeyValue("flag", flag.name().toLowerCase(Locale.ROOT))
         .addKeyValue("enabled", enable)
         .log("control flag");
     if (!player.hasFlag(Flag.QUIET)) {

@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -264,7 +265,7 @@ public final class FunctionRegistry {
       }
     }
     Map<String, FunctionEntry> base = Map.copyOf(extended);
-    Set<String> builtins = new java.util.HashSet<>(names);
+    Set<String> builtins = new HashSet<>(names);
     for (Map.Entry<ProductionPatch, Map<String, FunctionEntry>> patch : patched.entrySet()) {
       if (config.patchEnabled(patch.getKey())) {
         builtins.addAll(patch.getValue().keySet());

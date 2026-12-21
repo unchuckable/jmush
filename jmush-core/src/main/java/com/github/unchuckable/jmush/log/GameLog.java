@@ -34,8 +34,11 @@ public final class GameLog {
 
   /** Whether {@code category} is logged at {@code level}. */
   public static boolean enabled(MushConfig config, LogCategory category, Level level) {
-    return (category == LogCategory.SERVER || (config.logEvents() & category.bit()) != 0)
-        && category.logger().isEnabledForLevel(level);
+    return switchedOn(config, category) && category.logger().isEnabledForLevel(level);
+  }
+
+  private static boolean switchedOn(MushConfig config, LogCategory category) {
+    return category == LogCategory.SERVER || (config.logEvents() & category.bit()) != 0;
   }
 
   /** An INFO entry in {@code category}, or nothing if it's switched off. */
@@ -45,10 +48,9 @@ public final class GameLog {
 
   /** An entry at {@code level} in {@code category}, or nothing if it's switched off. */
   public static LoggingEventBuilder at(MushConfig config, LogCategory category, Level level) {
-    if (category != LogCategory.SERVER && (config.logEvents() & category.bit()) == 0) {
-      return NOPLoggingEventBuilder.singleton();
-    }
-    return category.logger().atLevel(level);
+    return switchedOn(config, category)
+        ? category.logger().atLevel(level)
+        : NOPLoggingEventBuilder.singleton();
   }
 
   /** An object as a log value: {@code Name(#12)}, or just the dbref for a missing one. */

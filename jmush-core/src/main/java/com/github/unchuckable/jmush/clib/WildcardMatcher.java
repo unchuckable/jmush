@@ -134,7 +134,10 @@ public final class WildcardMatcher {
       } else {
         next[length] = false;
         for (int j = 0; j < length; j++) {
-          next[j] = row[j + 1] && (token == ANY_ONE || lower(subject.charAt(j)) == lower(token));
+          next[j] =
+              row[j + 1]
+                  && (token == ANY_ONE
+                      || CLocale.toLower(subject.charAt(j)) == CLocale.toLower((char) token));
         }
       }
       boolean[] swap = row;
@@ -171,8 +174,4 @@ public final class WildcardMatcher {
 
   private static final int ANY_ONE = -1;
   private static final int ANY_RUN = -2;
-
-  private static int lower(int c) {
-    return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
-  }
 }

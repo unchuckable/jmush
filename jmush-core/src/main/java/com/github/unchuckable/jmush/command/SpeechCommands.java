@@ -291,19 +291,32 @@ final class SpeechCommands {
   }
 
   /**
+   * The speech commands' pose rule: what follows the actor's name for a message starting with
+   * {@code :} (after a space) or {@code ;} (directly), else null -- the message is spoken.
+   */
+  private static String poseText(String message) {
+    if (message.startsWith(":")) {
+      return " " + message.substring(1);
+    }
+    return message.startsWith(";") ? message.substring(1) : null;
+  }
+
+  /** A spoken message's text: without a leading {@code "}. */
+  private static String spokenText(String message) {
+    return message.startsWith("\"") ? message.substring(1) : message;
+  }
+
+  /**
    * A shout's text after the speaker's name: {@code :} poses (the colon becomes a space), {@code ;}
    * poses without a space, else (a leading {@code "} dropped) {@code verb} and the quoted message.
    */
   private static String shoutText(String message, String verb) {
-    if (message.startsWith(":")) {
-      return " " + message.substring(1);
+    String pose = poseText(message);
+    if (pose != null) {
+      return pose;
     }
-    if (message.startsWith(";")) {
-      return message.substring(1);
-    }
-    String text = message.startsWith("\"") ? message.substring(1) : message;
     StringBuilder out = new StringBuilder(verb);
-    Lbuf.appendSafeStr(out, text);
+    Lbuf.appendSafeStr(out, spokenText(message));
     Lbuf.appendTruncating(out, "\"");
     return out.toString();
   }
@@ -541,12 +554,11 @@ final class SpeechCommands {
   private static void whisper(
       ExecutionContext ctx, MushObject player, MushObject target, String message) {
     Database db = ctx.database();
-    if (message.startsWith(":")) {
-      whisperPose(ctx, player, target, " " + message.substring(1));
-    } else if (message.startsWith(";")) {
-      whisperPose(ctx, player, target, message.substring(1));
+    String pose = poseText(message);
+    if (pose != null) {
+      whisperPose(ctx, player, target, pose);
     } else {
-      String text = message.startsWith("\"") ? message.substring(1) : message;
+      String text = spokenText(message);
       Notify.notify(ctx, player, "You whisper \"" + text + "\" to " + target.getName() + ".");
       Notify.notifyWithCause(ctx, target, player, player.getName() + " whispers \"" + text + "\"");
     }
@@ -812,12 +824,12 @@ final class SpeechCommands {
     if (message.isEmpty()) {
       Notify.notify(ctx, player, "You last paged " + names + ".");
       return;
-    } else if (message.startsWith(":") || message.startsWith(";")) {
-      String pose = (message.charAt(0) == ':' ? " " : "") + message.substring(1);
+    } else if (poseText(message) != null) {
+      String pose = poseText(message);
       omessage = "From afar, " + (many ? "to " + names + ": " : "") + name + pose;
       imessage = "Long distance to " + names + ": " + name + pose;
     } else {
-      String text = message.startsWith("\"") ? message.substring(1) : message;
+      String text = spokenText(message);
       omessage = (many ? "To " + names + ", " : "") + name + " pages: " + text;
       imessage = "You paged " + names + " with '" + text + "'.";
     }

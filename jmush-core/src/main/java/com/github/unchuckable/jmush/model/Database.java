@@ -6,6 +6,7 @@ import com.github.unchuckable.jmush.config.MushConfig.Diagnostic;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -51,8 +52,7 @@ public final class Database {
   private final MushConfig config;
   private final TextRules text;
   private final Map<String, Flag> flagAliases = new HashMap<>();
-  private final java.util.EnumMap<DefaultFlags, Set<Flag>> defaultFlags =
-      new java.util.EnumMap<>(DefaultFlags.class);
+  private final EnumMap<DefaultFlags, Set<Flag>> defaultFlags = new EnumMap<>(DefaultFlags.class);
   // player_htab: lowercased name -> player; on a clash the lowest dbref holds the name
   private final Map<String, MushObject> playerNames = new HashMap<>();
   // the key each indexed player is filed under (identity: MushObject has no equals)
@@ -367,7 +367,7 @@ public final class Database {
       return;
     }
     if (n >= timeUsed.length) {
-      timeUsed = java.util.Arrays.copyOf(timeUsed, Math.max(n + 1, timeUsed.length * 2));
+      timeUsed = Arrays.copyOf(timeUsed, Math.max(n + 1, timeUsed.length * 2));
     }
     timeUsed[n] += Math.max(0, nanos);
   }

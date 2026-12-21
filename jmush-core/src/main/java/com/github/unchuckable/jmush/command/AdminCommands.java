@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.ModifyBits;
+import com.github.unchuckable.jmush.config.ConfigDirectives;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.log.GameLog;
 import com.github.unchuckable.jmush.log.LogCategory;
@@ -208,7 +209,7 @@ public final class AdminCommands {
     String name = value.substring(0, i);
     String names = i < value.length() ? value.substring(i + 1) : "";
     // only C's own directives are in conftable
-    if (com.github.unchuckable.jmush.config.ConfigDirectives.byName(name).isEmpty()) {
+    if (ConfigDirectives.byName(name).isEmpty()) {
       tell.accept("Config directive " + name + " not found");
       return -1;
     }

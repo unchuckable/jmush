@@ -13,6 +13,7 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
@@ -319,7 +320,7 @@ public final class Notify {
     while (count > 0 && (args[count - 1] == null || args[count - 1].isEmpty())) {
       count--;
     }
-    return java.util.Arrays.asList(args).subList(0, count);
+    return Arrays.asList(args).subList(0, count);
   }
 
   /**

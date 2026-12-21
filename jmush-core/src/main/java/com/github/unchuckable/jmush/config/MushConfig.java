@@ -1697,12 +1697,18 @@ public final class MushConfig {
           tableAccess.add(new TableAccessLine(name, value, source));
       case "config_access" -> configAccess.add(new ConfigAccessLine(value, false, source));
       case "config_read_access" -> configAccess.add(new ConfigAccessLine(value, true, source));
-      case "forbid_site" -> site(accessSites, name, value, source, SiteRule.FORBIDDEN);
-      case "register_site" -> site(accessSites, name, value, source, SiteRule.REGISTRATION);
-      case "guest_site" -> site(accessSites, name, value, source, SiteRule.NO_GUEST);
-      case "permit_site" -> site(accessSites, name, value, source, 0);
-      case "suspect_site" -> site(suspectSites, name, value, source, SiteRule.SUSPECT);
-      case "trust_site" -> site(suspectSites, name, value, source, 0);
+      case "forbid_site",
+              "register_site",
+              "guest_site",
+              "permit_site",
+              "suspect_site",
+              "trust_site" ->
+          addSite(
+              name,
+              value,
+              source,
+              false,
+              detail -> report(Diagnostic.Kind.INVALID_VALUE, name, detail, source));
       case "helpfile" -> helpFile(name, value, source, false);
       case "raw_helpfile" -> helpFile(name, value, source, true);
       case "bad_name" -> badName(value, false);
@@ -1724,16 +1730,12 @@ public final class MushConfig {
         signalActionExit = action.value() == 1;
         sources.put(name, source);
       }
-      case "log", "log_options" -> {
-        setLogBits(
-            name,
-            modifyLogBits(
-                    name,
-                    value,
-                    detail -> report(Diagnostic.Kind.INVALID_VALUE, name, detail, source))
-                .bits());
-        sources.put(name, source);
-      }
+      case "log", "log_options" ->
+          setLog(
+              name,
+              value,
+              source,
+              detail -> report(Diagnostic.Kind.INVALID_VALUE, name, detail, source));
       default -> {
         unhonoredValues.put(name, value);
         report(
@@ -1913,13 +1915,35 @@ public final class MushConfig {
     }
   }
 
-  /** {@code cf_site}: a rule at the end of its list (config lines apply in order). */
-  private void site(List<SiteRule> list, String name, String value, Source source, int flag) {
+  /** {@code cf_site}'s directives: whether each adds to the suspect list, and with which flag. */
+  private record SiteDirective(boolean suspect, int flag) {}
+
+  private static final Map<String, SiteDirective> SITE_DIRECTIVES =
+      Map.of(
+          "forbid_site", new SiteDirective(false, SiteRule.FORBIDDEN),
+          "register_site", new SiteDirective(false, SiteRule.REGISTRATION),
+          "guest_site", new SiteDirective(false, SiteRule.NO_GUEST),
+          "permit_site", new SiteDirective(false, 0),
+          "suspect_site", new SiteDirective(true, SiteRule.SUSPECT),
+          "trust_site", new SiteDirective(true, 0));
+
+  /**
+   * {@code cf_site}: a rule of the {@code name} directive's kind -- at the end of its list from the
+   * file (whose lines apply in order), first at runtime. Returns C's status: 0, or -1 for a value
+   * that isn't a site (told to {@code problem}).
+   */
+  private int addSite(
+      String name, String value, Source source, boolean atRuntime, Consumer<String> problem) {
+    SiteDirective directive = SITE_DIRECTIVES.get(name);
+    List<SiteRule> list = directive.suspect() ? suspectSites : accessSites;
     try {
-      list.add(SiteRule.parse(value, flag));
+      SiteRule rule = SiteRule.parse(value, directive.flag());
+      list.add(atRuntime ? 0 : list.size(), rule);
       sources.put(name, source);
+      return 0;
     } catch (IllegalArgumentException e) {
-      report(Diagnostic.Kind.INVALID_VALUE, name, e.getMessage(), source);
+      problem.accept(e.getMessage());
+      return -1;
     }
   }
 
@@ -2052,6 +2076,14 @@ public final class MushConfig {
 
   /** {@code mudconf.log_info} (the {@code log_options} directive's, {@link LogOptions#DATA}). */
   private int logData = LogOptions.DEFAULT_DATA;
+
+  /** {@code log}/{@code log_options}: changes the bits and remembers where; C's status. */
+  private int setLog(String name, String value, Source source, Consumer<String> problem) {
+    ModifyBits.Result result = modifyLogBits(name, value, problem);
+    setLogBits(name, result.bits());
+    sources.put(name, source);
+    return result.status();
+  }
 
   /** {@code log} or {@code log_options} changed by {@code value}. */
   private ModifyBits.Result modifyLogBits(String name, String value, Consumer<String> tell) {
@@ -2238,10 +2270,7 @@ public final class MushConfig {
       return 0;
     }
     if (name.equals("log") || name.equals("log_options")) {
-      ModifyBits.Result result = modifyLogBits(name, value, tell);
-      setLogBits(name, result.bits());
-      sources.put(name, source);
-      return result.status();
+      return setLog(name, value, source, tell);
     }
     Optional<ConfigDirective> found = ConfigDirectives.byName(name);
     if (found.isEmpty()) {
@@ -2254,23 +2283,13 @@ public final class MushConfig {
     }
     ConfigDirective directive = found.get();
     switch (name) {
-      case "forbid_site" -> {
-        return runtimeSite(accessSites, value, SiteRule.FORBIDDEN, source, name, tell);
-      }
-      case "register_site" -> {
-        return runtimeSite(accessSites, value, SiteRule.REGISTRATION, source, name, tell);
-      }
-      case "guest_site" -> {
-        return runtimeSite(accessSites, value, SiteRule.NO_GUEST, source, name, tell);
-      }
-      case "permit_site" -> {
-        return runtimeSite(accessSites, value, 0, source, name, tell);
-      }
-      case "suspect_site" -> {
-        return runtimeSite(suspectSites, value, SiteRule.SUSPECT, source, name, tell);
-      }
-      case "trust_site" -> {
-        return runtimeSite(suspectSites, value, 0, source, name, tell);
+      case "forbid_site",
+          "register_site",
+          "guest_site",
+          "permit_site",
+          "suspect_site",
+          "trust_site" -> {
+        return addSite(name, value, source, true, tell);
       }
       case "include", "helpfile", "raw_helpfile" -> {
         return -1; // only valid during startup
@@ -2348,24 +2367,6 @@ public final class MushConfig {
       return 1;
     }
     return 0;
-  }
-
-  /** {@code cf_site} at runtime: the rule goes first, ahead of the file's. */
-  private int runtimeSite(
-      List<SiteRule> list,
-      String value,
-      int flag,
-      Source source,
-      String name,
-      Consumer<String> tell) {
-    try {
-      list.add(0, SiteRule.parse(value, flag));
-      sources.put(name, source);
-      return 0;
-    } catch (IllegalArgumentException e) {
-      tell.accept(e.getMessage());
-      return -1;
-    }
   }
 
   /** The honored directives' names and C defaults, for tests checking them against the catalog. */
