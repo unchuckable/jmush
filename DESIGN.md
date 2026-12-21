@@ -457,9 +457,12 @@ Mostly these are places where C's behavior is random, a memory-aliasing accident
 state that leaks between checks; the rule of thumb is that being more deterministic (e.g. a
 stable sort where C's is unstable) is safe to add, while removing determinism isn't.
 
-- **No Tcl.** 3.0's optional Tcl integration (`tclclear`, `tcleval`, `tclmodule`,
-  `tclparams`, `tclregs`) is deliberately not ported (maintainer decision 2026-12-03); structured
-  scripting is to come from another embedded language, likely Lua (see Future considerations).
+- **No Tcl.** The `tclclear`, `tcleval`, `tclmodule`, `tclparams` and `tclregs` functions are
+  not implemented, and that isn't a divergence: 3.0-p4 has only their declarations and table rows,
+  behind a `TCL_INTERP_SUPPORT` that nothing defines (no bodies, no configure option), so no C
+  build has them either -- they're `#-1 FUNCTION (...) NOT FOUND` on both. Not to be added
+  (maintainer decision 2026-12-03); structured scripting is to come from another embedded
+  language, likely Lua (see Future considerations).
 - **`sortby()` is stable.** C's `sane_qsort` picks a random pivot, so how it orders elements
   the comparison calls equal varies from run to run; jmush's merge sort keeps their order. Like
   C's, it tolerates inconsistent comparisons (never fails).
@@ -691,11 +694,59 @@ Entries:
   not probed on production. Guesses: `#-1 PERMISSION DENIED` where the vanilla side-effect
   functions give it, the calling command's registers, and `:message` after the attribute as in the
   command.
-- **Not yet modeled**: the command-side
-  ones (`TELEXIT`, `PEMIT_FIX`, `MOVEHOOK`, `COMSYS_BUG`, `DECOMPILE_DB`,
-  `ATTRIB_WILDCARDS`, `MAIL_SEPARATOR`, ...), which need the command layer. Several flags have
-  no description at all (`STRING_MODS`, `FIXVATTRFUCKER`, `INV_CONFORMAT`, `RAWSTRING_FIX`,
-  ...).
+- **The command-side patches** (built 2026-12-21 from the descriptions plus read-only probes of
+  production through a mortal's and a wizard's client session -- `think`, `examine`, `@decompile`,
+  `@list`, help -- nothing that changes the game; tests in `CommandPatchesTest`,
+  `ComsysModuleTest`, `MailModuleTest`):
+  - **Hook attributes**: production's `@list attributes` has `COMSYSHOOK MOVEBEFOREHOOK
+    MOVEAFTERHOOK` right after `VZ`, each `private` (ODARK), decompiled as `@`-commands -- so
+    they're built-ins there (`model.PatchAttributes`, a database's only with its patch on, plus
+    their `@`-commands, `command.PatchCommands`). Their C numbers are unknown (vanilla leaves 218
+    and 219 free, then 220/221), so jmush's ids (222-224) are its own, and the flatfile tool maps no
+    C number to them either way: an import of production's database will report their values as
+    undefined attributes until the numbers are known. Hooks evaluate the object's own attribute,
+    the hook object as executor (production-verified: its `@startup` `setx(ME,%!)` is what its
+    hooks read), the result dropped, `%q` restored (`mushcode.AttributeHooks`; the rest guesses).
+  - **`movehook` (`MOVEHOOK`)** -- with `movehook_before`/`movehook_after` (jmush rows in the
+    `Setting` table; production's `config()` shows both as 17): every `move_object` of a thing or
+    player evaluates `MOVEBEFOREHOOK` (`%0` mover, `%1` from, `%2` to) first and
+    `MOVEAFTERHOOK` (`%1` to, `%2` from) last, as described. Guesses: around the whole of
+    `move_object` (the mover has looked when the after-hook runs), the mover as enactor, and a new
+    player's or guest's placement (`Locations.move` directly) isn't hooked.
+  - **`comsys_bug` (`COMSYS_BUG`)** -- no boolean switch: production's own directive has that name
+    and holds the hook object (`config(comsys_bug)` is 1026 there), so the patch is on when it names
+    one (default -1; `ProductionPatch.switched()` is false). Every `com_message` then evaluates
+    `COMSYSHOOK` with `%0` the channel and `%1` the line as members get it (production-verified
+    from its hook's stored lines: `[Spam] Zim says, "yay!"`, joins, leaves, connects). Production's
+    own hook passes `%0`-`%3` on, so the patch may supply two more arguments -- unknown, not given.
+    Guesses: after delivery, the speaker as enactor.
+  - **`attrib_wildcards` (`ATTRIB_WILDCARDS`)** -- `@attribute/access <pattern>=...` with `*`/`?`
+    (which names can't hold) keeps a wildcard attribute in the `AttributeTable` (never saved, as in
+    production, where #1 sets them up after each restart); `mkattr` gives a new name matching one
+    its flags instead of `user_attr_access`'s; `/setaccess` (a switch only with the patch) also
+    gives them to existing matching attributes. Production-verified: `/info ST.*` is `ST.*
+    (WILDCARD): hidden no_command wizard`, `/info` of an unused matching name is "No such
+    user-named attribute.", existing `ST.` attributes carry exactly the wildcard's flags. Guesses: a
+    new wildcard starts with no flags, the first one made wins, `/setaccess` replaces flags, and
+    `/rename`/`/delete` don't take wildcards. Production's full list of wildcards couldn't be read
+    (`@list user_attributes` is too long for the probe); only `ST.*` is known.
+  - **`decompile_db` (`DECOMPILE_DB`)** -- `@decompile/db`: the object as `#n`, no
+    `@create`/`@dig`/`@open` line, a given name ignored, attribute patterns as usual, combining with
+    `/pretty` "Illegal combination of switches." -- all production-verified.
+  - **`pemit_fix` (`PEMIT_FIX`)** -- with `pemit_any_object`, `@pemit/list` and `pemit()` reach
+    objects anywhere (production-verified with `pemit_any_object` on: a remote thing, no "You cannot
+    do that."; vanilla's `do_pemit_list` never reads `pemit_any`). Guesses: without
+    `pemit_any_object` nothing changes, and a far player's page lock still refuses.
+  - **`mail_separator` (`MAIL_SEPARATOR`)** -- `@mail/forward` ends the forwarded text with
+    `%r` + the 75-dash line + `%r`. The format is a guess: no forwarded mail was at hand and
+    sending one wasn't wanted.
+  - **`telexit` (`TELEXIT`)** -- `telexit(exit,room)` moves an exit both are controlled (in
+    `PatchFunctions`). Production-verified: two arguments exactly, `#-1 NOT FOUND` (no message)
+    for `#-1`. Guesses: quiet matching, `#-1 NOT AN EXIT`, `#-1 NOT A ROOM`, `#-1 PERMISSION
+    DENIED`, an empty result on success. Production has no help entry for it.
+- **Not yet modeled**: flags with no description at all (`STRING_MODS`, `FIXVATTRFUCKER`,
+  `INV_CONFORMAT`, `RAWSTRING_FIX`, ...) and the remaining described ones (`NEWBIE_CHANNEL`'s
+  "just logged into the game for the first time" channel line, ...).
 
 Registers across typed commands (probed 2026-12-03, no patch): production printed `hi` for
 `think [setq(0,hi)]` followed at once by `think %q0`. Vanilla does the same -- only `do_top`

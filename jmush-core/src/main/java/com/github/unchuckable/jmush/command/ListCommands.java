@@ -19,6 +19,7 @@ import com.github.unchuckable.jmush.model.DefaultFlags;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.PatchAttributes;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Notify;
@@ -297,7 +298,7 @@ public final class ListCommands {
 
   private static void attributes(ExecutionContext ctx, MushObject player) {
     StringBuilder out = new StringBuilder("Attributes:");
-    for (AttributeDefinition definition : ATTRIBUTE_ORDER) {
+    for (AttributeDefinition definition : attributeOrder(ctx.database())) {
       if (AttributeAccess.seeAttr(ctx, player, player, definition, player.getDbRef(), Set.of())) {
         out.append(' ').append(definition.name());
       }
@@ -353,7 +354,7 @@ public final class ListCommands {
       }
     }
     CommandProcessor processor = CommandProcessor.of(db);
-    for (AttributeDefinition definition : ATTRIBUTE_ORDER) {
+    for (AttributeDefinition definition : attributeOrder(db)) {
       if (definition.hasFlag(AttributeFlag.NOCMD)) {
         continue;
       }
@@ -491,8 +492,22 @@ public final class ListCommands {
     }
   }
 
+  /**
+   * C's {@code attr[]} order, with the switched-on production patches' attributes after {@code VZ}
+   * (production's {@code @list attributes}).
+   */
+  private static List<AttributeDefinition> attributeOrder(Database db) {
+    List<AttributeDefinition> patched = PatchAttributes.enabled(db.config());
+    if (patched.isEmpty()) {
+      return ATTRIBUTE_ORDER;
+    }
+    List<AttributeDefinition> order = new ArrayList<>(ATTRIBUTE_ORDER);
+    order.addAll(order.indexOf(BuiltinAttributes.VZ) + 1, patched);
+    return order;
+  }
+
   private static void attributePermissions(ExecutionContext ctx, MushObject player, Database db) {
-    for (AttributeDefinition definition : ATTRIBUTE_ORDER) {
+    for (AttributeDefinition definition : attributeOrder(db)) {
       if (AttributeAccess.readAttr(ctx, player, player, definition, player.getDbRef(), Set.of())) {
         Notify.notify(
             ctx, player, attributeFlags(db, player, definition.name() + ":", definition.flags()));

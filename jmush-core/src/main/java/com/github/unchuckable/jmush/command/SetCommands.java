@@ -72,23 +72,26 @@ final class SetCommands {
   static List<CommandEntry> attributeCommands() {
     List<CommandEntry> commands = new ArrayList<>();
     for (AttributeDefinition attribute : BuiltinAttributes.ALL) {
-      if (attribute.hasFlag(AttributeFlag.NOCMD)) {
-        continue;
+      if (!attribute.hasFlag(AttributeFlag.NOCMD)) {
+        commands.add(attributeCommand(attribute));
       }
-      int perms = CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE;
-      if (attribute.hasFlag(AttributeFlag.WIZARD) || attribute.hasFlag(AttributeFlag.MDARK)) {
-        perms |= CommandAccess.WIZARD;
-      }
-      commands.add(
-          new CommandEntry(
-              "@" + CLocale.toLower(attribute.name()),
-              List.of(),
-              perms,
-              0,
-              CallSequence.TWO_ARG,
-              call -> setAttribute(call.ctx(), attribute, call.arg1(), call.arg2())));
     }
     return commands;
+  }
+
+  /** The {@code @<attribute>} command setting a built-in attribute. */
+  static CommandEntry attributeCommand(AttributeDefinition attribute) {
+    int perms = CommandAccess.NO_GUEST | CommandAccess.NO_SLAVE;
+    if (attribute.hasFlag(AttributeFlag.WIZARD) || attribute.hasFlag(AttributeFlag.MDARK)) {
+      perms |= CommandAccess.WIZARD;
+    }
+    return new CommandEntry(
+        "@" + CLocale.toLower(attribute.name()),
+        List.of(),
+        perms,
+        0,
+        CallSequence.TWO_ARG,
+        call -> setAttribute(call.ctx(), attribute, call.arg1(), call.arg2()));
   }
 
   private static List<Switch> lockSwitches() {

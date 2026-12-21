@@ -7,6 +7,7 @@ import com.github.unchuckable.jmush.command.CallSequence;
 import com.github.unchuckable.jmush.command.CommandAccess;
 import com.github.unchuckable.jmush.command.CommandSwitch;
 import com.github.unchuckable.jmush.command.MushCommand;
+import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
@@ -1226,7 +1227,14 @@ final class MailCommands {
     }
     if (expmailStart(
         ctx, mail, player, tolist, mp.subject + " (fwd from " + name(db, mp.from) + ")")) {
-      player.setAttribute(BuiltinAttributes.MAILMSG, mail.message(mp.number));
+      String text = mail.message(mp.number);
+      if (db.config().patchEnabled(ProductionPatch.MAIL_SEPARATOR)) {
+        // MAIL_SEPARATOR: a line after the forwarded text, so what is added later stands apart.
+        // Guess (the description says no more): the dash line @mail's displays use, on a line of
+        // its own -- the text is evaluated when sent, so %r is a line break there
+        text = Lbuf.cap(text + "%r" + DASH_LINE + "%r");
+      }
+      player.setAttribute(BuiltinAttributes.MAILMSG, text);
       addMailFlags(player, Mail.M_FORWARD);
     }
   }

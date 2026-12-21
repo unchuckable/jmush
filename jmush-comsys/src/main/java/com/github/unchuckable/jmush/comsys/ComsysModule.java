@@ -36,6 +36,8 @@ public final class ComsysModule implements MushModule {
             context.setting("guests_channel"),
             context.setting("public_calias"),
             context.setting("guests_calias"));
+    // COMSYS_BUG: production's comsys_bug, a core directive (the hook attribute is a core one)
+    comsys.bugObject = context.database().config().comsysBug();
     // make_vanilla_comsys: do_ccreate as God, then PUBLIC set
     for (String name : new String[] {comsys.publicChannel, comsys.guestsChannel}) {
       if (Comsys.okChannelString(name, 20, true) && comsys.channel(name) == null) {

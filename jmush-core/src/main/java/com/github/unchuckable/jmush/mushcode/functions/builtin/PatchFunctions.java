@@ -10,7 +10,10 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.Boolexp;
+import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.ObjectMatching;
+import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
@@ -359,5 +362,41 @@ public final class PatchFunctions {
     } finally {
       state.restoreRegisters(saved);
     }
+  }
+
+  // --- TELEXIT ---
+
+  /**
+   * {@code telexit(exit, loc)}: moves an exit the executor controls to a room it controls, as the
+   * description says (the exit leaves its old room's exit list for the new one's, newest first).
+   * Production-verified: two arguments exactly, and {@code #-1 NOT FOUND} without a message for an
+   * exit that doesn't match ({@code #-1}). Guesses: both are matched quietly as the executor, an
+   * unmatched room is {@code #-1 NOT FOUND} too, a non-exit {@code #-1 NOT AN EXIT}, a non-room
+   * {@code #-1 NOT A ROOM}, no control of either {@code #-1 PERMISSION DENIED}, and success returns
+   * nothing and tells no one.
+   */
+  @MushFunction(name = "telexit", patch = ProductionPatch.TELEXIT)
+  public static Value telexit(ExecutionContext ctx, Value exitName, Value locName) {
+    MushObject player = ctx.getExecutor();
+    MushObject exit = ObjectMatching.match(ctx, player, exitName.asString());
+    if (exit == null) {
+      return Value.of(MushErrors.NOT_FOUND);
+    }
+    if (exit.getType() != ObjectType.EXIT) {
+      return Value.of("#-1 NOT AN EXIT");
+    }
+    MushObject loc = ObjectMatching.match(ctx, player, locName.asString());
+    if (loc == null) {
+      return Value.of(MushErrors.NOT_FOUND);
+    }
+    if (loc.getType() != ObjectType.ROOM) {
+      return Value.of("#-1 NOT A ROOM");
+    }
+    if (!AttributeAccess.controls(ctx, player, exit)
+        || !AttributeAccess.controls(ctx, player, loc)) {
+      return Value.of(MushErrors.PERMISSION_DENIED);
+    }
+    Locations.moveExit(ctx.database(), exit, loc);
+    return Value.of("");
   }
 }

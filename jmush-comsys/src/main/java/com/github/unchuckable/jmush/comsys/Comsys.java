@@ -11,8 +11,10 @@ import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.PatchAttributes;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.Ansi;
+import com.github.unchuckable.jmush.mushcode.AttributeHooks;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Html;
@@ -20,6 +22,7 @@ import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
+import com.github.unchuckable.jmush.mushcode.Value;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -50,6 +53,12 @@ final class Comsys {
   final String guestsChannel;
   final String publicAlias;
   final String guestsAlias;
+
+  /**
+   * {@code COMSYS_BUG}'s {@code comsys_bug}: the object whose {@code COMSYSHOOK} every channel
+   * message evaluates; -1 for none (the patch off).
+   */
+  int bugObject = -1;
 
   /** {@code comsys_htab}: by exact name. */
   private final Map<String, Channel> channels = new HashMap<>();
@@ -271,6 +280,19 @@ final class Comsys {
       } else {
         Notify.notifyWithCause(ctx, target, cause, msg);
       }
+    }
+    Comsys comsys = of(db);
+    if (comsys != null && comsys.bugObject >= 0) {
+      // COMSYS_BUG: %0 the channel, %1 the line as members get it (production-verified: e.g.
+      // "[Spam] Zim says, \"yay!\"", join/leave/connect lines too; production's own hook passes
+      // %0-%3 on, so the patch may give two more arguments -- unknown, none given here). Guesses:
+      // after the members got it, the speaker as enactor.
+      AttributeHooks.call(
+          ctx,
+          comsys.bugObject,
+          PatchAttributes.COMSYSHOOK,
+          cause,
+          List.of(Value.of(chp.name), Value.of(msg)));
     }
   }
 

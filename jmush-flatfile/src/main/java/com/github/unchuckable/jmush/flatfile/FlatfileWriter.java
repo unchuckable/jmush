@@ -8,6 +8,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.PatchAttributes;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -97,7 +98,9 @@ public final class FlatfileWriter {
           || number == BuiltinAttributes.NAME.id()
           || number == BuiltinAttributes.LOCK.id()
           || number == CBits.A_LIST
-          || number == BuiltinAttributes.MONEY.id()) {
+          || number == BuiltinAttributes.MONEY.id()
+          || PatchAttributes.isPatchAttribute(e.getKey())) {
+        // (a production patch's built-in: its C number is unknown, so it isn't written)
         continue;
       }
       out.raw(">" + number + "\n");

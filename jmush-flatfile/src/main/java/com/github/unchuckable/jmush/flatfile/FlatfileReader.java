@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.flatfile;
 
+import static com.github.unchuckable.jmush.model.PatchAttributes.isPatchAttribute;
+
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.flatfile.api.FlatfileException;
@@ -379,7 +381,8 @@ public final class FlatfileReader {
             name = raw;
           } else if (number == CBits.A_LIST) {
             // internal: C never writes it
-          } else if (names.attributes().byId(number).isEmpty()) {
+          } else if (names.attributes().byId(number).filter(d -> !isPatchAttribute(d)).isEmpty()) {
+            // (production patches' built-in attributes have unknown numbers: never guessed)
             warnings.accept(ref + ": value of undefined attribute " + number + " left out");
           } else if (!raw.isEmpty()) {
             // (atr_add_raw of an empty value clears it)

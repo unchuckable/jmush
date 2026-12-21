@@ -73,6 +73,7 @@ public final class CommandTable {
    */
   public static CommandTable of(List<CommandEntry> commands, MushConfig config) {
     Map<String, CommandEntry> byName = new HashMap<>(of(commands).byName);
+    PatchCommands.apply(byName, config);
     List<MushConfig.HelpFileLine> helpFiles = config.helpFiles();
     for (int i = 0; i < helpFiles.size(); i++) {
       MushConfig.HelpFileLine line = helpFiles.get(i);

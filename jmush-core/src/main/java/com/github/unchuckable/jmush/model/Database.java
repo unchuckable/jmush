@@ -120,6 +120,9 @@ public final class Database {
           case UNICODE ->
               throw new UnsupportedOperationException("text_mode unicode isn't implemented yet");
         };
+    for (AttributeDefinition patchAttribute : PatchAttributes.enabled(config)) {
+      attributes.enablePatchAttribute(patchAttribute);
+    }
     for (Map.Entry<String, String> alias : config.attributeAliases().entrySet()) {
       if (!attributes.addAlias(alias.getKey(), alias.getValue())) {
         config.report(

@@ -1,7 +1,9 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
@@ -10,12 +12,15 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.PatchAttributes;
+import com.github.unchuckable.jmush.mushcode.AttributeHooks;
 import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Hearing;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Notify;
+import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.Verbs;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -158,9 +163,43 @@ final class Movement {
   /** {@code move_object}: the list surgery, then {@code thing} looks around. */
   static void moveObject(ExecutionContext ctx, MushObject thing, DbRef dest) {
     DbRef target = resolve(thing, dest);
-    Locations.move(ctx.database(), thing, target);
+    Database db = ctx.database();
+    boolean hooked =
+        db.config().patchEnabled(ProductionPatch.MOVEHOOK)
+            && (thing.getType() == ObjectType.THING || thing.getType() == ObjectType.PLAYER);
+    DbRef source = thing.getLocation();
+    if (hooked) {
+      moveHook(
+          ctx, db.config().movehookBefore(), PatchAttributes.MOVEBEFOREHOOK, thing, source, target);
+    }
+    Locations.move(db, thing, target);
     Looking.lookIn(ctx, thing, target, Looking.SHOW_EXITS | Looking.OBEY_TERSE);
-    findMoney(ctx, thing, ctx.database().get(target));
+    findMoney(ctx, thing, db.get(target));
+    if (hooked) {
+      moveHook(
+          ctx, db.config().movehookAfter(), PatchAttributes.MOVEAFTERHOOK, thing, target, source);
+    }
+  }
+
+  /**
+   * {@code MOVEHOOK}: a move hook with the mover as {@code %0}, then two locations -- from and to
+   * before the move, to and from after it (as described). Guesses: the hooks run around the whole
+   * of {@code move_object} (after it the mover has looked), the mover is the enactor, and moves
+   * that don't go through {@code move_object} (a new player's or guest's placement) aren't hooked.
+   */
+  private static void moveHook(
+      ExecutionContext ctx,
+      int hookObject,
+      AttributeDefinition attribute,
+      MushObject thing,
+      DbRef first,
+      DbRef second) {
+    AttributeHooks.call(
+        ctx,
+        hookObject,
+        attribute,
+        thing,
+        List.of(Value.ofDbRef(thing.getDbRef()), Value.ofDbRef(first), Value.ofDbRef(second)));
   }
 
   /** {@code move_object}'s penny check: wandering where one has no control may find a coin. */

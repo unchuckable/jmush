@@ -41,22 +41,62 @@ public enum ProductionPatch {
   FUNCTION_OBJU(
       "production patch FUNCTION_OBJU: obju(), u() fetched as the caller and evaluated as another"
           + " object (objeval()'s rules), registers kept as ulocal()"),
-  PROGRAM_FUNCTION("production patch PROGRAM_FUNCTION: program(), @program as a function");
+  PROGRAM_FUNCTION("production patch PROGRAM_FUNCTION: program(), @program as a function"),
+  ATTRIB_WILDCARDS(
+      "production patch ATTRIB_WILDCARDS: @attribute/access on a wildcard pattern (not saved) gives"
+          + " new attributes matching it those flags, and /setaccess applies them to existing ones"),
+  DECOMPILE_DB(
+      "production patch DECOMPILE_DB: @decompile/db names the object by dbref and leaves out the"
+          + " command creating it"),
+  PEMIT_FIX(
+      "production patch PEMIT_FIX: with pemit_any_object, @pemit/list (and pemit()) reaches"
+          + " objects anywhere, as a single @pemit does"),
+  MOVEHOOK(
+      "production patch MOVEHOOK: every move of a thing or player evaluates MOVEBEFOREHOOK on the"
+          + " movehook_before object and MOVEAFTERHOOK on the movehook_after object"),
+  /**
+   * No switch of its own: production's {@code comsys_bug} directive (the hook object, -1 for none)
+   * already has the switch's name, so the patch is on when it names an object.
+   */
+  COMSYS_BUG(
+      "production patch COMSYS_BUG: every channel message evaluates COMSYSHOOK on the comsys_bug"
+          + " object (comsys module)",
+      false),
+  MAIL_SEPARATOR(
+      "production patch MAIL_SEPARATOR: @mail/forward puts a separator line after the forwarded"
+          + " text"),
+  TELEXIT("production patch TELEXIT: telexit(), moving an exit to another room");
 
   private static final Map<String, ProductionPatch> BY_DIRECTIVE = new HashMap<>();
 
   static {
     for (ProductionPatch patch : values()) {
-      BY_DIRECTIVE.put(patch.directive, patch);
+      if (patch.switched) {
+        BY_DIRECTIVE.put(patch.directive, patch);
+      }
     }
   }
 
   private final String directive;
   private final String description;
+  private final boolean switched;
 
   ProductionPatch(String description) {
+    this(description, true);
+  }
+
+  ProductionPatch(String description, boolean switched) {
     this.directive = CLocale.toLower(name());
     this.description = "jmush only, " + description;
+    this.switched = switched;
+  }
+
+  /**
+   * Whether it has a boolean switch ({@link #directive}); one that hasn't is on when a directive of
+   * its own says so ({@link MushConfig#patchEnabled}).
+   */
+  public boolean switched() {
+    return switched;
   }
 
   /** The config directive switching it: the flag's name in lowercase, e.g. {@code fix_ansi}. */

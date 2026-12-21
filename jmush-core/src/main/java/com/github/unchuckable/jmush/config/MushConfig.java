@@ -320,6 +320,25 @@ public final class MushConfig {
     PLAYER_QUEUE_LIMIT("player_queue_limit", Kind.INT, "100"),
     QUEUE_IDLE_CHUNK("queue_idle_chunk", Kind.INT, "10"),
     QUEUE_ACTIVE_CHUNK("queue_active_chunk", Kind.INT, "10"),
+    COMSYS_BUG(
+        "comsys_bug",
+        Kind.INT,
+        "-1",
+        "jmush only, production patch COMSYS_BUG: the object whose COMSYSHOOK every channel"
+            + " message evaluates, the channel as %0 and the line as %1 (comsys module; -1: none,"
+            + " the patch off)"),
+    MOVEHOOK_BEFORE(
+        "movehook_before",
+        Kind.INT,
+        "-1",
+        "jmush only, production patch MOVEHOOK: the object whose MOVEBEFOREHOOK every move of a"
+            + " thing or player evaluates first (-1: none; needs the movehook switch)"),
+    MOVEHOOK_AFTER(
+        "movehook_after",
+        Kind.INT,
+        "-1",
+        "jmush only, production patch MOVEHOOK: the object whose MOVEAFTERHOOK every move of a"
+            + " thing or player evaluates afterwards (-1: none; needs the movehook switch)"),
     MODULE_DIRECTORY(
         "module_directory",
         Kind.STRING,
@@ -746,6 +765,21 @@ public final class MushConfig {
   /** {@code master_room}: the room whose exits are global; NOTHING (-1) for none. */
   public int masterRoom() {
     return integer(Setting.MASTER_ROOM);
+  }
+
+  /** Production's {@code comsys_bug} ({@code COMSYS_BUG}): the comsys hook object, -1 for none. */
+  public int comsysBug() {
+    return integer(Setting.COMSYS_BUG);
+  }
+
+  /** jmush's {@code movehook_before} (production's {@code MOVEHOOK}): the before-hook object. */
+  public int movehookBefore() {
+    return integer(Setting.MOVEHOOK_BEFORE);
+  }
+
+  /** jmush's {@code movehook_after} (production's {@code MOVEHOOK}): the after-hook object. */
+  public int movehookAfter() {
+    return integer(Setting.MOVEHOOK_AFTER);
   }
 
   /** {@code wait_cost}: what queueing a command deposits (refunded when it runs). Default 10. */
@@ -1352,6 +1386,9 @@ public final class MushConfig {
    * Default off, as vanilla TinyMUSH.
    */
   public boolean patchEnabled(ProductionPatch patch) {
+    if (patch == ProductionPatch.COMSYS_BUG) {
+      return comsysBug() >= 0;
+    }
     return patches.contains(patch);
   }
 
@@ -1417,6 +1454,26 @@ public final class MushConfig {
               .readAccess("CA_PUBLIC")
               .build();
       return new ConfigValue(directive, patchEnabled(patch) ? "1" : "0");
+    }
+    // production's own patch directives, which its config() shows (production-verified as a
+    // wizard; guess: readable by everyone)
+    Setting setting =
+        switch (name) {
+          case "comsys_bug" -> Setting.COMSYS_BUG;
+          case "movehook_before" -> Setting.MOVEHOOK_BEFORE;
+          case "movehook_after" -> Setting.MOVEHOOK_AFTER;
+          default -> null;
+        };
+    if (setting != null) {
+      ConfigDirective directive =
+          ConfigDirective.builder()
+              .name(name)
+              .handler(ConfigDirective.Handler.INT)
+              .cDefault("-1")
+              .description(setting.jmushDescription)
+              .readAccess("CA_PUBLIC")
+              .build();
+      return new ConfigValue(directive, Integer.toString(integer(setting)));
     }
     return null;
   }
@@ -1596,6 +1653,9 @@ public final class MushConfig {
       out.append('\n');
     }
     for (ProductionPatch patch : ProductionPatch.values()) {
+      if (!patch.switched()) {
+        continue; // its own directive is in the table above
+      }
       out.append(patch.directive())
           .append(" = ")
           .append(patchEnabled(patch))
@@ -1769,7 +1829,11 @@ public final class MushConfig {
     int i = setting.ordinal();
     switch (setting.kind) {
       case BOOL -> ints[i] = cfBool(name, value, source);
-      case INT -> ints[i] = cfInt(catalogEntry(name), value, source).orElse(ints[i]);
+      case INT ->
+          ints[i] =
+              setting.jmushDescription != null
+                  ? CNumbers.atoi(value) // jmush's own: no catalog limits
+                  : cfInt(catalogEntry(name), value, source).orElse(ints[i]);
       case STRING ->
           strings[i] =
               setting.jmushDescription != null

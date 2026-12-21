@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.WildcardMatcher;
+import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
@@ -26,6 +28,13 @@ public final class AttributeCommands {
   static final int ATTRIB_RENAME = 2;
   static final int ATTRIB_DELETE = 4;
   static final int ATTRIB_INFO = 8;
+
+  /** {@code /setaccess} ({@code ATTRIB_WILDCARDS}; the switch exists only with the patch on). */
+  static final int ATTRIB_SETACCESS = 16;
+
+  /** The {@code /setaccess} switch {@code ATTRIB_WILDCARDS} adds ({@link PatchCommands}). */
+  static final Switch SETACCESS_SWITCH =
+      new Switch("setaccess", 1, CommandAccess.GOD, ATTRIB_SETACCESS);
 
   /**
    * {@code attraccess_nametab}, in C's order (which {@code /info} lists in): the key is the {@link
@@ -88,14 +97,20 @@ public final class AttributeCommands {
   private static void attribute(
       ExecutionContext ctx, MushObject player, Database db, int key, String name, String value) {
     AttributeTable table = db.attributes();
-    AttributeDefinition definition = table.userDefined(name == null ? "" : name);
+    String typed = name == null ? "" : name;
+    if (db.config().patchEnabled(ProductionPatch.ATTRIB_WILDCARDS)
+        && AttributeTable.isWildcardPattern(typed)) {
+      wildcard(ctx, player, db, table, key & ~Switch.GOT_UNIQUE, typed, value == null ? "" : value);
+      return;
+    }
+    AttributeDefinition definition = table.userDefined(typed);
     if (definition == null) {
       Notify.notify(ctx, player, "No such user-named attribute.");
       return;
     }
     String text = value == null ? "" : value;
     switch (key & ~Switch.GOT_UNIQUE) {
-      case ATTRIB_ACCESS -> access(ctx, player, db, table, definition, text);
+      case ATTRIB_ACCESS, ATTRIB_SETACCESS -> access(ctx, player, db, table, definition, text);
       case ATTRIB_RENAME -> {
         if (table.byName(text).isPresent()) {
           Notify.notify(ctx, player, "An attribute with that name already exists.");
@@ -133,10 +148,78 @@ public final class AttributeCommands {
       AttributeTable table,
       AttributeDefinition definition,
       String value) {
-    Set<AttributeFlag> flags =
-        definition.flags().isEmpty()
-            ? EnumSet.noneOf(AttributeFlag.class)
-            : EnumSet.copyOf(definition.flags());
+    Set<AttributeFlag> flags = EnumSet.noneOf(AttributeFlag.class);
+    flags.addAll(definition.flags());
+    boolean success = changeFlags(ctx, player, db, flags, value);
+    table.setFlags(definition, flags);
+    if (success && !player.hasFlag(Flag.QUIET)) {
+      Notify.notify(ctx, player, "Attribute access changed.");
+    }
+  }
+
+  /**
+   * {@code ATTRIB_WILDCARDS}' wildcard attributes (never saved): {@code /access} makes or changes
+   * one -- new attributes matching it get its flags -- and {@code /setaccess} also gives them to
+   * the user-defined attributes already matching; {@code /info} shows one as {@code PATTERN
+   * (WILDCARD): flags} (production-verified format). Guesses: a new wildcard starts with no flags,
+   * {@code /setaccess} replaces the matching attributes' flags with the wildcard's, and {@code
+   * /rename} and {@code /delete} don't work on wildcards (no such user-named attribute).
+   */
+  private static void wildcard(
+      ExecutionContext ctx,
+      MushObject player,
+      Database db,
+      AttributeTable table,
+      int key,
+      String pattern,
+      String value) {
+    AttributeTable.Wildcard wildcard = table.wildcard(pattern);
+    switch (key) {
+      case ATTRIB_ACCESS, ATTRIB_SETACCESS -> {
+        Set<AttributeFlag> flags = EnumSet.noneOf(AttributeFlag.class);
+        if (wildcard != null) {
+          flags.addAll(wildcard.flags());
+        }
+        boolean success = changeFlags(ctx, player, db, flags, value);
+        wildcard = table.setWildcard(pattern, flags);
+        if (key == ATTRIB_SETACCESS) {
+          for (AttributeDefinition definition : table.userDefinitions()) {
+            if (WildcardMatcher.matches(wildcard.pattern(), definition.name())) {
+              table.setFlags(definition, flags);
+            }
+          }
+        }
+        if (success && !player.hasFlag(Flag.QUIET)) {
+          Notify.notify(ctx, player, "Attribute access changed.");
+        }
+      }
+      case ATTRIB_INFO -> {
+        if (wildcard == null) {
+          Notify.notify(ctx, player, "No such user-named attribute.");
+        } else {
+          Notify.notify(
+              ctx, player, info(db, player, wildcard.pattern() + " (WILDCARD)", wildcard.flags()));
+        }
+      }
+      case ATTRIB_RENAME, ATTRIB_DELETE ->
+          Notify.notify(ctx, player, "No such user-named attribute.");
+      default -> {
+        // no switch: nothing, as for a name
+      }
+    }
+  }
+
+  /**
+   * The {@code /access} value's words applied to {@code flags}: each {@code attraccess_nametab}
+   * name (uppercased first) sets or ({@code !}) clears its flag; unknown ones (and ones the player
+   * may not use) are told. Returns whether any word was known.
+   */
+  private static boolean changeFlags(
+      ExecutionContext ctx,
+      MushObject player,
+      Database db,
+      Set<AttributeFlag> flags,
+      String value) {
     boolean success = false;
     for (String word : CLocale.toUpper(value).split(" ")) {
       if (word.isEmpty()) {
@@ -157,10 +240,7 @@ public final class AttributeCommands {
         Notify.notify(ctx, player, "Unknown permission: " + flagName + ".");
       }
     }
-    table.setFlags(definition, flags);
-    if (success && !player.hasFlag(Flag.QUIET)) {
-      Notify.notify(ctx, player, "Attribute access changed.");
-    }
+    return success;
   }
 
   /**
@@ -169,11 +249,16 @@ public final class AttributeCommands {
    * isn't C's in an imported database's later attributes.
    */
   private static String info(Database db, MushObject player, AttributeDefinition definition) {
-    StringBuilder out =
-        new StringBuilder(definition.name()).append('(').append(definition.id()).append("):");
+    return info(db, player, definition.name() + "(" + definition.id() + ")", definition.flags());
+  }
+
+  /** {@code /info}'s line: {@code head:} and the flags the player may see. */
+  private static String info(
+      Database db, MushObject player, String head, Set<AttributeFlag> flags) {
+    StringBuilder out = new StringBuilder(head).append(':');
     boolean god = AttributeAccess.isGod(player);
     for (Switch entry : DEFINITION_FLAG_NAMES) {
-      if (definition.hasFlag(FLAGS[entry.key()])
+      if (flags.contains(FLAGS[entry.key()])
           && (god || CommandAccess.check(db, player, entry.perms()))) {
         out.append(' ').append(entry.name());
       }

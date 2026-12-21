@@ -37,6 +37,7 @@ class PatchFunctionsTest {
   void allPatchesOn() throws IOException {
     use(
         Arrays.stream(ProductionPatch.values())
+            .filter(ProductionPatch::switched)
             .map(p -> p.directive() + " yes\n")
             .collect(Collectors.joining()));
   }
@@ -207,8 +208,12 @@ class PatchFunctionsTest {
   @Test
   void configShowsEverySwitch() {
     for (ProductionPatch patch : ProductionPatch.values()) {
-      assertEquals("1", eval("config(" + patch.directive() + ")"), patch.directive());
+      if (patch.switched()) {
+        assertEquals("1", eval("config(" + patch.directive() + ")"), patch.directive());
+      }
     }
+    // COMSYS_BUG has production's own directive instead
+    assertEquals("-1", eval("config(comsys_bug)"));
   }
 
   @Test

@@ -53,6 +53,12 @@ final class ExamineCommands {
 
   private static final int DECOMP_PRETTY = 1;
 
+  /** {@code /db} ({@code DECOMPILE_DB}; the switch exists only with the patch on). */
+  static final int DECOMP_DB = 2;
+
+  /** The {@code /db} switch {@code DECOMPILE_DB} adds ({@link PatchCommands}). */
+  static final Switch DB_SWITCH = Switch.of("db", 1, DECOMP_DB);
+
   /** The flags {@code gen_flags} marks {@code CA_NO_DECOMP}. */
   private static final Set<Flag> NO_DECOMPILE =
       EnumSet.of(
@@ -501,7 +507,10 @@ final class ExamineCommands {
     String lockKey = AttributeAccess.get(thing, BuiltinAttributes.LOCK).text();
     Boolexp lock = Boolexp.parse(ctx, player, lockKey, true, message -> {});
     String thingName;
-    if (!qual.isEmpty()) {
+    if ((key & DECOMP_DB) != 0) {
+      // DECOMPILE_DB (production-verified): the dbref, no creating command, a given name ignored
+      thingName = thing.getDbRef().toString();
+    } else if (!qual.isEmpty()) {
       thingName = qual;
     } else {
       switch (thing.getType()) {

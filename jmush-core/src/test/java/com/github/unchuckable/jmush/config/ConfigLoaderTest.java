@@ -182,7 +182,10 @@ class ConfigLoaderTest {
                     "module_directory",
                     "snapshot_database",
                     "relay_listen",
-                    "relay_secret_file")
+                    "relay_secret_file",
+                    "comsys_bug",
+                    "movehook_before",
+                    "movehook_after")
                 .contains(entry.getKey()));
         continue;
       }

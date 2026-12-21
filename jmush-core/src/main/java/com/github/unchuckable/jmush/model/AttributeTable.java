@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.model;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.WildcardMatcher;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -43,6 +44,16 @@ public final class AttributeTable {
   }
 
   private final Map<String, AttributeDefinition> userByName = new HashMap<>();
+
+  /** The {@link PatchAttributes} switched on: built-ins of this table only. */
+  private final Map<String, AttributeDefinition> patchByName = new HashMap<>();
+
+  /**
+   * {@code ATTRIB_WILDCARDS}' wildcard attributes, in the order they were made: never saved, as in
+   * production, where #1 sets them up again after every restart.
+   */
+  private final List<Wildcard> wildcards = new ArrayList<>();
+
   private final Map<String, AttributeDefinition> aliases = new HashMap<>();
   private final Map<Integer, AttributeDefinition> byId = new HashMap<>();
   private int nextId = FIRST_USER_ID;
@@ -83,6 +94,26 @@ public final class AttributeTable {
     for (AttributeDefinition definition : BuiltinAttributes.ALL) {
       byId.put(definition.id(), definition);
     }
+    for (AttributeDefinition definition : PatchAttributes.ALL) {
+      byId.put(definition.id(), definition);
+    }
+  }
+
+  /**
+   * Makes one of the {@link PatchAttributes} a built-in of this table (its patch is on): found by
+   * name before aliases and user-defined names.
+   */
+  public void enablePatchAttribute(AttributeDefinition definition) {
+    if (!PatchAttributes.isPatchAttribute(definition)) {
+      throw new IllegalArgumentException("not a patch attribute: " + definition);
+    }
+    patchByName.put(normalize(definition.name()), definition);
+    version++;
+  }
+
+  /** Whether {@code definition}, one of the {@link PatchAttributes}, is switched on here. */
+  public boolean isEnabled(AttributeDefinition definition) {
+    return patchByName.get(normalize(definition.name())) == definition;
   }
 
   /** {@code atr_str}: the definition for {@code name}, built-in or user-defined. */
@@ -96,11 +127,17 @@ public final class AttributeTable {
    */
   public AttributeDefinition lookup(String name) {
     String key = normalize(name);
-    AttributeDefinition definition = BUILTIN_BY_NAME.get(key);
+    AttributeDefinition definition = builtin(key);
     if (definition == null) {
       definition = aliases.get(key);
     }
     return definition != null ? definition : userByName.get(key);
+  }
+
+  /** A built-in by normalized name: C's own, or a switched-on patch's. */
+  private AttributeDefinition builtin(String key) {
+    AttributeDefinition definition = BUILTIN_BY_NAME.get(key);
+    return definition != null || patchByName.isEmpty() ? definition : patchByName.get(key);
   }
 
   /**
@@ -113,13 +150,11 @@ public final class AttributeTable {
   public boolean addAlias(String alias, String target) {
     String aliasKey = normalize(alias);
     String targetKey = normalize(target);
-    AttributeDefinition definition = BUILTIN_BY_NAME.get(targetKey);
+    AttributeDefinition definition = builtin(targetKey);
     if (definition == null) {
       definition = aliases.get(targetKey);
     }
-    if (definition == null
-        || BUILTIN_BY_NAME.containsKey(aliasKey)
-        || aliases.containsKey(aliasKey)) {
+    if (definition == null || builtin(aliasKey) != null || aliases.containsKey(aliasKey)) {
       return false;
     }
     aliases.put(aliasKey, definition);
@@ -132,7 +167,7 @@ public final class AttributeTable {
    */
   public AttributeDefinition builtinOrAlias(String name) {
     String key = normalize(name);
-    AttributeDefinition definition = BUILTIN_BY_NAME.get(key);
+    AttributeDefinition definition = builtin(key);
     return definition != null ? definition : aliases.get(key);
   }
 
@@ -167,7 +202,8 @@ public final class AttributeTable {
     if (existing.isPresent()) {
       return existing;
     }
-    return define(name, nextId, newFlags);
+    Wildcard wildcard = wildcards.isEmpty() ? null : matchingWildcard(normalize(name));
+    return define(name, nextId, wildcard != null ? wildcard.flags : newFlags);
   }
 
   /**
@@ -189,7 +225,7 @@ public final class AttributeTable {
     }
     if (id < FIRST_USER_ID
         || byId.containsKey(id)
-        || BUILTIN_BY_NAME.containsKey(key)
+        || builtin(key) != null
         || aliases.containsKey(key)) {
       return Optional.empty();
     }
@@ -258,6 +294,74 @@ public final class AttributeTable {
     userByName.put(newKey, definition);
     version++;
     return true;
+  }
+
+  // --- ATTRIB_WILDCARDS ---
+
+  /**
+   * A wildcard attribute ({@code ATTRIB_WILDCARDS}): new attributes whose name matches {@code
+   * pattern} get {@code flags} instead of {@link #newFlags}.
+   */
+  public static final class Wildcard {
+    private final String pattern;
+    private Set<AttributeFlag> flags;
+
+    private Wildcard(String pattern, Set<AttributeFlag> flags) {
+      this.pattern = pattern;
+      this.flags = Set.copyOf(flags);
+    }
+
+    /** The pattern, uppercased and cut like a name. */
+    public String pattern() {
+      return pattern;
+    }
+
+    public Set<AttributeFlag> flags() {
+      return flags;
+    }
+  }
+
+  /**
+   * Whether {@code name} is a wildcard pattern ({@code *} or {@code ?}, which names can't hold).
+   */
+  public static boolean isWildcardPattern(String name) {
+    return name.indexOf('*') >= 0 || name.indexOf('?') >= 0;
+  }
+
+  /** The wildcard attribute with exactly this pattern (uppercased and cut first), or null. */
+  public Wildcard wildcard(String pattern) {
+    String key = normalize(pattern);
+    for (Wildcard wildcard : wildcards) {
+      if (wildcard.pattern.equals(key)) {
+        return wildcard;
+      }
+    }
+    return null;
+  }
+
+  /** Makes or changes the wildcard attribute {@code pattern}. */
+  public Wildcard setWildcard(String pattern, Set<AttributeFlag> flags) {
+    Wildcard wildcard = wildcard(pattern);
+    if (wildcard == null) {
+      wildcard = new Wildcard(normalize(pattern), flags);
+      wildcards.add(wildcard);
+    } else {
+      wildcard.flags = Set.copyOf(flags);
+    }
+    return wildcard;
+  }
+
+  /**
+   * The first wildcard attribute (in the order they were made -- a guess) whose pattern matches the
+   * normalized {@code name}, or null.
+   */
+  private Wildcard matchingWildcard(String name) {
+    for (Wildcard wildcard : wildcards) {
+      if (WildcardMatcher.matches(wildcard.pattern, name)) {
+        return wildcard;
+      }
+    }
+    return null;
   }
 
   /** Uppercases (ASCII) and truncates to {@link #MAX_NAME_LENGTH}, as {@code atr_str} does. */

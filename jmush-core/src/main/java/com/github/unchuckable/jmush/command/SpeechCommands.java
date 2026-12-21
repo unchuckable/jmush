@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.log.GameLog;
 import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeAccess;
@@ -667,6 +668,12 @@ final class SpeechCommands {
     if (message.isEmpty() || list.isEmpty()) {
       return;
     }
+    // PEMIT_FIX: pemit_any_object lets the list reach anything, as a single @pemit (production-
+    // verified with it on: a remote thing hears, no "You cannot do that."). Guesses: a far player
+    // whose page lock refuses is still skipped, and without pemit_any_object nothing changes.
+    Database db = ctx.database();
+    boolean anyObject =
+        db.config().patchEnabled(ProductionPatch.PEMIT_FIX) && db.config().pemitAnyObject();
     for (String name : list.split(" ")) {
       if (name.isEmpty()) {
         continue;
@@ -681,7 +688,7 @@ final class SpeechCommands {
       if (who == null && !md.matchedHome()) {
         Notify.notify(
             ctx, player, md.isAmbiguous() ? "I don't know who you mean!" : "Emit to whom?");
-      } else if (reach != Reach.REACHED) {
+      } else if (reach != Reach.REACHED && !anyObject) {
         Notify.notify(ctx, player, "You cannot do that.");
       } else if (who != null) {
         if (doContents && who.getType().hasContents()) {

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.github.unchuckable.jmush.Game;
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
@@ -262,5 +263,25 @@ class MailModuleTest {
     assertEquals("Same text ", told(type(again, god2, "@mail 1"), god2).get(3));
     // slots are as many as the loaded aliases, as malias_read sets them
     assertEquals("MAIL: Allocated slots 2", told(type(again, god2, "@malias/status"), god2).get(1));
+  }
+
+  @Test
+  void mailSeparatorEndsForwardedText() throws IOException {
+    // vanilla without the switch: the forwarded text as it was stored
+    Game game = game();
+    MushObject alice = player(game, "Alice");
+    type(game, alice, "@mail/quick me/One=first");
+    type(game, alice, "@mail/fwd 1=me");
+    String vanilla = alice.getAttribute(BuiltinAttributes.MAILMSG).text();
+    assertTrue(vanilla.startsWith("first"), vanilla);
+    Path conf = dir.resolve("netmush.conf");
+    Files.writeString(conf, "mail_separator yes\n");
+    game = game(ConfigLoader.load(conf));
+    alice = player(game, "Alice");
+    type(game, alice, "@mail/quick me/One=first");
+    type(game, alice, "@mail/fwd 1=me");
+    assertEquals(
+        vanilla + "%r" + MailCommands.DASH_LINE + "%r",
+        alice.getAttribute(BuiltinAttributes.MAILMSG).text());
   }
 }

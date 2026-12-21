@@ -298,4 +298,29 @@ class ComsysModuleTest {
     assertEquals(
         told(type(game, alice, "comlist"), alice), told(type(again, alice2, "comlist"), alice2));
   }
+
+  @Test
+  void comsysBugHearsEveryChannelLine() throws IOException {
+    Path conf = dir.resolve("netmush.conf");
+    Files.writeString(conf, "comsys_bug 3\n");
+    Game game = game(ConfigLoader.load(conf));
+    MushObject alice = player(game, "Alice");
+    MushObject god = god(game);
+    type(game, god, "@create Monitor");
+    MushObject monitor = game.database().get(DbRef.of(3));
+    assertEquals("Monitor", monitor.getName());
+    type(game, god, "@comsyshook Monitor=[set(me,SEEN:%0/%1/[name(%#)])]");
+    type(game, alice, "addcom pub=Public");
+    type(game, alice, "pub hello");
+    assertEquals(
+        "Public/[Public] Alice says, \"hello\"/Alice",
+        monitor.getAttribute(game.database().attributes().lookup("SEEN")).text());
+    // without comsys_bug, nothing (and COMSYSHOOK is an ordinary attribute name)
+    game = game();
+    alice = player(game, "Alice");
+    type(game, god(game), "@create Monitor");
+    assertEquals(
+        List.of("Huh?  (Type \"help\" for help.)"),
+        told(type(game, god(game), "@comsyshook Monitor=x"), god(game)));
+  }
 }
