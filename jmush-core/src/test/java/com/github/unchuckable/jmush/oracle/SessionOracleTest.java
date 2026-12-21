@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import com.github.unchuckable.jmush.Game;
+import com.github.unchuckable.jmush.model.Connections.TextFile;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.net.GameServer;
@@ -63,7 +64,7 @@ class SessionOracleTest {
     GameServer server =
         new GameServer(
             Game.assemble(db, List.of()).processor(),
-            TextFiles.none().with(TextFiles.Kind.QUIT, "*** TinyMUSH Disconnected ***\n"));
+            TextFiles.none().with(TextFile.QUIT, "*** TinyMUSH Disconnected ***\n"));
     int port = server.bind(new InetSocketAddress("127.0.0.1", 0));
     Thread game =
         new Thread(

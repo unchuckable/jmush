@@ -12,6 +12,7 @@ import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
+import com.github.unchuckable.jmush.model.Connections.TextFile;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
@@ -82,17 +83,17 @@ class GameServerTest {
             db);
     TextFiles files =
         TextFiles.none()
-            .with(TextFiles.Kind.CONNECT, "CONNECT SCREEN\n")
-            .with(TextFiles.Kind.MOTD, "MOTD FILE\n")
-            .with(TextFiles.Kind.NEWUSER, "NEW USER\n")
-            .with(TextFiles.Kind.QUIT, "BYE\n")
-            .with(TextFiles.Kind.DOWN, "DOWN SCREEN\n")
-            .with(TextFiles.Kind.FULL, "FULL SCREEN\n")
-            .with(TextFiles.Kind.HTMLCONN, "<HTML SCREEN>\n")
-            .with(TextFiles.Kind.BADSITE, "BADSITE SCREEN\n")
-            .with(TextFiles.Kind.GUEST, "GUEST FILE\n")
-            .with(TextFiles.Kind.REGISTER, "REGISTER SCREEN\n")
-            .with(TextFiles.Kind.CREATE_REGISTER, "CREATE REGISTER\n");
+            .with(TextFile.CONNECT, "CONNECT SCREEN\n")
+            .with(TextFile.MOTD, "MOTD FILE\n")
+            .with(TextFile.NEWUSER, "NEW USER\n")
+            .with(TextFile.QUIT, "BYE\n")
+            .with(TextFile.DOWN, "DOWN SCREEN\n")
+            .with(TextFile.FULL, "FULL SCREEN\n")
+            .with(TextFile.HTMLCONN, "<HTML SCREEN>\n")
+            .with(TextFile.BADSITE, "BADSITE SCREEN\n")
+            .with(TextFile.GUEST, "GUEST FILE\n")
+            .with(TextFile.REGISTER, "REGISTER SCREEN\n")
+            .with(TextFile.CREATE_REGISTER, "CREATE REGISTER\n");
     server = new GameServer(processor, files);
     port = server.bind(new InetSocketAddress("127.0.0.1", 0));
     thread =

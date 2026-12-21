@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.relay;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /**
@@ -46,6 +47,11 @@ public final class Frames {
 
   private Frames() {}
 
+  /** The clock both sides time their connections by: only differences mean anything. */
+  public static long millis() {
+    return System.nanoTime() / 1_000_000;
+  }
+
   public static ByteBuffer data(byte[] bytes) {
     return ByteBuffer.allocate(HEADER_LENGTH + bytes.length)
         .put(DATA)
@@ -78,5 +84,73 @@ public final class Frames {
 
   static ByteBuffer header(byte type, int length) {
     return ByteBuffer.allocate(HEADER_LENGTH).put(type).putInt(length).flip();
+  }
+
+  /**
+   * Takes one direction's frames apart as they arrive, in pieces of any size: a subclass gets each
+   * DATA frame's bytes, each PING's count and the CLOSE.
+   */
+  public abstract static class Reader {
+    private final ByteBuffer head = ByteBuffer.allocate(HEADER_LENGTH);
+    private final ByteBuffer count = ByteBuffer.allocate(COUNT_LENGTH);
+    private byte type;
+    private int left;
+
+    /** Forgets a frame begun on a connection that is gone: the next byte starts a new one. */
+    public void reset() {
+      head.clear();
+      count.clear();
+      left = 0;
+    }
+
+    /** Part of a DATA frame: {@code part}'s remaining bytes, readable only during the call. */
+    protected abstract void data(ByteBuffer part) throws IOException;
+
+    /** A PING: the other side's count of DATA bytes received in the session. */
+    protected abstract void ping(long received) throws IOException;
+
+    /**
+     * Reads frames from {@code in} until it's empty or a CLOSE has come, which is left to the
+     * caller: whether one did. Bytes after it stay in {@code in}.
+     *
+     * @throws IOException for something that isn't a frame
+     */
+    public boolean read(ByteBuffer in) throws IOException {
+      while (in.hasRemaining()) {
+        if (left > 0) {
+          int n = Math.min(left, in.remaining());
+          ByteBuffer part = in.slice(in.position(), n);
+          in.position(in.position() + n);
+          left -= n;
+          if (type == DATA) {
+            data(part);
+          } else {
+            count.put(part);
+            if (left == 0) {
+              long received = count.getLong(0);
+              count.clear();
+              ping(received);
+            }
+          }
+          continue;
+        }
+        head.put(in.get());
+        if (head.hasRemaining()) {
+          continue;
+        }
+        head.flip();
+        type = head.get();
+        int length = head.getInt();
+        head.clear();
+        if (!valid(type, length)) {
+          throw new IOException("not a frame");
+        }
+        if (type == CLOSE) {
+          return true;
+        }
+        left = length;
+      }
+      return false;
+    }
   }
 }

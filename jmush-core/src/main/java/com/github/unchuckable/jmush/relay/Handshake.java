@@ -1,6 +1,9 @@
 package com.github.unchuckable.jmush.relay;
 
+import java.io.EOFException;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.ReadableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,6 +55,36 @@ public final class Handshake {
 
   /** No line of the handshake is longer. */
   public static final int MAX_LINE = 400;
+
+  /**
+   * Reads a handshake line from {@code channel} into {@code line}, a byte at a time so that nothing
+   * after it is taken: whether the line is complete (its newline read, not kept). False when no
+   * more has arrived yet; call it again with the same {@code line}.
+   *
+   * @throws EOFException if the connection has ended
+   * @throws IOException if the line is longer than {@link #MAX_LINE}, or the read fails
+   */
+  public static boolean readLine(ReadableByteChannel channel, StringBuilder line)
+      throws IOException {
+    ByteBuffer one = ByteBuffer.allocate(1);
+    while (true) {
+      int got = channel.read(one.clear());
+      if (got < 0) {
+        throw new EOFException("the connection ended");
+      }
+      if (got == 0) {
+        return false;
+      }
+      char c = (char) (one.get(0) & 0xff);
+      if (c == '\n') {
+        return true;
+      }
+      line.append(c);
+      if (line.length() > MAX_LINE) {
+        throw new IOException("a handshake line too long");
+      }
+    }
+  }
 
   private static final int MIN_SECRET = 16;
   private static final SecureRandom RANDOM = new SecureRandom();

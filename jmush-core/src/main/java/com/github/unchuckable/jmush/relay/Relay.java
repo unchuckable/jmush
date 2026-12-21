@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.relay;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -93,12 +94,8 @@ public final class Relay {
     int outData;
     boolean closing;
 
-    /** From the server: the frame header being read, and what's left of the frame's data. */
-    final ByteBuffer head = ByteBuffer.allocate(Frames.HEADER_LENGTH);
-
-    byte type;
-    int left;
-    final ByteBuffer count = ByteBuffer.allocate(Frames.COUNT_LENGTH);
+    /** From the server: its frames, taken apart ({@link ServerFrames}). */
+    Frames.Reader frames;
 
     /** The client has gone; the server must hear of it. */
     boolean gone;
@@ -134,7 +131,7 @@ public final class Relay {
   /** The last attempt succeeded; until then one session at a time tries. */
   private boolean serverUp;
 
-  private long nextTry = millis();
+  private long nextTry = Frames.millis();
   private String lastProblem = "";
   private volatile boolean stopping;
   private volatile boolean leaving;
@@ -181,15 +178,10 @@ public final class Relay {
     ended.await(millis, TimeUnit.MILLISECONDS);
   }
 
-  /** A clock to measure with: only differences mean anything. */
-  private static long millis() {
-    return System.nanoTime() / 1_000_000;
-  }
-
   public void run() throws IOException {
     try {
       while (true) {
-        long now = millis();
+        long now = Frames.millis();
         if (stopping) {
           wind(now);
           if (sessions.isEmpty()) {
@@ -202,7 +194,7 @@ public final class Relay {
         if (ready.contains(listenerKey) && listenerKey.isValid()) {
           accept();
         }
-        now = millis();
+        now = Frames.millis();
         for (Session s : List.copyOf(sessions)) {
           serve(s, ready, now);
         }
@@ -247,7 +239,9 @@ public final class Relay {
       String address =
           ((InetSocketAddress) client.getRemoteAddress()).getAddress().getHostAddress();
       SelectionKey key = client.register(selector, 0);
-      sessions.add(new Session(prefix + "-" + ++lastNumber, address, client, key));
+      Session s = new Session(prefix + "-" + ++lastNumber, address, client, key);
+      s.frames = new ServerFrames(s);
+      sessions.add(s);
     } catch (IOException e) {
       client.close();
     }
@@ -330,25 +324,16 @@ public final class Relay {
 
   /** Reads the handshake, no further than it goes. */
   private void greet(Session s, long now) throws IOException {
-    ByteBuffer one = ByteBuffer.allocate(1);
     while (s.link == Link.GREETING || s.link == Link.PROVING) {
-      int got = s.server.read(one.clear());
-      if (got < 0) {
+      try {
+        if (!Handshake.readLine(s.server, s.line)) {
+          return;
+        }
+      } catch (EOFException e) {
         throw new IOException(
             s.link == Link.PROVING
                 ? "it refused the connection (the same secret on both sides?)"
                 : "it closed the connection");
-      }
-      if (got == 0) {
-        return;
-      }
-      char c = (char) (one.get(0) & 0xff);
-      if (c != '\n') {
-        s.line.append(c);
-        if (s.line.length() > Handshake.MAX_LINE) {
-          throw new IOException("not a jmush server");
-        }
-        continue;
       }
       String[] words = s.line.toString().split(" ");
       s.line.setLength(0);
@@ -558,49 +543,38 @@ public final class Relay {
     }
     s.lastHeard = now;
     buffer.flip();
-    while (buffer.hasRemaining()) {
-      if (s.left > 0) {
-        int n = Math.min(s.left, buffer.remaining());
-        ByteBuffer part = buffer.slice(buffer.position(), n);
-        buffer.position(buffer.position() + n);
-        s.left -= n;
-        if (s.type == Frames.DATA) {
-          s.received += n;
-          if (!s.gone) {
-            s.down.put(part);
-          }
-        } else {
-          s.count.put(part);
-          if (s.left == 0) {
-            int acked = (int) Math.clamp(s.count.getLong(0) - s.upAcked, 0, s.sent);
-            s.count.clear();
-            discard(s, acked);
-            s.sent -= acked;
-            s.upAcked += acked;
-          }
-        }
-        continue;
-      }
-      s.head.put(buffer.get());
-      if (s.head.hasRemaining()) {
-        continue;
-      }
-      s.head.flip();
-      s.type = s.head.get();
-      int length = s.head.getInt();
-      s.head.clear();
-      if (!Frames.valid(s.type, length)) {
-        throw new IOException("it sent something that isn't a frame");
-      }
-      if (s.type == Frames.CLOSE) {
-        s.ended = true;
-        s.endedSince = now;
-        closeServer(s);
-        return false;
-      }
-      s.left = length;
+    if (s.frames.read(buffer)) {
+      s.ended = true;
+      s.endedSince = now;
+      closeServer(s);
+      return false;
     }
     return true;
+  }
+
+  /** A session's frames from the server: the client's bytes go down, the counts free {@code up}. */
+  private final class ServerFrames extends Frames.Reader {
+    private final Session s;
+
+    ServerFrames(Session s) {
+      this.s = s;
+    }
+
+    @Override
+    protected void data(ByteBuffer part) {
+      s.received += part.remaining();
+      if (!s.gone) {
+        s.down.put(part);
+      }
+    }
+
+    @Override
+    protected void ping(long count) {
+      int acked = (int) Math.clamp(count - s.upAcked, 0, s.sent);
+      discard(s, acked);
+      s.sent -= acked;
+      s.upAcked += acked;
+    }
   }
 
   // --- endings ---------------------------------------------------------------------------------
@@ -621,9 +595,7 @@ public final class Relay {
     // up keeps what the server may not have got
     s.outData = 0;
     s.closing = false;
-    s.head.clear();
-    s.left = 0;
-    s.count.clear();
+    s.frames.reset();
   }
 
   /** The connection to the server is over, the session isn't. */

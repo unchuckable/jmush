@@ -134,7 +134,7 @@ public final class GameServer implements Connections {
     final SocketChannel channel;
     final SelectionKey key;
     final String nonce = Handshake.nonce();
-    final long since = millis();
+    final long since = Frames.millis();
     final StringBuilder line = new StringBuilder();
 
     Arrival(SocketChannel channel, SelectionKey key) {
@@ -166,7 +166,7 @@ public final class GameServer implements Connections {
   private SelectionKey relayListenerKey;
   private final List<Arrival> arrivals = new ArrayList<>();
   private final List<Ending> endings = new ArrayList<>();
-  private long lastRefusal = millis() - REFUSAL_LOG_MILLIS;
+  private long lastRefusal = Frames.millis() - REFUSAL_LOG_MILLIS;
 
   /** Sessions that are over, until the relay is known to have heard. */
   private final Set<String> closedSessions = new HashSet<>();
@@ -264,11 +264,6 @@ public final class GameServer implements Connections {
     return ((InetSocketAddress) relayListener.getLocalAddress()).getPort();
   }
 
-  /** A clock for the relay's connections: only differences mean anything. */
-  static long millis() {
-    return System.nanoTime() / 1_000_000;
-  }
-
   /** Takes over {@code state}'s sessions ({@code load_restart_db}). Call it before {@link #run}. */
   public void restore(RestartState state) {
     restored = state;
@@ -294,7 +289,7 @@ public final class GameServer implements Connections {
       d.autoDark = s.autoDark();
       d.puebloClient = s.puebloClient();
       d.gone = s.gone();
-      d.awaySince = millis();
+      d.awaySince = Frames.millis();
       d.doing = s.doing();
       d.outputPrefix = s.outputPrefix();
       d.outputSuffix = s.outputSuffix();
@@ -427,7 +422,7 @@ public final class GameServer implements Connections {
         }
         int ops = (d.input.isEmpty() ? SelectionKey.OP_READ : 0);
         if (ops == 0) {
-          d.lastHeard = millis(); // we aren't listening
+          d.lastHeard = Frames.millis(); // we aren't listening
         }
         if (d.gone) {
           ops = 0;
@@ -622,9 +617,9 @@ public final class GameServer implements Connections {
         }
       }
     }
-    long start = millis();
+    long start = Frames.millis();
     while (!open.isEmpty() || !endings.isEmpty()) {
-      long left = HAND_OVER_MILLIS - (millis() - start);
+      long left = HAND_OVER_MILLIS - (Frames.millis() - start);
       if (left <= 0) {
         break;
       }
@@ -725,26 +720,10 @@ public final class GameServer implements Connections {
 
   /** Reads {@code arrival}'s line, no further; with the right proof it becomes a connection. */
   private void greet(Arrival arrival) {
-    ByteBuffer one = ByteBuffer.allocate(1);
     try {
-      while (true) {
-        int got = arrival.channel.read(one.clear());
-        if (got < 0) {
-          throw new IOException("closed");
-        }
-        if (got == 0) {
-          return;
-        }
-        char c = (char) (one.get(0) & 0xff);
-        if (c == '\n') {
-          arrivals.remove(arrival);
-          welcomeSession(arrival);
-          return;
-        }
-        arrival.line.append(c);
-        if (arrival.line.length() > Handshake.MAX_LINE) {
-          throw new IOException("not a relay");
-        }
+      if (Handshake.readLine(arrival.channel, arrival.line)) {
+        arrivals.remove(arrival);
+        welcomeSession(arrival);
       }
     } catch (IOException e) {
       arrivals.remove(arrival);
@@ -761,8 +740,8 @@ public final class GameServer implements Connections {
             Handshake.relayProof(
                 relaySecret, arrival.nonce, words[1], words[2], words[3], words[4]),
             words[5])) {
-      if (millis() - lastRefusal >= REFUSAL_LOG_MILLIS) {
-        lastRefusal = millis();
+      if (Frames.millis() - lastRefusal >= REFUSAL_LOG_MILLIS) {
+        lastRefusal = Frames.millis();
         GameLog.at(config, LogCategory.SECURITY, Level.WARN)
             .addKeyValue("address", arrival.channel.getRemoteAddress())
             .log("refused a relay connection: it doesn't know the secret");
@@ -784,7 +763,7 @@ public final class GameServer implements Connections {
         detach(known); // the relay has noticed first that the old connection is dead
       }
       known.resume(Handshake.count(words[4]));
-      known.attach(arrival.channel, arrival.key, millis());
+      known.attach(arrival.channel, arrival.key, Frames.millis());
       known.flush(); // at once: what is begun isn't dropped
       return;
     }
@@ -799,7 +778,7 @@ public final class GameServer implements Connections {
   /** {@code d}'s relay connection is lost; the session waits for the next one. */
   private static void detach(Descriptor d) {
     closeQuietly(d.channel);
-    d.detach(millis());
+    d.detach(Frames.millis());
   }
 
   /**
@@ -811,7 +790,7 @@ public final class GameServer implements Connections {
     try {
       channel.shutdownOutput();
       key.interestOps(SelectionKey.OP_READ);
-      endings.add(new Ending(channel, key, session, millis()));
+      endings.add(new Ending(channel, key, session, Frames.millis()));
     } catch (IOException e) {
       closeQuietly(channel);
     }
@@ -837,7 +816,7 @@ public final class GameServer implements Connections {
 
   /** Once a second: signs of life, and giving up on connections and sessions without any. */
   private void checkRelay() {
-    long now = millis();
+    long now = Frames.millis();
     for (Descriptor d : List.copyOf(descriptors)) {
       if (d.session == null) {
         continue;
@@ -956,7 +935,7 @@ public final class GameServer implements Connections {
           .log("refused a connection from a forbidden site");
       // new_connection: fcache_rawdump of the badsite file, and the socket is closed
       try {
-        byte[] file = files.get(TextFiles.Kind.BADSITE);
+        byte[] file = files.get(TextFile.BADSITE);
         ByteBuffer badsite = session == null ? ByteBuffer.wrap(file) : Frames.data(file);
         for (int tries = 0; badsite.hasRemaining() && tries < 100; tries++) {
           if (channel.write(badsite) < 0) {
@@ -979,7 +958,7 @@ public final class GameServer implements Connections {
     d.hostInfo = hostInfo(d);
     // initializesock
     d.startLogin(now(), config.retryLimit(), config.commandQuotaMax());
-    d.attach(channel, key, millis());
+    d.attach(channel, key, Frames.millis());
     descriptors.add(0, d);
     GameLog.at(config, LogCategory.NETWORK)
         .addKeyValue("descriptor", d.number)
@@ -995,7 +974,7 @@ public final class GameServer implements Connections {
       if (d.channel.read(readBuffer.clear()) < 0) {
         return false;
       }
-      d.lastHeard = millis();
+      d.lastHeard = Frames.millis();
       if (d.receiveFrames(readBuffer.flip())) {
         undoAutoDark(d);
       }
@@ -1280,10 +1259,9 @@ public final class GameServer implements Connections {
 
   @Override
   public void sendFile(MushObject player, TextFile file) {
-    TextFiles.Kind kind = TextFiles.Kind.valueOf(file.name());
     for (Descriptor d : descriptors) {
       if (d.player == player && !d.closed) {
-        d.queueWrite(files.get(kind));
+        d.queueWrite(files.get(file));
       }
     }
   }
@@ -1302,7 +1280,7 @@ public final class GameServer implements Connections {
           d.player.addFlag(Flag.HTML);
         }
         queueLine(d, config.puebloMessage());
-        d.queueWrite(files.get(TextFiles.Kind.HTMLCONN));
+        d.queueWrite(files.get(TextFile.HTMLCONN));
       }
     }
   }
@@ -1343,7 +1321,7 @@ public final class GameServer implements Connections {
   private void welcome(Descriptor d) {
     d.queueRaw(PUEBLO_SUPPORT_MSG);
     boolean registration = (d.hostInfo & SiteRule.REGISTRATION) != 0;
-    d.queueWrite(files.get(registration ? TextFiles.Kind.REGISTER : TextFiles.Kind.CONNECT));
+    d.queueWrite(files.get(registration ? TextFile.REGISTER : TextFile.CONNECT));
   }
 
   /** {@code site_check} over the access and suspect lists: the connection's {@code H_*} bits. */
@@ -1397,37 +1375,37 @@ public final class GameServer implements Connections {
           player.addFlag(Flag.DARK);
         }
         if (player.hasPower(Power.GUEST) && (d.hostInfo & SiteRule.NO_GUEST) != 0) {
-          failConnection(d, TextFiles.Kind.BADSITE, config.downMotdMessage(), Reason.GAMEDOWN);
+          failConnection(d, TextFile.BADSITE, config.downMotdMessage(), Reason.GAMEDOWN);
           return;
         }
         if (player.hasPower(Power.GUEST)) {
-          logIn(d, player, TextFiles.Kind.GUEST);
+          logIn(d, player, TextFile.GUEST);
           return;
         }
         AttributeValue last = player.getAttribute(BuiltinAttributes.LAST);
         boolean newUser = last == null || last.text().isEmpty();
-        TextFiles.Kind motd = newUser ? TextFiles.Kind.NEWUSER : TextFiles.Kind.MOTD;
+        TextFile motd = newUser ? TextFile.NEWUSER : TextFile.MOTD;
         if (AttributeAccess.isWizard(db, player)) {
-          logIn(d, player, motd, TextFiles.Kind.WIZMOTD);
+          logIn(d, player, motd, TextFile.WIZMOTD);
         } else {
           logIn(d, player, motd);
         }
       } else if (!db.isEnabled(ControlFlag.LOGINS)) {
-        failConnection(d, TextFiles.Kind.DOWN, config.downMotdMessage(), Reason.GAMEDOWN);
+        failConnection(d, TextFile.DOWN, config.downMotdMessage(), Reason.GAMEDOWN);
       } else {
-        failConnection(d, TextFiles.Kind.FULL, config.fullMotdMessage(), Reason.GAMEFULL);
+        failConnection(d, TextFile.FULL, config.fullMotdMessage(), Reason.GAMEFULL);
       }
     } else if (command.startsWith("cr")) {
       if (!db.isEnabled(ControlFlag.LOGINS)) {
-        failConnection(d, TextFiles.Kind.DOWN, config.downMotdMessage(), Reason.GAMEDOWN);
+        failConnection(d, TextFile.DOWN, config.downMotdMessage(), Reason.GAMEDOWN);
         return;
       }
       if (max >= 0 && connectedCount() > max) {
-        failConnection(d, TextFiles.Kind.FULL, config.fullMotdMessage(), Reason.GAMEFULL);
+        failConnection(d, TextFile.FULL, config.fullMotdMessage(), Reason.GAMEFULL);
         return;
       }
       if ((d.hostInfo & SiteRule.REGISTRATION) != 0) {
-        d.queueWrite(files.get(TextFiles.Kind.CREATE_REGISTER));
+        d.queueWrite(files.get(TextFile.CREATE_REGISTER));
         return;
       }
       MushObject player = Players.create(db, line.user(), line.password(), false, message -> {});
@@ -1446,7 +1424,7 @@ public final class GameServer implements Connections {
             .log("player created at login");
         processor.modules().playerCreated(processor.context(player), player, false);
         Locations.move(db, player, Players.startRoom(db));
-        logIn(d, player, TextFiles.Kind.NEWUSER);
+        logIn(d, player, TextFile.NEWUSER);
       }
     } else {
       welcome(d);
@@ -1457,7 +1435,7 @@ public final class GameServer implements Connections {
    * {@code failconn}: a refused login or creation sees the file ({@code down_file} or {@code
    * full_file}) and the one-line message, and is disconnected.
    */
-  private void failConnection(Descriptor d, TextFiles.Kind file, String message, Reason reason) {
+  private void failConnection(Descriptor d, TextFile file, String message, Reason reason) {
     GameLog.at(config, LogCategory.LOGINS)
         .addKeyValue("descriptor", d.number)
         .addKeyValue("address", d.address)
@@ -1472,7 +1450,7 @@ public final class GameServer implements Connections {
   }
 
   /** {@code player} logs in on {@code d}: the given screens, then {@code announce_connect}. */
-  private void logIn(Descriptor d, MushObject player, TextFiles.Kind... screens) {
+  private void logIn(Descriptor d, MushObject player, TextFile... screens) {
     // a player in an @program is in it on the new connection too
     d.program = program(player);
     d.logIn(player, now());
@@ -1481,7 +1459,7 @@ public final class GameServer implements Connections {
         .addKeyValue("descriptor", d.number)
         .addKeyValue("address", d.address)
         .log("connected");
-    for (TextFiles.Kind screen : screens) {
+    for (TextFile screen : screens) {
       d.queueWrite(files.get(screen));
     }
     announceConnect(player, d);
@@ -1822,7 +1800,7 @@ public final class GameServer implements Connections {
     logClosing(d, reason);
     if (d.isConnected()) {
       if (reason != Reason.LOGOUT && reason != Reason.SOCKDIED) {
-        d.queueWrite(files.get(TextFiles.Kind.QUIT));
+        d.queueWrite(files.get(TextFile.QUIT));
       }
       announceDisconnect(d, reason.message);
       // the player's last connection takes its @program with it

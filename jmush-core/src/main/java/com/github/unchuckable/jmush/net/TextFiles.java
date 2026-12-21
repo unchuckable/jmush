@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.net;
 
 import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.model.Connections.TextFile;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -8,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.Map;
-import java.util.function.Function;
 
 /**
  * {@code file_c.c}'s cached text files ({@code fcache}): the connect screens, MOTDs, the new-user,
@@ -18,34 +18,10 @@ import java.util.function.Function;
  */
 public final class TextFiles {
 
-  /** The files, in C's {@code fcache} order, with the names {@code @readcache} reports. */
-  public enum Kind {
-    CONNECT("Conn", MushConfig::connectFile),
-    BADSITE("Conn/Badsite", MushConfig::badsiteFile),
-    DOWN("Conn/Down", MushConfig::downFile),
-    FULL("Conn/Full", MushConfig::fullFile),
-    GUEST("Conn/Guest", MushConfig::guestFile),
-    REGISTER("Conn/Reg", MushConfig::connectRegFile),
-    NEWUSER("Crea/Newuser", MushConfig::newuserFile),
-    CREATE_REGISTER("Crea/RegFail", MushConfig::registerCreateFile),
-    MOTD("Motd", MushConfig::motdFile),
-    WIZMOTD("Wizmotd", MushConfig::wizardMotdFile),
-    QUIT("Quit", MushConfig::quitFile),
-    HTMLCONN("Conn/Html", MushConfig::htmlConnectFile);
-
-    private final String description;
-    private final Function<MushConfig, String> path;
-
-    Kind(String description, Function<MushConfig, String> path) {
-      this.description = description;
-      this.path = path;
-    }
-  }
-
   private static final byte[] NOTHING = new byte[0];
 
-  private final Map<Kind, byte[]> files = new EnumMap<>(Kind.class);
-  private final Map<Kind, Integer> sizes = new EnumMap<>(Kind.class);
+  private final Map<TextFile, byte[]> files = new EnumMap<>(TextFile.class);
+  private final Map<TextFile, Integer> sizes = new EnumMap<>(TextFile.class);
   private final MushConfig config;
   private final Path gameDirectory;
 
@@ -72,26 +48,25 @@ public final class TextFiles {
    */
   public String reload() {
     StringBuilder report = new StringBuilder();
-    for (Kind kind : Kind.values()) {
+    for (TextFile kind : TextFile.values()) {
       int size = gameDirectory == null ? sizes.getOrDefault(kind, -1) : read(kind);
       report.append(report.isEmpty() ? "File sizes: " : "  ");
-      report.append(kind.description).append("...").append(size);
+      report.append(kind.description()).append("...").append(size);
     }
     return report.toString();
   }
 
   /** Sets a file's text directly (tests), converted as if read from disk. */
-  public TextFiles with(Kind kind, String text) {
+  public TextFiles with(TextFile kind, String text) {
     byte[] converted = convert(text.getBytes(StandardCharsets.ISO_8859_1));
     files.put(kind, converted);
     sizes.put(kind, converted.length);
     return this;
   }
 
-  private int read(Kind kind) {
+  private int read(TextFile kind) {
     try {
-      byte[] converted =
-          convert(Files.readAllBytes(gameDirectory.resolve(kind.path.apply(config))));
+      byte[] converted = convert(Files.readAllBytes(gameDirectory.resolve(kind.path(config))));
       files.put(kind, converted);
       sizes.put(kind, converted.length);
       return converted.length;
@@ -121,7 +96,7 @@ public final class TextFiles {
   }
 
   /** {@code fcache_dump}: the file's bytes, or none. */
-  byte[] get(Kind kind) {
+  byte[] get(TextFile kind) {
     return files.getOrDefault(kind, NOTHING);
   }
 }

@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.model;
 
+import com.github.unchuckable.jmush.config.MushConfig;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * The connections a running server holds, as the game sees them -- a service on the {@link
@@ -72,20 +74,41 @@ public interface Connections {
     return 0;
   }
 
-  /** The text files {@link #sendFile} sends. */
+  /**
+   * The text files ({@code fcache}), in C's order: the names {@code @readcache} reports and the
+   * {@code *_file} directives naming them.
+   */
   enum TextFile {
-    CONNECT,
-    BADSITE,
-    DOWN,
-    FULL,
-    GUEST,
-    REGISTER,
-    NEWUSER,
-    CREATE_REGISTER,
-    MOTD,
-    WIZMOTD,
-    QUIT,
-    HTMLCONN
+    CONNECT("Conn", MushConfig::connectFile),
+    BADSITE("Conn/Badsite", MushConfig::badsiteFile),
+    DOWN("Conn/Down", MushConfig::downFile),
+    FULL("Conn/Full", MushConfig::fullFile),
+    GUEST("Conn/Guest", MushConfig::guestFile),
+    REGISTER("Conn/Reg", MushConfig::connectRegFile),
+    NEWUSER("Crea/Newuser", MushConfig::newuserFile),
+    CREATE_REGISTER("Crea/RegFail", MushConfig::registerCreateFile),
+    MOTD("Motd", MushConfig::motdFile),
+    WIZMOTD("Wizmotd", MushConfig::wizardMotdFile),
+    QUIT("Quit", MushConfig::quitFile),
+    HTMLCONN("Conn/Html", MushConfig::htmlConnectFile);
+
+    private final String description;
+    private final Function<MushConfig, String> path;
+
+    TextFile(String description, Function<MushConfig, String> path) {
+      this.description = description;
+      this.path = path;
+    }
+
+    /** The name {@code @readcache} reports. */
+    public String description() {
+      return description;
+    }
+
+    /** The file's path as {@code config} names it. */
+    public String path(MushConfig config) {
+      return path.apply(config);
+    }
   }
 
   /** {@code fcache_send}: the file, straight to each of {@code player}'s connections. */

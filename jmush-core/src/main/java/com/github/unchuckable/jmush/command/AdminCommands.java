@@ -6,6 +6,7 @@ import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.log.GameLog;
 import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
+import com.github.unchuckable.jmush.model.Connections.LoggedOutCommand;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DefaultFlags;
 import com.github.unchuckable.jmush.model.Flag;
@@ -15,6 +16,7 @@ import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -172,19 +174,6 @@ public final class AdminCommands {
     return 0;
   }
 
-  /** {@code logout_cmdtable}'s names, as {@code init_logout_cmdtab} hashes them. */
-  private static final java.util.Set<String> LOGGED_OUT_COMMANDS =
-      java.util.Set.of(
-          "DOING",
-          "LOGOUT",
-          "OUTPUTPREFIX",
-          "OUTPUTSUFFIX",
-          "QUIT",
-          "SESSION",
-          "WHO",
-          "PUEBLOCLIENT",
-          "INFO");
-
   /**
    * {@code logout_cmd_alias} at runtime: the original must be a logged-out command ("Logged-out
    * command X not found"); the alias is only recorded -- the server's logged-out table is fixed (a
@@ -196,7 +185,8 @@ public final class AdminCommands {
     if (words == null) {
       return -1;
     }
-    if (!LOGGED_OUT_COMMANDS.contains(CLocale.toUpper(words[1]))) {
+    if (Arrays.stream(LoggedOutCommand.values())
+        .noneMatch(c -> c.name().equals(CLocale.toUpper(words[1])))) {
       tell.accept("Logged-out command " + CLocale.toUpper(words[1]) + " not found");
       return -1;
     }

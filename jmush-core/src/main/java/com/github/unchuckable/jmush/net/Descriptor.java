@@ -36,11 +36,25 @@ final class Descriptor {
   /** The relay says the client has gone: nothing more comes after the waiting input. */
   boolean gone;
 
-  // the relay's frame being read: its header, then what's left of its data; a PING's count
-  private final ByteBuffer frameHead = ByteBuffer.allocate(Frames.HEADER_LENGTH);
-  private final ByteBuffer frameCount = ByteBuffer.allocate(Frames.COUNT_LENGTH);
-  private byte frameType;
-  private int frameLeft;
+  // the relay's frames: the client's bytes, and the relay's counts
+  private final Frames.Reader frames =
+      new Frames.Reader() {
+        @Override
+        protected void data(ByteBuffer part) {
+          byte[] bytes = new byte[part.remaining()];
+          part.get(bytes);
+          received += bytes.length;
+          receive(bytes, bytes.length);
+          dataReceived = true;
+        }
+
+        @Override
+        protected void ping(long count) {
+          relayReceived = count;
+          forgetSent();
+        }
+      };
+  private boolean dataReceived;
 
   /** Bytes of the client's the relay has passed on in this session, and how many it was told. */
   long received;
@@ -193,45 +207,14 @@ final class Descriptor {
    * #gone}. Whether there was anything from the client.
    */
   boolean receiveFrames(ByteBuffer in) throws IOException {
-    boolean data = false;
-    while (in.hasRemaining() && !gone) {
-      if (frameLeft > 0) {
-        byte[] bytes = new byte[Math.min(frameLeft, in.remaining())];
-        in.get(bytes);
-        frameLeft -= bytes.length;
-        if (frameType == Frames.DATA) {
-          received += bytes.length;
-          receive(bytes, bytes.length);
-          data = true;
-        } else {
-          frameCount.put(bytes);
-          if (frameLeft == 0) {
-            relayReceived = frameCount.getLong(0);
-            frameCount.clear();
-            forgetSent();
-          }
-        }
-        continue;
-      }
-      frameHead.put(in.get());
-      if (frameHead.hasRemaining()) {
-        continue;
-      }
-      frameHead.flip();
-      frameType = frameHead.get();
-      frameLeft = frameHead.getInt();
-      frameHead.clear();
-      if (!Frames.valid(frameType, frameLeft)) {
-        throw new IOException("not a frame");
-      }
-      if (frameType == Frames.CLOSE) {
-        gone = true;
-      }
+    dataReceived = false;
+    if (!gone && frames.read(in)) {
+      gone = true;
     }
     if (received - receivedTold >= Frames.ACK_BYTES) {
       ping();
     }
-    return data;
+    return dataReceived;
   }
 
   /** Forgets what the relay has. */
@@ -259,9 +242,7 @@ final class Descriptor {
     channel = null;
     key = null;
     awaySince = now;
-    frameHead.clear();
-    frameCount.clear();
-    frameLeft = 0;
+    frames.reset();
     ByteBuffer first = output.peekFirst();
     if (first != null && first.get(0) == Frames.DATA && first.position() > Frames.HEADER_LENGTH) {
       // the relay may have its start: the rest must follow, whatever output_limit drops
@@ -384,7 +365,7 @@ final class Descriptor {
         if (written <= 0) {
           return true;
         }
-        lastSent = GameServer.millis();
+        lastSent = Frames.millis();
         outputSize -= (int) written;
         while (!output.isEmpty() && !output.peekFirst().hasRemaining()) {
           ByteBuffer block = output.pollFirst();

@@ -12,6 +12,7 @@ import com.github.unchuckable.jmush.command.CommandAccess;
 import com.github.unchuckable.jmush.command.MushCommand;
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.model.Connections.TextFile;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.module.ModuleContext;
@@ -154,8 +155,8 @@ class RestartTest {
         new GameServer(
             game.processor(),
             TextFiles.none()
-                .with(TextFiles.Kind.CONNECT, "CONNECT SCREEN\n")
-                .with(TextFiles.Kind.QUIT, "BYE\n"));
+                .with(TextFile.CONNECT, "CONNECT SCREEN\n")
+                .with(TextFile.QUIT, "BYE\n"));
     state.ifPresent(server::restore);
     server.heartbeat = 200;
     server.silence = 1500;
