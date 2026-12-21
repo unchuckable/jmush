@@ -34,8 +34,6 @@ public final class RelayMain {
   /** The server's exit status that asks for a new one. */
   public static final int RESTART_STATUS = 75;
 
-  private static final long LONGEST_PAUSE_SECONDS = 30;
-  private static final long STOP_SECONDS = 60;
   private static final long DISCONNECT_MILLIS = 10_000;
 
   private RelayMain() {}
@@ -78,10 +76,29 @@ public final class RelayMain {
     configure(relay, options);
     log().atInfo().addKeyValue("port", relay.port()).log("listening");
     List<String> command = Arrays.asList(args).subList(3, args.length);
-    Server server = new Server(relay, command);
-    Runtime.getRuntime().addShutdownHook(new Thread(server::stop));
-    if (!command.isEmpty()) {
-      Thread supervisor = new Thread(server::supervise, "supervisor");
+    Supervisor server = command.isEmpty() ? null : new Supervisor(command, Supervisor.NEVER);
+    // on a signal: first the clients, so the server sees them leave, then the server
+    Runtime.getRuntime()
+        .addShutdownHook(
+            new Thread(
+                () -> {
+                  try {
+                    relay.disconnect(DISCONNECT_MILLIS);
+                  } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                  }
+                  if (server != null) {
+                    server.stop();
+                  }
+                }));
+    if (server != null) {
+      Thread supervisor =
+          new Thread(
+              () -> {
+                server.run();
+                relay.stop();
+              },
+              "supervisor");
       supervisor.setDaemon(true);
       supervisor.start();
     }
@@ -140,80 +157,5 @@ public final class RelayMain {
     }
     Files.writeString(file, secret, StandardCharsets.US_ASCII);
     log().atInfo().addKeyValue("file", file).log("created the relay's secret");
-  }
-
-  /** The server the relay runs, if it has a command for one. */
-  private static final class Server {
-    private final Relay relay;
-    private final List<String> command;
-    private Process running;
-    private boolean stopped;
-
-    Server(Relay relay, List<String> command) {
-      this.relay = relay;
-      this.command = command;
-    }
-
-    /** On a signal: first the clients, so the server sees them leave, then the server. */
-    void stop() {
-      Process process;
-      synchronized (this) {
-        stopped = true;
-        process = running;
-      }
-      try {
-        relay.disconnect(DISCONNECT_MILLIS);
-        if (process != null) {
-          process.destroy();
-          process.waitFor(STOP_SECONDS, TimeUnit.SECONDS);
-        }
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-      }
-    }
-
-    private synchronized Process start() throws IOException {
-      if (!stopped) {
-        running = new ProcessBuilder(command).inheritIO().start();
-        return running;
-      }
-      return null;
-    }
-
-    void supervise() {
-      long pause = 1;
-      try {
-        while (true) {
-          long started = System.nanoTime();
-          Process process = start();
-          if (process == null) {
-            return;
-          }
-          int status = process.waitFor();
-          if (status == 0) {
-            break;
-          }
-          if (status == RESTART_STATUS) {
-            pause = 1;
-            continue;
-          }
-          if (System.nanoTime() - started > TimeUnit.MINUTES.toNanos(1)) {
-            pause = 1;
-          }
-          log()
-              .atWarn()
-              .addKeyValue("status", status)
-              .addKeyValue("pause", pause)
-              .log("server ended, starting it again");
-          TimeUnit.SECONDS.sleep(pause);
-          pause = Math.min(pause * 2, LONGEST_PAUSE_SECONDS);
-        }
-      } catch (IOException e) {
-        log().atError().setCause(e).log("can't start the server");
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-      }
-      relay.stop();
-    }
   }
 }

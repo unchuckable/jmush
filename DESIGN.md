@@ -1457,10 +1457,23 @@ handful of commands needed for a minimal experience, not the full command table.
       front door. Done 2026-12-21: limits on clients and on clients waiting for a server (told so
       and closed, refusals logged once a minute), a word to clients who wait for a server
       (configurable texts), `mvn -Prelay` with `game/relay.conf`, the secret created by a relay
-      that runs its server. Replacing the relay itself still disconnects everyone. For Kubernetes, when it comes to that: who starts the server again (Kubernetes
-      does, but delays repeated restarts and would also restart after `@shutdown`: a small
-      supervisor in the server's container, or `RelayMain`'s), and the clients' addresses behind a
-      load balancer (`externalTrafficPolicy: Local` or PROXY protocol), which site rules need.
+      that runs its server. Replacing the relay itself still disconnects everyone. For Kubernetes
+      (decided 2026-12-21): relay and server are separate workloads -- the relay a one-replica
+      Deployment behind the public Service, the server a one-replica StatefulSet (or `Recreate`
+      Deployment: never two servers on one SQLite file) with the dump and `restart.db` on a
+      volume, reached through a ClusterIP Service; a new server image goes through SIGTERM (=
+      `@restart` with relayed sessions; `terminationGracePeriodSeconds` above the dump time). In
+      the server's container a small supervisor (`RelayMain`'s restart loop as a main of its own)
+      restarts at once after `@restart` (exit 75), so Kubernetes' restart back-off only sees
+      repeated failures. `@shutdown` in a cluster just means the pod restarts (everyone is
+      disconnected); stopping the game is scaling the server to 0. The likely target is a
+      one-machine k3s cluster: the relay's Service uses `externalTrafficPolicy: Local` for the
+      clients' addresses (check once that WHO shows a real address); PROXY protocol is left out
+      until a load balancer needs it. The server's supervisor (`relay.Supervisor`) and the images
+      (one image: `Dockerfile`, `docker/`) and `docker/k8s-deploy.yml` done 2026-12-21, tried on the
+      k3s machine (`@restart` and a new server pod with a player connected; the supervisor stops
+      the server through its standard input, since containerd's AppArmor profile there forbids
+      signals between a container's processes).
 - [ ] Determine and implement telnet protocol extensions actually needed (MCCP/MXP/GMCP/NAWS/
       MSSP) based on real client usage.
 - [ ] Queued/scheduled command mechanism (`@wait`/semaphores): a direct `cque.c` port on the

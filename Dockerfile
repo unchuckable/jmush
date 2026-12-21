@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+# One image (docker/build.sh builds it) for both of jmush's processes:
+#   jmush server [<netmush.conf>]   a server under the Supervisor, listening for the relay on 6251
+#   jmush relay <RelayMain args>    the always-up front door, players connecting to its port 6250
+# See docker/README.md for running them.
+
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /src
+COPY . .
+# tests run in CI, not here
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -B -q package -DskipTests -pl jmush-core,jmush-comsys,jmush-mail -am \
+ && mvn -B -q dependency:copy-dependencies -pl jmush-core -DincludeScope=runtime \
+      -DoutputDirectory=/out/lib \
+ && find jmush-core/target -maxdepth 1 -name 'jmush-core-*.jar' ! -name '*-tests.jar' \
+      -exec cp {} /out/lib/ \; \
+ && mkdir -p /out/modules \
+ && cp game/modules/*.jar /out/modules/
+
+# a Java runtime of just the modules the jars use, plus those found through service loaders
+# (jdk.random: the database's RandomGenerator), which jdeps can't see
+RUN modules=$(jdeps --print-module-deps --ignore-missing-deps --multi-release 21 \
+      /out/lib/*.jar /out/modules/*.jar | tail -n 1) \
+ && echo "modules: $modules" \
+ && jlink --add-modules "$modules,jdk.random" --strip-debug --no-man-pages --no-header-files \
+      --compress=zip-6 --output /out/java
+
+FROM debian:bookworm-slim
+COPY --from=build /out/java /opt/java
+ENV PATH=/opt/java/bin:$PATH
+RUN useradd --system --uid 10001 --no-create-home --home-dir /opt/jmush jmush
+WORKDIR /opt/jmush
+
+COPY --from=build /out/lib /opt/jmush/lib
+COPY --from=build /out/modules /opt/jmush/game/modules
+COPY game/text /opt/jmush/game/text
+COPY docker/netmush.conf docker/logback.xml /opt/jmush/game/
+COPY docker/jmush /opt/jmush/bin/jmush
+RUN mkdir /opt/jmush/game/data && chown 10001 /opt/jmush/game/data
+VOLUME /opt/jmush/game/data
+USER 10001
+EXPOSE 6250 6251
+ENTRYPOINT ["/opt/jmush/bin/jmush"]
+CMD ["server"]

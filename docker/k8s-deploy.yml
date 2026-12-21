@@ -1,0 +1,151 @@
+# jmush on Kubernetes (written for a one-machine k3s): kubectl apply -f docker/k8s-deploy.yml
+# Before the first apply, the namespace and its secrets (see docker/README.md):
+#   kubectl create namespace jmush
+#   kubectl -n jmush create secret generic jmush-relay --from-literal=relay-secret=$(openssl rand -hex 32)
+#   a pull secret for the registry, here gitlab-pull-secret
+# A new server version: change the server's image tag and apply; players stay connected. Change the
+# relay's tag only on purpose: replacing the relay disconnects everyone.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: jmush
+---
+# the server: one at a time on its volume, never two (a StatefulSet replaces before it starts anew)
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: jmush-server
+  namespace: jmush
+spec:
+  replicas: 1
+  serviceName: jmush-server
+  selector:
+    matchLabels:
+      app: jmush-server
+  template:
+    metadata:
+      labels:
+        app: jmush-server
+    spec:
+      # the hand-over dumps the database first
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsUser: 10001
+        fsGroup: 10001
+      imagePullSecrets:
+        - name: gitlab-pull-secret
+      containers:
+        - name: server
+          image: registry.gitlab.com/unchuckable/jmush:latest
+          imagePullPolicy: Always
+          args: ["server"]
+          env:
+            - name: TZ
+              value: Europe/Berlin
+          ports:
+            - name: relay
+              containerPort: 6251
+          readinessProbe:
+            tcpSocket:
+              port: relay
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /opt/jmush/game/data
+            - name: secret
+              mountPath: /run/secrets/jmush
+              readOnly: true
+      volumes:
+        - name: secret
+          secret:
+            secretName: jmush-relay
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jmush-server
+  namespace: jmush
+spec:
+  selector:
+    app: jmush-server
+  ports:
+    - name: relay
+      port: 6251
+      targetPort: relay
+---
+# the relay: the players' end, which stays up while servers come and go
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jmush-relay
+  namespace: jmush
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jmush-relay
+  template:
+    metadata:
+      labels:
+        app: jmush-relay
+    spec:
+      securityContext:
+        runAsUser: 10001
+      imagePullSecrets:
+        - name: gitlab-pull-secret
+      containers:
+        - name: relay
+          image: registry.gitlab.com/unchuckable/jmush:latest
+          imagePullPolicy: Always
+          args: ["relay", "6250", "jmush-server:6251", "/run/secrets/jmush/relay-secret"]
+          ports:
+            - name: players
+              containerPort: 6250
+          # no TCP probe: the relay can't tell it from a player, and would log in for it
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: secret
+              mountPath: /run/secrets/jmush
+              readOnly: true
+      volumes:
+        - name: secret
+          secret:
+            secretName: jmush-relay
+---
+# players connect here; inside the cluster only (kubectl -n jmush port-forward svc/jmush 6250).
+# To open the game: type LoadBalancer, externalTrafficPolicy Local (keeps the players' addresses).
+apiVersion: v1
+kind: Service
+metadata:
+  name: jmush
+  namespace: jmush
+spec:
+  type: ClusterIP
+  # type: LoadBalancer
+  # externalTrafficPolicy: Local
+  selector:
+    app: jmush-relay
+  ports:
+    - name: players
+      port: 6250
+      targetPort: players

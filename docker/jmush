@@ -1,0 +1,23 @@
+#!/bin/sh
+# The image's entry point: jmush server [<netmush.conf>] | jmush relay <RelayMain arguments>
+# Each execs its JVM, so signals reach Java directly.
+set -eu
+cp='/opt/jmush/lib/*'
+case "${1:-server}" in
+  server)
+    # the supervisor restarts the server after @restart without Kubernetes' back-off;
+    # JAVA_TOOL_OPTIONS reaches both JVMs, and the supervisor's own options win for it
+    [ $# -gt 0 ] && shift
+    exec java -XX:+UseSerialGC -Xmx32m -cp "$cp" com.github.unchuckable.jmush.relay.Supervisor \
+      java -XX:MaxRAMPercentage=75 -cp "$cp" com.github.unchuckable.jmush.Main \
+      "${1:-/opt/jmush/game/netmush.conf}"
+    ;;
+  relay)
+    shift
+    exec java -XX:+UseSerialGC -cp "$cp" com.github.unchuckable.jmush.relay.RelayMain "$@"
+    ;;
+  *)
+    echo "usage: jmush server [<netmush.conf>] | jmush relay <port> <server host:port> <secret file>" >&2
+    exit 2
+    ;;
+esac

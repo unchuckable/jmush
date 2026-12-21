@@ -1,0 +1,8 @@
+**/target
+.git
+.settings
+**/.settings
+.vscode
+game/data
+game/logs
+game/modules

@@ -124,7 +124,12 @@ flowchart LR
 | The server crashes | They stay connected but log in again. Changes since the last save are lost. |
 | The relay stops | They are disconnected |
 
-Create a secret that both sides share:
+The quickest way to try it is `mvn -Prelay -pl jmush-core compile exec:exec`: a relay on port 6260
+running the development game (`game/relay.conf`) behind it, with a secret it creates itself. For
+containers and Kubernetes, `docker/build.sh` builds an image that runs either, and
+`docker/k8s-deploy.yml` deploys both; see [docker/README.md](docker/README.md).
+
+By hand: create a secret that both sides share:
 
 ```sh
 mkdir -p game/data

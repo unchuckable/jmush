@@ -17,6 +17,7 @@ import com.github.unchuckable.jmush.persist.SqliteStore;
 import com.github.unchuckable.jmush.relay.Endpoint;
 import com.github.unchuckable.jmush.relay.Handshake;
 import com.github.unchuckable.jmush.relay.RelayMain;
+import com.github.unchuckable.jmush.relay.Supervisor;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
@@ -135,6 +136,9 @@ public final class Main {
                     Thread.currentThread().interrupt();
                   }
                 }));
+    if (System.getenv(Supervisor.SUPERVISED) != null) {
+      watchSupervisor(server);
+    }
     try {
       server.run();
     } catch (IOException | RuntimeException | Error e) {
@@ -164,6 +168,28 @@ public final class Main {
     if (!saved) {
       System.exit(1);
     }
+  }
+
+  /**
+   * Under a {@link Supervisor}, the end of standard input is its signal: the server goes as on
+   * SIGTERM (see {@link GameServer#terminate}).
+   */
+  private static void watchSupervisor(GameServer server) {
+    Thread watch =
+        new Thread(
+            () -> {
+              try {
+                while (System.in.read() >= 0) {
+                  // nothing is said on it
+                }
+              } catch (IOException e) {
+                // the same: the supervisor is gone
+              }
+              server.terminate();
+            },
+            "supervisor-watch");
+    watch.setDaemon(true);
+    watch.start();
   }
 
   /**
