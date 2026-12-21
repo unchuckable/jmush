@@ -95,7 +95,9 @@ class FlatfileWriterTest {
   void theToolExportsWhatItImported(@TempDir Path dir) throws IOException {
     Path flat = dir.resolve("in.flat");
     Path notes = dir.resolve("in.notes");
-    Files.writeString(flat, world(), StandardCharsets.ISO_8859_1);
+    // once: players get their Last from the clock, which may tick between two worlds
+    String world = world();
+    Files.writeString(flat, world, StandardCharsets.ISO_8859_1);
     Files.writeString(notes, NOTES, StandardCharsets.ISO_8859_1);
     Path dump = dir.resolve("jmush.db");
     PrintStream quiet = new PrintStream(new ByteArrayOutputStream());
@@ -109,7 +111,7 @@ class FlatfileWriterTest {
     out.reset();
     assertEquals(0, FlatfileTool.run(export, new PrintStream(out), quiet));
     assertTrue(out.toString().startsWith("exported 4 objects"), out.toString());
-    assertEquals(world(), Files.readString(outFlat, StandardCharsets.ISO_8859_1));
+    assertEquals(world, Files.readString(outFlat, StandardCharsets.ISO_8859_1));
     assertEquals(NOTES, Files.readString(outNotes, StandardCharsets.ISO_8859_1));
     ByteArrayOutputStream err = new ByteArrayOutputStream();
     assertEquals(1, FlatfileTool.run(export, quiet, new PrintStream(err)));

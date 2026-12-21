@@ -34,8 +34,8 @@ public final class MailFunctions {
     Mail mail = Mail.of(db);
     MushObject player = ctx.getExecutor();
     if (args.isEmpty() || args.get(0).asString().isEmpty()) {
-      int[] c = MailCommands.count(mail, player, 0);
-      return Value.ofInt(c[0] + c[1]);
+      MailCommands.MailCount c = MailCommands.count(mail, player, 0);
+      return Value.ofInt(c.read() + c.unread());
     }
     MushObject playerask;
     int num;
@@ -49,8 +49,8 @@ public final class MailFunctions {
         if (playerask != player && !AttributeAccess.isWizard(db, player)) {
           return Value.of(PERMISSION_DENIED);
         }
-        int[] c = MailCommands.count(mail, playerask, 0);
-        return Value.of(c[0] + " " + c[1] + " " + c[2]);
+        MailCommands.MailCount c = MailCommands.count(mail, playerask, 0);
+        return Value.of(c.read() + " " + c.unread() + " " + c.cleared());
       }
       playerask = player;
       num = CNumbers.atoi(first);
