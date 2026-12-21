@@ -150,8 +150,16 @@ public final class SqlConnection {
     return value != null && !value.isEmpty() && !value.equals("0");
   }
 
-  /** C's retry loop: up to {@link #RETRY_TIMES} attempts, a second before each. */
+  /**
+   * C's retry loop: up to {@link #RETRY_TIMES} attempts, a second before each. Without a host or a
+   * database no attempt can succeed ({@link #init} doesn't even try), so it doesn't wait: C sleeps
+   * the three seconds anyway, blocking the game for nothing (a deliberate divergence in timing
+   * only).
+   */
   private void retryInit() {
+    if (host.isEmpty() || database.isEmpty()) {
+      return;
+    }
     for (int retries = 0; retries < RETRY_TIMES && connection == null; retries++) {
       sleeper.sleep(1000);
       init();

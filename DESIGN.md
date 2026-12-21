@@ -707,10 +707,11 @@ Entries:
   - **Hook attributes**: production's `@list attributes` has `COMSYSHOOK MOVEBEFOREHOOK
     MOVEAFTERHOOK` right after `VZ`, each `private` (ODARK), decompiled as `@`-commands -- so
     they're built-ins there (`model.PatchAttributes`, a database's only with its patch on, plus
-    their `@`-commands, `command.PatchCommands`). Their C numbers are unknown (vanilla leaves 218
-    and 219 free, then 220/221), so jmush's ids (222-224) are its own, and the flatfile tool maps no
-    C number to them either way: an import of production's database will report their values as
-    undefined attributes until the numbers are known. Hooks evaluate the object's own attribute,
+    their `@`-commands, `command.PatchCommands`). jmush's ids for them (222-224) are its own;
+    production numbers them 231-233 (`PatchAttributes.cNumber`, found in production's database on
+    2026-12-21: 231 on its `comsys_bug` object, 232/233 on its `movehook` object, each value
+    calling the matching `REAL_COMSYSHOOK`/`F.MOVEBEFOREHOOK`/`F.MOVEAFTERHOOK`), which the flatfile
+    tool reads and writes. Hooks evaluate the object's own attribute,
     the hook object as executor (production-verified: its `@startup` `setx(ME,%!)` is what its
     hooks read), the result dropped, `%q` restored (`mushcode.AttributeHooks`; the rest guesses).
   - **`movehook` (`MOVEHOOK`)** -- with `movehook_before`/`movehook_after` (jmush rows in the

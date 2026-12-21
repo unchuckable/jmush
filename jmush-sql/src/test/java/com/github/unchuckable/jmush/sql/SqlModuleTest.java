@@ -193,6 +193,16 @@ class SqlModuleTest {
   }
 
   @Test
+  void sqlReconnectDoesntWaitForAConnectionThatCantBeMade() throws IOException {
+    // C sleeps three seconds per query here, though sql_init returns at once
+    Game game = game("sql_reconnect 1\n");
+    assertEquals(
+        List.of("No SQL database connection.", "#-1"), think(game, god(game), "[sql(SELECT 1)]"));
+    assertEquals(0, sleeps.get());
+    assertEquals(0, backend.attempts);
+  }
+
+  @Test
   void sqlReconnectTriesThreeTimesASecondApart() throws IOException {
     backend.down = true;
     Game game = game("sql_database down\nsql_reconnect 1\n");

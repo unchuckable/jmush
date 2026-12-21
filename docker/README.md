@@ -16,7 +16,7 @@ The image runs either of jmush's two processes (its entry point is `docker/jmush
 readiness and liveness probes.
 
 `k8s-deploy.yml` runs both on Kubernetes (written for a one-machine k3s); its header lists what to
-create first.
+create first. `k8s-mysql.yml` adds a MySQL for the sql module.
 
 ## The relay
 
@@ -58,6 +58,31 @@ servers on one volume (a StatefulSet, or a Deployment with `strategy: Recreate`)
 Through a registry: `JMUSH_IMAGE=registry.example.com/you/jmush docker/build.sh --push`, plus a pull
 secret in the namespace. Without one, on k3s: `docker save jmush:<tag> | ssh <host> sudo k3s ctr
 images import -`, and `imagePullPolicy: Never` (or `IfNotPresent` with a fixed tag).
+
+## SQL
+
+`@sql` and `sql()` (the sql module) need a MySQL; `k8s-mysql.yml` runs one beside the game, and
+the server's `netmush.conf` names it (`sql_host mysql:3306`, `sql_database`, `sql_username`,
+`sql_password`; `sql_reconnect 1` to reconnect after it went away). The connection uses TLS where
+the server offers it. Options for the MariaDB driver go into `sql_options`, as URL parameters joined
+by `&`: `sslMode=trust` accepts MySQL's own self-signed certificate; without TLS
+(`sslMode=disable`), MySQL 8's default login also needs `allowPublicKeyRetrieval=true`.
+`sql_timeout` (seconds) stops a query that would hold the game up for longer.
+
+## The HTTP API
+
+With `module http` in `netmush.conf`, the server answers `/api/...` on its HTTP port (6252) besides
+`/health`. `k8s-deploy.yml`'s `jmush-server` Service covers the port; its commented-out Ingress
+publishes `/api/` alone. Nothing answers before a wizard adds webhooks (`@webhook`).
+
+## AppArmor
+
+containerd's AppArmor profile on Ubuntu forbids signals between a container's processes and
+threads. jmush doesn't need any (the supervisor stops the server by closing its standard input),
+but MySQL does: its image's `gosu` spins and `mysqld --initialize` hangs, so `k8s-mysql.yml` runs
+it with `appArmorProfile: Unconfined`. A StatefulSet doesn't replace a pod that never became
+ready: after changing such a StatefulSet, delete the stuck pod (its volume, if never initialised,
+too).
 
 ## Players' addresses
 

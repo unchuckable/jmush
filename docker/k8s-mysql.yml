@@ -1,0 +1,81 @@
+# A MySQL 8.0 for jmush's sql module, beside docker/k8s-deploy.yml: kubectl apply -f docker/k8s-mysql.yml
+# Before the first apply, its root password:
+#   kubectl -n jmush create secret generic mysql --from-literal=root-password=$(openssl rand -hex 16)
+# and in the server's netmush.conf (see docker/README.md):
+#   sql_host mysql:3306 / sql_database game / sql_username root / sql_password <the same password>
+# An empty volume starts with an empty database named game; load your tables with
+#   kubectl -n jmush exec -i mysql-0 -- sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" game' < schema.sql
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mysql
+  namespace: jmush
+spec:
+  replicas: 1
+  serviceName: mysql
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+    spec:
+      # MySQL needs this where containerd's AppArmor profile forbids signals inside a container
+      # (Ubuntu): its gosu spins and mysqld --initialize hangs otherwise
+      securityContext:
+        appArmorProfile:
+          type: Unconfined
+      containers:
+        - name: mysql
+          image: mysql:8.0.46
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql
+                  key: root-password
+            - name: MYSQL_ROOT_HOST
+              value: "%"
+            - name: MYSQL_DATABASE
+              value: game
+            - name: TZ
+              value: Europe/Berlin
+          ports:
+            - name: mysql
+              containerPort: 3306
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: jmush
+spec:
+  selector:
+    app: mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql

@@ -13,6 +13,7 @@ import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.PatchAttributes;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.persist.AttributeRecord;
 import com.github.unchuckable.jmush.persist.ObjectRecord;
@@ -145,6 +146,38 @@ class FlatfileReaderTest {
     assertEquals(Set.of(Power.QUOTA, Power.BUILDER), wizard.powers());
     assertEquals(List.of(), wizard.attributes());
     assertEquals(List.of("#0: value of undefined attribute 999 left out"), warnings);
+  }
+
+  /**
+   * Production's patch attributes, numbered 231-233 in its flatfiles, are kept under jmush's ids;
+   * jmush's ids themselves are no C numbers.
+   */
+  @Test
+  void productionPatchAttributesAreReadByProductionsNumbers() {
+    Snapshot s =
+        read(
+            lines("+T" + UNLOAD, "+S1", "+N1", "-R1")
+                + object(0, "\"Hooks\"", "", 1, 0, 0, 0, 0)
+                + lines(
+                    ">231",
+                    "\"\0011:0:[comsys(%0)]\"",
+                    ">232",
+                    "\"[before(%0)]\"",
+                    ">233",
+                    "\"[after(%0)]\"",
+                    ">" + PatchAttributes.COMSYSHOOK.id(),
+                    "\"not a C number\"",
+                    "<",
+                    "***END OF DUMP***"));
+    ObjectRecord hooks = s.objects().get(0);
+    assertEquals("[comsys(%0)]", value(hooks, PatchAttributes.COMSYSHOOK.id()).text());
+    assertEquals(DbRef.of(1), value(hooks, PatchAttributes.COMSYSHOOK.id()).owner());
+    assertEquals("[before(%0)]", value(hooks, PatchAttributes.MOVEBEFOREHOOK.id()).text());
+    assertEquals("[after(%0)]", value(hooks, PatchAttributes.MOVEAFTERHOOK.id()).text());
+    assertEquals(
+        List.of(
+            "#0: value of undefined attribute " + PatchAttributes.COMSYSHOOK.id() + " left out"),
+        warnings);
   }
 
   @Test

@@ -16,6 +16,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.PatchAttributes;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.persist.AttributeRecord;
 import com.github.unchuckable.jmush.persist.ObjectRecord;
@@ -381,14 +382,14 @@ public final class FlatfileReader {
             name = raw;
           } else if (number == CBits.A_LIST) {
             // internal: C never writes it
+          } else if (PatchAttributes.forCNumber(number).isPresent()) {
+            // a production patch's built-in, kept under jmush's id for it
+            store(ref, PatchAttributes.forCNumber(number).get().id(), raw, into);
           } else if (names.attributes().byId(number).filter(d -> !isPatchAttribute(d)).isEmpty()) {
-            // (production patches' built-in attributes have unknown numbers: never guessed)
+            // (jmush's own ids for the patch attributes are no C numbers)
             warnings.accept(ref + ": value of undefined attribute " + number + " left out");
-          } else if (!raw.isEmpty()) {
-            // (atr_add_raw of an empty value clears it)
-            AttributeRecord value = decode(ref, number, raw);
-            into.removeIf(a -> a.attribute() == number);
-            into.add(value);
+          } else {
+            store(ref, number, raw, into);
           }
         }
         case '<' -> {
@@ -402,6 +403,14 @@ public final class FlatfileReader {
         }
         default -> throw error(ref + ": bad attribute list character '" + (char) c + "'");
       }
+    }
+  }
+
+  /** {@code atr_add_raw}: the value replaces the attribute's, and an empty value clears it. */
+  private void store(DbRef ref, int attribute, String raw, List<AttributeRecord> into) {
+    into.removeIf(a -> a.attribute() == attribute);
+    if (!raw.isEmpty()) {
+      into.add(decode(ref, attribute, raw));
     }
   }
 

@@ -98,10 +98,12 @@ public final class FlatfileWriter {
           || number == BuiltinAttributes.NAME.id()
           || number == BuiltinAttributes.LOCK.id()
           || number == CBits.A_LIST
-          || number == BuiltinAttributes.MONEY.id()
-          || PatchAttributes.isPatchAttribute(e.getKey())) {
-        // (a production patch's built-in: its C number is unknown, so it isn't written)
+          || number == BuiltinAttributes.MONEY.id()) {
         continue;
+      }
+      if (PatchAttributes.isPatchAttribute(e.getKey())) {
+        // a production patch's built-in, under production's number for it
+        number = PatchAttributes.cNumber(e.getKey());
       }
       out.raw(">" + number + "\n");
       out.putstring(encode(x, e.getValue()));

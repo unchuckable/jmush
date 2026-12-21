@@ -3,6 +3,7 @@
 #   kubectl create namespace jmush
 #   kubectl -n jmush create secret generic jmush-relay --from-literal=relay-secret=$(openssl rand -hex 32)
 #   a pull secret for the registry, here gitlab-pull-secret
+# A SQL database for @sql/sql(): docker/k8s-mysql.yml (see docker/README.md).
 # A new server version: change the server's image tag and apply; players stay connected. Change the
 # relay's tag only on purpose: replacing the relay disconnects everyone.
 ---
@@ -33,6 +34,10 @@ spec:
       securityContext:
         runAsUser: 10001
         fsGroup: 10001
+        # where containerd's AppArmor profile forbids signals inside a container (Ubuntu): jmush
+        # copes (the supervisor stops the server through its standard input), so this is optional
+        # appArmorProfile:
+        #   type: Unconfined
       imagePullSecrets:
         - name: gitlab-pull-secret
       containers:
@@ -99,6 +104,10 @@ spec:
     - name: relay
       port: 6251
       targetPort: relay
+    # GET /health, and the HTTP API under /api/ with the http module (see the Ingress below)
+    - name: http
+      port: 6252
+      targetPort: http
 ---
 # the relay: the players' end, which stays up while servers come and go
 apiVersion: apps/v1
@@ -179,3 +188,27 @@ spec:
     - name: players
       port: 6250
       targetPort: players
+---
+# the HTTP API from outside (module http in netmush.conf): only /api/, so /health stays inside.
+# Fill in your host, ingress class and TLS, then uncomment.
+# apiVersion: networking.k8s.io/v1
+# kind: Ingress
+# metadata:
+#   name: jmush-api
+#   namespace: jmush
+# spec:
+#   ingressClassName: nginx
+#   rules:
+#     - host: game.example.org
+#       http:
+#         paths:
+#           - path: /api/
+#             pathType: Prefix
+#             backend:
+#               service:
+#                 name: jmush-server
+#                 port:
+#                   name: http
+#   tls:
+#     - hosts:
+#         - game.example.org

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.PatchAttributes;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.persist.Snapshot;
 import com.github.unchuckable.jmush.persist.Snapshots;
@@ -82,6 +83,21 @@ class FlatfileWriterTest {
     assertEquals(List.of(), warnings);
     Database db = new Database();
     Snapshots.restore(db, s.definitions(), s.objects());
+    assertEquals(flat, FlatfileWriter.write(db));
+  }
+
+  /** Production's patch attributes go out under its numbers for them, and come back. */
+  @Test
+  void productionPatchAttributesRoundTrip() {
+    String text = world();
+    String box = text.substring(text.indexOf("!3\n"));
+    String newBox =
+        box.replace(
+            "<\n***", ">231\n\"[comsys(%0)]\"\n>232\n\"[before]\"\n>233\n\"[after]\"\n<\n***");
+    String flat = text.replace(box, newBox);
+    Database db = load(flat);
+    MushObject hooks = db.get(DbRef.of(3));
+    assertEquals("[before]", hooks.getAttribute(PatchAttributes.MOVEBEFOREHOOK).text());
     assertEquals(flat, FlatfileWriter.write(db));
   }
 

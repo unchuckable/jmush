@@ -30,12 +30,13 @@ RUN for jar in /out/lib/*.jar /out/modules/lib/*.jar; do \
     done \
  && cp LICENSE NOTICE licenses/* /out/licenses/
 
-# a Java runtime of just the modules the jars use, plus those found through service loaders
-# (jdk.random: the database's RandomGenerator), which jdeps can't see
+# a Java runtime of just the modules the jars use, plus those found through service loaders, which
+# jdeps can't see: jdk.random (the database's RandomGenerator) and jdk.crypto.ec (the elliptic-curve
+# ciphers TLS needs, e.g. to MySQL 8: without it the handshake fails)
 RUN modules=$(jdeps --print-module-deps --ignore-missing-deps --multi-release 21 \
       /out/lib/*.jar /out/modules/*.jar /out/modules/lib/*.jar | tail -n 1) \
  && echo "modules: $modules" \
- && jlink --add-modules "$modules,jdk.random" --strip-debug --no-man-pages --no-header-files \
+ && jlink --add-modules "$modules,jdk.random,jdk.crypto.ec" --strip-debug --no-man-pages --no-header-files \
       --compress=zip-6 --output /out/java
 
 FROM debian:bookworm-slim
