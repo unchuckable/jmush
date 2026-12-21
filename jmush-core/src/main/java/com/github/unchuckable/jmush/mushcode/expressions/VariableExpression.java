@@ -34,4 +34,9 @@ public final class VariableExpression implements Expression {
   public boolean isConstant() {
     return false;
   }
+
+  @Override
+  public String toString() {
+    return name.length() == 1 ? "%_" + name : "%_<" + name + ">";
+  }
 }

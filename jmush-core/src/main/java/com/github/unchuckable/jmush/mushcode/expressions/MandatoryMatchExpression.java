@@ -18,7 +18,7 @@ import com.github.unchuckable.jmush.mushcode.Value;
  * throws (matching C's linear-scan abort exactly, since evaluation order already matches source
  * order), so this wrapper only needs to sit at the block's own boundary, not anywhere inside it.
  */
-public class MandatoryMatchExpression implements Expression {
+public final class MandatoryMatchExpression implements Expression {
 
   private final Expression inner;
 
@@ -38,5 +38,11 @@ public class MandatoryMatchExpression implements Expression {
   @Override
   public boolean isConstant() {
     return inner.isConstant();
+  }
+
+  /** A debugging form: the group's contents in brackets. */
+  @Override
+  public String toString() {
+    return "[" + inner + "]";
   }
 }

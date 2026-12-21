@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.mushcode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.github.unchuckable.jmush.model.Database;
@@ -8,6 +9,13 @@ import com.github.unchuckable.jmush.model.DbRef;
 import org.junit.jupiter.api.Test;
 
 public class ValueTest {
+
+  @Test
+  public void testEqualityIsByText() {
+    assertEquals(Value.of("12"), Value.ofInt(12));
+    assertEquals(Value.of("12").hashCode(), Value.ofInt(12).hashCode());
+    assertNotEquals(Value.of("12"), Value.of("012"));
+  }
 
   @Test
   public void testIntRoundTrip() {

@@ -122,4 +122,22 @@ public enum ContextExpressions implements Expression {
   public boolean isConstant() {
     return false;
   }
+
+  /** A debugging form: the substitution as written. */
+  @Override
+  public String toString() {
+    return switch (this) {
+      case ENACTOR_REF -> "%#";
+      case EXECUTOR_REF -> "%!";
+      case INVOKER_REF -> "%@";
+      case PIPE_OUTPUT -> "%|";
+      case ENACTOR_LOCATION -> "%l";
+      case CURRENT_COMMAND -> "%c";
+      case ENACTOR_NAME -> "%n";
+      case SUBJECTIVE -> "%s";
+      case OBJECTIVE -> "%o";
+      case POSSESSIVE -> "%p";
+      case ABSOLUTE_POSSESSIVE -> "%a";
+    };
+  }
 }

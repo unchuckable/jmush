@@ -11,12 +11,16 @@ import java.util.List;
  * unevaluated argument expressions. The handler decides whether and when to evaluate each argument
  * (see {@link MushFunctionHandler}). Never constant -- a function may have side effects.
  */
-public class FunctionExpression implements Expression {
+public final class FunctionExpression implements Expression {
 
+  private final String name;
   private final MushFunctionHandler function;
   private final List<Expression> parameters;
 
-  public FunctionExpression(MushFunctionHandler function, List<Expression> parameters) {
+  /** {@code name} is only for {@link #toString}; the call runs {@code function}. */
+  public FunctionExpression(
+      String name, MushFunctionHandler function, List<Expression> parameters) {
+    this.name = name;
     this.function = function;
     this.parameters = parameters;
   }
@@ -29,5 +33,18 @@ public class FunctionExpression implements Expression {
   @Override
   public boolean isConstant() {
     return false;
+  }
+
+  /** A debugging form: the name and the arguments' own debugging forms. */
+  @Override
+  public String toString() {
+    StringBuilder text = new StringBuilder(name).append('(');
+    for (int i = 0; i < parameters.size(); i++) {
+      if (i > 0) {
+        text.append(',');
+      }
+      text.append(parameters.get(i));
+    }
+    return text.append(')').toString();
   }
 }

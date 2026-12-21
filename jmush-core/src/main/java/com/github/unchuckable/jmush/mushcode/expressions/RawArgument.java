@@ -26,4 +26,10 @@ public record RawArgument(String text, Expression parsed) implements Expression 
   public boolean isConstant() {
     return parsed.isConstant();
   }
+
+  /** A debugging form: the text the function gets. */
+  @Override
+  public String toString() {
+    return text;
+  }
 }

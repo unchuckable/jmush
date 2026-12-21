@@ -32,7 +32,7 @@ public class ConcatExpressionTest {
             Arrays.asList(
                 Value.of("Hello, "),
                 new FunctionExpression(
-                    (c, p) -> Value.of(c.getEnactor().getName()), Arrays.asList())));
+                    "name", (c, p) -> Value.of(c.getEnactor().getName()), Arrays.asList())));
 
     assertEquals("Hello, Caller", e.evaluateExpression(ctx).asString());
   }
@@ -43,6 +43,7 @@ public class ConcatExpressionTest {
     int[] calls = new int[1];
     Expression big =
         new FunctionExpression(
+            "big",
             (c, p) -> {
               calls[0]++;
               return Value.of("x".repeat(6000));

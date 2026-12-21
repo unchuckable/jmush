@@ -22,7 +22,7 @@ import java.util.List;
  * place writes its pieces into C's shared buffer with its own primitives; here its finished result
  * is cut anywhere, which can differ from C in the last piece when the buffer fills up inside it.
  */
-public class ConcatExpression implements Expression {
+public final class ConcatExpression implements Expression {
 
   private static final byte TRUNCATE = 0;
   private static final byte SAFE_STR = 1;
@@ -94,5 +94,15 @@ public class ConcatExpression implements Expression {
   @Override
   public boolean isConstant() {
     return this.constant;
+  }
+
+  /** A debugging form: the pieces' own, one after another. */
+  @Override
+  public String toString() {
+    StringBuilder text = new StringBuilder();
+    for (Expression expression : expressions) {
+      text.append(expression);
+    }
+    return text.toString();
   }
 }

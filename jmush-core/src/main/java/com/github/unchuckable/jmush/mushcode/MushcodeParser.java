@@ -19,6 +19,7 @@ import com.github.unchuckable.jmush.mushcode.expressions.RegisterExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.TraceExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.UppercaseFirstExpression;
 import com.github.unchuckable.jmush.mushcode.expressions.VariableExpression;
+import com.github.unchuckable.jmush.mushcode.functions.FunctionCallResolver;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,9 +44,10 @@ import java.util.Map;
  * thread stack, with bigger frames, doesn't (2600 nested {@code {} overflowed it). A deliberate
  * divergence (DESIGN.md), unreachable for any realistic softcode.
  */
-public class MushcodeParser {
+public final class MushcodeParser {
 
   private final FunctionRegistry functionRegistry;
+  private final FunctionCallResolver resolver;
 
   /** Production's {@code ANSI_SUBST_FIX}: {@code %c}/{@code %C} parse as {@code %x}/{@code %X}. */
   private final boolean ansiSubstFix;
@@ -56,6 +58,7 @@ public class MushcodeParser {
   /** A parser for vanilla TinyMUSH's substitutions. */
   public MushcodeParser(FunctionRegistry functionRegistry) {
     this.functionRegistry = functionRegistry;
+    this.resolver = new FunctionCallResolver(functionRegistry, this::parseArguments);
     this.ansiSubstFix = false;
     this.saveInvoker = false;
   }
@@ -67,6 +70,7 @@ public class MushcodeParser {
    */
   public MushcodeParser(FunctionRegistry functionRegistry, MushConfig config) {
     this.functionRegistry = functionRegistry;
+    this.resolver = new FunctionCallResolver(functionRegistry, this::parseArguments);
     this.ansiSubstFix = config.patchEnabled(ProductionPatch.ANSI_SUBST_FIX);
     this.saveInvoker = config.patchEnabled(ProductionPatch.SAVE_INVOKER);
   }
@@ -227,7 +231,7 @@ public class MushcodeParser {
    * Splits a function call's argument span at top-level commas into at most {@link
    * #MAX_FUNCTION_ARGS} parsed arguments.
    */
-  public List<Expression> getParameters(
+  private List<Expression> getParameters(
       String string, int startIndex, int endIndex, EvalFlags flags) {
     return getParameters(string, startIndex, endIndex, flags, false);
   }
@@ -236,7 +240,7 @@ public class MushcodeParser {
    * {@link #getParameters(String, int, int, EvalFlags)}, with each argument wrapped in a {@link
    * RawArgument} carrying its {@link #noEvalText} when {@code raw}.
    */
-  public List<Expression> getParameters(
+  private List<Expression> getParameters(
       String string, int startIndex, int endIndex, EvalFlags flags, boolean raw) {
     return getParameters(string, startIndex, endIndex, flags, raw, 0);
   }
@@ -244,10 +248,11 @@ public class MushcodeParser {
   /**
    * A function call's whole argument text {@code text} parsed as the arguments of {@code entry}'s
    * function (see {@link #arguments}); {@code depth} is the nesting depth of the call (see {@link
-   * #MAX_NESTING_DEPTH}). For {@link DynamicFunctionExpression}, which learns at evaluation time
+   * #MAX_NESTING_DEPTH}). The {@link FunctionCallResolver.ArgumentParser} {@link
+   * DynamicFunctionExpression} reaches through its resolver, since it learns at evaluation time
    * which function -- and so which form -- a call needs.
    */
-  public List<Expression> parseArguments(
+  private List<Expression> parseArguments(
       String text, FunctionRegistry.FunctionEntry entry, EvalFlags flags, int depth) {
     return arguments(text, 0, text.length(), entry, flags, depth);
   }
@@ -448,23 +453,6 @@ public class MushcodeParser {
       previous = c;
     }
     return true;
-  }
-
-  /**
-   * The function name {@code exec()} looks up for the text before a {@code (}: under {@code
-   * EV_FMAND} (inside {@code [...]}) with {@code space_compress} (always on in jmush) trailing
-   * {@code isspace} characters go -- oracle-verified {@code [add (1,2)]} and {@code [add%t(1,2)]}
-   * are {@code 3}, while a bare {@code add (1,2)} stays literal. Shared with {@link
-   * DynamicFunctionExpression}, which resolves its name at evaluation time.
-   */
-  public static String functionName(CharSequence text, EvalFlags flags) {
-    int end = text.length();
-    if (flags.fmand()) {
-      while (end > 0 && CLocale.isSpace(text.charAt(end - 1))) {
-        end--;
-      }
-    }
-    return text.subSequence(0, end).toString();
   }
 
   /**
@@ -709,17 +697,14 @@ public class MushcodeParser {
         for (Expression piece : pendingName) {
           nameBuilder.append(piece.evaluateExpression(null).asString());
         }
-        String name = functionName(nameBuilder, flags);
-        FunctionRegistry.FunctionEntry entry = functionRegistry.lookup(name);
+        // EV_FMAND ([...] forced-eval): a failed match is a hard error, not a literal fallback --
+        // thrown from resolve, at parse time for static names. Caught either by parseArgument
+        // (localizing to just the enclosing argument, if this call is inside one --
+        // oracle-verified [cat(add(1,2),badname(3))] keeps "3 " despite badname(3) failing) or,
+        // if this is the [...] block's own top-level scan, by handleForcedEval.
+        String name = FunctionCallResolver.functionName(nameBuilder, flags);
+        FunctionRegistry.FunctionEntry entry = resolver.resolve(name, flags, "");
         if (entry == null) {
-          // EV_FMAND ([...] forced-eval): a failed match is a hard error, not a literal
-          // fallback -- thrown here since static names resolve at parse time. Caught either by
-          // parseArgument (localizing to just the enclosing argument, if this call is inside
-          // one -- oracle-verified [cat(add(1,2),badname(3))] keeps "3 " despite badname(3)
-          // failing) or, if this is the [...] block's own top-level scan, by handleForcedEval.
-          if (flags.fmand()) {
-            throw MandatoryMatchException.functionNotFound(name);
-          }
           builder.append('(');
           functionCheckAvailable = false;
           return;
@@ -729,7 +714,7 @@ public class MushcodeParser {
         // came from a [...] or {...} group: [ad]d(1,2) is 3.
         finishedExpressions.subList(nameBoundary, finishedExpressions.size()).clear();
         builder.setLength(0);
-        finishedExpressions.add(new FunctionExpression(entry.handlerFor(flags), parameters));
+        finishedExpressions.add(new FunctionExpression(name, entry.handlerFor(flags), parameters));
       } else {
         // The name depends on a substitution/function result -- defer name resolution (and the
         // invoke-vs-literal-fallback decision) to evaluation time (see DynamicFunctionExpression).
@@ -745,14 +730,7 @@ public class MushcodeParser {
         String rawArguments = string.substring(index + 1, endIndex);
         finishedExpressions.add(
             new DynamicFunctionExpression(
-                functionRegistry,
-                nameExpression,
-                arguments,
-                rawArguments,
-                flags,
-                MushcodeParser.this,
-                depth,
-                ansiOpen));
+                resolver, nameExpression, arguments, rawArguments, flags, depth, ansiOpen));
       }
       index = endIndex;
       nameBoundary = finishedExpressions.size();
@@ -960,9 +938,14 @@ public class MushcodeParser {
       if (builder.length() > 0) {
         finishedExpressions.add(Value.of(builder.toString()));
       }
-      return finishedExpressions.size() == 1
-          ? finishedExpressions.get(0)
-          : new ConcatExpression(finishedExpressions);
+      if (finishedExpressions.size() == 1) {
+        return finishedExpressions.get(0);
+      }
+      ConcatExpression concat = new ConcatExpression(finishedExpressions);
+      // Constant folding: with every piece constant (literal text, and [...] groups of it), the
+      // result is the same on every evaluation -- computed once here, through the concat's own
+      // LBUF cut rules, under isConstant()'s null-context contract.
+      return concat.isConstant() ? concat.evaluateExpression(null) : concat;
     }
 
     private void flushBuilder() {

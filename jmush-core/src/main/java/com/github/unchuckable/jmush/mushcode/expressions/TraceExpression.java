@@ -67,4 +67,10 @@ public final class TraceExpression implements Expression {
   public boolean isConstant() {
     return false;
   }
+
+  /** A debugging form: the traced scan's. */
+  @Override
+  public String toString() {
+    return inner.toString();
+  }
 }

@@ -19,8 +19,8 @@ public class ObjectFunctionsTest {
   public void testLambdaHandlerReadsEnactor() {
     MushFunctionHandler enactorName = (ctx, params) -> Value.of(ctx.getEnactor().getName());
     ExecutionContext ctx = ExecutionContext.forCommand(new MushObject().setName("Caller"));
-    Expression e = new FunctionExpression(enactorName, Collections.emptyList());
+    Expression e = new FunctionExpression("enactorname", enactorName, Collections.emptyList());
 
-    assertEquals("Caller", e.evaluateExpression(ctx).toString());
+    assertEquals("Caller", e.evaluateExpression(ctx).asString());
   }
 }

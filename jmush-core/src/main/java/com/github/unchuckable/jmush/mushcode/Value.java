@@ -17,8 +17,11 @@ import java.util.Arrays;
  * *is* a constant expression (a literal), so there's no need for a separate wrapper node -- {@code
  * Value.of("x")} can be used anywhere an {@code Expression} is expected, e.g. as a {@code
  * ConcatExpression}/{@code FunctionExpression} child.
+ *
+ * <p>Two values are {@link #equals equal} when their text is: mushcode has no other identity. The
+ * shared instances below are only an allocation saving, so never compare values with {@code ==}.
  */
-public class Value implements Expression {
+public final class Value implements Expression {
 
   private final String value;
 
@@ -248,6 +251,16 @@ public class Value implements Expression {
     String digits =
         new BigDecimal(Math.abs(value)).setScale(decimals, RoundingMode.HALF_EVEN).toPlainString();
     return value < 0 ? "-" + digits : digits;
+  }
+
+  @Override
+  public boolean equals(Object other) {
+    return other instanceof Value that && value.equals(that.value);
+  }
+
+  @Override
+  public int hashCode() {
+    return value.hashCode();
   }
 
   @Override

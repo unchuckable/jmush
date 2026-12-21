@@ -20,23 +20,28 @@ public final class AnsiExpression implements Expression {
    * {@code exec()}'s closing {@code safe_ansi_normal}: added by the parser at the end of a scan
    * whose last coded {@code %x} wasn't {@code %xn}.
    */
-  public static final AnsiExpression RESET = new AnsiExpression(Ansi.NORMAL);
+  public static final AnsiExpression RESET = new AnsiExpression(Ansi.NORMAL, "%xn");
 
   private static final Value EMPTY = Value.of("");
 
   private final Value colored;
 
-  private AnsiExpression(String colored) {
+  /** The substitution as written, for {@link #toString}. */
+  private final String source;
+
+  private AnsiExpression(String colored, String source) {
     this.colored = Value.of(colored);
+    this.source = source;
   }
 
   /** {@code %x<letter>}, or {@code %X<letter>} when {@code upper}. */
   public static AnsiExpression of(char letter, boolean upper) {
     String sequence = Ansi.sequence(letter);
+    String source = (upper ? "%X" : "%x") + letter;
     if (sequence != null) {
-      return new AnsiExpression(sequence);
+      return new AnsiExpression(sequence, source);
     }
-    return new AnsiExpression(String.valueOf(upper ? CLocale.toUpper(letter) : letter));
+    return new AnsiExpression(String.valueOf(upper ? CLocale.toUpper(letter) : letter), source);
   }
 
   @Override
@@ -47,5 +52,10 @@ public final class AnsiExpression implements Expression {
   @Override
   public boolean isConstant() {
     return false;
+  }
+
+  @Override
+  public String toString() {
+    return source;
   }
 }

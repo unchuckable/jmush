@@ -1,5 +1,10 @@
 # Code review — 2026-07-12
 
+> **Status 2026-12-21:** every finding of both reviews is done (re-checked
+> against the code on that date; line numbers in the findings are from when
+> they were written and have drifted). What remains is 8.5's watch-list note,
+> which is deliberately not acted on.
+
 Full-project review covering correctness, clean-code rules, Google Java Style,
 class design, comprehensibility, and extensibility. Each finding has a checkbox
 so it can be tracked and checked off as it's addressed; the "What's good"
@@ -36,12 +41,14 @@ expensive to do the longer they wait.
   `MushValueException` → `#-1 ...` conversion, natural per-arity signatures,
   and no per-call reflection cost.
 
-- **`Value`'s accessor zoo is the domain, not a smell.** Six numeric
-  interpretations (`asInt`, `asDouble`, `aton`, `atoi`, `isTruthy`, dbref)
-  looks like a design problem, but C mushcode genuinely has three-plus
+- **`Value`'s several readers are the domain, not a smell.** Separate
+  numeric/boolean interpretations (`atoi`, `aton`, `isTruthy`; the strict
+  `asInt`/`asDouble`/`asDbRef` the first review saw are gone, see 12.10)
+  look like a design problem, but C mushcode genuinely has three-plus
   incompatible coercion rules, and modeling each as a named method with
   oracle-verified javadoc is *better* design than any unified
-  `toNumber(CoercionMode)` would be. Resist consolidating these.
+  `toNumber(CoercionMode)` would be. Resist consolidating these. (The C
+  parsing itself now lives in `clib.CNumbers`.)
 
 - **Oracle-driven development discipline.** Recorded fixtures, offline corpus
   tests requiring no network, quirks documented with the exact snippet that
@@ -179,24 +186,32 @@ expensive to do the longer they wait.
   Document both methods on the interface itself. (Done: the null-context,
   no-side-effects, stable-result contract is now on `isConstant()`.)
 
-- [ ] **2.6 Constant folding is claimed but never happens.**
+- [x] **2.6 Constant folding is claimed but never happens.**
   `ConcatExpression` computes and exposes `isConstant`, and CLAUDE.md says the
   tracking exists "so results can be folded" — but nothing folds: the parser's
   `finish()` doesn't collapse an all-constant concat, and evaluation
   re-concatenates on every call. Either implement the fold (cheap: in
   `finish()` or a `ConcatExpression` factory method, evaluate once and return
-  the `Value` when all children are constant) or trim the claim. Related:
+  the `Value` when all children are constant) or trim the claim. (Still
+  true 2026-12-21: `ParseRun.finish()` merges adjacent literal text but wraps
+  any other all-constant run in a `ConcatExpression`.) Related:
   `UppercaseFirstExpression.isConstant()` delegates to `inner` but is only
   ever constructed over non-constant substitutions — harmless, but part of the
-  same vestigial pattern.
+  same vestigial pattern. (Done 2026-12-21: `finish()` evaluates an
+  all-constant `ConcatExpression` once -- through its own LBUF cut rules -- and
+  returns the `Value`; `EvalBenchmark.mixed` allocates 216 B/op less.
+  `UppercaseFirstExpression` is never constant now: it reads the database's
+  text rules.)
 
-- [ ] **2.7 Narrow the parser's public surface.** `MushcodeParser.getParameters`
-  (`MushcodeParser.java:36`) is public but is an internal parsing detail used
-  only by `ParseRun` — make it private. Conversely,
+- [x] **2.7 Narrow the parser's public surface.** The two public
+  `MushcodeParser.getParameters` overloads are an internal parsing detail
+  with no caller outside the parser — make them private. Conversely,
   `DynamicFunctionExpression` takes the *whole* `MushcodeParser` just to call
-  `parse(String, EvalFlags)` on its raw-arguments span; a narrower functional
+  `parseArguments` on its raw-arguments span; a narrower functional
   interface would shrink that coupling. (Both concerns largely dissolve if
-  design item 8.2 is done.)
+  design item 8.2 is done.) (Done with 8.2: `getParameters` and
+  `parseArguments` are private; the dynamic node reaches argument parsing
+  through `FunctionCallResolver.ArgumentParser`.)
 
 - [x] **2.8 Stateless expression nodes are re-allocated per parse.**
   `LoopTokenExpression` / `LoopIndexExpression` / `LoopDepthExpression` are
@@ -213,14 +228,23 @@ expensive to do the longer they wait.
   an example to copy. (See also test note 7.5 before deleting.) (Done: it's now
   the real object-inspection provider; the stubs are gone.)
 
-- [ ] **2.10 Make `Value` `final`; decide its equality semantics.** The
+- [x] **2.10 Make `Value` `final`; decide its equality semantics.** The
   immutability and memoization reasoning in `Value`'s javadoc assumes no
   subclass — enforce it. And `Value` doesn't override `equals`/`hashCode`, so
   two `Value.of("x")` are unequal; fine today, but it will surprise the first
   person who puts `Value`s in a set or writes
   `assertEquals(Value.of("a"), result)`. If identity semantics are deliberate,
   document that in the class javadoc. Same `final` consideration for the
-  expression node classes and `MushcodeParser`.
+  expression node classes and `MushcodeParser`. (2026-12-21: the newer nodes
+  -- `AnsiExpression`, `ArgumentExpression`, `TraceExpression`,
+  `VariableExpression` -- are `final`; `Value`, `MushcodeParser`,
+  `ConcatExpression`, `FunctionExpression`, `DynamicFunctionExpression`,
+  `MandatoryMatchExpression`, `AttributeExpression`, `RegisterExpression` and
+  `UppercaseFirstExpression` still aren't.) (Done 2026-12-21: `Value`,
+  `MushcodeParser` and every node class are `final`; `Value` has text
+  equality -- `equals`/`hashCode` by its string, documented on the class --
+  since mushcode has no other identity; the shared instances stay an
+  allocation saving only.)
 
 ## 3. Duplication / simplification
 
@@ -316,11 +340,13 @@ formatter doesn't enforce.
 - [x] **4.6 `Charset.forName("ISO-8859-1")`** (`OracleClient.java:18`) →
   `StandardCharsets.ISO_8859_1` (no exception path, no string lookup). (Done.)
 
-- [ ] **4.7 The `EvalFlags` boolean-trap constructor.**
-  `new EvalFlags(true, false, true, false)` (`EvalFlags.java:34`) is
-  unreadable at the call site even though it's private. Chained withers from a
-  `NONE` base — `NONE.withFunctionCheck(true).withSpaceCompression(true)` —
-  makes `DEFAULT` self-documenting.
+- [x] **4.7 The `EvalFlags` boolean-trap constructor.** `EvalFlags` is now
+  a record of six booleans, and `DEFAULT = new EvalFlags(true, false, true,
+  false, true, false)` is unreadable (every wither restates all six too).
+  Chained withers from a `NONE` base —
+  `NONE.withFunctionCheck(true).withCompressSpaces(true)...` — would make
+  `DEFAULT` self-documenting. (Done: `EvalFlags.NONE`, and `DEFAULT` is
+  `NONE.withFunctionCheck(true).withSpaceCompression(true).withBracketEval(true)`.)
 
 - [x] **4.8 `Flag.forSymbol` linear-scans `values()`** — allocating a fresh
   array per call — and returns `null`. Build a static
@@ -387,18 +413,23 @@ formatter doesn't enforce.
   pathological pattern. (Done: `WildcardMatcherTest`, including a timeout on
   the pathological pattern and a 1M-character subject.)
 
-- [ ] **7.2 JVM-level regression tests for oracle-invisible bugs.** The corpus
+- [x] **7.2 JVM-level regression tests for oracle-invisible bugs.** The corpus
   strategy is sound, but it can't catch what the oracle can't express: the
   locale bug (1.1 — a test running the formatter under `Locale.GERMANY`
   breaks today) and the allocation bug (1.2 — a size-cap assertion). Add one
-  targeted test per such finding.
+  targeted test per such finding. (Done differently: the locale class of bug
+  is gone by construction -- `Value.formatFixed` formats without
+  `String.format`, and protocol case-mapping goes through `clib.CLocale` --
+  and the size caps are covered by `OutputLimitsTest`/`output-limits.json`.)
 
-- [ ] **7.3 Split/rename `MushcodeParserTest.testParser`** — a grab-bag name
-  covering two unrelated assertions (substitution + space compression).
+- [x] **7.3 Split/rename `MushcodeParserTest.testParser`** — a grab-bag name
+  covering two unrelated assertions (substitution + space compression). (Done:
+  `testEnactorAndTabSubstitution` and `testInteriorSpaceCompression`.)
 
-- [ ] **7.4 Assert via `.asString()` rather than `.toString()`** in tests —
+- [x] **7.4 Assert via `.asString()` rather than `.toString()`** in tests —
   same value today, but `asString()` states intent; `toString()` is
-  conventionally for debugging.
+  conventionally for debugging. (Done: the 34 such asserts in
+  `MushcodeParserTest`, `ObjectFunctionsTest` and `FunctionRegistryTest`.)
 
 - [x] **7.5 Note before doing 2.9:** `ObjectFunctionsTest` is currently the
   only test constructing a `FunctionExpression` from a bare lambda. Don't
@@ -429,7 +460,7 @@ prophylactics (8.4).
   budget goes there next). Unlike C 3.1+, 3.0 has no caller, so none is
   modeled.)
 
-- [ ] **8.2 Extract a shared function-call resolver.** The trio *lookup →
+- [x] **8.2 Extract a shared function-call resolver.** The trio *lookup →
   catenate-or-split decision → found/FMAND-error/literal-fallback* is
   implemented twice: `MushcodeParser.handleFunctionCall` (static names, parse
   time) and `DynamicFunctionExpression.evaluateExpression` (dynamic names,
@@ -439,7 +470,13 @@ prophylactics (8.4).
   when a name resolves or doesn't" exists exactly once — which matters
   especially because the dynamic path carries a *documented deliberate
   divergence* from the oracle: one home makes that divergence one `if`, not
-  two files. (Also subsumes 2.7.)
+  two files. (Also subsumes 2.7.) (Done 2026-12-21:
+  `functions.FunctionCallResolver` holds `functionName`, the lookup and the
+  `EV_FMAND` error for both paths, and hands out argument parsing through a
+  narrow `ArgumentParser`; the literal fallback -- where the divergence lives --
+  stays with each caller, since the two fallbacks genuinely differ. Benchmarks:
+  `parse` +24 B/op (static call nodes now carry their name for `toString`),
+  times within noise.)
 
 - [x] **8.3 Formalize per-function flags in `FunctionEntry`.** `catenateArgs`
   currently lives in three places — the annotation declares it, `FunctionEntry`
@@ -457,29 +494,32 @@ prophylactics (8.4).
   wrapper live on the annotation alone. `FunctionEntry` remains the growth
   point for parser-facing flags.)
 
-- [ ] **8.4 Give every `Expression` node a `toString()` returning a
-  source-ish form.** Today only `Value` has one; a failing corpus test on a
-  nested tree prints an opaque object identity. Implementing `toString()`
-  per node is half of un-parsing for free, immediately useful for debugging,
-  and a cheap prophylactic for the future tree-walking needs (TRACE mode,
-  `@decompile`-style output) — without committing to a visitor now, which
-  would be premature. If tree operations beyond evaluate/isConstant do arrive
+- [x] **8.4 Give every `Expression` node a `toString()` returning a
+  source-ish form.** Today only `Value` and `ArgumentExpression` have one; a
+  failing test on a nested tree prints an opaque object identity. Implementing
+  `toString()` per node is immediately useful for debugging — without
+  committing to a visitor now, which would be premature. (2026-12-21: the
+  other motivations are gone -- TRACE quotes the raw source text and
+  `@decompile` works from attribute text, so neither needs un-parsing; this
+  is now a debugging nicety only.) (Done: every node prints a source-like
+  form -- `%q0`, `##`, `[...]`, `name(args)`, `%xr`; not a faithful
+  unparse, e.g. literal text isn't re-escaped.) If tree operations beyond evaluate/isConstant do arrive
   later, that's the moment to face the expression-problem choice, not before.
 
-- [ ] **8.5 Watch-list (don't fix yet).**
-  - `MushObject` mixing mutable game state with builder-style `withX` is fine
-    until persistence arrives (DESIGN.md Phase 1+) — then define a clear
-    mutation boundary.
-  - `Value` is drifting toward being both "value type" and "C stdlib
-    emulation" (`aton`/`atoi`; `isStrictInteger` already leaked into
-    `StringFunctions`). If it grows further, extract a package-private
-    `CNumberParsing` helper so value semantics and C parsing quirks read
-    separately.
+- **8.5 Watch-list (don't fix yet).**
+  - ~~`MushObject` mixing mutable game state with builder-style `withX`~~
+    Resolved: `MushObject` has plain `setX` setters (2.4), and persistence
+    made them the mutation boundary -- every setter marks the object changed
+    (`Database.markChanged`), checked after every oracle command case.
+  - ~~`Value` drifting toward "C stdlib emulation"~~ Resolved: C number
+    parsing lives in `clib.CNumbers`; `Value.atoi`/`aton` delegate to it.
   - `MandatoryMatchExpression` is applied unconditionally to every `[...]`
     block even when the inner tree can't throw (no dynamic calls inside).
     Constructing it conditionally would be a micro-optimization not worth the
     complexity today — noted so nobody "discovers" it later and over-engineers
-    a fix.
+    a fix. (Also not behavior-neutral: a `[...]` child of a concatenation
+    follows C's nested-`exec()` LBUF cut rule, which `ConcatExpression` keys
+    on the wrapper. Constant groups are folded away with 2.6 anyway.)
 
 ## 9. Package layout
 
@@ -487,16 +527,22 @@ The layout is fundamentally sound — tighten, don't reshuffle. `model` /
 `mushcode` / `util` at the top with `mushcode.expressions` / `.functions` /
 `.functions.builtin` below will survive the project growing: the future server
 packages (`net`, `db`, `commands`, …) become siblings, and `mushcode` stays a
-self-contained interpreter subsystem. The nodes/machinery/bodies split under it
+self-contained interpreter subsystem. (2026-12-21: that is how it went --
+`util` is gone and the siblings are `clib`, `command`, `config`, `log`,
+`module`, `net`, `persist` and `relay`, plus the separate Maven modules.) The nodes/machinery/bodies split under it
 is the strongest part; don't touch it. The actual issues are dependency
 *cycles* and one dishonest package name.
 
-- [ ] **9.1 Break the `mushcode` ↔ `mushcode.expressions` cycle** — the
+- [x] **9.1 Break the `mushcode` ↔ `mushcode.expressions` cycle** — the
   concrete bad edge is `DynamicFunctionExpression` depending back on
   `MushcodeParser`. This is *the same fix as 8.2*: once the shared
   function-call resolver exists in `functions`, both the parser and the
   dynamic node depend on it and the node no longer needs the parser. Don't do
-  a separate layout-only fix; let 8.2 dissolve it.
+  a separate layout-only fix; let 8.2 dissolve it. (Done with 8.2:
+  `DynamicFunctionExpression` no longer imports `MushcodeParser`. The
+  packages still reference each other -- nodes need `Expression`/`Value`/
+  `ExecutionContext` from `mushcode`, and the parser builds nodes -- which is
+  inherent, not the bad edge this item was about.)
 
 - [x] **9.2 Break the `functions` ↔ `functions.builtin` cycle.**
   `FunctionRegistry.build()` hardcodes `PROVIDER_CLASSES`, so the machinery
@@ -528,16 +574,17 @@ is the strongest part; don't touch it. The actual issues are dependency
   `StringUtils` moved to `mushcode`; `WildcardMatcher` moved with the 1.5
   rewrite. Done: `util` is gone.)
 
-- [ ] **9.5 (Leave as-is)** `MushErrors` is consumed mostly by function bodies
+- [x] **9.5 (Leave as-is)** `MushErrors` is consumed mostly by function bodies
   and could live in `functions`, but `Value`'s accessors use it too — the root
   `mushcode` package is defensible. Noted so it isn't re-litigated.
 
-Target end state (mostly a byproduct of items already above — only 9.3 and 9.4
-are pure layout moves):
+Target end state for the interpreter (mostly a byproduct of items already
+above — only 9.3 and 9.4 were pure layout moves; all of it is in place now):
 
 ```
 com.github.unchuckable.jmush
-├── model            MushObject, Flag, Power, DbRef      (no outgoing deps)
+├── clib             C library rules (CNumbers, CLocale, WildcardMatcher, ...)
+├── model            MushObject, Flag, Power, DbRef      (no dep on mushcode)
 └── mushcode         parser, Expression, Value, ExecutionContext,
                      EvalFlags, errors/exceptions, scanning + glob helpers
     ├── expressions  nodes (no dep on parser once 8.2 lands)
@@ -548,6 +595,9 @@ com.github.unchuckable.jmush
 ---
 
 ## Suggested priority order
+
+(Historical: all of this has been worked through; see the status at the top
+for what is left.)
 
 1. **Locale fixes (1.1)** — small, real, user-visible; a one-sweep change.
 2. **Output-size limits (1.2)** — decide the central-budget design once
@@ -602,7 +652,7 @@ Each vulnerability says whether the oracle (C 3.0-p4) has it too.
   the C server is single-threaded a pathological `regmatch()` freezes the
   whole game. Fix: step budget, exhaustion = no match; list as a deliberate
   divergence.
-- [ ] **10.4 `StackOverflowError` on deep nesting within LBUF.** (Depth guard done: nesting past 200 levels reads as literal text, a listed divergence. Still open: the `StackOverflowError` backstop at the command boundary, which waits for a command layer to exist.)
+- [x] **10.4 `StackOverflowError` on deep nesting within LBUF.** (Depth guard done: nesting past 200 levels reads as literal text, a listed divergence. The command-boundary backstop was decided against on 2026-12-20: there is no per-command catching, since a half-done command's state must not be kept. An `Error` out of `GameServer.run` is a crash -- `Main` writes `<file>.CRASH` and, behind a relay, restarts from the last checkpoint with players still connected; see CLAUDE.md's **Persistence**.)
   `MushcodeParser.java:363` (`handleLiteralGroup`), `:385`
   (`handleForcedEval`). 2600 nested `{` (5201 chars) or `"[{"×1500` overflow;
   alternating `[{` defeats the 32-entry `parse_to` stack because `{...}` is
@@ -793,6 +843,9 @@ Each vulnerability says whether the oracle (C 3.0-p4) has it too.
   oracle config loaded twice.
 
 ## 15. Suggested priority order (follow-up)
+
+**Status 2026-12-21:** everything in 10–14 is done; the 10.4 backstop was
+superseded by the crash-and-roll-back decision.
 
 **Status 2026-12-03:** everything in 10–14 is done except the 10.4 backstop. New deliberate
 divergences (all in DESIGN.md): regexp step budget, parser and lock-key depth limits, notification

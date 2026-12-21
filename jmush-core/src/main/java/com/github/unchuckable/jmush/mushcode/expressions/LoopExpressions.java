@@ -60,4 +60,15 @@ public enum LoopExpressions implements Expression {
   public boolean isConstant() {
     return false;
   }
+
+  /** A debugging form: the token as written. */
+  @Override
+  public String toString() {
+    return switch (this) {
+      case TOKEN -> "##";
+      case INDEX -> "#@";
+      case DEPTH -> "#!";
+      case SWITCH_TOKEN -> "#$";
+    };
+  }
 }

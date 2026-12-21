@@ -42,11 +42,15 @@ public record EvalFlags(
     boolean bracketEval,
     boolean trace) {
 
+  /** Every flag off: the base the named sets are built from. */
+  public static final EvalFlags NONE = new EvalFlags(false, false, false, false, false, false);
+
   /**
    * Matches typical top-level command evaluation (e.g. {@code think}): EV_FCHECK | EV_EVAL |
    * EV_TOP.
    */
-  public static final EvalFlags DEFAULT = new EvalFlags(true, false, true, false, true, false);
+  public static final EvalFlags DEFAULT =
+      NONE.withFunctionCheck(true).withSpaceCompression(true).withBracketEval(true);
 
   /**
    * {@code EV_FIGNORE | EV_EVAL} ({@code EV_FIGNORE} is 0): no function check, so {@code add(1,2)}

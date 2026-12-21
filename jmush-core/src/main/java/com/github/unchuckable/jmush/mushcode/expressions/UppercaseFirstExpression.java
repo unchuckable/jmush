@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode.expressions;
 
+import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -9,7 +10,7 @@ import com.github.unchuckable.jmush.mushcode.Value;
  * uppercase-substitution-letter convention (%N vs %n, %Q vs %q, ...) from eval.c -- by the server's
  * text rules (ASCII-only in compatible mode, as C's {@code toupper}).
  */
-public class UppercaseFirstExpression implements Expression {
+public final class UppercaseFirstExpression implements Expression {
 
   private final Expression inner;
 
@@ -23,8 +24,21 @@ public class UppercaseFirstExpression implements Expression {
         context.database().text().capitalize(inner.evaluateExpression(context).asString()));
   }
 
+  /** Never constant: capitalizing depends on the database's text rules. */
   @Override
   public boolean isConstant() {
-    return inner.isConstant();
+    return false;
+  }
+
+  /**
+   * A debugging form: the inner substitution's with its letter uppercased ({@code %N}, {@code
+   * %Q0}).
+   */
+  @Override
+  public String toString() {
+    String text = inner.toString();
+    return text.length() > 1 && text.charAt(0) == '%'
+        ? "%" + CLocale.toUpper(text.charAt(1)) + text.substring(2)
+        : text;
   }
 }

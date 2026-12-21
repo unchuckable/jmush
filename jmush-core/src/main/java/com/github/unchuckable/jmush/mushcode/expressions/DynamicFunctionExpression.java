@@ -3,9 +3,8 @@ package com.github.unchuckable.jmush.mushcode.expressions;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
-import com.github.unchuckable.jmush.mushcode.MandatoryMatchException;
-import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.Value;
+import com.github.unchuckable.jmush.mushcode.functions.FunctionCallResolver;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import java.util.List;
 
@@ -24,13 +23,17 @@ import java.util.List;
  * -- there's no static/dynamic split in the real mechanism, since C resolves the name from
  * accumulated text regardless of where that text came from), the raw, not-yet-comma-split argument
  * span ({@link #rawArguments}) is also retained and parsed as a single expression on demand via
- * {@link #parser}. The resolved name -- and thus the form -- can differ between evaluations (e.g.
+ * {@link #resolver}. The resolved name -- and thus the form -- can differ between evaluations (e.g.
  * inside a loop where the register holds a different function name each iteration), but each form
  * depends only on the function's {@code catenateArgs}/{@code lazy}/{@code rawArgs} flags, so each
  * of those (at most eight) forms is parsed once, on first use, and kept.
  *
  * <p>Under {@code EV_FMAND} trailing whitespace is stripped from the resolved name, as on the
- * static path ({@link MushcodeParser#functionName}): {@code [setq(0,add)][%q0 (1,2)]} is {@code 3}.
+ * static path ({@link FunctionCallResolver#functionName}): {@code [setq(0,add)][%q0 (1,2)]} is
+ * {@code 3}.
+ *
+ * <p>Name resolution itself (and the {@code EV_FMAND} error) is {@link FunctionCallResolver}'s, as
+ * on the static path; only the literal fallback below is this class's own.
  *
  * <p>Known divergence from the oracle: when the resolved name doesn't match a function, real
  * TinyMUSH continues scanning the parenthesized text char-by-char with a *contaminated* accumulator
@@ -39,14 +42,13 @@ import java.util.List;
  * real server). This class instead evaluates the arguments independently and rejoins them with
  * literal commas, so a nested valid call inside a failed dynamic name's arguments *will* fire here.
  */
-public class DynamicFunctionExpression implements Expression {
+public final class DynamicFunctionExpression implements Expression {
 
-  private final FunctionRegistry functionRegistry;
+  private final FunctionCallResolver resolver;
   private final Expression nameExpression;
   private final List<Expression> arguments;
   private final String rawArguments;
   private final EvalFlags flags;
-  private final MushcodeParser parser;
   private final int depth;
 
   /**
@@ -63,20 +65,18 @@ public class DynamicFunctionExpression implements Expression {
   private final List<?>[] forms = new List<?>[8];
 
   public DynamicFunctionExpression(
-      FunctionRegistry functionRegistry,
+      FunctionCallResolver resolver,
       Expression nameExpression,
       List<Expression> arguments,
       String rawArguments,
       EvalFlags flags,
-      MushcodeParser parser,
       int depth,
       boolean ansiOpen) {
-    this.functionRegistry = functionRegistry;
+    this.resolver = resolver;
     this.nameExpression = nameExpression;
     this.arguments = arguments;
     this.rawArguments = rawArguments;
     this.flags = flags;
-    this.parser = parser;
     this.depth = depth;
     this.ansiOpen = ansiOpen;
   }
@@ -84,24 +84,19 @@ public class DynamicFunctionExpression implements Expression {
   @Override
   public Value evaluateExpression(ExecutionContext context) {
     String evaluatedName = nameExpression.evaluateExpression(context).asString();
-    String name = MushcodeParser.functionName(evaluatedName, flags);
-    FunctionRegistry.FunctionEntry entry = functionRegistry.lookup(name);
+    // EV_FMAND ([...] forced-eval): a failed match throws from resolve, since dynamic names only
+    // resolve at evaluation time. Caught either by FunctionRegistry's argument evaluation
+    // (localizing to just the enclosing argument, if this call is itself one -- oracle-verified
+    // [setq(0,badname)][cat(%q0(1),2)] keeps " 2" despite %q0(1) failing) or, if this is the [...]
+    // block's own top-level scan, by MandatoryMatchExpression. The scan ends there (C's alldone),
+    // so a color the name text opened is closed after the error.
+    FunctionRegistry.FunctionEntry entry =
+        resolver.resolve(
+            evaluatedName,
+            flags,
+            ansiOpen ? AnsiExpression.RESET.evaluateExpression(context).asString() : "");
     if (entry != null) {
       return entry.handlerFor(flags).execute(context, argumentsFor(entry));
-    }
-
-    // EV_FMAND ([...] forced-eval): a failed match is a hard error, not a literal fallback --
-    // thrown here since dynamic names only resolve at evaluation time. Caught either by
-    // FunctionRegistry's argument evaluation (localizing to just the enclosing argument, if this
-    // call is itself one -- oracle-verified [setq(0,badname)][cat(%q0(1),2)] keeps " 2" despite
-    // %q0(1) failing) or, if this is the [...] block's own top-level scan, by
-    // MandatoryMatchExpression.
-    if (flags.fmand()) {
-      // the scan ends here (C's alldone), so a color the name text opened is closed after the error
-      throw ansiOpen
-          ? MandatoryMatchException.functionNotFound(
-              name, AnsiExpression.RESET.evaluateExpression(context).asString())
-          : MandatoryMatchException.functionNotFound(name);
     }
 
     StringBuilder fallback = new StringBuilder(evaluatedName).append('(');
@@ -121,7 +116,7 @@ public class DynamicFunctionExpression implements Expression {
    * static name failure inside one of switch()'s branches would already be a hard error, which real
    * TinyMUSH never makes it (oracle-verified: {@code [setq(0,switch)][%q0(1,1,badname(1),2)]}
    * literal-falls-back to {@code badname(1)}). A catenated argument localizes a
-   * MandatoryMatchException to itself, like {@code MushcodeParser.parseArgument}: once {@code %q0}
+   * MandatoryMatchException to itself, like the static path's argument parsing: once {@code %q0}
    * resolves to {@code lcstr}, a failure inside its argument becomes that argument's error value,
    * and lcstr() lowercases it.
    */
@@ -133,7 +128,7 @@ public class DynamicFunctionExpression implements Expression {
     }
     List<Expression> parsed = (List<Expression>) forms[form];
     if (parsed == null) {
-      parsed = parser.parseArguments(rawArguments, entry, flags, depth);
+      parsed = resolver.arguments(rawArguments, entry, flags, depth);
       forms[form] = parsed;
     }
     return parsed;
@@ -142,5 +137,11 @@ public class DynamicFunctionExpression implements Expression {
   @Override
   public boolean isConstant() {
     return false;
+  }
+
+  /** A debugging form: the name expression's, then the raw arguments in parentheses. */
+  @Override
+  public String toString() {
+    return nameExpression + "(" + rawArguments + ")";
   }
 }

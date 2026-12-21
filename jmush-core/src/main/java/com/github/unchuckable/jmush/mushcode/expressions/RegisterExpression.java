@@ -5,7 +5,7 @@ import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Value;
 
 /** {@code %q0}-{@code %q9} local-register substitution. */
-public class RegisterExpression implements Expression {
+public final class RegisterExpression implements Expression {
 
   private final int index;
 
@@ -21,5 +21,10 @@ public class RegisterExpression implements Expression {
   @Override
   public boolean isConstant() {
     return false;
+  }
+
+  @Override
+  public String toString() {
+    return "%q" + index;
   }
 }
