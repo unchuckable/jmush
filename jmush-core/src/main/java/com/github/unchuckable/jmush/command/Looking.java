@@ -412,7 +412,7 @@ public final class Looking {
             value.owner(),
             value.flags(),
             false,
-            AttributeView.PLAIN);
+            AttributeView.Mode.PLAIN);
       }
     }
   }

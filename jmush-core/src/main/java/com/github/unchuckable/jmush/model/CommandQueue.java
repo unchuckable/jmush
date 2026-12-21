@@ -164,20 +164,21 @@ public final class CommandQueue {
     }
   }
 
-  /** {@code NFY_NFY}: release the first {@code count} waiting entries. */
-  public static final int NOTIFY_FIRST = 0;
-
-  /** {@code NFY_NFYALL}: release every waiting entry. */
-  public static final int NOTIFY_ALL = 1;
-
-  /** {@code NFY_DRAIN}: discard every waiting entry. */
-  public static final int DRAIN = 2;
+  /** What {@link #notify} does with a semaphore's waiting entries ({@code nfy_que}'s key). */
+  public enum NotifyMode {
+    /** {@code NFY_NFY}: release the first {@code count} waiting entries. */
+    FIRST,
+    /** {@code NFY_NFYALL}: release every waiting entry. */
+    ALL,
+    /** {@code NFY_DRAIN}: discard every waiting entry. */
+    DRAIN
+  }
 
   /**
    * {@code nfy_que}: if {@code semaphore}'s own {@code attribute} counts waiters, releases (or with
-   * {@link #DRAIN} discards, refunding) the entries waiting on it there -- the first {@code count}
-   * for {@link #NOTIFY_FIRST}, else all; then counts it down by {@code count} ({@link
-   * #NOTIFY_FIRST}, even below zero, so later waits run at once) or clears it. Returns how many.
+   * {@link NotifyMode#DRAIN} discards, refunding) the entries waiting on it there -- the first
+   * {@code count} for {@link NotifyMode#FIRST}, else all; then counts it down by {@code count}
+   * ({@code FIRST}, even below zero, so later waits run at once) or clears it. Returns how many.
    * Released entries keep their semaphore, which {@code @ps} shows.
    */
   public int notify(
@@ -185,7 +186,7 @@ public final class CommandQueue {
       MushObject player,
       MushObject semaphore,
       AttributeDefinition attribute,
-      int key,
+      NotifyMode mode,
       int count) {
     AttributeValue current = semaphore.getAttribute(attribute);
     int released = 0;
@@ -195,18 +196,18 @@ public final class CommandQueue {
         if (entry.semaphore.equals(semaphore.getDbRef()) && entry.attribute == attribute) {
           released++;
           it.remove();
-          if (key != DRAIN) {
+          if (mode != NotifyMode.DRAIN) {
             give(db, entry);
           } else {
             refund(db, entry);
           }
         }
-        if (key == NOTIFY_FIRST && released >= count) {
+        if (mode == NotifyMode.FIRST && released >= count) {
           break;
         }
       }
     }
-    if (key == NOTIFY_FIRST) {
+    if (mode == NotifyMode.FIRST) {
       addTo(db, player, semaphore, -count, attribute);
     } else {
       semaphore.setAttribute(attribute, AttributeValue.of("")); // atr_clr

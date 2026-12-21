@@ -11,6 +11,7 @@ import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.ObjectNames;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Quotas;
 import com.github.unchuckable.jmush.module.Modules;
@@ -45,10 +46,6 @@ public final class Destruction {
   /** {@code Good_owner}: a good object that owns others -- a player. */
   private static boolean goodOwner(MushObject x) {
     return MushObject.isGood(x) && x.getType() == ObjectType.PLAYER;
-  }
-
-  private static String ref(MushObject x) {
-    return x.getName() + "(#" + x.getDbRef().number() + ")";
   }
 
   /**
@@ -93,7 +90,7 @@ public final class Destruction {
                 + " "
                 + db.config().moneyNameSingular()
                 + " deposit for "
-                + ref(obj)
+                + ObjectNames.withDbRef(obj)
                 + ".");
       }
     }
@@ -220,7 +217,7 @@ public final class Destruction {
   private static void tellOwner(ExecutionContext ctx, MushObject x, String what) {
     MushObject owner = ctx.database().get(x.getOwner());
     if (goodOwner(owner) && !quiet(x) && !quiet(owner)) {
-      Notify.notify(ctx, owner, what + " " + ref(x));
+      Notify.notify(ctx, owner, what + " " + ObjectNames.withDbRef(x));
     }
   }
 
@@ -500,7 +497,7 @@ public final class Destruction {
       }
       MushObject owner = db.get(x.getOwner());
       if (goodOwner(owner) && !owner.hasFlag(Flag.FLOATING)) {
-        Notify.notify(ctx, owner, "You own a floating room: " + ref(x));
+        Notify.notify(ctx, owner, "You own a floating room: " + ObjectNames.withDbRef(x));
       }
     }
   }

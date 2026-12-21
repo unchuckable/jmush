@@ -160,8 +160,11 @@ final class CBits {
     return type < types.length ? types[type] : null;
   }
 
-  /** The flags set in C's three words; {@code unknown} gets the bits no flag has, per word. */
-  static Set<Flag> flags(int[] words, int[] unknown) {
+  /** What a C bit word or words decode to: the values, and per word the bits none of them has. */
+  record Decoded<T>(Set<T> values, int[] unknown) {}
+
+  /** The flags set in C's three words. */
+  static Decoded<Flag> flags(int[] words) {
     Set<Flag> flags = EnumSet.noneOf(Flag.class);
     int[] left = words.clone();
     left[0] &= ~TYPE_MASK;
@@ -172,12 +175,11 @@ final class CBits {
         left[bit.word() - 1] &= ~bit.mask();
       }
     }
-    System.arraycopy(left, 0, unknown, 0, left.length);
-    return flags;
+    return new Decoded<>(flags, left);
   }
 
-  /** The powers set in C's two words; {@code unknown} gets the bits no power has. */
-  static Set<Power> powers(int[] words, int[] unknown) {
+  /** The powers set in C's two words. */
+  static Decoded<Power> powers(int[] words) {
     Set<Power> powers = EnumSet.noneOf(Power.class);
     int[] left = words.clone();
     for (Map.Entry<Power, Bit> e : POWERS.entrySet()) {
@@ -187,8 +189,7 @@ final class CBits {
         left[bit.word() - 1] &= ~bit.mask();
       }
     }
-    System.arraycopy(left, 0, unknown, 0, left.length);
-    return powers;
+    return new Decoded<>(powers, left);
   }
 
   /** C's three flag words for an object of {@code type} with {@code flags}. */
@@ -220,8 +221,8 @@ final class CBits {
     return bits;
   }
 
-  /** An attribute's flags from C's {@code AF_*} bits; {@code unknown[0]} gets the rest. */
-  static Set<AttributeFlag> attributeFlags(int bits, int[] unknown) {
+  /** An attribute's flags from C's {@code AF_*} bits (one word). */
+  static Decoded<AttributeFlag> attributeFlags(int bits) {
     Set<AttributeFlag> flags = EnumSet.noneOf(AttributeFlag.class);
     int left = bits;
     for (AttributeFlag flag : AttributeFlag.values()) {
@@ -230,7 +231,6 @@ final class CBits {
         left &= ~flag.bit();
       }
     }
-    unknown[0] = left;
-    return flags;
+    return new Decoded<>(flags, new int[] {left});
   }
 }

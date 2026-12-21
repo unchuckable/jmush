@@ -93,12 +93,12 @@ final class ExamineCommands {
       return;
     }
     boolean parents = (key & EXAM_PARENT) != 0;
-    int mode = AttributeView.PLAIN;
+    AttributeView.Mode mode = AttributeView.Mode.PLAIN;
     if ((key & EXAM_PRETTY) != 0) {
-      mode = AttributeView.PRETTY;
+      mode = AttributeView.Mode.PRETTY;
     }
     if ((key & EXAM_PAIRS) != 0) {
-      mode = AttributeView.PAIRS;
+      mode = AttributeView.Mode.PAIRS;
     }
     MushObject thing;
     if (name.isEmpty()) {
@@ -288,7 +288,11 @@ final class ExamineCommands {
    * {@code parents}, the parents' too, each name once, without their PRIVATE ones and locks.
    */
   private static void lookAttributes(
-      ExecutionContext ctx, MushObject player, MushObject thing, boolean parents, int mode) {
+      ExecutionContext ctx,
+      MushObject player,
+      MushObject thing,
+      boolean parents,
+      AttributeView.Mode mode) {
     if (!parents) {
       lookAttributes(ctx, player, thing, thing, false, null, mode);
       return;
@@ -312,7 +316,7 @@ final class ExamineCommands {
       MushObject examined,
       boolean exclude,
       Set<AttributeDefinition> seen,
-      int mode) {
+      AttributeView.Mode mode) {
     Database db = ctx.database();
     for (AttributeDefinition attribute : List.copyOf(level.getAttributes().keySet())) {
       if (attribute == BuiltinAttributes.DESC || attribute == BuiltinAttributes.LOCK) {
@@ -341,7 +345,11 @@ final class ExamineCommands {
 
   /** {@code exam_wildattrs}: the attributes an {@code obj/attr} pattern found. */
   private static void examineAttributes(
-      ExecutionContext ctx, MushObject player, WildTarget wild, boolean parents, int mode) {
+      ExecutionContext ctx,
+      MushObject player,
+      WildTarget wild,
+      boolean parents,
+      AttributeView.Mode mode) {
     Database db = ctx.database();
     MushObject thing = wild.thing();
     boolean any = false;
@@ -420,7 +428,7 @@ final class ExamineCommands {
           value.owner(),
           value.flags(),
           false,
-          AttributeView.PLAIN);
+          AttributeView.Mode.PLAIN);
     }
   }
 

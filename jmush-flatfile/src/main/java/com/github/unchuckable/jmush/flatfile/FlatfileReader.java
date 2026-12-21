@@ -227,12 +227,12 @@ public final class FlatfileReader {
   }
 
   private Set<AttributeFlag> attributeFlags(int bits, String what) {
-    int[] unknown = new int[1];
-    Set<AttributeFlag> flags = CBits.attributeFlags(bits, unknown);
-    if (unknown[0] != 0) {
-      warnings.accept(what + ": unknown attribute flag bits " + hex(unknown[0]) + " dropped");
+    CBits.Decoded<AttributeFlag> flags = CBits.attributeFlags(bits);
+    if (flags.unknown()[0] != 0) {
+      warnings.accept(
+          what + ": unknown attribute flag bits " + hex(flags.unknown()[0]) + " dropped");
     }
-    return flags;
+    return flags.values();
   }
 
   // --- objects ---
@@ -274,12 +274,13 @@ public final class FlatfileReader {
       type = ObjectType.GARBAGE;
     }
     record.type(type);
-    int[] unknown = new int[3];
+    CBits.Decoded<Flag> decoded = CBits.flags(words);
     Set<Flag> flags = EnumSet.noneOf(Flag.class);
-    flags.addAll(CBits.flags(words, unknown));
+    flags.addAll(decoded.values());
     for (int w = 0; w < 3; w++) {
-      if (unknown[w] != 0) {
-        warnings.accept(ref + ": unknown bits " + hex(unknown[w]) + " of flag word " + (w + 1));
+      if (decoded.unknown()[w] != 0) {
+        warnings.accept(
+            ref + ": unknown bits " + hex(decoded.unknown()[w]) + " of flag word " + (w + 1));
       }
     }
     // c_Connected: nobody is connected after a load
@@ -287,13 +288,16 @@ public final class FlatfileReader {
     record.flags(flags);
     Set<Power> powers = EnumSet.noneOf(Power.class);
     if (readPowers) {
-      int[] powerWords = {in.getref(), in.getref()};
-      int[] unknownPowers = new int[2];
-      powers.addAll(CBits.powers(powerWords, unknownPowers));
+      CBits.Decoded<Power> decodedPowers = CBits.powers(new int[] {in.getref(), in.getref()});
+      powers.addAll(decodedPowers.values());
       for (int w = 0; w < 2; w++) {
-        if (unknownPowers[w] != 0) {
+        if (decodedPowers.unknown()[w] != 0) {
           warnings.accept(
-              ref + ": unknown bits " + hex(unknownPowers[w]) + " of power word " + (w + 1));
+              ref
+                  + ": unknown bits "
+                  + hex(decodedPowers.unknown()[w])
+                  + " of power word "
+                  + (w + 1));
         }
       }
     }
@@ -307,15 +311,13 @@ public final class FlatfileReader {
       // atr_add_raw(i, A_LOCK, ...) comes before the attribute list
       attributes.add(new AttributeRecord(BuiltinAttributes.LOCK.id(), lock, null, Set.of()));
     }
-    int[] money = {pennies};
-    String[] attrName = {null};
-    attributeList(ref, attributes, money, attrName);
+    Specials specials = attributeList(ref, attributes);
     if (!typedQuotas && type == ObjectType.PLAYER) {
       fixTypedQuotas(attributes);
     }
-    record.pennies(money[0]);
+    record.pennies(specials.money() != null ? specials.money() : pennies);
     if (!readName) {
-      name = attrName[0];
+      name = specials.name();
     }
     record.name(name == null ? "" : name);
     record.attributes(attributes);
@@ -350,8 +352,16 @@ public final class FlatfileReader {
     attributes.add(new AttributeRecord(attribute, String.join(" ", v, v, v, v, v), null, Set.of()));
   }
 
+  /**
+   * The values an attribute list holds that aren't attributes in jmush: the money and the name, as
+   * files without inline ones keep them; null where the list has none.
+   */
+  private record Specials(Integer money, String name) {}
+
   /** {@code get_list}: {@code >number} and the value, up to {@code <}. */
-  private void attributeList(DbRef ref, List<AttributeRecord> into, int[] money, String[] name) {
+  private Specials attributeList(DbRef ref, List<AttributeRecord> into) {
+    Integer money = null;
+    String name = null;
     while (true) {
       int c = in.getc();
       switch (c) {
@@ -363,10 +373,10 @@ public final class FlatfileReader {
           }
           if (number == BuiltinAttributes.MONEY.id()) {
             if (!readMoney) {
-              money[0] = CNumbers.atoi(raw);
+              money = CNumbers.atoi(raw);
             }
           } else if (number == BuiltinAttributes.NAME.id() && !readName) {
-            name[0] = raw;
+            name = raw;
           } else if (number == CBits.A_LIST) {
             // internal: C never writes it
           } else if (names.attributes().byId(number).isEmpty()) {
@@ -382,7 +392,7 @@ public final class FlatfileReader {
           if (in.peek() == '\n') {
             in.getc();
           }
-          return;
+          return new Specials(money, name);
         }
         case '\n' -> {
           // stray newlines between values

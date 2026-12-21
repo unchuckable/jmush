@@ -139,4 +139,9 @@ public final class ObjectNames {
     int semicolon = name.indexOf(';');
     return semicolon < 0 ? name : name.substring(0, semicolon);
   }
+
+  /** {@code Name(#n)}, as C's messages name an object. */
+  public static String withDbRef(MushObject x) {
+    return x.getName() + "(#" + x.getDbRef().number() + ")";
+  }
 }

@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.log;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.ObjectNames;
 import org.slf4j.event.Level;
 import org.slf4j.spi.LoggingEventBuilder;
 import org.slf4j.spi.NOPLoggingEventBuilder;
@@ -55,7 +56,7 @@ public final class GameLog {
     if (object == null) {
       return "#-1";
     }
-    return object.getName() + "(#" + object.getDbRef().number() + ")";
+    return ObjectNames.withDbRef(object);
   }
 
   /** A dbref as a log value. */

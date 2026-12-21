@@ -20,14 +20,15 @@ import java.util.Set;
  */
 final class AttributeView {
 
-  /** {@code is_special} 0: {@code NAME [#owner flags]: text}. */
-  static final int PLAIN = 0;
-
-  /** {@code is_special} 1: {@code pretty_print}, softcode broken into indented lines. */
-  static final int PRETTY = 1;
-
-  /** {@code is_special} 2: {@code pairs_print}, matching brackets colored by depth. */
-  static final int PAIRS = 2;
+  /** How a value is shown ({@code view_atr}'s {@code is_special}). */
+  enum Mode {
+    /** 0: {@code NAME [#owner flags]: text}. */
+    PLAIN,
+    /** 1: {@code pretty_print}, softcode broken into indented lines. */
+    PRETTY,
+    /** 2: {@code pairs_print}, matching brackets colored by depth. */
+    PAIRS
+  }
 
   private static final String ANSI_RED = Ansi.ESC + "[31m";
   private static final String[] COLORS = {
@@ -54,7 +55,7 @@ final class AttributeView {
       DbRef owner,
       Set<AttributeFlag> flags,
       boolean skipTag,
-      int mode) {
+      Mode mode) {
     if (attribute.hasFlag(AttributeFlag.IS_LOCK)) {
       text = lockText(ctx, player, text);
     }
@@ -94,12 +95,12 @@ final class AttributeView {
   }
 
   private static void notify(
-      ExecutionContext ctx, MushObject player, String tag, String text, int mode) {
+      ExecutionContext ctx, MushObject player, String tag, String text, Mode mode) {
     String line =
         switch (mode) {
           case PRETTY -> prettyPrint(tag == null ? "" : tag, text);
           case PAIRS -> (tag == null ? "" : tag + " ") + pairsPrint(text);
-          default -> tag == null ? text : tag + " " + text;
+          case PLAIN -> tag == null ? text : tag + " " + text;
         };
     Notify.notify(ctx, player, Lbuf.cap(line));
   }

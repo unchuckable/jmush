@@ -110,24 +110,20 @@ final class BuildCommands {
     int value = 0;
     boolean okName = ObjectNames.okName(db.text(), name);
     String typeName;
-    int slot;
     switch (type) {
       case ROOM -> {
         price = db.config().digCost();
         typeName = "a room";
-        slot = 0;
       }
       case EXIT -> {
         price = db.config().openCost();
         okName = okName && okExitName(name);
         typeName = "an exit";
-        slot = 1;
       }
       case THING -> {
         price = Math.min(Math.max(cost, db.config().createMinCost()), db.config().createMaxCost());
         value = Money.endowment(db, price);
         typeName = "a thing";
-        slot = 2;
       }
       default -> throw new IllegalArgumentException("create_obj for " + type);
     }
@@ -154,7 +150,7 @@ final class BuildCommands {
             .setFlags(db.defaultFlags(DefaultFlags.forType(type)))
             .setPennies(value);
     db.add(made);
-    updateNewObjects(player, made.getDbRef(), slot);
+    updateNewObjects(player, made);
     return made;
   }
 
@@ -176,9 +172,17 @@ final class BuildCommands {
 
   /**
    * {@code update_newobjs}: the creator's {@code NewObjs} remembers its latest room, exit, thing
-   * and player ({@code slot} 0-3) as four numbers.
+   * and player, in that order, as four numbers.
    */
-  static void updateNewObjects(MushObject player, DbRef created, int slot) {
+  static void updateNewObjects(MushObject player, MushObject created) {
+    int slot =
+        switch (created.getType()) {
+          case ROOM -> 0;
+          case EXIT -> 1;
+          case THING -> 2;
+          case PLAYER -> 3;
+          default -> throw new IllegalArgumentException("no NewObjs slot for " + created.getType());
+        };
     int[] list = {-1, -1, -1, -1};
     AttributeValue old = player.getAttribute(BuiltinAttributes.NEWOBJS);
     if (old != null && !old.text().isEmpty()) {
@@ -190,7 +194,7 @@ final class BuildCommands {
         }
       }
     }
-    list[slot] = created.number();
+    list[slot] = created.getDbRef().number();
     player.setAttribute(
         BuiltinAttributes.NEWOBJS,
         AttributeValue.of(list[0] + " " + list[1] + " " + list[2] + " " + list[3]));

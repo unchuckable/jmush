@@ -291,6 +291,11 @@ final class QueueCommands {
 
   // --- @notify, @drain ---
 
+  // do_notify's keys: C's NFY_NFY, NFY_NFYALL, NFY_DRAIN
+  private static final int NOTIFY_FIRST = 0;
+  private static final int NOTIFY_ALL = 1;
+  private static final int NOTIFY_DRAIN = 2;
+
   /**
    * {@code do_notify}: {@code @notify[/all] <obj>[/<attr>][=<count>]} releases waiting commands
    * (and counts the semaphore down by {@code count} or clears it), {@code @drain} discards them.
@@ -298,16 +303,16 @@ final class QueueCommands {
   @MushCommand(
       name = "@drain",
       perms = CommandAccess.GBL_INTERP | CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
-      key = CommandQueue.DRAIN,
+      key = NOTIFY_DRAIN,
       callSequence = CallSequence.TWO_ARG)
   @MushCommand(
       name = "@notify",
       perms = CommandAccess.GBL_INTERP | CommandAccess.NO_SLAVE | CommandAccess.NO_GUEST,
-      key = CommandQueue.NOTIFY_FIRST,
+      key = NOTIFY_FIRST,
       callSequence = CallSequence.TWO_ARG,
       switches = {
-        @CommandSwitch(name = "all", minLength = 1, key = CommandQueue.NOTIFY_ALL),
-        @CommandSwitch(name = "first", minLength = 1, key = CommandQueue.NOTIFY_FIRST)
+        @CommandSwitch(name = "all", minLength = 1, key = NOTIFY_ALL),
+        @CommandSwitch(name = "first", minLength = 1, key = NOTIFY_FIRST)
       })
   private static void notifyCommand(
       ExecutionContext ctx,
@@ -338,9 +343,16 @@ final class QueueCommands {
     if (count <= 0) {
       return;
     }
-    db.queue().notify(db, player, thing, attribute, key, count);
+    CommandQueue.NotifyMode mode =
+        switch (key) {
+          case NOTIFY_ALL -> CommandQueue.NotifyMode.ALL;
+          case NOTIFY_DRAIN -> CommandQueue.NotifyMode.DRAIN;
+          default -> CommandQueue.NotifyMode.FIRST;
+        };
+    db.queue().notify(db, player, thing, attribute, mode, count);
     if (!player.hasFlag(Flag.QUIET) && !thing.hasFlag(Flag.QUIET)) {
-      Notify.notifyQuiet(ctx, player, key == CommandQueue.DRAIN ? "Drained." : "Notified.");
+      Notify.notifyQuiet(
+          ctx, player, mode == CommandQueue.NotifyMode.DRAIN ? "Drained." : "Notified.");
     }
   }
 
@@ -454,56 +466,39 @@ final class QueueCommands {
     }
     CommandQueue queue = db.queue();
     long now = db.clock().instant().getEpochSecond();
-    int[] p = show(ctx, key, queue.playerQueue(), ownerTarget, objectTarget, "Player", now);
-    int[] o = show(ctx, key, queue.objectQueue(), ownerTarget, objectTarget, "Object", now);
-    int[] w = show(ctx, key, queue.waitQueue(), ownerTarget, objectTarget, "Wait", now);
-    int[] s = show(ctx, key, queue.semaphoreQueue(), ownerTarget, objectTarget, "Semaphore", now);
+    QueueCount p = show(ctx, key, queue.playerQueue(), ownerTarget, objectTarget, "Player", now);
+    QueueCount o = show(ctx, key, queue.objectQueue(), ownerTarget, objectTarget, "Object", now);
+    QueueCount w = show(ctx, key, queue.waitQueue(), ownerTarget, objectTarget, "Wait", now);
+    QueueCount s =
+        show(ctx, key, queue.semaphoreQueue(), ownerTarget, objectTarget, "Semaphore", now);
     String totals =
-        seeQueue
-            ? "Totals: Player..."
-                + p[1]
-                + "/"
-                + p[0]
-                + "["
-                + p[2]
-                + "del]  Object..."
-                + o[1]
-                + "/"
-                + o[0]
-                + "["
-                + o[2]
-                + "del]  Wait..."
-                + w[1]
-                + "/"
-                + w[0]
-                + "  Semaphore..."
-                + s[1]
-                + "/"
-                + s[0]
-            : "Totals: Player..."
-                + p[1]
-                + "/"
-                + p[0]
-                + "  Object..."
-                + o[1]
-                + "/"
-                + o[0]
-                + "  Wait..."
-                + w[1]
-                + "/"
-                + w[0]
-                + "  Semaphore..."
-                + s[1]
-                + "/"
-                + s[0];
+        "Totals: Player..."
+            + p.text(seeQueue)
+            + "  Object..."
+            + o.text(seeQueue)
+            + "  Wait..."
+            + w.text(false)
+            + "  Semaphore..."
+            + s.text(false);
     Notify.notify(ctx, player, totals);
   }
 
   /**
-   * {@code show_que}: the entries of one queue {@code player} wants listed (unless summarizing);
-   * returns {total, wanted, deleted}.
+   * One queue's counts in {@code @ps}' totals: its entries, those listed, and the halted ones
+   * (entries whose player was cleared).
    */
-  private static int[] show(
+  private record QueueCount(int total, int wanted, int deleted) {
+    /** {@code wanted/total}, and with {@code withDeleted} {@code [<deleted>del]}. */
+    String text(boolean withDeleted) {
+      return wanted + "/" + total + (withDeleted ? "[" + deleted + "del]" : "");
+    }
+  }
+
+  /**
+   * {@code show_que}: the entries of one queue {@code player} wants listed (unless summarizing),
+   * and its counts.
+   */
+  private static QueueCount show(
       ExecutionContext ctx,
       int key,
       List<CommandQueue.Entry> entries,
@@ -578,7 +573,7 @@ final class QueueCommands {
             "   Enactor: " + Looking.unparseObject(ctx, player, entry.cause(), false) + args);
       }
     }
-    return new int[] {total, wanted, deleted};
+    return new QueueCount(total, wanted, deleted);
   }
 
   /** {@code que_want}, for listing. */

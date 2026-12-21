@@ -592,7 +592,7 @@ final class ItemCommands {
       return;
     }
     Database db = ctx.database();
-    String victimText = victim.getName() + "(#" + victim.getDbRef().number() + ").";
+    String victimText = ObjectNames.withDbRef(victim) + ".";
     MushObject owner = db.get(player.getOwner());
     String message =
         player.getOwner().equals(player.getDbRef()) || owner == null

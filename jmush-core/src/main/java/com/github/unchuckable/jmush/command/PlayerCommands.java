@@ -93,7 +93,7 @@ final class PlayerCommands {
       Notify.notifyQuiet(ctx, player, "Failure creating '" + name + "'");
       return;
     }
-    BuildCommands.updateNewObjects(player, made.getDbRef(), 3);
+    BuildCommands.updateNewObjects(player, made);
     GameLog.at(ctx.database().config(), LogCategory.CREATE)
         .addKeyValue("player", GameLog.object(player))
         .addKeyValue("created", GameLog.object(made))
