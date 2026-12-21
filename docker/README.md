@@ -9,8 +9,11 @@ The image runs either of jmush's two processes (its entry point is `docker/jmush
 
 | command | runs | port |
 |---------|------|------|
-| `server` (the default) | `Supervisor` running `Main /opt/jmush/game/netmush.conf` | 6251, for the relay |
-| `relay 6250 jmush-server:6251 /run/secrets/jmush/relay-secret` | `RelayMain` | 6250, for players |
+| `server` (the default) | `Supervisor` running `Main /opt/jmush/game/netmush.conf` | 6251, for the relay; 6252, `GET /health` |
+| `relay --health=0.0.0.0:6253 6250 jmush-server:6251 /run/secrets/jmush/relay-secret` | `RelayMain` | 6250, for players; 6253, `GET /health` |
+
+`/health` answers 200 while the process's loop runs a task within a second, else 503: use it for
+readiness and liveness probes.
 
 `k8s-deploy.yml` runs both on Kubernetes (written for a one-machine k3s); its header lists what to
 create first.
@@ -20,7 +23,8 @@ create first.
 Players connect to it; it holds their connections while servers come and go. Its options
 (`--max-clients`, `--max-waiting`, `--notice-after`, `--full-message`, `--busy-message`,
 `--waiting-message`; see `RelayMain`) go before the port. Replacing it disconnects everyone, so
-change its image tag only on purpose. Give it no TCP probe: it can't tell a probe from a player.
+change its image tag only on purpose. Probe its `--health` port, never the player port with TCP:
+it can't tell a probe from a player and would log in for it.
 
 ## The server
 

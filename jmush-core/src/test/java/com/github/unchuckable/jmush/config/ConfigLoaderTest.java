@@ -178,6 +178,7 @@ class ConfigLoaderTest {
             Set.of(
                     "text_mode",
                     "isolated_registers",
+                    "http_listen",
                     "module_directory",
                     "snapshot_database",
                     "relay_listen",

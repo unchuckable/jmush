@@ -46,6 +46,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.Executor;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -66,7 +68,7 @@ import java.util.stream.Collectors;
  *
  * <p>Not yet: hostname lookups.
  */
-public final class GameServer implements Connections {
+public final class GameServer implements Executor, Connections {
 
   /** Why a connection ends: C's {@code R_*}, with the reason {@code @adisconnect} would get. */
   enum Reason {
@@ -118,6 +120,9 @@ public final class GameServer implements Connections {
   private Selector selector;
   private ServerSocketChannel listener;
   private SelectionKey listenerKey;
+
+  /** Work for the game thread from other threads ({@link #execute}). */
+  private final ConcurrentLinkedQueue<Runnable> tasks = new ConcurrentLinkedQueue<>();
 
   private RestartState restored;
   private RestartState handedOver;
@@ -246,6 +251,19 @@ public final class GameServer implements Connections {
     }
   }
 
+  /**
+   * Runs {@code task} on the game thread, in the loop's next round (soon: it wakes the loop); a
+   * task given when the loop doesn't run never runs. Callable from any thread.
+   */
+  @Override
+  public void execute(Runnable task) {
+    tasks.add(task);
+    Selector s = selector;
+    if (s != null) {
+      s.wakeup();
+    }
+  }
+
   /** Stops {@link #run} soon; callable from any thread. */
   @Override
   public void shutdown() {
@@ -317,6 +335,9 @@ public final class GameServer implements Connections {
         } else {
           shutdown();
         }
+      }
+      for (Runnable task; (task = tasks.poll()) != null; ) {
+        task.run();
       }
       lastSlice = updateQuotas(lastSlice, System.nanoTime());
       processCommands();

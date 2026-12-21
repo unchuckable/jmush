@@ -10,6 +10,7 @@ import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.module.ModuleLoader;
 import com.github.unchuckable.jmush.module.MushModule;
 import com.github.unchuckable.jmush.net.GameServer;
+import com.github.unchuckable.jmush.net.HttpListener;
 import com.github.unchuckable.jmush.net.RestartState;
 import com.github.unchuckable.jmush.net.TextFiles;
 import com.github.unchuckable.jmush.persist.Persistence;
@@ -118,6 +119,14 @@ public final class Main {
           .addKeyValue("address", relayListen)
           .log("listening for the relay");
     }
+    HttpListener http = null;
+    if (!config.httpListen().isEmpty()) {
+      Endpoint at = Endpoint.parse(config.httpListen());
+      http = HttpListener.start(new InetSocketAddress(at.host(), at.port()), server);
+      GameLog.at(config, LogCategory.STARTUP)
+          .addKeyValue("address", at.host() + ":" + http.port())
+          .log("answering HTTP");
+    }
     int port = server.bind(new InetSocketAddress(config.port()));
     GameLog.at(config, LogCategory.SERVER)
         .addKeyValue("mud", config.mudName())
@@ -148,6 +157,10 @@ public final class Main {
         finished.countDown();
       }
       throw e;
+    } finally {
+      if (http != null) {
+        http.stop();
+      }
     }
     boolean saved;
     Optional<RestartState> handedOver = server.handedOver();

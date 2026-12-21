@@ -46,10 +46,22 @@ spec:
           ports:
             - name: relay
               containerPort: 6251
+            - name: http
+              containerPort: 6252
+          # 200 while the game loop answers within a second
           readinessProbe:
-            tcpSocket:
-              port: relay
+            httpGet:
+              path: /health
+              port: http
             periodSeconds: 5
+          # a loop stuck for a minute and a half: restart (the startup may take its time)
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 15
+            failureThreshold: 6
           resources:
             requests:
               cpu: 100m
@@ -112,11 +124,29 @@ spec:
         - name: relay
           image: registry.gitlab.com/unchuckable/jmush:latest
           imagePullPolicy: Always
-          args: ["relay", "6250", "jmush-server:6251", "/run/secrets/jmush/relay-secret"]
+          args:
+            - relay
+            - --health=0.0.0.0:6253
+            - "6250"
+            - jmush-server:6251
+            - /run/secrets/jmush/relay-secret
           ports:
             - name: players
               containerPort: 6250
-          # no TCP probe: the relay can't tell it from a player, and would log in for it
+            - name: health
+              containerPort: 6253
+          # never a TCP probe on 6250: the relay can't tell it from a player, and would log in for it
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: health
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: health
+            periodSeconds: 15
+            failureThreshold: 4
           resources:
             requests:
               cpu: 50m

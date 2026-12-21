@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.relay;
 
+import com.sun.net.httpserver.HttpServer;
 import java.io.EOFException;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -13,7 +14,9 @@ import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -143,6 +146,11 @@ public final class Relay {
   private final SelectionKey listenerKey;
   private final CountDownLatch ended = new CountDownLatch(1);
   private final AtomicBoolean resolving = new AtomicBoolean();
+
+  /** Work for the relay's thread, from others ({@link HealthCheck}). */
+  private final Queue<Runnable> tasks = new ConcurrentLinkedQueue<>();
+
+  private volatile HttpServer health;
   private volatile InetSocketAddress serverAddress;
   private long heartbeat = Frames.HEARTBEAT_MILLIS;
   private long silence = Frames.SILENCE_MILLIS;
@@ -219,6 +227,21 @@ public final class Relay {
   }
 
   /**
+   * Answers {@code GET /health} on {@code address} while {@link #run}'s loop runs (see {@link
+   * HealthCheck}); returns the port. It stops with the loop.
+   */
+  public int health(InetSocketAddress address) throws IOException {
+    health = HealthCheck.serve(address, this::execute);
+    return health.getAddress().getPort();
+  }
+
+  /** Runs {@code task} on the relay's thread, in its next round. */
+  private void execute(Runnable task) {
+    tasks.add(task);
+    selector.wakeup();
+  }
+
+  /**
    * Ends {@link #run} after the server has ended: what it still sent is delivered, clients it
    * hasn't closed are dropped.
    */
@@ -245,6 +268,9 @@ public final class Relay {
             break;
           }
         }
+        for (Runnable task; (task = tasks.poll()) != null; ) {
+          task.run();
+        }
         connectServer(now);
         selector.select(prepare(now));
         Set<SelectionKey> ready = selector.selectedKeys();
@@ -258,6 +284,10 @@ public final class Relay {
         ready.clear();
       }
     } finally {
+      HttpServer server = health;
+      if (server != null) {
+        server.stop(0);
+      }
       for (Session s : List.copyOf(sessions)) {
         remove(s);
       }

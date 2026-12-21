@@ -278,6 +278,12 @@ public final class MushConfig {
         "",
         "jmush only: the file (relative to the game directory) with the secret the server shares"
             + " with its relay, at least 16 characters; relay_listen needs it"),
+    HTTP_LISTEN(
+        "http_listen",
+        Kind.STRING,
+        "",
+        "jmush only: where the server answers HTTP (GET /health, and the routes of modules such as"
+            + " http): address:port, or a port on 127.0.0.1; empty: no HTTP"),
     ROBOT_COST("robot_cost", Kind.INT, "1000"),
     QUOTAS("quotas", Kind.BOOL, "0"),
     TYPED_QUOTAS("typed_quotas", Kind.BOOL, "0"),
@@ -548,6 +554,11 @@ public final class MushConfig {
   /** jmush's {@code relay_listen}: where the relay connects; empty without one. */
   public String relayListen() {
     return strings[Setting.RELAY_LISTEN.ordinal()];
+  }
+
+  /** jmush's {@code http_listen}: where the server answers HTTP; empty without it. */
+  public String httpListen() {
+    return strings[Setting.HTTP_LISTEN.ordinal()];
   }
 
   /** jmush's {@code relay_secret_file}, relative to the game directory. */

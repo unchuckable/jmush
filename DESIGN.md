@@ -1512,7 +1512,7 @@ handful of commands needed for a minimal experience, not the full command table.
 - **HTTP API: webhooks run as the requesting player** (designed 2026-12-21, not built; replaces the
   earlier REST/OpenAPI sketch). An API request is the player typing commands -- run as the
   player, with the player's powers -- so it grants nothing the player couldn't do from a client.
-  - *Packaging*: the core server gets a small HTTP listener (`http_listen`, the JDK's
+  - *Packaging* (the listener and both `/health`s built 2026-12-21): the core server gets a small HTTP listener (`http_listen`, the JDK's
     `jdk.httpserver` on its own thread, handing everything to the game thread) with `/health`
     (the game loop answers within a second; for Kubernetes probes); the relay gets a `/health`
     port of its own, so it can be probed without a player login. The webhooks are a module

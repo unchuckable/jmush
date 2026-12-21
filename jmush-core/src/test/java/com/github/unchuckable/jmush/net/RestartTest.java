@@ -29,6 +29,10 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -719,6 +723,19 @@ class RestartTest {
     }
     waiting.stop();
     waitingThread.join(10_000);
+  }
+
+  @Test
+  void theRelayAnswersHealthChecks() throws Exception {
+    int healthPort = relay.health(new InetSocketAddress("127.0.0.1", 0));
+    HttpClient http = HttpClient.newHttpClient();
+    HttpResponse<String> answer =
+        http.send(
+            HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + healthPort + "/health"))
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+    assertEquals(200, answer.statusCode());
+    assertEquals("ok\n", answer.body());
   }
 
   @Test

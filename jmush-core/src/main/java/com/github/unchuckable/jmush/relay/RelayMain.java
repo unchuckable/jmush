@@ -24,10 +24,11 @@ import org.slf4j.LoggerFactory;
  * to the relay disconnects everyone and stops both. A relay that runs the server creates a missing
  * secret file (mode 600), since both ends are its own.
  *
- * <p>Options ({@code --name=value}): {@code --max-clients}, {@code --max-waiting} (see {@link
- * Relay#limits}), {@code --notice-after} (seconds), and the relay's own lines, each sent with a
- * line ending: {@code --full-message}, {@code --busy-message}, {@code --waiting-message} (empty:
- * none; see {@link Relay#messages}).
+ * <p>Options ({@code --name=value}): {@code --health} ({@code address:port}, or a port on
+ * 127.0.0.1: answers {@code GET /health}, see {@link HealthCheck}), {@code --max-clients}, {@code
+ * --max-waiting} (see {@link Relay#limits}), {@code --notice-after} (seconds), and the relay's own
+ * lines, each sent with a line ending: {@code --full-message}, {@code --busy-message}, {@code
+ * --waiting-message} (empty: none; see {@link Relay#messages}).
  */
 public final class RelayMain {
 
@@ -74,6 +75,11 @@ public final class RelayMain {
             Endpoint.parse(args[1]),
             Handshake.readSecret(secretFile));
     configure(relay, options);
+    if (options.containsKey("health")) {
+      Endpoint health = Endpoint.parse(options.get("health"));
+      int port = relay.health(new InetSocketAddress(health.host(), health.port()));
+      log().atInfo().addKeyValue("port", port).log("answering health checks");
+    }
     log().atInfo().addKeyValue("port", relay.port()).log("listening");
     List<String> command = Arrays.asList(args).subList(3, args.length);
     Supervisor server = command.isEmpty() ? null : new Supervisor(command, Supervisor.NEVER);
@@ -107,6 +113,7 @@ public final class RelayMain {
 
   private static final Set<String> OPTIONS =
       Set.of(
+          "health",
           "max-clients",
           "max-waiting",
           "notice-after",
@@ -119,7 +126,7 @@ public final class RelayMain {
       System.err.println(problem);
     }
     System.err.println(
-        "usage: RelayMain [--max-clients=N] [--max-waiting=N] [--notice-after=SECONDS]"
+        "usage: RelayMain [--health=[ADDRESS:]PORT] [--max-clients=N] [--max-waiting=N] [--notice-after=SECONDS]"
             + " [--full-message=TEXT] [--busy-message=TEXT] [--waiting-message=TEXT]"
             + " <port> <server host:port> <secret file> [<server command> ...]");
     System.exit(2);

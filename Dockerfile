@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
 # One image (docker/build.sh builds it) for both of jmush's processes:
-#   jmush server [<netmush.conf>]   a server under the Supervisor, listening for the relay on 6251
+#   jmush server [<netmush.conf>]   a server under the Supervisor, listening for the relay on 6251,
+#                                   GET /health on 6252
 #   jmush relay <RelayMain args>    the always-up front door, players connecting to its port 6250
+#                                   (--health=0.0.0.0:6253 for probes)
 # See docker/README.md for running them.
 
 FROM maven:3.9-eclipse-temurin-21 AS build
@@ -39,6 +41,6 @@ COPY docker/jmush /opt/jmush/bin/jmush
 RUN mkdir /opt/jmush/game/data && chown 10001 /opt/jmush/game/data
 VOLUME /opt/jmush/game/data
 USER 10001
-EXPOSE 6250 6251
+EXPOSE 6250 6251 6252 6253
 ENTRYPOINT ["/opt/jmush/bin/jmush"]
 CMD ["server"]
