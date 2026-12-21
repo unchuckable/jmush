@@ -9,12 +9,15 @@ and hard to reach: take an existing TinyMUSH 3.0 game, with decades of softcode,
 To get there, jmush isn't tested against a manual but against the original. Thousands of recorded
 answers from a real TinyMUSH 3.0 server check its behaviour, quirks included.
 
-- **Compatible:** 294 of TinyMUSH 3.0's 300 functions and 141 of its 149 commands
+- **Compatible:** 295 of TinyMUSH 3.0's 300 functions (all but Tcl's, which no TinyMUSH build has) and
+  145 of its 147 commands
 - **Restarts without disconnecting anyone:** players stay logged in through `@restart`, new versions
   and short network failures
 - **Safe storage:** one SQLite file, replaced atomically, that you can query with ordinary tools
-- **Brings your game along:** imports TinyMUSH 3.0 flatfiles, channels and mail
-- **Extensible:** channels and mail are modules, and yours can be a jar in a directory
+- **Brings your game along:** imports TinyMUSH 3.0 flatfiles, channels and mail, and talks to the
+  same MySQL or MariaDB database through `@sql` and `sql()`
+- **Extensible:** channels, mail, SQL and an HTTP API are modules, and yours can be a jar in a
+  directory
 
 > [!NOTE]
 > jmush is in development and hasn't replaced a production server yet. See [Status](#status) for
@@ -97,6 +100,9 @@ mvn -q -pl jmush-flatfile compile exec:exec \
 - If your game uses GDBM, flatten it first with TinyMUSH's own `dbconvert`.
 - The tool never overwrites an existing database, and warns about anything it can't carry over.
 - `netmush.conf` keeps its format. jmush reports lines it doesn't recognise when it starts.
+- SQL data stays where it is: add `module sql` and keep your `sql_host`, `sql_database`,
+  `sql_username` and `sql_password` lines. Optionally, `sql_timeout <seconds>` stops a query that would
+  hold up the game for longer.
 
 To go back, `export` writes a jmush database as TinyMUSH 3.0 files, which TinyMUSH's `dbconvert` loads:
 
@@ -173,9 +179,13 @@ forever, [DESIGN.md](DESIGN.md#known-deliberate-divergences) lists it with the r
 | `jmush-core` | The server: softcode interpreter, object model, commands, network, storage, relay and module API |
 | `jmush-comsys` | Channels (`@ccreate`, `addcom`, ...), as a module |
 | `jmush-mail` | `@mail`, as a module |
+| `jmush-sql` | `@sql` and `sql()` over MySQL or MariaDB, as a module |
+| `jmush-http` | An HTTP API: webhooks that run softcode as the requesting player, as a module |
 | `jmush-flatfile` | The import and export tool for TinyMUSH flatfiles |
 | `game` | A ready-to-run development game |
 | `tools` | Generators for tables taken from the TinyMUSH source |
+| `licenses` | The licences of the libraries shipped with jmush's binaries |
+| `docker` | The container image's configuration and a Kubernetes deployment |
 
 ### Writing a module
 
@@ -183,7 +193,9 @@ Implement
 [`MushModule`](jmush-core/src/main/java/com/github/unchuckable/jmush/module/MushModule.java), name
 the class in the jar's `META-INF/services`, put the jar into `game/modules` and add `module <name>` to
 `netmush.conf`. Modules can add commands, functions and event hooks, and save their own tables with
-the game. `jmush-comsys` is a complete example.
+the game. `jmush-comsys` is a complete example. A module that needs libraries names them in its
+jar manifest's `Class-Path` and puts them into `game/modules/lib`, as `jmush-sql` does with its
+database driver.
 
 ## Development
 
@@ -200,12 +212,15 @@ mvn -Pbench -pl jmush-core test-compile exec:exec             # benchmarks
 ## Status
 
 **Working:** the softcode interpreter, building, movement, locks, zones, the command queue, `@cron`,
-quotas, guests, site rules, help files, channels, mail, saving, importing, `@restart` and log files.
+quotas, guests, site rules, help files, channels, mail, SQL, saving, importing and exporting,
+`@restart`, log files and container images.
 
 **Not there yet:**
 
-- SQL (`@sql`, `sql()`)
-- `@hashresize`, which resizes C's hash tables
+- `@hashresize` and `@startslave`, which manage C's hash tables and its host name lookup process
+- TinyMUSH's mSQL backend; SQL works with MySQL and MariaDB
+- Local patches some games run on top of TinyMUSH 3.0: those jmush has are modelled from their
+  documentation and switched on in `netmush.conf`, but not yet checked against a patched server
 - Host name lookups: `WHO` and site rules use IP addresses
 - Text beyond ASCII from players, which TinyMUSH 3.0 doesn't accept either
 
@@ -221,7 +236,8 @@ TinyMUD. The in-game help texts are TinyMUSH 3.0's.
 
 jmush's own code is under the [MIT License](LICENSE). The parts that come from TinyMUSH and other
 works, including ported code and the help texts, stay under their authors' terms, which are in
-[NOTICE](NOTICE).
+[NOTICE](NOTICE). The libraries distributed with jmush's binaries and container image keep their
+own licences, listed in [licenses/THIRD-PARTY.txt](licenses/THIRD-PARTY.txt).
 
 If you use or share jmush:
 
