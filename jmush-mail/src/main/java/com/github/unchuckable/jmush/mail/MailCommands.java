@@ -30,7 +30,6 @@ import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.ParseTo;
 import com.github.unchuckable.jmush.mushcode.StringUtils;
 import com.github.unchuckable.jmush.mushcode.Verbs;
-import com.github.unchuckable.jmush.mushcode.functions.builtin.TimeFunctions;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -1040,7 +1039,7 @@ final class MailCommands {
       return false;
     }
     if (ms.days() != -1) {
-      OptionalLong sent = TimeFunctions.ctimeSeconds(db, mp.time);
+      OptionalLong sent = CTime.seconds(db, mp.time);
       if (sent.isEmpty()) {
         return false;
       }
@@ -1774,7 +1773,7 @@ final class MailCommands {
     long now = now(db);
     long expireSecs = mail.expiration * 86400L;
     for (MailItem mp : mail.allCopy()) {
-      OptionalLong then = TimeFunctions.ctimeSeconds(db, mp.time);
+      OptionalLong then = CTime.seconds(db, mp.time);
       if (then.isPresent() && now - then.getAsLong() > expireSecs && !mp.has(Mail.M_SAFE)) {
         mail.remove(mp);
       }

@@ -83,13 +83,7 @@ public final class Modules {
       try {
         module.install(context);
       } catch (RuntimeException e) {
-        config.report(
-            MushConfig.Diagnostic.builder()
-                .kind(MushConfig.Diagnostic.Kind.MODULE_PROBLEM)
-                .directive("module")
-                .detail(module.name() + ": installation failed: " + e)
-                .source(config.moduleSource(module.name()).orElse(null))
-                .build());
+        ModuleLoader.problem(config, module.name(), module.name() + ": installation failed: " + e);
         continue;
       }
       installed.add(module);

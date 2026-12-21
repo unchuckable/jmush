@@ -37,9 +37,6 @@ public final class FlatfileWriter {
           | FlatfileReader.V_QUOTED
           | FlatfileReader.V_TQUOTAS;
 
-  private static final int A_LIST = 253;
-  private static final char ATR_INFO_CHAR = '\001';
-
   private final Database db;
   private final FlatfileOutput out = new FlatfileOutput();
 
@@ -99,7 +96,7 @@ public final class FlatfileWriter {
       if (number <= 0
           || number == BuiltinAttributes.NAME.id()
           || number == BuiltinAttributes.LOCK.id()
-          || number == A_LIST
+          || number == CBits.A_LIST
           || number == BuiltinAttributes.MONEY.id()) {
         continue;
       }
@@ -117,6 +114,6 @@ public final class FlatfileWriter {
       return value.text();
     }
     int number = owner == null ? x.getOwner().number() : owner.number();
-    return ATR_INFO_CHAR + Integer.toString(number) + ":" + bits + ":" + value.text();
+    return CBits.ATR_INFO_CHAR + Integer.toString(number) + ":" + bits + ":" + value.text();
   }
 }

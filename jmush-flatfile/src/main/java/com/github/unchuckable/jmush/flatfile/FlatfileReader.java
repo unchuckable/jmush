@@ -7,7 +7,6 @@ import com.github.unchuckable.jmush.flatfile.api.FlatfileInput;
 import com.github.unchuckable.jmush.flatfile.api.ImportContext;
 import com.github.unchuckable.jmush.flatfile.api.LockReader;
 import com.github.unchuckable.jmush.flatfile.api.ModuleFileConverter;
-import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.Boolexp;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
@@ -17,10 +16,10 @@ import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.persist.AttributeRecord;
-import com.github.unchuckable.jmush.persist.DefinitionRecord;
 import com.github.unchuckable.jmush.persist.ObjectRecord;
 import com.github.unchuckable.jmush.persist.Section;
 import com.github.unchuckable.jmush.persist.Snapshot;
+import com.github.unchuckable.jmush.persist.Snapshots;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -59,11 +58,6 @@ public final class FlatfileReader {
   static final int V_TQUOTAS = 0x00100000;
   static final int V_TIMESTAMPS = 0x00200000;
   static final int V_VISUALATTRS = 0x00400000;
-
-  private static final int A_LIST = 253;
-
-  /** {@code ATR_INFO_CHAR}: an attribute value carrying its owner and flags starts with it. */
-  private static final char ATR_INFO_CHAR = '\001';
 
   private final FlatfileInput in;
   private final Consumer<String> warnings;
@@ -151,11 +145,7 @@ public final class FlatfileReader {
   }
 
   private Snapshot snapshot(List<Section> sections) {
-    List<DefinitionRecord> definitions = new ArrayList<>();
-    for (AttributeDefinition d : names.attributes().userDefinitions()) {
-      definitions.add(new DefinitionRecord(d.id(), d.name(), d.flags()));
-    }
-    return new Snapshot(definitions, new ArrayList<>(objects.values()), sections);
+    return new Snapshot(Snapshots.definitions(names), new ArrayList<>(objects.values()), sections);
   }
 
   private FlatfileException error(String message) {
@@ -214,9 +204,8 @@ public final class FlatfileReader {
     int i = 0;
     int bits = 0;
     if (!text.isEmpty() && CLocale.isDigit(text.charAt(0))) {
-      while (i < text.length() && CLocale.isDigit(text.charAt(i))) {
-        bits = bits * 10 + (text.charAt(i++) - '0');
-      }
+      i = digitsEnd(text, 0);
+      bits = CNumbers.atoi(text, 0, i);
       i++; // the ':'
       if (visualAttrs) {
         // a TinyMUSH 3.1 file: VISUAL stands for "not ODARK"
@@ -378,7 +367,7 @@ public final class FlatfileReader {
             }
           } else if (number == BuiltinAttributes.NAME.id() && !readName) {
             name[0] = raw;
-          } else if (number == A_LIST) {
+          } else if (number == CBits.A_LIST) {
             // internal: C never writes it
           } else if (names.attributes().byId(number).isEmpty()) {
             warnings.accept(ref + ": value of undefined attribute " + number + " left out");
@@ -409,7 +398,7 @@ public final class FlatfileReader {
    * prefix leaves text as C would read it.
    */
   private AttributeRecord decode(DbRef ref, int number, String raw) {
-    if (raw.charAt(0) != ATR_INFO_CHAR) {
+    if (raw.charAt(0) != CBits.ATR_INFO_CHAR) {
       return new AttributeRecord(number, raw, null, Set.of());
     }
     int i = 1;
@@ -418,10 +407,9 @@ public final class FlatfileReader {
       negative = true;
       i++;
     }
-    int owner = 0;
-    while (i < raw.length() && CLocale.isDigit(raw.charAt(i))) {
-      owner = owner * 10 + (raw.charAt(i++) - '0');
-    }
+    int end = digitsEnd(raw, i);
+    int owner = CNumbers.atoi(raw, i, end);
+    i = end;
     if (negative) {
       owner = -owner;
     }
@@ -429,10 +417,9 @@ public final class FlatfileReader {
       // C returns the whole value, prefix and all
       return new AttributeRecord(number, raw, null, Set.of());
     }
-    int bits = 0;
-    while (i < raw.length() && CLocale.isDigit(raw.charAt(i))) {
-      bits = bits * 10 + (raw.charAt(i++) - '0');
-    }
+    end = digitsEnd(raw, i);
+    int bits = CNumbers.atoi(raw, i, end);
+    i = end;
     if (i >= raw.length() || raw.charAt(i++) != ':') {
       // C copies from after the bad delimiter, with no owner and no flags
       return new AttributeRecord(number, raw.substring(Math.min(i, raw.length())), null, Set.of());
@@ -440,6 +427,15 @@ public final class FlatfileReader {
     Set<AttributeFlag> flags = attributeFlags(bits, ref + " attribute " + number);
     return new AttributeRecord(
         number, raw.substring(i), owner == -1 ? null : DbRef.of(owner), flags);
+  }
+
+  /** Where the run of digits starting at {@code from} ends. */
+  private static int digitsEnd(String s, int from) {
+    int i = from;
+    while (i < s.length() && CLocale.isDigit(s.charAt(i))) {
+      i++;
+    }
+    return i;
   }
 
   // --- locks ---

@@ -19,82 +19,90 @@ final class CBits {
   /** {@code TYPE_MASK}: the type is the low bits of the first flag word. */
   static final int TYPE_MASK = 0x7;
 
+  /**
+   * {@code A_LIST}: C's internal attribute listing an object's attribute numbers, never saved here.
+   */
+  static final int A_LIST = 253;
+
+  /** {@code ATR_INFO_CHAR}: an attribute value carrying its owner and flags starts with it. */
+  static final char ATR_INFO_CHAR = '\001';
+
   private record Bit(int word, int mask) {}
 
   private static final Map<Flag, Bit> FLAGS = new EnumMap<>(Flag.class);
   private static final Map<Power, Bit> POWERS = new EnumMap<>(Power.class);
 
   static {
-    flag(Flag.ABODE, 2, 0x00000002);
-    flag(Flag.BLIND, 2, 0x08000000);
-    flag(Flag.CHOWN_OK, 1, 0x00040000);
-    flag(Flag.DARK, 1, 0x00000040);
-    flag(Flag.FLOATING, 2, 0x00000004);
-    flag(Flag.GOING, 1, 0x00004000);
-    flag(Flag.HAVEN, 1, 0x00000400);
-    flag(Flag.INHERIT, 1, 0x02000000);
-    flag(Flag.JUMP_OK, 1, 0x00000080);
-    flag(Flag.KEY, 2, 0x00000001);
-    flag(Flag.LINK_OK, 1, 0x00000020);
-    flag(Flag.MONITOR, 1, 0x00008000);
-    flag(Flag.NOSPOOF, 1, 0x04000000);
-    flag(Flag.OPAQUE, 1, 0x00800000);
-    flag(Flag.QUIET, 1, 0x00000800);
-    flag(Flag.STICKY, 1, 0x00000100);
-    flag(Flag.TRACE, 1, 0x00002000);
-    flag(Flag.UNFINDABLE, 2, 0x00000008);
-    flag(Flag.VISUAL, 1, 0x00100000);
-    flag(Flag.WIZARD, 1, 0x00000010);
-    flag(Flag.ANSI, 2, 0x00000200);
-    flag(Flag.PARENT_OK, 2, 0x00000010);
-    flag(Flag.ROYALTY, 1, 0x20000000);
-    flag(Flag.AUDIBLE, 1, 0x40000000);
-    flag(Flag.BOUNCE, 2, 0x00200000);
-    flag(Flag.CONNECTED, 2, 0x40000000);
-    flag(Flag.DESTROY_OK, 1, 0x00000200);
-    flag(Flag.ENTER_OK, 1, 0x00080000);
-    flag(Flag.FIXED, 2, 0x00000800);
-    flag(Flag.UNINSPECTED, 2, 0x00001000);
-    flag(Flag.HALTED, 1, 0x00001000);
-    flag(Flag.IMMORTAL, 1, 0x00200000);
-    flag(Flag.GAGGED, 2, 0x00040000);
-    flag(Flag.CONSTANT, 2, 0x00800000);
-    flag(Flag.LIGHT, 2, 0x00000020);
-    flag(Flag.MYOPIC, 1, 0x00010000);
-    flag(Flag.AUDITORIUM, 2, 0x00000100);
-    flag(Flag.ZONE, 2, 0x00002000);
-    flag(Flag.PUPPET, 1, 0x00020000);
-    flag(Flag.TERSE, 1, 0x80000000);
-    flag(Flag.ROBOT, 1, 0x08000000);
-    flag(Flag.SAFE, 1, 0x10000000);
-    flag(Flag.TRANSPARENT, 1, 0x00000008);
-    flag(Flag.SUSPECT, 2, 0x10000000);
-    flag(Flag.VERBOSE, 1, 0x01000000);
-    flag(Flag.STAFF, 2, 0x00010000);
-    flag(Flag.SLAVE, 2, 0x80000000);
-    flag(Flag.CONTROL_OK, 2, 0x00400000);
-    flag(Flag.STOP, 2, 0x00100000);
-    flag(Flag.COMMANDS, 2, 0x00080000);
-    flag(Flag.NOBLEED, 2, 0x00008000);
-    flag(Flag.VACATION, 2, 0x01000000);
-    flag(Flag.HEAD, 2, 0x00000400);
-    flag(Flag.WATCHER, 2, 0x20000000);
-    flag(Flag.HAS_DAILY, 2, 0x00020000);
-    flag(Flag.HAS_STARTUP, 1, 0x00400000);
-    flag(Flag.HAS_FORWARDLIST, 2, 0x00000080);
-    flag(Flag.HAS_LISTEN, 2, 0x00000040);
-    flag(Flag.PLAYER_MAILS, 2, 0x02000000);
-    flag(Flag.HTML, 2, 0x04000000);
-    flag(Flag.MARKER0, 3, 0x00400000);
-    flag(Flag.MARKER1, 3, 0x00800000);
-    flag(Flag.MARKER2, 3, 0x01000000);
-    flag(Flag.MARKER3, 3, 0x02000000);
-    flag(Flag.MARKER4, 3, 0x04000000);
-    flag(Flag.MARKER5, 3, 0x08000000);
-    flag(Flag.MARKER6, 3, 0x10000000);
-    flag(Flag.MARKER7, 3, 0x20000000);
-    flag(Flag.MARKER8, 3, 0x40000000);
-    flag(Flag.MARKER9, 3, 0x80000000);
+    flag(Flag.ABODE, 0x00000002);
+    flag(Flag.BLIND, 0x08000000);
+    flag(Flag.CHOWN_OK, 0x00040000);
+    flag(Flag.DARK, 0x00000040);
+    flag(Flag.FLOATING, 0x00000004);
+    flag(Flag.GOING, 0x00004000);
+    flag(Flag.HAVEN, 0x00000400);
+    flag(Flag.INHERIT, 0x02000000);
+    flag(Flag.JUMP_OK, 0x00000080);
+    flag(Flag.KEY, 0x00000001);
+    flag(Flag.LINK_OK, 0x00000020);
+    flag(Flag.MONITOR, 0x00008000);
+    flag(Flag.NOSPOOF, 0x04000000);
+    flag(Flag.OPAQUE, 0x00800000);
+    flag(Flag.QUIET, 0x00000800);
+    flag(Flag.STICKY, 0x00000100);
+    flag(Flag.TRACE, 0x00002000);
+    flag(Flag.UNFINDABLE, 0x00000008);
+    flag(Flag.VISUAL, 0x00100000);
+    flag(Flag.WIZARD, 0x00000010);
+    flag(Flag.ANSI, 0x00000200);
+    flag(Flag.PARENT_OK, 0x00000010);
+    flag(Flag.ROYALTY, 0x20000000);
+    flag(Flag.AUDIBLE, 0x40000000);
+    flag(Flag.BOUNCE, 0x00200000);
+    flag(Flag.CONNECTED, 0x40000000);
+    flag(Flag.DESTROY_OK, 0x00000200);
+    flag(Flag.ENTER_OK, 0x00080000);
+    flag(Flag.FIXED, 0x00000800);
+    flag(Flag.UNINSPECTED, 0x00001000);
+    flag(Flag.HALTED, 0x00001000);
+    flag(Flag.IMMORTAL, 0x00200000);
+    flag(Flag.GAGGED, 0x00040000);
+    flag(Flag.CONSTANT, 0x00800000);
+    flag(Flag.LIGHT, 0x00000020);
+    flag(Flag.MYOPIC, 0x00010000);
+    flag(Flag.AUDITORIUM, 0x00000100);
+    flag(Flag.ZONE, 0x00002000);
+    flag(Flag.PUPPET, 0x00020000);
+    flag(Flag.TERSE, 0x80000000);
+    flag(Flag.ROBOT, 0x08000000);
+    flag(Flag.SAFE, 0x10000000);
+    flag(Flag.TRANSPARENT, 0x00000008);
+    flag(Flag.SUSPECT, 0x10000000);
+    flag(Flag.VERBOSE, 0x01000000);
+    flag(Flag.STAFF, 0x00010000);
+    flag(Flag.SLAVE, 0x80000000);
+    flag(Flag.CONTROL_OK, 0x00400000);
+    flag(Flag.STOP, 0x00100000);
+    flag(Flag.COMMANDS, 0x00080000);
+    flag(Flag.NOBLEED, 0x00008000);
+    flag(Flag.VACATION, 0x01000000);
+    flag(Flag.HEAD, 0x00000400);
+    flag(Flag.WATCHER, 0x20000000);
+    flag(Flag.HAS_DAILY, 0x00020000);
+    flag(Flag.HAS_STARTUP, 0x00400000);
+    flag(Flag.HAS_FORWARDLIST, 0x00000080);
+    flag(Flag.HAS_LISTEN, 0x00000040);
+    flag(Flag.PLAYER_MAILS, 0x02000000);
+    flag(Flag.HTML, 0x04000000);
+    flag(Flag.MARKER0, 0x00400000);
+    flag(Flag.MARKER1, 0x00800000);
+    flag(Flag.MARKER2, 0x01000000);
+    flag(Flag.MARKER3, 0x02000000);
+    flag(Flag.MARKER4, 0x04000000);
+    flag(Flag.MARKER5, 0x08000000);
+    flag(Flag.MARKER6, 0x10000000);
+    flag(Flag.MARKER7, 0x20000000);
+    flag(Flag.MARKER8, 0x40000000);
+    flag(Flag.MARKER9, 0x80000000);
     power(Power.QUOTA, 1, 0x00000001);
     power(Power.CHOWN_ANYTHING, 1, 0x00000002);
     power(Power.ANNOUNCE, 1, 0x00000004);
@@ -136,8 +144,9 @@ final class CBits {
 
   private CBits() {}
 
-  private static void flag(Flag flag, int word, int mask) {
-    FLAGS.put(flag, new Bit(word, mask));
+  /** {@code flag}'s bit in its word ({@link Flag#word}). */
+  private static void flag(Flag flag, int mask) {
+    FLAGS.put(flag, new Bit(flag.word(), mask));
   }
 
   private static void power(Power power, int word, int mask) {

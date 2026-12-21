@@ -11,7 +11,9 @@ import com.github.unchuckable.jmush.persist.Section;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * {@code mail.c}'s {@code dump_mail} with {@code save_malias}: the mail module's saved section as a
@@ -62,11 +64,12 @@ final class MailWriter {
     out.raw("+++ END OF DUMP +++\n");
     out.raw("*** Begin MALIAS ***\n");
     List<Row> aliases = mail.rows(MailSection.ALIAS.name());
-    List<Row> members = mail.rows(MailSection.ALIAS_MEMBER.name());
+    Map<Integer, List<Row>> members =
+        mail.rows(MailSection.ALIAS_MEMBER.name()).stream()
+            .collect(Collectors.groupingBy(m -> m.integer("alias")));
     out.putref(aliases.size());
     for (Row a : aliases) {
-      int alias = a.integer("alias");
-      List<Row> list = members.stream().filter(m -> m.integer("alias") == alias).toList();
+      List<Row> list = members.getOrDefault(a.integer("alias"), List.of());
       out.raw(a.integer("owner") + " " + list.size() + "\n");
       out.raw("N:" + a.text("name") + "\n");
       out.raw("D:" + a.text("description") + "\n");

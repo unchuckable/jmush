@@ -125,7 +125,8 @@ public final class ModuleLoader {
     }
   }
 
-  private static void problem(MushConfig config, String name, String detail) {
+  /** Reports a {@code MODULE_PROBLEM} about the module {@code name}, at its {@code module} line. */
+  static void problem(MushConfig config, String name, String detail) {
     config.report(
         MushConfig.Diagnostic.builder()
             .kind(MushConfig.Diagnostic.Kind.MODULE_PROBLEM)
