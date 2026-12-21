@@ -354,6 +354,7 @@ public final class GameServer implements Connections {
 
   /** {@code shovechars}: runs until {@link #shutdown}. Call {@link #bind} first. */
   public void run() throws IOException {
+    Throwable failure = null;
     try {
       // game.c: a dbck before the startups, then every check_interval from check_offset on
       automaticDbck();
@@ -372,10 +373,11 @@ public final class GameServer implements Connections {
       }
       loop();
     } catch (RuntimeException | Error e) {
-      failed(e);
+      failure = e;
+      failed();
       throw e;
     } finally {
-      closeDown();
+      closeDown(failure);
     }
   }
 
@@ -385,7 +387,7 @@ public final class GameServer implements Connections {
    * go to the next server, which starts from the last checkpoint ({@code Main} doesn't dump);
    * otherwise everyone is disconnected.
    */
-  private void failed(Throwable e) {
+  private void failed() {
     if (canRestart() && !config.signalActionExit()) {
       restarting = true;
       crashed = true;
@@ -526,27 +528,82 @@ public final class GameServer implements Connections {
     }
   }
 
-  /** {@code close_sockets}: the end of {@link #run}, however it ends. */
-  private void closeDown() throws IOException {
+  /**
+   * {@code close_sockets}: the end of {@link #run}, however it ends. Every step is tried, so the
+   * sessions are handed over even if closing something else fails. After a {@code failure} nothing
+   * runs softcode or module hooks on the half-changed database: connections just close, and
+   * whatever goes wrong here is added to the failure instead of replacing it.
+   */
+  private void closeDown(Throwable failure) throws IOException {
+    List<Exception> problems = new ArrayList<>();
     if (relayListener != null) {
       // first, so the relay waits for the next server instead of coming back to this one
-      relayListener.close();
+      attempt(problems, relayListener::close);
       for (Arrival arrival : arrivals) {
-        arrival.channel.close();
+        closeQuietly(arrival.channel);
       }
     }
     // close_sockets(0, "Going down - Bye")
     for (Descriptor d : List.copyOf(descriptors)) {
       if (!restarting || d.session == null) {
-        queueLine(d, "Going down - Bye");
-        shutdownSocket(d, Reason.GOING_DOWN);
+        attempt(
+            problems,
+            () -> {
+              queueLine(d, "Going down - Bye");
+              if (failure == null) {
+                shutdownSocket(d, Reason.GOING_DOWN);
+              } else {
+                closeAfterFailure(d);
+              }
+            });
       }
     }
-    handOver();
+    attempt(problems, this::handOver);
     if (listener != null) {
-      listener.close();
+      attempt(problems, listener::close);
     }
-    selector.close();
+    attempt(problems, selector::close);
+    if (failure != null) {
+      problems.forEach(failure::addSuppressed);
+    } else if (!problems.isEmpty()) {
+      Exception first = problems.getFirst();
+      problems.stream().skip(1).forEach(first::addSuppressed);
+      if (first instanceof IOException io) {
+        throw io;
+      }
+      throw (RuntimeException) first;
+    }
+  }
+
+  /** A step of {@link #closeDown}. */
+  private interface Step {
+    void run() throws IOException;
+  }
+
+  private static void attempt(List<Exception> problems, Step step) {
+    try {
+      step.run();
+    } catch (IOException | RuntimeException e) {
+      problems.add(e);
+    }
+  }
+
+  /** {@link #shutdownSocket} without the disconnect's announcements, hooks and attributes. */
+  private void closeAfterFailure(Descriptor d) {
+    d.flush();
+    d.closed = true;
+    if (d.session != null && d.sendClose()) {
+      end(d.channel, d.key, d.session);
+    } else {
+      if (d.session != null) {
+        closedSessions.add(d.session);
+      }
+      if (d.channel != null) {
+        closeQuietly(d.channel);
+      }
+    }
+    d.clearQueues();
+    descriptors.remove(d);
   }
 
   /**
@@ -730,7 +787,7 @@ public final class GameServer implements Connections {
       if (known.channel != null) {
         detach(known); // the relay has noticed first that the old connection is dead
       }
-      known.resume(Long.parseLong(words[4]));
+      known.resume(Handshake.count(words[4]));
       known.attach(arrival.channel, arrival.key, millis());
       known.flush(); // at once: what is begun isn't dropped
       return;

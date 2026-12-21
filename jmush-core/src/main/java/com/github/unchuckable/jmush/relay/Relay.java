@@ -373,7 +373,7 @@ public final class Relay {
             Handshake.serverProof(secret, s.serverNonce, s.nonce, s.key, words[1]), words[2])) {
           throw new IOException("it doesn't know the secret");
         }
-        resume(s, Long.parseLong(words[1]));
+        resume(s, Handshake.count(words[1]));
         s.link = Link.OPEN;
         s.lastHeard = now;
         s.lastSent = now;

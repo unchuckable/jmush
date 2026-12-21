@@ -478,9 +478,20 @@ class RestartTest {
   void withSignalActionExitAFailureDisconnects() throws Exception {
     startServer("output_limit 16384\nsignal_action exi\n");
     Client wiz = wizard();
+    wiz.send("@pcreate Bob=secret\nthink made\n");
+    wiz.until("made\r\n");
+    Client bob = new Client();
+    bob.send("connect Bob secret\nthink in\n");
+    bob.until("in\r\n");
     serverThread.setUncaughtExceptionHandler((t, e) -> {});
     wiz.send("crash\n");
-    assertTrue(wiz.toTheEnd().contains("Going down - Bye"));
+    String wizEnd = wiz.toTheEnd();
+    String bobEnd = bob.toTheEnd();
+    assertTrue(wizEnd.contains("Going down - Bye"));
+    assertTrue(bobEnd.contains("Going down - Bye"));
+    // nothing runs on the half-changed database: no disconnect announcements
+    assertFalse(wizEnd.contains("has disconnected"), wizEnd);
+    assertFalse(bobEnd.contains("has disconnected"), bobEnd);
     serverThread.join(10_000);
     assertFalse(server.crashed());
     assertTrue(server.handedOver().isEmpty());

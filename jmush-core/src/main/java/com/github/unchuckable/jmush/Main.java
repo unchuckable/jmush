@@ -138,35 +138,68 @@ public final class Main {
     try {
       server.run();
     } catch (IOException | RuntimeException | Error e) {
-      // C's report(): what failed, and the last command that started
-      Path crash = dumpFile.resolveSibling(dumpFile.getFileName() + ".CRASH");
-      GameLog.at(config, LogCategory.SERVER, Level.ERROR)
-          .addKeyValue("file", crash)
-          .addKeyValue("command", game.processor().lastCommand())
-          .setCause(e)
-          .log("server failed, writing a crash dump");
-      // the state as it was, for looking at; the next start loads the last checkpoint, never this
-      persistence.dumpAll(new SqliteStore(crash));
-      if (server.crashed() && server.handedOver().isPresent()) {
-        server.handedOver().get().write(restartFile);
-        GameLog.at(config, LogCategory.SERVER, Level.ERROR)
-            .addKeyValue("file", dumpFile)
-            .log("restarting with the previous database");
+      try {
+        failed(e, server, game, persistence, dumpFile, restartFile);
+      } finally {
+        finished.countDown();
       }
-      finished.countDown();
       throw e;
     }
-    GameLog.at(config, LogCategory.SERVER).addKeyValue("file", dumpFile).log("shutting down");
-    boolean saved = persistence.dump();
-    if (server.handedOver().isPresent()) {
+    boolean saved;
+    Optional<RestartState> handedOver = server.handedOver();
+    try {
+      GameLog.at(config, LogCategory.SERVER).addKeyValue("file", dumpFile).log("shutting down");
+      saved = persistence.dump();
       // even if that dump failed: @restart made one a moment ago
-      server.handedOver().get().write(restartFile);
+      if (handedOver.isPresent()) {
+        handedOver.get().write(restartFile);
+      }
+    } finally {
+      // before System.exit, whose shutdown hook waits for it
       finished.countDown();
+    }
+    if (handedOver.isPresent()) {
       System.exit(RelayMain.RESTART_STATUS);
     }
-    finished.countDown();
     if (!saved) {
       System.exit(1);
+    }
+  }
+
+  /**
+   * C's {@code report()} and crash dump after {@code e}: the sessions go to the next server first
+   * (if the server handed them over), since they matter most; then the log entry with the last
+   * command started; then the state as it was, in {@code <file>.CRASH}, for looking at -- the next
+   * start loads the last checkpoint, never this. What fails here is added to {@code e}.
+   */
+  private static void failed(
+      Throwable e,
+      GameServer server,
+      Game game,
+      Persistence persistence,
+      Path dumpFile,
+      Path restartFile) {
+    MushConfig config = game.processor().database().config();
+    boolean restarting = false;
+    if (server.crashed() && server.handedOver().isPresent()) {
+      try {
+        server.handedOver().get().write(restartFile);
+        restarting = true;
+      } catch (IOException | RuntimeException problem) {
+        e.addSuppressed(problem);
+      }
+    }
+    Path crash = dumpFile.resolveSibling(dumpFile.getFileName() + ".CRASH");
+    GameLog.at(config, LogCategory.SERVER, Level.ERROR)
+        .addKeyValue("file", crash)
+        .addKeyValue("command", game.processor().lastCommand())
+        .addKeyValue("restarting", restarting)
+        .setCause(e)
+        .log("server failed, writing a crash dump");
+    try {
+      persistence.dumpAll(new SqliteStore(crash));
+    } catch (RuntimeException problem) {
+      e.addSuppressed(problem);
     }
   }
 

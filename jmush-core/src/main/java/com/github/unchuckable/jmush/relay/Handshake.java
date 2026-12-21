@@ -34,6 +34,22 @@ public final class Handshake {
   /** The server's count for a session it doesn't know: both sides start at 0. */
   public static final long NEW_SESSION = -1;
 
+  /**
+   * A count from a handshake line: a number of bytes, or {@link #NEW_SESSION}. Anything else ends
+   * the connection, like any other broken handshake, even after a good proof.
+   */
+  public static long count(String word) throws IOException {
+    try {
+      long count = Long.parseLong(word);
+      if (count >= NEW_SESSION) {
+        return count;
+      }
+    } catch (NumberFormatException e) {
+      // below
+    }
+    throw new IOException("not a count: " + word);
+  }
+
   /** No line of the handshake is longer. */
   public static final int MAX_LINE = 400;
 
