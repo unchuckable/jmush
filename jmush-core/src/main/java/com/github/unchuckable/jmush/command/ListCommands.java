@@ -115,7 +115,7 @@ public final class ListCommands {
   static final List<AttributeDefinition> ATTRIBUTE_ORDER = attributeOrder();
 
   private static final List<String> FUNCTION_ORDER =
-      order("../mushcode/functions/function-order.txt");
+      order("/com/github/unchuckable/jmush/mushcode/functions/function-order.txt");
 
   private ListCommands() {
     // command provider, do not instantiate
@@ -127,7 +127,7 @@ public final class ListCommands {
       byName.put(definition.name(), definition);
     }
     List<AttributeDefinition> ordered = new ArrayList<>();
-    for (String name : order("../model/attribute-order.txt")) {
+    for (String name : order("/com/github/unchuckable/jmush/model/attribute-order.txt")) {
       AttributeDefinition definition = byName.remove(name);
       if (definition == null) {
         throw new IllegalStateException("attribute-order.txt names an unknown attribute " + name);

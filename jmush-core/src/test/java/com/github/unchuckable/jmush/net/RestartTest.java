@@ -284,8 +284,12 @@ class RestartTest {
     }
 
     Client(Socket socket) throws IOException {
+      this(socket, port);
+    }
+
+    Client(Socket socket, int relayPort) throws IOException {
       this.socket = socket;
-      socket.connect(new InetSocketAddress("127.0.0.1", port));
+      socket.connect(new InetSocketAddress("127.0.0.1", relayPort));
       socket.setSoTimeout(10_000);
       sockets.add(socket);
     }
@@ -361,6 +365,49 @@ class RestartTest {
 
     wiz.send("QUIT\n");
     assertTrue(wiz.toTheEnd().contains("BYE"));
+  }
+
+  @Test
+  void twoRelaysShareOneServer() throws Exception {
+    startServer();
+    Relay second = relay(link.port(), SECRET).heartbeat(200, 1500);
+    Thread secondThread = start(second::run);
+    try {
+      Client wiz = wizard();
+      wiz.send("@pcreate Bob=secret\nthink made\n");
+      wiz.until("made\r\n");
+      Client bob = new Client(new Socket(), second.port());
+      bob.until("CONNECT SCREEN\r\n");
+      bob.send("connect Bob secret\nthink in\n");
+      bob.until("in\r\n");
+      wiz.send("page Bob=over there\n");
+      bob.until("over there\r\n");
+      bob.send("@pemit *Wizard=and back\n");
+      wiz.until("and back\r\n");
+
+      wiz.send("@restart\n");
+      wiz.until("please wait.\r\n");
+      bob.until("please wait.\r\n");
+      endServer();
+      startServer();
+      wiz.until("GAME: Restart finished.\r\n");
+      bob.until("GAME: Restart finished.\r\n");
+      bob.send("think [words(lwho())] connected\n");
+      assertEquals("2 connected\r\n", bob.until("connected\r\n"));
+      wiz.send("page Bob=still there\n");
+      bob.until("still there\r\n");
+
+      // one relay going away leaves the other's players alone
+      second.disconnect(5000);
+      secondThread.join(10_000);
+      assertFalse(secondThread.isAlive());
+      wiz.until("Bob has disconnected.\r\n");
+      wiz.send("think [words(lwho())] alone\n");
+      assertEquals("1 alone\r\n", wiz.until("alone\r\n"));
+    } finally {
+      second.stop();
+      secondThread.join(10_000);
+    }
   }
 
   @Test

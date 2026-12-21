@@ -492,7 +492,20 @@ public final class FunctionRegistry {
             "lazy @MushFunction method must take (ExecutionContext, List<Expression>): " + method);
       }
       MushFunctionHandler body =
-          ProviderSupport.adapt(lookup, method, MushFunctionHandler.class, "execute", LIST_SHAPE);
+          ProviderSupport.adapt(
+              lookup,
+              method,
+              MushFunctionHandler.class,
+              "execute",
+              LIST_SHAPE,
+              mh ->
+                  (ctx, args) -> {
+                    try {
+                      return (Value) mh.invokeExact(ctx, args);
+                    } catch (Throwable t) {
+                      throw ProviderSupport.rethrow(t);
+                    }
+                  });
       ArityCheck arity = arityCheck(method, annotation, annotation.minArgs(), annotation.maxArgs());
       boolean collapses = annotation.minArgs() != annotation.maxArgs();
       core =
@@ -517,7 +530,20 @@ public final class FunctionRegistry {
     } else if (paramTypes.length == 2 && paramTypes[1] == List.class) {
       // variadic: arity isn't derivable from the signature, so the annotation must say
       EagerFunctionHandler body =
-          ProviderSupport.adapt(lookup, method, EagerFunctionHandler.class, "execute", LIST_SHAPE);
+          ProviderSupport.adapt(
+              lookup,
+              method,
+              EagerFunctionHandler.class,
+              "execute",
+              LIST_SHAPE,
+              mh ->
+                  (ctx, values) -> {
+                    try {
+                      return (Value) mh.invokeExact(ctx, values);
+                    } catch (Throwable t) {
+                      throw ProviderSupport.rethrow(t);
+                    }
+                  });
       ArityCheck arity = arityCheck(method, annotation, annotation.minArgs(), annotation.maxArgs());
       core =
           (ctx, args) -> {
@@ -681,7 +707,15 @@ public final class FunctionRegistry {
                   method,
                   MushFunction0.class,
                   "apply",
-                  MethodType.methodType(Value.class, ExecutionContext.class));
+                  MethodType.methodType(Value.class, ExecutionContext.class),
+                  mh ->
+                      ctx -> {
+                        try {
+                          return (Value) mh.invokeExact(ctx);
+                        } catch (Throwable t) {
+                          throw ProviderSupport.rethrow(t);
+                        }
+                      });
           return (ctx, args) -> {
             Value error =
                 arityCheck.check(
@@ -706,7 +740,15 @@ public final class FunctionRegistry {
                   method,
                   MushFunction1.class,
                   "apply",
-                  MethodType.methodType(Value.class, ExecutionContext.class, Value.class));
+                  MethodType.methodType(Value.class, ExecutionContext.class, Value.class),
+                  mh ->
+                      (ctx, a) -> {
+                        try {
+                          return (Value) mh.invokeExact(ctx, a);
+                        } catch (Throwable t) {
+                          throw ProviderSupport.rethrow(t);
+                        }
+                      });
           return (ctx, args) -> {
             if (args.size() != 1) {
               return wrongCount(arityCheck, ctx, args);
@@ -730,7 +772,15 @@ public final class FunctionRegistry {
                   MushFunction2.class,
                   "apply",
                   MethodType.methodType(
-                      Value.class, ExecutionContext.class, Value.class, Value.class));
+                      Value.class, ExecutionContext.class, Value.class, Value.class),
+                  mh ->
+                      (ctx, a, b) -> {
+                        try {
+                          return (Value) mh.invokeExact(ctx, a, b);
+                        } catch (Throwable t) {
+                          throw ProviderSupport.rethrow(t);
+                        }
+                      });
           return (ctx, args) -> {
             if (args.size() != 2) {
               return wrongCount(arityCheck, ctx, args);
@@ -755,7 +805,15 @@ public final class FunctionRegistry {
                   MushFunction3.class,
                   "apply",
                   MethodType.methodType(
-                      Value.class, ExecutionContext.class, Value.class, Value.class, Value.class));
+                      Value.class, ExecutionContext.class, Value.class, Value.class, Value.class),
+                  mh ->
+                      (ctx, a, b, c) -> {
+                        try {
+                          return (Value) mh.invokeExact(ctx, a, b, c);
+                        } catch (Throwable t) {
+                          throw ProviderSupport.rethrow(t);
+                        }
+                      });
           return (ctx, args) -> {
             if (args.size() != 3) {
               return wrongCount(arityCheck, ctx, args);

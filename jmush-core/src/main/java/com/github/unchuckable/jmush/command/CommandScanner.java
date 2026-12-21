@@ -114,7 +114,20 @@ public final class CommandScanner {
   private static CommandHandler handler(MethodHandles.Lookup lookup, Method method) {
     Class<?>[] types = method.getParameterTypes();
     if (types.length == 1 && types[0] == CommandCall.class) {
-      return ProviderSupport.adapt(lookup, method, CommandHandler.class, "handle", HANDLER_SHAPE);
+      return ProviderSupport.adapt(
+          lookup,
+          method,
+          CommandHandler.class,
+          "handle",
+          HANDLER_SHAPE,
+          mh ->
+              call -> {
+                try {
+                  mh.invokeExact(call);
+                } catch (Throwable t) {
+                  throw ProviderSupport.rethrow(t);
+                }
+              });
     }
     Type[] generic = method.getGenericParameterTypes();
     MethodHandle[] parts = new MethodHandle[types.length];
