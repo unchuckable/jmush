@@ -1509,13 +1509,58 @@ handful of commands needed for a minimal experience, not the full command table.
   cache (same key, different compiled-value type). A host-function bridge exposes game
   operations to Lua through the same permission checks `MushFunction`s already enforce.
   This takes the place of 3.0's Tcl integration, which jmush leaves out (see the divergences).
-- **REST/OpenAPI layer**: endpoints defined as stored mushcode expressions (same mechanism as
-  `$command:`, different trigger source), executed via the same evaluator/cache, output
-  returned as the HTTP response instead of written to a connection buffer. Session key ≈
-  authenticated caller identity, analogous to a connection's `DESC`. Must enqueue onto the same
-  single game-logic thread as any other command (no concurrent execution) — the HTTP handler
-  runs on its own thread but awaits the queued unit of work's result. Needs an explicit decision
-  on whether API-triggered expressions may cause side effects or should be effectively read-only.
+- **HTTP API: webhooks run as the requesting player** (designed 2026-12-21, not built; replaces the
+  earlier REST/OpenAPI sketch). An API request is the player typing commands -- run as the
+  player, with the player's powers -- so it grants nothing the player couldn't do from a client.
+  - *Packaging*: the core server gets a small HTTP listener (`http_listen`, the JDK's
+    `jdk.httpserver` on its own thread, handing everything to the game thread) with `/health`
+    (the game loop answers within a second; for Kubernetes probes); the relay gets a `/health`
+    port of its own, so it can be probed without a player login. The webhooks are a module
+    (`jmush-http`) registering routes on the core listener; the core gains only what's generic:
+    request contexts in the queue and output capture. TLS is the ingress's job.
+  - *Keys*: `apikey()` returns a key for the executor, only when the executor is a connected
+    player who is also the enactor (so `u(*player/attr)`, which evaluates as the attribute's
+    holder, can't fetch another player's key; the player's own `@aconnect` or `$`-commands
+    can). Bound to that connection (its relay session): survives `@restart`, dies on
+    disconnect. Refused to wizards and royalty unless a directive allows privileged keys.
+    Sent as `Authorization: Bearer`, never in the URL.
+  - *Routes*: `@webhook/add <path>=<object>/<attribute>` (wizards; switches for POST), not saved
+    (re-created by `@startup`, like `@addcommand`). The attribute is run as a command list with
+    executor and enactor the requesting player. Request data never goes into the command text:
+    `httparg(name)` (query parameters, form or JSON body fields) and `httpmethod()` read it.
+  - *Context*: a request opens a context (the player, an output buffer, a count of its pending
+    queue entries). Every queue entry made while a command of the context runs carries it --
+    `@dolist`, `@trigger`, `@wait`, other objects' `@ahear`s reacting -- and messages to the
+    requesting player made by those commands go into the buffer instead of the player's
+    connections (diverted; copying may become an option later); messages to anyone else are
+    delivered as usual. The response is complete when the count is 0 (kept on add, run and
+    halt, never by scanning the queue): `text/plain`, the captured lines, ANSI stripped, CRLF
+    between. Past `http_timeout` (default 10 s, `@admin`) the client gets an error (504) and
+    the context closes: entries still carrying it behave as if they had none.
+  - *Limits*: each request costs the player's command quota, plus a cap on open requests per
+    key; requests don't count as activity (idle time, WHO's command count). Commands that need
+    a connection (`QUIT`, `@program`, `@doing`) are refused in a context. CORS: allowed origins
+    from a directive, none by default (preflights answered for them).
+  - jmush-only, off unless configured; vanilla behavior unchanged.
+  - *Planned extension: read-only contexts* (for giving language models access). Read-only means
+    the game is unchanged afterwards and nobody but the requester noticed: no saved state (objects,
+    attributes, flags, money, creation), no lasting runtime state (stacks, x-variables,
+    structures, new attribute names, cron, `@doing`, control flags, config, modules' state), no
+    messages to others (including side effects like `look`'s `@odesc`). A property of the key
+    (`apikey(readonly)`), so a generic `POST /api/command` endpoint becomes reasonable for a model.
+    Two layers: declared -- `@MushCommand`/`@MushFunction` say whether they change anything
+    (side-effect functions are a short known list), unmarked ones are refused before they run, so
+    reading `$`-commands work and writing ones fail cleanly; and a backstop -- a read-only check
+    in `Database.markChanged` (every `MushObject` setter calls it; it must run before the change)
+    and the other stores (transient state, attribute table, cron, queue accounting, modules
+    through a guard in the module API), and `Notify` delivering only to the requester; checked
+    before the first change, a refusal never leaves a half-done command. Queue deposits and
+    costs (`wait_cost`, `search_cost`, the random penny) are skipped in read-only contexts.
+    Verified by running the whole oracle corpus read-only and asserting no change marks and no
+    messages to others (the `assertChangesMarked` machinery). Read-only bounds what a prompt
+    injection in game text (descriptions, poses, mail) can do inside the game; the model can still
+    read whatever the player can, and privileged keys stay behind their switch. An MCP server
+    over the HTTP API, outside the game server, is the natural adapter.
 - **Prometheus metrics + HTML status page**: via Micrometer (`micrometer-registry-prometheus`),
   exposing aggregate operational metrics (connections, commands/sec, latency, memory, object
   count, cache hit rate) — deliberately *not* one Prometheus series per attribute, since that's a
