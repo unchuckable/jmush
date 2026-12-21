@@ -149,18 +149,11 @@ final class DestroyCommands {
         || (db.config().instantRecycle()
             && (thing.hasFlag(Flag.DESTROY_OK)
                 || (owner != null && owner.hasFlag(Flag.DESTROY_OK))))) {
-      switch (thing.getType()) {
-        case EXIT -> Destruction.destroyExit(ctx, thing);
-        case PLAYER -> {
-          setDestroyer(thing, player);
-          Destruction.destroyPlayer(ctx, thing);
-        }
-        case ROOM -> {
-          Destruction.emptyObject(ctx, thing);
-          Destruction.destroyObject(ctx, thing);
-        }
-        case THING -> Destruction.destroyThing(ctx, thing);
-        default -> Notify.notify(ctx, player, "Weird object type cannot be destroyed.");
+      if (thing.getType() == ObjectType.PLAYER) {
+        setDestroyer(thing, player);
+      }
+      if (!Destruction.destroy(ctx, thing)) {
+        Notify.notify(ctx, player, "Weird object type cannot be destroyed.");
       }
       return;
     }

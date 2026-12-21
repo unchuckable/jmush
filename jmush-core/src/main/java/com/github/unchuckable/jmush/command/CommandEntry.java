@@ -82,6 +82,21 @@ public record CommandEntry(
     }
   }
 
+  /** This command with the switch table {@code switches}. */
+  public CommandEntry withSwitches(List<Switch> switches) {
+    return new CommandEntry(name, switches, perms, key, callSequence, handler);
+  }
+
+  /** This command with the permission bits {@code perms}. */
+  public CommandEntry withPerms(int perms) {
+    return new CommandEntry(name, switches, perms, key, callSequence, handler);
+  }
+
+  /** This command with the handler {@code handler}. */
+  public CommandEntry withHandler(CommandHandler handler) {
+    return new CommandEntry(name, switches, perms, key, callSequence, handler);
+  }
+
   /** Whether the command has the calling-sequence bit {@code bit}. */
   public boolean has(int bit) {
     return (callSequence & bit) != 0;

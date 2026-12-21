@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.command;
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.ModifyBits;
 import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.ControlFlag;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
@@ -201,5 +202,19 @@ public final class CommandAccess {
       }
     }
     return 0;
+  }
+
+  /** {@code Invalid_Objtype}: whether {@code perms} rule out {@code player}'s type. */
+  static boolean invalidObjectType(MushObject player, int perms) {
+    return ((perms & LOCATION) != 0 && !player.getType().hasLocation())
+        || ((perms & CONTENTS) != 0 && !player.getType().hasContents())
+        || ((perms & PLAYER) != 0 && player.getType() != ObjectType.PLAYER);
+  }
+
+  /** Whether the {@code building} switch, off, keeps {@code player} from a GLOBAL_BUILD command. */
+  static boolean buildingRefused(Database db, MushObject player, int perms) {
+    return (perms & GBL_BUILD) != 0
+        && !db.isEnabled(ControlFlag.BUILDING)
+        && !AttributeAccess.isBuilder(db, player);
   }
 }

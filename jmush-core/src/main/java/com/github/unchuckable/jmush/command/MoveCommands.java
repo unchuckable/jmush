@@ -93,7 +93,7 @@ final class MoveCommands {
   private static void takeExit(ExecutionContext ctx, String line, MushObject exit, boolean divest) {
     Database db = ctx.database();
     if (db.config().exitCallsMove()) {
-      CommandProcessor processor = db.extension(CommandProcessor.class);
+      CommandProcessor processor = CommandProcessor.of(db);
       CommandEntry entry = processor.table().lookup("goto");
       if (entry != null) {
         processor.processCmdent(ctx, entry, null, false, line, entry.name() + " " + line);

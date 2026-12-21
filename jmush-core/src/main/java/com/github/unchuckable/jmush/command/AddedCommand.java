@@ -1,7 +1,6 @@
 package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.config.MushConfig;
-import com.github.unchuckable.jmush.log.GameLog;
 import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
@@ -155,11 +154,7 @@ final class AddedCommand implements CommandHandler {
     }
     if (matches == 0 && !config.addcommandsMatchBlindly()) {
       Notify.notify(ctx, player, CommandProcessor.HUH_MESSAGE);
-      GameLog.at(config, LogCategory.BAD_COMMANDS)
-          .addKeyValue("player", GameLog.object(player))
-          .addKeyValue("location", GameLog.object(ctx.database().get(player.getLocation())))
-          .addKeyValue("command", line)
-          .log("command");
+      CommandProcessor.of(ctx.database()).logCommand(LogCategory.BAD_COMMANDS, player, line);
     }
   }
 }

@@ -12,7 +12,6 @@ import java.util.TreeMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import java.util.regex.Pattern;
 
 /**
  * The built-in commands by name: C's {@code command_htab} -- every command also as {@code
@@ -153,7 +152,7 @@ public final class CommandTable {
    */
   public int alias(String value, Predicate<Switch> mayUse, Consumer<String> tell) {
     List<String> words = new ArrayList<>();
-    for (String part : ALIAS_SEPARATORS.split(value)) {
+    for (String part : MushConfig.ALIAS_SEPARATORS.split(value)) {
       if (!part.isEmpty()) {
         words.add(part);
       }
@@ -216,8 +215,6 @@ public final class CommandTable {
         target.handler());
   }
 
-  private static final Pattern ALIAS_SEPARATORS = Pattern.compile("[ \\t=,]+");
-
   /**
    * {@code cf_access}: changes a command's permissions -- or, for {@code cmd/switch}, the switch's
    * ({@code cf_ntab_access}) -- everywhere the table holds that command. Commands and names not
@@ -261,25 +258,11 @@ public final class CommandTable {
       Switch sw = switches.get(found);
       result = CommandAccess.modifyBits(sw.perms(), bits, tell);
       switches.set(found, new Switch(sw.name(), sw.minLength(), result.bits(), sw.key()));
-      changed =
-          new CommandEntry(
-              target.name(),
-              switches,
-              target.perms(),
-              target.key(),
-              target.callSequence(),
-              target.handler());
+      changed = target.withSwitches(switches);
     } else {
       bits = rest.substring(CLocale.skipSpace(rest, 0));
       result = CommandAccess.modifyBits(target.perms(), bits, tell);
-      changed =
-          new CommandEntry(
-              target.name(),
-              target.switches(),
-              result.bits(),
-              target.key(),
-              target.callSequence(),
-              target.handler());
+      changed = target.withPerms(result.bits());
     }
     byName.replaceAll((key, entry) -> entry == target ? changed : entry);
     if (replaced != null) {
@@ -312,13 +295,7 @@ public final class CommandTable {
               name.getValue(),
               entry ->
                   entry.handler() instanceof AddedCommand added
-                      ? new CommandEntry(
-                          entry.name(),
-                          entry.switches(),
-                          entry.perms(),
-                          entry.key(),
-                          entry.callSequence(),
-                          added.copy())
+                      ? entry.withHandler(added.copy())
                       : entry));
     }
     Map<CommandEntry, CommandHooks> hooked = new IdentityHashMap<>();

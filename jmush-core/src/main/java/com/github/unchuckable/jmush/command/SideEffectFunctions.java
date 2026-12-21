@@ -8,7 +8,6 @@ import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
-import com.github.unchuckable.jmush.model.ControlFlag;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
@@ -51,7 +50,7 @@ public final class SideEffectFunctions {
   }
 
   private static CommandTable table(Database db) {
-    CommandProcessor processor = db.extension(CommandProcessor.class);
+    CommandProcessor processor = CommandProcessor.find(db);
     return processor == null ? null : processor.table();
   }
 
@@ -59,17 +58,9 @@ public final class SideEffectFunctions {
   private static boolean mayUse(ExecutionContext ctx, MushObject player, CommandEntry entry) {
     Database db = ctx.database();
     int perms = entry.perms();
-    if (((perms & CommandAccess.LOCATION) != 0 && !player.getType().hasLocation())
-        || ((perms & CommandAccess.CONTENTS) != 0 && !player.getType().hasContents())
-        || ((perms & CommandAccess.PLAYER) != 0 && player.getType() != ObjectType.PLAYER)) {
-      return false;
-    }
-    if (!CommandAccess.check(db, player, perms)) {
-      return false;
-    }
-    return AttributeAccess.isBuilder(db, player)
-        || (perms & CommandAccess.GBL_BUILD) == 0
-        || db.isEnabled(ControlFlag.BUILDING);
+    return !CommandAccess.invalidObjectType(player, perms)
+        && CommandAccess.check(db, player, perms)
+        && !CommandAccess.buildingRefused(db, player, perms);
   }
 
   /** {@code check_command}: whether the executor may not use the command {@code name}. */

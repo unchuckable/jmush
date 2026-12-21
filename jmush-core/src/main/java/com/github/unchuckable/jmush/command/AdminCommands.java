@@ -18,7 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
 
 /**
  * {@code conf.c}'s {@code do_admin}: {@code @admin}, which changes the configuration while the game
@@ -29,8 +28,6 @@ import java.util.regex.Pattern;
  * cf_cf_access}), whose file lines {@link #applyConfigAccess} applies at startup.
  */
 public final class AdminCommands {
-
-  private static final Pattern ALIAS_SEPARATORS = Pattern.compile("[ \\t=,]+");
 
   private AdminCommands() {
     // command provider, do not instantiate
@@ -60,8 +57,7 @@ public final class AdminCommands {
       return;
     }
     MushConfig.Source source = new MushConfig.Source("@admin by #" + player.getDbRef().number(), 0);
-    CommandProcessor processor = db.extension(CommandProcessor.class);
-    CommandTable table = processor == null ? null : processor.table();
+    CommandTable table = CommandProcessor.of(db).table();
     int status =
         switch (name) {
           case "attr_access",
@@ -72,14 +68,10 @@ public final class AdminCommands {
                   "logout_cmd_access",
                   "power_access",
                   "user_attr_access" ->
-              table == null
-                  ? -1
-                  : AccessDirectives.apply(name, text, db, ctx.parser(), table, tell);
-          case "access" -> table == null ? -1 : table.access(text, tell);
+              AccessDirectives.apply(name, text, db, ctx.parser(), table, tell);
+          case "access" -> table.access(text, tell);
           case "alias" ->
-              table == null
-                  ? -1
-                  : table.alias(text, sw -> CommandAccess.check(db, player, sw.perms()), tell);
+              table.alias(text, sw -> CommandAccess.check(db, player, sw.perms()), tell);
           case "flag_alias" -> flagAlias(db, text, tell);
           case "attr_alias" -> attributeAlias(db, text, tell);
           case "function_alias" -> functionAlias(ctx, text, tell);
@@ -109,7 +101,7 @@ public final class AdminCommands {
   /** {@code cf_alias}'s two words, split by {@code strtok(" \t=,")}; fewer than two told. */
   private static String[] aliasWords(String value, Consumer<String> tell) {
     List<String> words = new ArrayList<>();
-    for (String part : ALIAS_SEPARATORS.split(value)) {
+    for (String part : MushConfig.ALIAS_SEPARATORS.split(value)) {
       if (!part.isEmpty()) {
         words.add(part);
       }

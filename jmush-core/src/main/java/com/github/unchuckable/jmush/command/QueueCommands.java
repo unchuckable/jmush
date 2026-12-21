@@ -62,7 +62,7 @@ final class QueueCommands {
     int n = CNumbers.atoi(arg == null ? "" : arg);
     boolean wasDisabled = enableDequeueing(ctx, player, db);
     List<ExecutionContext> ran = new ArrayList<>();
-    int count = new QueueRunner(db.extension(CommandProcessor.class)).runTop(n, ran);
+    int count = new QueueRunner(CommandProcessor.of(db)).runTop(n, ran);
     if (wasDisabled) {
       db.setEnabled(ControlFlag.DEQUEUEING, false);
     }
@@ -213,10 +213,7 @@ final class QueueCommands {
               | CallSequence.STRIP_AROUND)
   static void waitCommand(
       ExecutionContext ctx, MushObject player, Database db, String event, String command) {
-    List<String> cargs = new ArrayList<>();
-    for (int i = 0; i < ctx.argumentCount(); i++) {
-      cargs.add(ctx.getArgument(i).asString());
-    }
+    List<String> cargs = ctx.argumentTexts();
     String[] registers = ctx.command().registerTexts();
     if (CNumbers.isNumber(event)) {
       Queue.waitQue(

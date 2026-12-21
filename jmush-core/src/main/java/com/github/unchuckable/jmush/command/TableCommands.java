@@ -29,8 +29,7 @@ public final class TableCommands {
   }
 
   private static CommandTable table(Database db) {
-    CommandProcessor processor = db.extension(CommandProcessor.class);
-    return processor == null ? null : processor.table();
+    return CommandProcessor.of(db).table();
   }
 
   /**
@@ -49,7 +48,7 @@ public final class TableCommands {
   @MushCommand(name = "@addcommand", perms = CommandAccess.GOD, callSequence = CallSequence.TWO_ARG)
   static void addCommand(ExecutionContext ctx, MushObject player, String name, String command) {
     CommandTable table = table(ctx.database());
-    if (name.isEmpty() || name.startsWith("__") || table == null) {
+    if (name.isEmpty() || name.startsWith("__")) {
       Notify.notify(ctx, player, "Sorry.");
       return;
     }
@@ -65,7 +64,7 @@ public final class TableCommands {
   @MushCommand(name = "@delcommand", perms = CommandAccess.GOD, callSequence = CallSequence.TWO_ARG)
   static void delCommand(ExecutionContext ctx, MushObject player, String name, String command) {
     CommandTable table = table(ctx.database());
-    if (name.isEmpty() || table == null) {
+    if (name.isEmpty()) {
       Notify.notify(ctx, player, "Sorry.");
       return;
     }
@@ -91,10 +90,6 @@ public final class TableCommands {
       callSequence = CallSequence.ONE_ARG)
   static void listCommands(ExecutionContext ctx, MushObject player, Database db, String name) {
     CommandTable table = table(db);
-    if (table == null) {
-      Notify.notify(ctx, player, "No added commands found in command table.");
-      return;
-    }
     name = CLocale.toLower(name);
     if (!name.isEmpty()) {
       CommandEntry old = table.lookup(name);
@@ -171,7 +166,7 @@ public final class TableCommands {
       String commandName,
       String target) {
     CommandTable table = table(db);
-    CommandEntry entry = table == null ? null : table.lookup(CLocale.toLower(commandName));
+    CommandEntry entry = table.lookup(CLocale.toLower(commandName));
     if (entry == null || entry.has(CallSequence.ADDED)) {
       Notify.notify(ctx, player, "That is not a valid built-in command.");
       return;

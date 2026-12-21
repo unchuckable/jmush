@@ -213,11 +213,8 @@ final class ExamineCommands {
 
   /** {@code unparse_boolexp} of {@code thing}'s own default lock. */
   private static String lockText(ExecutionContext ctx, MushObject player, MushObject thing) {
-    String key = AttributeAccess.get(thing, BuiltinAttributes.LOCK).text();
-    return Boolexp.unparseExamine(
-        ctx.database(),
-        Boolexp.parse(ctx, player, key, true, message -> {}),
-        ref -> unparse(ctx, player, ref));
+    return AttributeView.lockText(
+        ctx, player, AttributeAccess.get(thing, BuiltinAttributes.LOCK).text());
   }
 
   private static void ownedBy(ExecutionContext ctx, MushObject player, MushObject thing) {

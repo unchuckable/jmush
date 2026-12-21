@@ -20,7 +20,6 @@ import com.github.unchuckable.jmush.mushcode.StringUtils;
 import com.github.unchuckable.jmush.mushcode.Verbs;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import com.github.unchuckable.jmush.mushcode.functions.UserFunction;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -48,15 +47,6 @@ final class ControlCommands {
     // static helpers, do not instantiate
   }
 
-  /** The command's own arguments ({@code CS_CMDARG}'s {@code cargs}), for queued commands. */
-  private static List<String> commandArgs(ExecutionContext ctx) {
-    List<String> cargs = new ArrayList<>(ctx.argumentCount());
-    for (int i = 0; i < ctx.argumentCount(); i++) {
-      cargs.add(ctx.getArgument(i).asString());
-    }
-    return cargs;
-  }
-
   /** {@code wait_que(player, cause, 0, NOTHING, 0, command, cargs, global_regs)}. */
   static void queue(ExecutionContext ctx, MushObject player, MushObject cause, String command) {
     Queue.waitQue(
@@ -67,7 +57,7 @@ final class ControlCommands {
         null,
         null,
         command,
-        commandArgs(ctx),
+        ctx.argumentTexts(),
         ctx.command().registerTexts());
   }
 
@@ -167,7 +157,7 @@ final class ControlCommands {
           null,
           BuiltinAttributes.SEMAPHORE,
           "@notify me",
-          commandArgs(ctx),
+          ctx.argumentTexts(),
           ctx.command().registerTexts());
     }
   }
@@ -275,7 +265,11 @@ final class ControlCommands {
     AttributeDefinition owhat = nargs >= 4 ? db.attributes().lookup(args.get(3)) : null;
     String owhatDefault = nargs >= 5 && !args.get(4).isEmpty() ? args.get(4) : null;
     AttributeDefinition awhat = nargs >= 6 ? db.attributes().lookup(args.get(5)) : null;
-    List<String> xargs = nargs >= 7 ? splitArgs(args.get(6), db) : List.of();
+    List<String> xargs =
+        nargs >= 7
+            ? ParseTo.arglist(
+                args.get(6), db.config().spaceCompress(), ParseTo.STRIP_LS | ParseTo.STRIP_TS, 10)
+            : List.of();
     what = readable(ctx, player, victim, what, restricted);
     owhat = readable(ctx, player, victim, owhat, restricted);
     if (restricted) {
@@ -309,21 +303,6 @@ final class ControlCommands {
       return null;
     }
     return attribute;
-  }
-
-  /**
-   * {@code parse_arglist(..., text, '\\0', EV_STRIP_LS | EV_STRIP_TS, xargs, 10)}: {@code text}
-   * split at top-level commas into at most ten arguments, the last taking the rest.
-   */
-  private static List<String> splitArgs(String text, Database db) {
-    boolean compress = db.config().spaceCompress();
-    ParseTo cursor = new ParseTo(new ParseTo(text, compress).next('\0', 0), compress);
-    List<String> xargs = new ArrayList<>();
-    int eval = ParseTo.STRIP_LS | ParseTo.STRIP_TS;
-    while (xargs.size() < 10 && !cursor.done()) {
-      xargs.add(xargs.size() < 9 ? cursor.next(',', eval) : cursor.next('\0', eval));
-    }
-    return xargs;
   }
 
   // --- @eval ---

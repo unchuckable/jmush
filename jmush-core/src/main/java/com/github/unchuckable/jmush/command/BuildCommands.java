@@ -793,17 +793,12 @@ final class BuildCommands {
     }
     Set<Flag> flags = EnumSet.noneOf(Flag.class);
     flags.addAll(thing.getFlags());
-    if ((key & CLONE_NOSTRIP) != 0) {
-      if (!AttributeAccess.isGod(player)) {
-        flags.remove(Flag.WIZARD);
-      }
-    } else {
-      Set<Flag> stripped = EnumSet.copyOf(db.defaultFlags(DefaultFlags.STRIPPED));
-      if ((key & CLONE_INHERIT) != 0 && AttributeAccess.inherits(db, player)) {
-        stripped.remove(Flag.INHERIT);
-      }
-      flags.removeAll(stripped);
+    boolean noStrip = (key & CLONE_NOSTRIP) != 0;
+    Set<Flag> stripped = ChownCommands.strippedFlags(db, player, noStrip);
+    if (!noStrip && (key & CLONE_INHERIT) != 0 && AttributeAccess.inherits(db, player)) {
+      stripped.remove(Flag.INHERIT);
     }
+    flags.removeAll(stripped);
     clone.setFlags(flags);
     if (!player.hasFlag(Flag.QUIET)) {
       if (newName != null && !newName.isEmpty()) {

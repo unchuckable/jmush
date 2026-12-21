@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.mushcode;
 
 import com.github.unchuckable.jmush.clib.CLocale;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * {@code eval.c}'s {@code parse_to} as commands use it: splits a line at a delimiter, obeying
@@ -50,6 +52,20 @@ public final class ParseTo {
     this.line = line;
     this.pos = start;
     this.spaceCompress = spaceCompress;
+  }
+
+  /**
+   * {@code parse_arglist}'s split: {@code text} (its whole extent first cut as a NUL-delimited
+   * piece, like C's {@code parse_to(&text, '\0', 0)}) split at top-level commas into at most {@code
+   * max} pieces, the last taking the rest, each cut with the mask {@code eval}.
+   */
+  public static List<String> arglist(String text, boolean spaceCompress, int eval, int max) {
+    ParseTo cursor = new ParseTo(new ParseTo(text, spaceCompress).next('\0', 0), spaceCompress);
+    List<String> pieces = new ArrayList<>();
+    while (pieces.size() < max && !cursor.done()) {
+      pieces.add(pieces.size() < max - 1 ? cursor.next(',', eval) : cursor.next('\0', eval));
+    }
+    return pieces;
   }
 
   /** Whether a piece ran off the end of the line: C's {@code dstr} is {@code NULL}. */

@@ -189,18 +189,31 @@ public final class Destruction {
       if (x == null || !x.hasFlag(Flag.GOING)) {
         continue;
       }
-      switch (x.getType()) {
-        case PLAYER -> destroyPlayer(ctx, x);
-        case ROOM -> {
-          emptyObject(ctx, x);
-          destroyObject(ctx, x);
-        }
-        case THING -> destroyThing(ctx, x);
-        case EXIT -> destroyExit(ctx, x);
-        case GARBAGE -> {}
-        default -> destroyObject(ctx, x);
+      if (x.getType() != ObjectType.GARBAGE && !destroy(ctx, x)) {
+        destroyObject(ctx, x);
       }
     }
+  }
+
+  /**
+   * Destroys {@code x} now, the way its type needs ({@code destroy_player}, {@code empty_obj} and
+   * {@code destroy_obj} for a room, {@code destroy_thing}, {@code destroy_exit}); false for any
+   * other type, left alone.
+   */
+  static boolean destroy(ExecutionContext ctx, MushObject x) {
+    switch (x.getType()) {
+      case PLAYER -> destroyPlayer(ctx, x);
+      case ROOM -> {
+        emptyObject(ctx, x);
+        destroyObject(ctx, x);
+      }
+      case THING -> destroyThing(ctx, x);
+      case EXIT -> destroyExit(ctx, x);
+      default -> {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** Tells {@code x}'s owner {@code what} happened to {@code x}, unless either is QUIET. */

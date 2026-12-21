@@ -21,9 +21,6 @@ import java.util.List;
  */
 public record SiteRule(int address, int mask, int flag) {
 
-  private static final java.util.regex.Pattern SEPARATORS =
-      java.util.regex.Pattern.compile("[ \t=,]+");
-
   /** {@code H_REGISTRATION}: {@code create} is refused, the connect screen is {@code register}. */
   public static final int REGISTRATION = 0x0001;
 
@@ -49,7 +46,9 @@ public record SiteRule(int address, int mask, int flag) {
     int mask;
     if (slash < 0) {
       String[] parts =
-          Arrays.stream(SEPARATORS.split(value)).filter(p -> !p.isEmpty()).toArray(String[]::new);
+          Arrays.stream(MushConfig.ALIAS_SEPARATORS.split(value))
+              .filter(p -> !p.isEmpty())
+              .toArray(String[]::new);
       if (parts.length < 2) {
         throw new IllegalArgumentException("Missing host address or mask.");
       }

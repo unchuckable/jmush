@@ -3,7 +3,6 @@ package com.github.unchuckable.jmush.command;
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.log.GameLog;
 import com.github.unchuckable.jmush.log.LogCategory;
-import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.ControlFlag;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
@@ -18,7 +17,6 @@ import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.ParseTo;
 import com.github.unchuckable.jmush.mushcode.Value;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -278,11 +276,8 @@ public final class CommandProcessor {
       String arg,
       String unparsed) {
     MushObject player = ctx.getExecutor();
-    MushObject cause = ctx.getEnactor();
     int perms = entry.perms();
-    if (((perms & CommandAccess.LOCATION) != 0 && !player.getType().hasLocation())
-        || ((perms & CommandAccess.CONTENTS) != 0 && !player.getType().hasContents())
-        || ((perms & CommandAccess.PLAYER) != 0 && player.getType() != ObjectType.PLAYER)) {
+    if (CommandAccess.invalidObjectType(player, perms)) {
       Notify.notify(ctx, player, "Command incompatible with invoker type.");
       return;
     }
@@ -290,9 +285,7 @@ public final class CommandProcessor {
       Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
       return;
     }
-    if (!AttributeAccess.isBuilder(db, player)
-        && (perms & CommandAccess.GBL_BUILD) != 0
-        && !db.isEnabled(ControlFlag.BUILDING)) {
+    if (CommandAccess.buildingRefused(db, player, perms)) {
       Notify.notify(ctx, player, "Sorry, building is not allowed now.");
       return;
     }
@@ -420,19 +413,34 @@ public final class CommandProcessor {
   }
 
   /**
+   * The processor running {@code db}'s commands (it registers itself on the database when made):
+   * for commands that run commands, or read or change the command table.
+   */
+  public static CommandProcessor of(Database db) {
+    CommandProcessor processor = find(db);
+    if (processor == null) {
+      throw new IllegalStateException("no command processor for this database");
+    }
+    return processor;
+  }
+
+  /**
+   * {@link #of}, or {@code null} without a processor -- for what may also run outside commands,
+   * such as functions evaluated by a bare parser.
+   */
+  public static CommandProcessor find(Database db) {
+    return db.extension(CommandProcessor.class);
+  }
+
+  /**
    * {@code parse_arglist(..., '\\0', eval, ...)}: the text split at top-level commas into at most
    * {@link #MAX_ARG} arguments (the last takes the rest), each cut with the {@link ParseTo} mask
    * {@code interp}, then evaluated if {@code eval}.
    */
   private List<String> parseArglist(ExecutionContext ctx, String text, boolean eval, int interp) {
-    List<String> args = new ArrayList<>();
-    boolean compress = db.config().spaceCompress();
-    String whole = new ParseTo(text, compress).next('\0', 0);
-    ParseTo cursor = new ParseTo(whole, compress);
-    while (args.size() < MAX_ARG && !cursor.done()) {
-      String piece =
-          args.size() < MAX_ARG - 1 ? cursor.next(',', interp) : cursor.next('\0', interp);
-      args.add(eval ? evaluateStripped(ctx, piece) : piece);
+    List<String> args = ParseTo.arglist(text, db.config().spaceCompress(), interp, MAX_ARG);
+    if (eval) {
+      args.replaceAll(piece -> evaluateStripped(ctx, piece));
     }
     return args;
   }

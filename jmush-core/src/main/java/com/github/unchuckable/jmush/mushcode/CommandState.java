@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.mushcode;
 
+import com.github.unchuckable.jmush.model.CommandQueue;
 import com.github.unchuckable.jmush.model.DbRef;
 import java.time.Clock;
 import java.time.Instant;
@@ -43,7 +44,7 @@ public final class CommandState {
   static final Value INVOCATION_LIMIT_EXCEEDED = Value.of("#-1 FUNCTION INVOCATION LIMIT EXCEEDED");
 
   /** Number of {@code %q} registers modeled: the digit registers {@code %q0}-{@code %q9}. */
-  public static final int REGISTER_COUNT = 10;
+  public static final int REGISTER_COUNT = CommandQueue.REGISTER_COUNT;
 
   /** {@code output_limit}'s default ({@code conf.c}): bytes queued per connection. */
   public static final int DEFAULT_OUTPUT_LIMIT = 16384;

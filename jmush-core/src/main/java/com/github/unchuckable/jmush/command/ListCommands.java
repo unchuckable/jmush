@@ -304,14 +304,11 @@ public final class ListCommands {
 
   /** The {@code command_table} commands jmush has, in C's order. */
   private static List<CommandEntry> commandTable(Database db) {
-    CommandProcessor processor = db.extension(CommandProcessor.class);
+    CommandTable table = CommandProcessor.of(db).table();
     List<CommandEntry> entries = new ArrayList<>();
-    if (processor == null) {
-      return entries;
-    }
     for (String name : COMMAND_ORDER) {
       // C walks its static command_table: an @addcommand doesn't replace anything here
-      CommandEntry entry = processor.table().builtin(name);
+      CommandEntry entry = table.builtin(name);
       if (entry != null) {
         entries.add(entry);
       }
@@ -352,10 +349,7 @@ public final class ListCommands {
         listAccess(ctx, player, db, entry.name() + ":", entry.perms());
       }
     }
-    CommandProcessor processor = db.extension(CommandProcessor.class);
-    if (processor == null) {
-      return;
-    }
+    CommandProcessor processor = CommandProcessor.of(db);
     for (AttributeDefinition definition : ATTRIBUTE_ORDER) {
       if (definition.hasFlag(AttributeFlag.NOCMD)) {
         continue;
@@ -946,10 +940,10 @@ public final class ListCommands {
   }
 
   private static void hashstats(ExecutionContext ctx, MushObject player, Database db) {
-    CommandProcessor processor = db.extension(CommandProcessor.class);
+    CommandProcessor processor = CommandProcessor.of(db);
     FunctionRegistry functions = ctx.parser().functions();
     Notify.raw(ctx, player, "Hash Stats      " + HASH_HEADER);
-    Notify.raw(ctx, player, hashLine("Commands", processor == null ? 0 : processor.table().size()));
+    Notify.raw(ctx, player, hashLine("Commands", processor.table().size()));
     Notify.raw(
         ctx, player, hashLine("Logged-out Cmds", AccessDirectives.loggedOutCommands(db).size()));
     Notify.raw(ctx, player, hashLine("Functions", functions.size()));

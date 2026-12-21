@@ -75,7 +75,7 @@ final class CommandHooks {
    * name; null for none.
    */
   static CommandHooks ofBuiltin(Database db, String name) {
-    CommandProcessor processor = db.extension(CommandProcessor.class);
+    CommandProcessor processor = CommandProcessor.find(db);
     if (processor == null) {
       return null;
     }

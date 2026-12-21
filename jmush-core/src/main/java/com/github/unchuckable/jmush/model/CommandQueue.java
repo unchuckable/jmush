@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.model;
 import com.github.unchuckable.jmush.clib.CNumbers;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -197,11 +198,7 @@ public final class CommandQueue {
           if (key != DRAIN) {
             give(db, entry);
           } else {
-            MushObject who = db.get(entry.player);
-            if (who != null) {
-              Money.giveTo(db, who, db.config().waitCost());
-              adjustCount(db, who.getOwner(), -1);
-            }
+            refund(db, entry);
           }
         }
         if (key == NOTIFY_FIRST && released >= count) {
@@ -228,14 +225,19 @@ public final class CommandQueue {
       if (entry.semaphore.equals(semaphore)) {
         drained++;
         it.remove();
-        MushObject who = db.get(entry.player);
-        if (who != null) {
-          Money.giveTo(db, who, db.config().waitCost());
-          adjustCount(db, who.getOwner(), -1);
-        }
+        refund(db, entry);
       }
     }
     return drained;
+  }
+
+  /** A discarded entry: its {@code wait_cost} back to its player, and one off the owner's count. */
+  private void refund(Database db, Entry entry) {
+    MushObject who = db.get(entry.player);
+    if (who != null) {
+      Money.giveTo(db, who, db.config().waitCost());
+      adjustCount(db, who.getOwner(), -1);
+    }
   }
 
   /** Whether the object queue has an entry (waiting for the next second). */
@@ -557,6 +559,6 @@ public final class CommandQueue {
 
   /** Empties the shared registers, as {@code do_top} does when it's done. */
   public void clearRegisters() {
-    java.util.Arrays.fill(registers, "");
+    Arrays.fill(registers, "");
   }
 }

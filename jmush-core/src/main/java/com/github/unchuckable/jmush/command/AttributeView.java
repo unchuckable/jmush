@@ -56,11 +56,7 @@ final class AttributeView {
       boolean skipTag,
       int mode) {
     if (attribute.hasFlag(AttributeFlag.IS_LOCK)) {
-      text =
-          Boolexp.unparseExamine(
-              ctx.database(),
-              Boolexp.parse(ctx, player, text, true, message -> {}),
-              ref -> Looking.unparseObject(ctx, player, ref, false));
+      text = lockText(ctx, player, text);
     }
     boolean bareDesc = skipTag && attribute == BuiltinAttributes.DESC;
     if (!AttributeAccess.controls(ctx, player, thing) && !player.getOwner().equals(owner)) {
@@ -302,5 +298,16 @@ final class AttributeView {
 
   private static String reverse(String s) {
     return new StringBuilder(s).reverse().toString();
+  }
+
+  /**
+   * {@code unparse_boolexp} of a lock key in its stored form, as {@code player} sees it: objects
+   * named with their dbrefs where {@code player} may see them ({@code unparse_object}).
+   */
+  static String lockText(ExecutionContext ctx, MushObject player, String key) {
+    return Boolexp.unparseExamine(
+        ctx.database(),
+        Boolexp.parse(ctx, player, key, true, message -> {}),
+        ref -> Looking.unparseObject(ctx, player, ref, false));
   }
 }

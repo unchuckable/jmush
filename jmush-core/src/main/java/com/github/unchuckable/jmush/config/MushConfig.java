@@ -377,7 +377,11 @@ public final class MushConfig {
   private static final List<OptionWord> SIGNAL_ACTIONS =
       List.of(new OptionWord("exit", 3, 1), new OptionWord("default", 1, 0));
 
-  private static final Pattern ALIAS_SEPARATORS = Pattern.compile("[ \\t=,]+");
+  /**
+   * The separators C's {@code strtok} uses on alias and site lines: space, tab, {@code =} and
+   * comma.
+   */
+  public static final Pattern ALIAS_SEPARATORS = Pattern.compile("[ \\t=,]+");
 
   /** int and bool settings by {@link Setting} ordinal (booleans as C's 0/1). */
   private final int[] ints = new int[Setting.values().length];

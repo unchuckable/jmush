@@ -119,22 +119,9 @@ final class ChownCommands {
       thing.setOwner(AttributeAccess.isGod(player) ? owner.getDbRef() : owner.getOwner());
       chownAttributes(thing);
       boolean noStrip = (key & CHOWN_NOSTRIP) != 0;
-      if (noStrip) {
-        thing.removeFlag(Flag.CHOWN_OK);
-        if (!AttributeAccess.isGod(player)) {
-          thing.removeFlag(Flag.WIZARD);
-        }
-      } else {
-        thing.removeFlag(Flag.CHOWN_OK);
-        for (Flag flag : db.defaultFlags(DefaultFlags.STRIPPED)) {
-          thing.removeFlag(flag);
-        }
-      }
+      thing.removeFlag(Flag.CHOWN_OK);
+      strip(db, thing, player, noStrip);
       thing.addFlag(Flag.HALTED);
-      // powers are only kept by God with /nostrip
-      if (!noStrip || !AttributeAccess.isGod(player)) {
-        thing.setPowers(Set.of());
-      }
       db.queue().halt(db, DbRef.NOTHING, thing.getDbRef());
       if (!player.hasFlag(Flag.QUIET)) {
         Notify.notifyQuiet(ctx, player, "Owner changed.");
@@ -309,19 +296,10 @@ final class ChownCommands {
   static int chownAll(Database db, MushObject from, MushObject to, MushObject acting, int key) {
     DbRef fromPlayer = from.getType() == ObjectType.PLAYER ? from.getDbRef() : from.getOwner();
     DbRef toPlayer = to.getType() == ObjectType.PLAYER ? to.getDbRef() : to.getOwner();
-    boolean stripPowers = true;
-    Set<Flag> stripped;
-    if ((key & CHOWN_NOSTRIP) != 0) {
-      if (AttributeAccess.isGod(acting)) {
-        stripped = EnumSet.of(Flag.CHOWN_OK);
-        stripPowers = false;
-      } else {
-        stripped = EnumSet.of(Flag.CHOWN_OK, Flag.WIZARD);
-      }
-    } else {
-      stripped = EnumSet.copyOf(db.defaultFlags(DefaultFlags.STRIPPED));
-      stripped.add(Flag.CHOWN_OK);
-    }
+    boolean noStrip = (key & CHOWN_NOSTRIP) != 0;
+    Set<Flag> stripped = strippedFlags(db, acting, noStrip);
+    stripped.add(Flag.CHOWN_OK);
+    boolean stripPowers = stripsPowers(acting, noStrip);
     int count = 0;
     int[] quota = new int[Quotas.SLOTS];
     for (int i = 0; i < db.top(); i++) {
@@ -439,21 +417,37 @@ final class ChownCommands {
     thing.setZone(zone == null ? DbRef.NOTHING : zone.getDbRef());
     if (thing.getType() != ObjectType.PLAYER) {
       // players keep their flags and powers: resetting them would be too inconvenient
-      boolean noStrip = (key & CHZONE_NOSTRIP) != 0;
-      boolean god = AttributeAccess.isGod(player);
-      if (noStrip) {
-        if (!god) {
-          thing.removeFlag(Flag.WIZARD);
-        }
-      } else {
-        for (Flag flag : db.defaultFlags(DefaultFlags.STRIPPED)) {
-          thing.removeFlag(flag);
-        }
-      }
-      if (!noStrip || !god) {
-        thing.setPowers(Set.of());
-      }
+      strip(db, thing, player, (key & CHZONE_NOSTRIP) != 0);
     }
     Notify.notify(ctx, player, "Zone changed.");
+  }
+
+  /**
+   * The flags an ownership or zone change strips: {@code stripped_flags}, or with {@code /nostrip}
+   * only WIZARD -- nothing when God does it. A fresh set the caller may change.
+   */
+  static Set<Flag> strippedFlags(Database db, MushObject acting, boolean noStrip) {
+    Set<Flag> stripped = EnumSet.noneOf(Flag.class);
+    if (!noStrip) {
+      stripped.addAll(db.defaultFlags(DefaultFlags.STRIPPED));
+    } else if (!AttributeAccess.isGod(acting)) {
+      stripped.add(Flag.WIZARD);
+    }
+    return stripped;
+  }
+
+  /** Whether the change takes the powers too: always, unless God does it with {@code /nostrip}. */
+  static boolean stripsPowers(MushObject acting, boolean noStrip) {
+    return !noStrip || !AttributeAccess.isGod(acting);
+  }
+
+  /** {@link #strippedFlags} and, if {@link #stripsPowers}, the powers taken from {@code thing}. */
+  private static void strip(Database db, MushObject thing, MushObject acting, boolean noStrip) {
+    for (Flag flag : strippedFlags(db, acting, noStrip)) {
+      thing.removeFlag(flag);
+    }
+    if (stripsPowers(acting, noStrip)) {
+      thing.setPowers(Set.of());
+    }
   }
 }

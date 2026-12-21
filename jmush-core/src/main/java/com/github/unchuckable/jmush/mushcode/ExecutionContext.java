@@ -4,6 +4,7 @@ import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Perspective;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -210,5 +211,16 @@ public final class ExecutionContext implements Perspective {
 
   public int argumentCount() {
     return arguments.size();
+  }
+
+  /**
+   * The arguments as text: what a command queues as its entry's {@code cargs} ({@code CS_CMDARG}).
+   */
+  public List<String> argumentTexts() {
+    List<String> texts = new ArrayList<>(arguments.size());
+    for (Value argument : arguments) {
+      texts.add(argument.asString());
+    }
+    return texts;
   }
 }
