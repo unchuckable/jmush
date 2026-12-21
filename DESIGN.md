@@ -1566,6 +1566,28 @@ handful of commands needed for a minimal experience, not the full command table.
     injection in game text (descriptions, poses, mail) can do inside the game; the model can still
     read whatever the player can, and privileged keys stay behind their switch. An MCP server
     over the HTTP API, outside the game server, is the natural adapter.
+  - *Planned extension: service keys* (agreed 2026-12-21, not built), so external services can
+    provide or retrieve information without a connected player. Never keys for God or the
+    administrators themselves: a key is a password that lives in a service's configuration, and a
+    careless webhook that evaluates its arguments would make a leaked one remote code execution
+    with their powers. Instead:
+    - `@apikey/create <object>[=<webhook paths>]` (wizards) issues a key bound to a dedicated
+      object -- a player or a thing set up for that one service -- and shows it once; `/list`
+      (when made, when last used), `/revoke`. Saved as hashes, independent of connections and
+      restarts; optional expiry.
+    - The object is the service's identity: executor and enactor of the webhook's code, whose
+      powers, flags, locks and zones bound what the service can do (request contexts already work
+      for any object: what it's told is captured, what it queues carries the request). Objects
+      with wizard or royalty powers need the same switch as `http_privileged_keys`; God never.
+    - Scoped to the listed webhooks (none listed: all), which bounds a key better than its
+      object's powers do.
+    - A rate limit of their own (there is no connection quota to charge), and each request logged
+      under its own log category (key, object, path, status).
+    - Read-only service keys once read-only contexts exist: the natural kind for retrieval
+      services and language models.
+  - *Not covered: outbound webhooks* (the game notifying external services, e.g. a chat bridge):
+    a separate feature -- softcode firing HTTP requests to an allowlist of URLs, asynchronously off
+    the game thread, results (if any) coming back as queued commands.
 - **Prometheus metrics + HTML status page**: via Micrometer (`micrometer-registry-prometheus`),
   exposing aggregate operational metrics (connections, commands/sec, latency, memory, object
   count, cache hit rate) — deliberately *not* one Prometheus series per attribute, since that's a
