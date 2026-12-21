@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.sql;
 
+import java.nio.charset.Charset;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLNonTransientConnectionException;
 
@@ -18,6 +20,16 @@ public interface SqlBackend {
    */
   Connection connect(String host, String database, String user, String password, String options)
       throws SQLException;
+
+  /**
+   * Field {@code column} of {@code rs}'s current row as the game's text ({@code charset}), the way
+   * C's client reads it, or null for SQL's NULL. By default the driver's text, as the server's
+   * UTF-8 bytes.
+   */
+  default String field(ResultSet rs, int column, Charset charset) throws SQLException {
+    String value = rs.getString(column);
+    return value == null ? null : SqlConnection.fromServer(value, charset);
+  }
 
   /** The text C's {@code mysql_error} would give for {@code e}, which the player is told. */
   default String message(SQLException e) {

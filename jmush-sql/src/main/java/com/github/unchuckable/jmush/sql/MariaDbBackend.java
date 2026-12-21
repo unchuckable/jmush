@@ -1,7 +1,10 @@
 package com.github.unchuckable.jmush.sql;
 
+import java.nio.charset.Charset;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.Properties;
 import java.util.regex.Pattern;
 
@@ -22,6 +25,8 @@ final class MariaDbBackend implements SqlBackend {
     Properties properties = new Properties();
     properties.setProperty("user", user);
     properties.setProperty("password", password);
+    // mysql_affected_rows: rows changed, not rows matched (C connects without CLIENT_FOUND_ROWS)
+    properties.setProperty("useAffectedRows", "true");
     String url =
         "jdbc:mariadb://" + host + "/" + database + (options.isEmpty() ? "" : "?" + options);
     Connection connection = new org.mariadb.jdbc.Driver().connect(url, properties);
@@ -29,6 +34,41 @@ final class MariaDbBackend implements SqlBackend {
       throw new SQLException("Not a MariaDB/MySQL address: " + host);
     }
     return connection;
+  }
+
+  /**
+   * Character and binary columns as the bytes the server sent, which is what C's client hands over:
+   * the driver would decode binary data as UTF-8 and write a {@code BIT} as {@code b'101'}. Other
+   * types (numbers, dates) as the driver's text, which is the server's.
+   */
+  @Override
+  public String field(ResultSet rs, int column, Charset charset) throws SQLException {
+    switch (rs.getMetaData().getColumnType(column)) {
+      case Types.CHAR,
+          Types.VARCHAR,
+          Types.LONGVARCHAR,
+          Types.CLOB,
+          Types.NCHAR,
+          Types.NVARCHAR,
+          Types.LONGNVARCHAR,
+          Types.BINARY,
+          Types.VARBINARY,
+          Types.LONGVARBINARY,
+          Types.BLOB,
+          Types.BIT -> {
+        byte[] bytes;
+        try {
+          bytes = rs.getBytes(column);
+        } catch (SQLException e) {
+          // a type the driver won't give bytes for (JSON): its text, which is UTF-8 on the wire
+          return SqlBackend.super.field(rs, column, charset);
+        }
+        return bytes == null ? null : new String(bytes, charset);
+      }
+      default -> {
+        return SqlBackend.super.field(rs, column, charset);
+      }
+    }
   }
 
   @Override

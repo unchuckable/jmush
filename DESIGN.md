@@ -1554,9 +1554,11 @@ handful of commands needed for a minimal experience, not the full command table.
       mode (user decision), no oracle cases (the oracle isn't built with MySQL). Production (probed
       read-only 2026-12-21): MySQL 8.0, database `Denver`, 16 MyISAM latin1 tables behind a
       `utf8mb4` connection, `sql_reconnect 1`, connected as `root` (worth a dedicated account at
-      cutover); softcode for the bboard, backgrounds, requests and documents lives there. Open:
-      `db_msql.c` (production doesn't use it), checking the text mapping against a copy of
-      production's data, the async mode.
+      cutover); softcode for the bboard, backgrounds, requests and documents lives there. Checked 2026-12-21 against
+      MySQL 8.0.46 (`MySqlServerTest`: values compared with MySQL's own client, error texts,
+      changed-row counts, `sql_timeout`, a killed connection) and on production (table-less
+      `SELECT`s: a latin1 `é` reaches C as its two UTF-8 bytes, a `BIT` as its raw byte, as jmush
+      now does). Open: `db_msql.c` (production doesn't use it), the async mode.
 
 ### Phase 5 — Local mods & cutover
 - [ ] Reimplement extra local functions beyond vanilla 3.0-p4 (Denver mods + any others found,

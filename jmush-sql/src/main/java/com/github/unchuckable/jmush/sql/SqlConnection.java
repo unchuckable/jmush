@@ -186,7 +186,7 @@ public final class SqlConnection {
     String text = toServer(query, charset);
     Result result;
     try {
-      result = execute(text);
+      result = execute(text, charset);
     } catch (SQLException e) {
       if (!backend.connectionLost(e)) {
         Notify.notify(ctx, player, fromServer(backend.message(e), charset));
@@ -201,7 +201,7 @@ public final class SqlConnection {
       result = null;
       if (connection != null) {
         try {
-          result = execute(text);
+          result = execute(text, charset);
         } catch (SQLException again) {
           e = again;
         }
@@ -232,7 +232,7 @@ public final class SqlConnection {
           if (j > 0) {
             Lbuf.appendTruncating(out, fieldSeparator);
           }
-          String value = cString(row[j], charset);
+          String value = cString(row[j]);
           if (value != null && !value.isEmpty()) {
             Lbuf.appendSafeStr(out, value);
           }
@@ -243,7 +243,7 @@ public final class SqlConnection {
     for (int i = 0; i < rows.size(); i++) {
       String[] row = rows.get(i);
       for (int j = 0; j < row.length; j++) {
-        String value = cString(row[j], charset);
+        String value = cString(row[j]);
         Notify.notify(
             ctx,
             player,
@@ -266,7 +266,7 @@ public final class SqlConnection {
   /** A statement's outcome: its rows, or (for a statement without rows) the rows it changed. */
   private record Result(List<String[]> rows, int touched) {}
 
-  private Result execute(String text) throws SQLException {
+  private Result execute(String text, Charset charset) throws SQLException {
     try (Statement statement = connection.createStatement()) {
       ScheduledFuture<?> cancel = scheduleCancel(statement);
       try {
@@ -280,7 +280,7 @@ public final class SqlConnection {
           while (rs.next()) {
             String[] row = new String[fields];
             for (int j = 0; j < fields; j++) {
-              row[j] = rs.getString(j + 1);
+              row[j] = backend.field(rs, j + 1, charset);
             }
             rows.add(row);
           }
@@ -320,17 +320,13 @@ public final class SqlConnection {
         TimeUnit.SECONDS);
   }
 
-  /**
-   * A field as C's {@code char *} reads it -- up to a NUL -- in the game's text; null for SQL's
-   * NULL.
-   */
-  private static String cString(String value, Charset charset) {
+  /** A field as C's {@code char *} reads it: up to a NUL; null for SQL's NULL. */
+  private static String cString(String value) {
     if (value == null) {
       return null;
     }
-    String text = fromServer(value, charset);
-    int nul = text.indexOf('\0');
-    return nul < 0 ? text : text.substring(0, nul);
+    int nul = value.indexOf('\0');
+    return nul < 0 ? value : value.substring(0, nul);
   }
 
   /** The game's text ({@code charset}) as the server reads its bytes: UTF-8. */
