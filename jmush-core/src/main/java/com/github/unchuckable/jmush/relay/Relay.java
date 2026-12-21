@@ -41,6 +41,20 @@ public final class Relay {
 
   private static final int BUFFER = 16 * 1024;
 
+  /** What a client hears when the relay already holds {@link #maxClients}. */
+  public static final String FULL_MESSAGE = "The game is full. Please try again later.\r\n";
+
+  /** What a client hears when too many already wait for a server that isn't there. */
+  public static final String BUSY_MESSAGE =
+      "The game is restarting. Please try again in a minute.\r\n";
+
+  /** Refused clients are logged once in this time. */
+  private static final long REFUSAL_LOG_MILLIS = 60_000;
+
+  /** What a client hears once it has waited {@link #noticeMillis} for a server. */
+  public static final String WAITING_MESSAGE =
+      "The game is restarting. Please stay connected: you will be let in when it is back.\r\n";
+
   /** Where a session's connection to the server stands. */
   private enum Link {
     NONE,
@@ -103,6 +117,12 @@ public final class Relay {
     /** The server has closed the session: only {@link #down} is left to deliver. */
     boolean ended;
 
+    /** Since when the session has had no open connection to the server. */
+    long unlinkedSince = Frames.millis();
+
+    /** Whether it has been told about this wait ({@link #WAITING_MESSAGE}). */
+    boolean noticed;
+
     long endedSince;
 
     Session(String key, String address, SocketChannel client, SelectionKey clientKey) {
@@ -126,6 +146,14 @@ public final class Relay {
   private volatile InetSocketAddress serverAddress;
   private long heartbeat = Frames.HEARTBEAT_MILLIS;
   private long silence = Frames.SILENCE_MILLIS;
+  private int maxClients = 4096;
+  private int maxWaiting = 1024;
+  private String fullMessage = FULL_MESSAGE;
+  private String busyMessage = BUSY_MESSAGE;
+  private String waitingMessage = WAITING_MESSAGE;
+  private long noticeMillis = 3000;
+  private long lastRefusal = Frames.millis() - REFUSAL_LOG_MILLIS;
+  private int refusedSince;
   private long lastNumber;
 
   /** The last attempt succeeded; until then one session at a time tries. */
@@ -154,6 +182,35 @@ public final class Relay {
   public Relay heartbeat(long everyMillis, long silenceMillis) {
     heartbeat = everyMillis;
     silence = silenceMillis;
+    return this;
+  }
+
+  /**
+   * At most {@code clients} clients, and while no server answers at most {@code waiting} of them
+   * waiting for one; past either, a new client is told so ({@link #messages}) and closed. Before
+   * {@link #run}.
+   */
+  public Relay limits(int clients, int waiting) {
+    maxClients = clients;
+    maxWaiting = waiting;
+    return this;
+  }
+
+  /**
+   * What clients hear from the relay itself: turned away because there are too many ({@code full})
+   * or too many waiting ({@code busy}), and once per wait for a server, after {@link #noticeAfter}
+   * ({@code waiting}; empty: nothing). Before {@link #run}.
+   */
+  public Relay messages(String full, String busy, String waiting) {
+    fullMessage = full;
+    busyMessage = busy;
+    waitingMessage = waiting;
+    return this;
+  }
+
+  /** How long a client waits for a server before it hears the waiting message. */
+  public Relay noticeAfter(long millis) {
+    noticeMillis = millis;
     return this;
   }
 
@@ -238,6 +295,11 @@ public final class Relay {
       client.setOption(StandardSocketOptions.SO_SNDBUF, Frames.SOCKET_BUFFER);
       String address =
           ((InetSocketAddress) client.getRemoteAddress()).getAddress().getHostAddress();
+      boolean full = sessions.size() >= maxClients;
+      if (full || (!serverUp && waiting() >= maxWaiting)) {
+        refuse(client, address, full ? fullMessage : busyMessage);
+        return;
+      }
       SelectionKey key = client.register(selector, 0);
       Session s = new Session(prefix + "-" + ++lastNumber, address, client, key);
       s.frames = new ServerFrames(s);
@@ -245,6 +307,24 @@ public final class Relay {
     } catch (IOException e) {
       client.close();
     }
+  }
+
+  /** Turns a client away with {@code message}; logged once a minute, with the count since. */
+  private void refuse(SocketChannel client, String address, String message) throws IOException {
+    refusedSince++;
+    long now = Frames.millis();
+    if (now - lastRefusal >= REFUSAL_LOG_MILLIS) {
+      LOG.atWarn()
+          .addKeyValue("address", address)
+          .addKeyValue("clients", sessions.size())
+          .addKeyValue("refused", refusedSince)
+          .log("turning clients away: too many");
+      lastRefusal = now;
+      refusedSince = 0;
+    }
+    // a new socket has room for a line; what doesn't fit is lost
+    client.write(ByteBuffer.wrap(message.getBytes(StandardCharsets.ISO_8859_1)));
+    client.close();
   }
 
   // --- the connection to the server ------------------------------------------------------------
@@ -360,6 +440,7 @@ public final class Relay {
         }
         resume(s, Handshake.count(words[1]));
         s.link = Link.OPEN;
+        s.noticed = false;
         s.lastHeard = now;
         s.lastSent = now;
         if (!serverUp) {
@@ -402,6 +483,7 @@ public final class Relay {
         remove(s);
         continue;
       }
+      notice(s, now);
       if (!s.gone) {
         boolean read = s.link == Link.OPEN && s.up.hasRemaining();
         s.clientKey.interestOps(
@@ -586,6 +668,9 @@ public final class Relay {
   }
 
   private void closeServer(Session s) {
+    if (s.link == Link.OPEN || s.link == Link.TOLD) {
+      s.unlinkedSince = Frames.millis(); // failed attempts don't start the wait again
+    }
     close(s.server);
     s.server = null;
     s.serverKey = null;
@@ -596,6 +681,39 @@ public final class Relay {
     s.outData = 0;
     s.closing = false;
     s.frames.reset();
+  }
+
+  /** The clients waiting for a server. */
+  private int waiting() {
+    int count = 0;
+    for (Session s : sessions) {
+      if (s.link != Link.OPEN && s.link != Link.TOLD && !s.ended) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  /**
+   * Tells a client that has waited long enough why nothing happens, once per wait: on a line of its
+   * own if the game had said something already, and only if there's room.
+   */
+  private void notice(Session s, long now) {
+    if (s.noticed
+        || s.ended
+        || s.gone
+        || s.link == Link.OPEN
+        || s.link == Link.TOLD
+        || waitingMessage.isEmpty()
+        || now - s.unlinkedSince < noticeMillis) {
+      return;
+    }
+    s.noticed = true;
+    byte[] text =
+        ((s.received > 0 ? "\r\n" : "") + waitingMessage).getBytes(StandardCharsets.ISO_8859_1);
+    if (s.down.remaining() >= text.length) {
+      s.down.put(text);
+    }
   }
 
   /** The connection to the server is over, the session isn't. */

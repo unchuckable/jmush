@@ -705,6 +705,56 @@ class RestartTest {
     wrongThread.join(10_000);
   }
 
+  @Test
+  void aClientWaitingForTheServerIsToldWhy() throws Exception {
+    Relay waiting = relay(link.port(), SECRET).noticeAfter(200);
+    Thread waitingThread = start(waiting::run);
+    try (Socket socket = new Socket("127.0.0.1", waiting.port())) {
+      socket.setSoTimeout(10_000);
+      byte[] notice = new byte[Relay.WAITING_MESSAGE.length()];
+      socket.getInputStream().readNBytes(notice, 0, notice.length);
+      assertEquals(Relay.WAITING_MESSAGE, new String(notice, StandardCharsets.ISO_8859_1));
+      startServer();
+      readUntil(socket, "CONNECT SCREEN\r\n");
+    }
+    waiting.stop();
+    waitingThread.join(10_000);
+  }
+
+  @Test
+  void tooManyClientsAreTurnedAway() throws Exception {
+    Relay small = relay(link.port(), SECRET).limits(2, 1).messages("full", "busy", "");
+    Thread smallThread = start(small::run);
+    try (Socket first = new Socket("127.0.0.1", small.port());
+        Socket busy = new Socket("127.0.0.1", small.port())) {
+      busy.setSoTimeout(10_000);
+      assertEquals("busy", new String(busy.getInputStream().readAllBytes()));
+      startServer();
+      first.setSoTimeout(10_000);
+      readUntil(first, "CONNECT SCREEN\r\n");
+      try (Socket second = new Socket("127.0.0.1", small.port());
+          Socket full = new Socket("127.0.0.1", small.port())) {
+        full.setSoTimeout(10_000);
+        assertEquals("full", new String(full.getInputStream().readAllBytes()));
+        second.setSoTimeout(10_000);
+        readUntil(second, "CONNECT SCREEN\r\n");
+      }
+    }
+    small.stop();
+    smallThread.join(10_000);
+  }
+
+  private static void readUntil(Socket socket, String marker) throws IOException {
+    StringBuilder got = new StringBuilder();
+    while (got.indexOf(marker) < 0) {
+      int c = socket.getInputStream().read();
+      if (c < 0) {
+        throw new IOException("closed before " + marker + ": " + got);
+      }
+      got.append((char) c);
+    }
+  }
+
   /** The relay hands nothing the client types to a server that can't prove itself. */
   @Test
   void aFalseServerGetsNothingFromTheClient() throws Exception {

@@ -1454,9 +1454,10 @@ handful of commands needed for a minimal experience, not the full command table.
       copies vanilla. The oracle's `man` (the MUSH Manual) was removed on 2026-12-20: its terms
       don't allow including it here.
 - [ ] Harden the relay (`@restart` goes through it since 2026-12-20) into the real always-up
-      front door: a limit on waiting connections, a word to clients who connect or wait while
-      there is no server, a packaged way to start it. Replacing the relay itself still disconnects
-      everyone. For Kubernetes, when it comes to that: who starts the server again (Kubernetes
+      front door. Done 2026-12-21: limits on clients and on clients waiting for a server (told so
+      and closed, refusals logged once a minute), a word to clients who wait for a server
+      (configurable texts), `mvn -Prelay` with `game/relay.conf`, the secret created by a relay
+      that runs its server. Replacing the relay itself still disconnects everyone. For Kubernetes, when it comes to that: who starts the server again (Kubernetes
       does, but delays repeated restarts and would also restart after `@shutdown`: a small
       supervisor in the server's container, or `RelayMain`'s), and the clients' addresses behind a
       load balancer (`externalTrafficPolicy: Local` or PROXY protocol), which site rules need.

@@ -165,6 +165,32 @@
 			</plugins>
 		</build>
 	</profile>
+	<profile>
+		<!-- mvn -Prelay -pl jmush-core compile exec:exec: a relay on 6260 running a jmush server behind it
+		     (game/relay.conf, or -Djmush.conf=... with relay_listen 127.0.0.1:6261 and a relay_secret_file
+		     the relay finds at -Drelay.secret=...) -->
+		<id>relay</id>
+		<properties>
+			<jmush.conf>${project.basedir}/../game/relay.conf</jmush.conf>
+			<relay.port>6260</relay.port>
+			<relay.server>127.0.0.1:6261</relay.server>
+			<relay.secret>${project.basedir}/../game/data/relay.secret</relay.secret>
+		</properties>
+		<build>
+			<plugins>
+				<plugin>
+					<groupId>org.codehaus.mojo</groupId>
+					<artifactId>exec-maven-plugin</artifactId>
+					<version>3.5.0</version>
+					<configuration>
+						<executable>java</executable>
+						<classpathScope>runtime</classpathScope>
+						<commandlineArgs>-cp %classpath com.github.unchuckable.jmush.relay.RelayMain ${relay.port} ${relay.server} ${relay.secret} java -cp %classpath com.github.unchuckable.jmush.Main ${jmush.conf}</commandlineArgs>
+					</configuration>
+				</plugin>
+			</plugins>
+		</build>
+	</profile>
   </profiles>
 
 </project>
