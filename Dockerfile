@@ -36,7 +36,7 @@ WORKDIR /opt/jmush
 COPY --from=build /out/lib /opt/jmush/lib
 COPY --from=build /out/modules /opt/jmush/game/modules
 COPY game/text /opt/jmush/game/text
-COPY docker/netmush.conf docker/logback.xml /opt/jmush/game/
+COPY docker/netmush.conf docker/alias.conf docker/compat.conf docker/logback.xml /opt/jmush/game/
 COPY docker/jmush /opt/jmush/bin/jmush
 RUN mkdir /opt/jmush/game/data && chown 10001 /opt/jmush/game/data
 VOLUME /opt/jmush/game/data

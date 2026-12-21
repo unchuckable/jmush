@@ -29,7 +29,8 @@ it can't tell a probe from a player and would log in for it.
 ## The server
 
 Its game directory is `/opt/jmush/game`: `netmush.conf` (`docker/netmush.conf`; replace it with your
-own -- in Kubernetes a ConfigMap mounted over the file -- keeping the relay lines), the help and
+own -- in Kubernetes a ConfigMap mounted over the file -- keeping the relay lines), TinyMUSH 3.0's
+`alias.conf` and `compat.conf` it includes (the `e`/`i`/`l`/`he`... command aliases), the help and
 connect texts in `text/`, the comsys and mail modules in `modules/`. Its logs go to standard output.
 
 - `/opt/jmush/game/data` is the volume: the dump (`jmush.db`, plus `.prev` and any `.CRASH`) and
