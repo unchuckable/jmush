@@ -751,9 +751,16 @@ Entries:
     `PatchFunctions`). Production-verified: two arguments exactly, `#-1 NOT FOUND` (no message)
     for `#-1`. Guesses: quiet matching, `#-1 NOT AN EXIT`, `#-1 NOT A ROOM`, `#-1 PERMISSION
     DENIED`, an empty result on success. Production has no help entry for it.
+  - **`newbie_channel` (`NEWBIE_CHANNEL`)** -- no boolean switch: on when production's own
+    directive `newbie_channel` names a channel (default empty), with `newbie_calias` the alias
+    (default `new`, a guess); `config()` shows both to everyone. A new player joins it after
+    the public channel, without a title. Production-verified 2026-12-22 with a player created at
+    the connect screen (its `comlist`: `new`/Newbie, then `pub`/Public). Guesses: guests and
+    robots don't join it, and a new game creates it like the public channel. The "just logged into
+    the game for the first time" line on Newbie is not the patch but production's softcode (the
+    login notifier on #999, through #438).
 - **Not yet modeled**: flags with no description at all (`STRING_MODS`, `FIXVATTRFUCKER`,
-  `INV_CONFORMAT`, `RAWSTRING_FIX`, ...) and the remaining described ones (`NEWBIE_CHANNEL`'s
-  "just logged into the game for the first time" channel line, ...).
+  `INV_CONFORMAT`, `RAWSTRING_FIX`, ...).
 
 Registers across typed commands (probed 2026-12-03, no patch): production printed `hi` for
 `think [setq(0,hi)]` followed at once by `think %q0`. Vanilla does the same -- only `do_top`

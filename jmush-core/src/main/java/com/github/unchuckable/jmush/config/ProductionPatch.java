@@ -62,6 +62,11 @@ public enum ProductionPatch {
       "production patch COMSYS_BUG: every channel message evaluates COMSYSHOOK on the comsys_bug"
           + " object (comsys module)",
       false),
+  /** No switch of its own either: on when production's {@code newbie_channel} names a channel. */
+  NEWBIE_CHANNEL(
+      "production patch NEWBIE_CHANNEL: new players join the newbie_channel channel besides the"
+          + " public one (comsys module)",
+      false),
   MAIL_SEPARATOR(
       "production patch MAIL_SEPARATOR: @mail/forward puts a separator line after the forwarded"
           + " text"),

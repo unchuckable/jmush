@@ -94,6 +94,54 @@ class ComsysModuleTest {
   }
 
   @Test
+  void newbieChannelIsJoinedBesidesThePublicOne() throws IOException {
+    Path conf = dir.resolve("netmush.conf");
+    Files.writeString(conf, "newbie_channel Newbie\nnewbie_calias new\n");
+    MushConfig config = ConfigLoader.load(conf);
+    assertEquals(List.of(), config.diagnostics());
+    Game game = game(config);
+    MushObject god = god(game);
+    assertEquals(
+        List.of("Newbie / new"),
+        told(type(game, god, "think config(newbie_channel) / [config(newbie_calias)]"), god));
+    MushObject alice = player(game, "Alice");
+    MushObject guest = player(game, "Guest1");
+    ExecutionContext ctx = game.processor().context(alice);
+    game.modules().playerCreated(ctx, alice, false);
+    game.modules().playerCreated(ctx, guest, true);
+    // as production's comlist shows it for a new player
+    assertEquals(
+        List.of(
+            "Alias      Channel              Title",
+            "new        Newbie                                                         [on]",
+            "pub        Public                                                         [on]",
+            "You have 2 channel aliases."),
+        told(type(game, alice, "comlist"), alice));
+    assertEquals("You have 1 channel alias.", told(type(game, guest, "comlist"), guest).get(2));
+  }
+
+  @Test
+  void playersMadeByCommandJoinToo() throws IOException {
+    Path conf = dir.resolve("netmush.conf");
+    Files.writeString(conf, "newbie_channel Newbie\n");
+    Game game = game(ConfigLoader.load(conf));
+    MushObject god = god(game);
+    god.setPennies(100000);
+    type(game, god, "@pcreate Carol=secret");
+    type(game, god, "@robot Robby=secret");
+    assertEquals(List.of("Newbie", "Public"), channelsOf(game, "Carol"));
+    // C joins a robot to the public channel like any player
+    assertEquals(List.of("Public"), channelsOf(game, "Robby"));
+  }
+
+  private static List<String> channelsOf(Game game, String player) {
+    Database db = game.database();
+    return Comsys.of(db).aliasList(db.playerByName(player).getDbRef()).stream()
+        .map(alias -> alias.channel.name)
+        .toList();
+  }
+
+  @Test
   void loudChannelsAnnounceConnectsInAlphabeticalOrder() {
     Game game = game();
     MushObject alice = player(game, "Alice");

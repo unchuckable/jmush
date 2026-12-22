@@ -60,6 +60,15 @@ final class Comsys {
    */
   int bugObject = -1;
 
+  /**
+   * {@code NEWBIE_CHANNEL}'s {@code newbie_channel}: the channel new players join besides the
+   * public one; empty for none (the patch off).
+   */
+  String newbieChannel = "";
+
+  /** {@code newbie_calias}: new players' alias for {@link #newbieChannel}. */
+  String newbieAlias = "";
+
   /** {@code comsys_htab}: by exact name. */
   private final Map<String, Channel> channels = new HashMap<>();
 
@@ -631,7 +640,11 @@ final class Comsys {
     }
   }
 
-  /** {@code create_player}'s join: guests to the guests channel, others to the public one. */
+  /**
+   * {@code create_player}'s join: guests to the guests channel, others to the public one -- and,
+   * with {@code NEWBIE_CHANNEL}, then to the newbie channel (production-verified for a player
+   * created at login; guess: not robots, nor guests).
+   */
   void playerCreated(ExecutionContext ctx, MushObject player, boolean guest) {
     if (AttributeAccess.isGod(player)) {
       return;
@@ -640,8 +653,13 @@ final class Comsys {
       if (!guestsChannel.isEmpty()) {
         join(ctx, player, guestsChannel, guestsAlias, null);
       }
-    } else if (!publicChannel.isEmpty()) {
-      join(ctx, player, publicChannel, publicAlias, null);
+    } else {
+      if (!publicChannel.isEmpty()) {
+        join(ctx, player, publicChannel, publicAlias, null);
+      }
+      if (!newbieChannel.isEmpty() && !player.hasFlag(Flag.ROBOT)) {
+        join(ctx, player, newbieChannel, newbieAlias, null);
+      }
     }
   }
 }

@@ -184,6 +184,8 @@ class ConfigLoaderTest {
                     "relay_listen",
                     "relay_secret_file",
                     "comsys_bug",
+                    "newbie_channel",
+                    "newbie_calias",
                     "movehook_before",
                     "movehook_after")
                 .contains(entry.getKey()));

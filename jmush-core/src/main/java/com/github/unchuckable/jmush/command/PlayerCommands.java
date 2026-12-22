@@ -18,6 +18,7 @@ import com.github.unchuckable.jmush.model.ObjectNames;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.model.Power;
+import com.github.unchuckable.jmush.module.Modules;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
@@ -93,6 +94,8 @@ final class PlayerCommands {
       Notify.notifyQuiet(ctx, player, "Failure creating '" + name + "'");
       return;
     }
+    // create_player's comsys join, robots included
+    Modules.of(db).playerCreated(ctx, made, false);
     BuildCommands.updateNewObjects(player, made);
     GameLog.at(ctx.database().config(), LogCategory.CREATE)
         .addKeyValue("player", GameLog.object(player))

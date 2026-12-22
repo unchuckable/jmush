@@ -327,6 +327,18 @@ public final class MushConfig {
         "jmush only, production patch COMSYS_BUG: the object whose COMSYSHOOK every channel"
             + " message evaluates, the channel as %0 and the line as %1 (comsys module; -1: none,"
             + " the patch off)"),
+    NEWBIE_CHANNEL(
+        "newbie_channel",
+        Kind.STRING,
+        "",
+        "jmush only, production patch NEWBIE_CHANNEL: the channel new players join besides"
+            + " public_channel (comsys module; empty: none, the patch off)"),
+    NEWBIE_CALIAS(
+        "newbie_calias",
+        Kind.STRING,
+        "new",
+        "jmush only, production patch NEWBIE_CHANNEL: the alias new players get for"
+            + " newbie_channel"),
     MOVEHOOK_BEFORE(
         "movehook_before",
         Kind.INT,
@@ -770,6 +782,19 @@ public final class MushConfig {
   /** Production's {@code comsys_bug} ({@code COMSYS_BUG}): the comsys hook object, -1 for none. */
   public int comsysBug() {
     return integer(Setting.COMSYS_BUG);
+  }
+
+  /**
+   * Production's {@code newbie_channel} ({@code NEWBIE_CHANNEL}): the channel new players join
+   * besides the public one, empty for none.
+   */
+  public String newbieChannel() {
+    return strings[Setting.NEWBIE_CHANNEL.ordinal()];
+  }
+
+  /** Production's {@code newbie_calias}: new players' alias for {@link #newbieChannel}. */
+  public String newbieAlias() {
+    return strings[Setting.NEWBIE_CALIAS.ordinal()];
   }
 
   /** jmush's {@code movehook_before} (production's {@code MOVEHOOK}): the before-hook object. */
@@ -1389,6 +1414,9 @@ public final class MushConfig {
     if (patch == ProductionPatch.COMSYS_BUG) {
       return comsysBug() >= 0;
     }
+    if (patch == ProductionPatch.NEWBIE_CHANNEL) {
+      return !newbieChannel().isEmpty();
+    }
     return patches.contains(patch);
   }
 
@@ -1455,25 +1483,29 @@ public final class MushConfig {
               .build();
       return new ConfigValue(directive, patchEnabled(patch) ? "1" : "0");
     }
-    // production's own patch directives, which its config() shows (production-verified as a
-    // wizard; guess: readable by everyone)
+    // production's own patch directives, which its config() shows (production-verified: the newbie
+    // ones as a mortal, the others as a wizard; guess: those are readable by everyone too)
     Setting setting =
         switch (name) {
           case "comsys_bug" -> Setting.COMSYS_BUG;
           case "movehook_before" -> Setting.MOVEHOOK_BEFORE;
           case "movehook_after" -> Setting.MOVEHOOK_AFTER;
+          case "newbie_channel" -> Setting.NEWBIE_CHANNEL;
+          case "newbie_calias" -> Setting.NEWBIE_CALIAS;
           default -> null;
         };
     if (setting != null) {
+      boolean text = setting.kind == Kind.STRING;
       ConfigDirective directive =
           ConfigDirective.builder()
               .name(name)
-              .handler(ConfigDirective.Handler.INT)
-              .cDefault("-1")
+              .handler(text ? ConfigDirective.Handler.STRING : ConfigDirective.Handler.INT)
+              .cDefault(setting.cDefault)
               .description(setting.jmushDescription)
               .readAccess("CA_PUBLIC")
               .build();
-      return new ConfigValue(directive, Integer.toString(integer(setting)));
+      return new ConfigValue(
+          directive, text ? strings[setting.ordinal()] : Integer.toString(integer(setting)));
     }
     return null;
   }
