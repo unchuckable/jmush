@@ -10,9 +10,10 @@ base keeps working unmodified, while giving the maintainer a modern codebase to 
 The client-visible experience — including the ability to `@restart` the server without
 dropping existing player connections — must be preserved exactly.
 
-Today `jmush` is an early prototype: a mushcode `Expression`/`ExecutionContext`/`Value`
-parser-evaluator core and a bare `MushObject`/`Flag`/`Power` model. There is no networking, no
-persistence, no command dispatch, and no server process at all yet.
+Today jmush runs a full copy of the production game: every built-in command and function of vanilla
+3.0 except those in "What's left" below and the Tcl ones, the queue, `@restart` behind the relay, saving,
+the comsys, `@mail`, SQL and an HTTP API of its own. How the code works is described in
+`docs/knowledge`; this file holds the decisions, the plans and the listed divergences from C.
 
 **Verdict: this is a promising, well-scoped rewrite.** Java is a strong fit for the parser,
 object model, command dispatch, and SQL layers. Restart-without-disconnecting is solved cleanly
@@ -613,7 +614,7 @@ from a diff, and each one is switched separately (maintainer decision 2026-12-03
   tell which behaviour a server runs -- deliberately distinguishable from both C builds, where
   the flags are compile-time and `config()` answers `#-1 NO MATCH`. A switch costs nothing when off -- one config read where the patch acts.
 - Which flag a described change belongs to is inferred from the names, so each entry says how sure
-  that is. When the patched source turns up, each entry gets checked against its diff.
+  that is. Should the patched source ever turn up, each entry gets checked against its diff.
 - The switches are `config.ProductionPatch` (one constant per modeled flag; `MushConfig.patchEnabled`).
   A patch that adds functions marks them `@MushFunction(patch = ...)` (bodies in
   `PatchFunctions`); `FunctionRegistry.forConfig` includes them only with the switch on, so with
@@ -774,7 +775,36 @@ default (typed commands load and store the queue's global registers; `QueueRunne
 clears them every loop); the jmush-only directive `isolated_registers` gives each typed command
 fresh registers instead.
 
+## What's left
+
+As of 2026-12-22, checked against C's `command_table`, function table and directive catalog.
+
+Vanilla 3.0:
+- **Money at login**: `paycheck`, below `earn_limit`, and the `Allowance` attribute (`connect_player`:
+  paid at the first login of a day). Production sets `paycheck 50`.
+- **Default parents** of new objects: `room_parent`, `exit_parent`, `thing_parent`, `player_parent`.
+- **Commands**: `@hashresize` and `@startslave` (nothing to do in jmush: they would only answer),
+  `@shutdown/abort`.
+- **Directives**: `flag_name`, `logout_cmd_alias` in the config file, `lag_maximum`, `hostnames` (connections
+  show addresses only: no DNS lookups). The others jmush ignores are about C's own storage, cache,
+  compression and processes, or are fixed when C is built.
+- **`NOBLEED`**'s `normal_to_white` on delivery.
+
+Production:
+- The patches without a description (see "Production patches").
+- The channels and mail (`comsys.db`, `mail.db`) of the live game: the imports are built, the files are
+  still to be obtained.
+- The cutover itself (Phase 5).
+
+Decisions to make: the `unicode` text mode (what a character's length is, the encoding of the
+production SQL database) and telnet extensions (which ones players' clients use).
+
+Planned extensions of jmush's own are under "Future considerations".
+
 ## Implementation checklist
+
+How each part was built, in the order of the plan. Notes on a step describe the state when it was
+built; `docs/knowledge` describes the code as it is now.
 
 ### Phase 0 — Risk spikes (must precede all else)
 - [x] (done 2026-12-20: `RestartTest`, and by hand with real processes -- 201 logged-in
@@ -785,7 +815,7 @@ fresh registers instead.
       (header + DATA/CLOSE/RESTART-PENDING frames) and a minimal session-reassociation
       round-trip, so the "player stays logged in" half of `@restart` is proven, not just the
       TCP half.
-- [ ] Compatibility oracle setup — get `../tinymush` building and runnable locally, **run
+- [x] Compatibility oracle setup — get `../tinymush` building and runnable locally, **run
       under the production `netmush.conf`** (not defaults — config gates evaluator limits,
       space compression, and more), build a driver that sends raw command/mushcode input over
       telnet and captures output. Includes the nondeterminism layer from day one: output
@@ -803,11 +833,9 @@ fresh registers instead.
       that **do not exist anywhere in our vanilla `../tinymush` checkout** — not inert, the
       `#ifdef`-guarded code itself is absent. This confirms real source patches beyond added
       functions, several touching core string/ANSI/evaluator behavior, not just
-      `denver-functions.txt`'s documented additions. **We do not have that source yet.** Plan:
-      once obtained, diff it against vanilla 3.0-p4 to isolate exactly what changed, then port
-      each change deliberately (Phase 5 scope) rather than reverse-engineering from black-box
-      behavior probes now. Until then, vanilla `../tinymush` remains the working oracle with
-      this caveat attached to every diff result.
+      `denver-functions.txt`'s documented additions. The patched source isn't available and isn't
+      expected to be, so each patch is modeled from its description and from probes of production
+      (see "Production patches"); vanilla `../tinymush` is the oracle for everything else.
 - [x] `[...]` inline-eval + full substitution set gap check — done for the context/literal
       subset that's oracle-testable without any functions yet: `[...]` forced evaluation,
       `%n`/`%N` (was wrongly wired to newline; real semantics is invoker name, per
@@ -818,7 +846,7 @@ fresh registers instead.
       way: `(`/`{` closing-delimiter handling was off-by-one and failed to advance the parse
       index past the delimiter, corrupting anything parsed after a function call or `{}` group
       (e.g. `f(a)REST` produced garbage); `%r` emitted bare `\r` instead of `\r\n`.
-      **Deferred, catalogued gaps** (need infrastructure this spike doesn't have):
+      **Gaps catalogued then** (infrastructure this spike didn't have; all closed since):
       - `%0-9` (command/function args, `cargs` in `eval.c`) is **not** the same thing as
         `%q0-9` (registers, `global_regs`) -- don't conflate them. `%0-9` needs a per-frame
         arg holder pushed by `u()`, which doesn't exist yet, so it's untestable until then.
@@ -842,7 +870,7 @@ fresh registers instead.
         of this.
 
 ### Phase 1a — Evaluator core + object-independent functions
-- [ ] Extend `MushcodeParser`/`Expression` to full `eval.c` semantics (substitutions, `[...]`,
+- [x] Extend `MushcodeParser`/`Expression` to full `eval.c` semantics (substitutions, `[...]`,
       `%q0-9` registers, iteration state).
       **Progress so far**: added `EvalFlags` (`functionCheck`/`strip`/`compressSpaces`,
       modeling `EV_FCHECK`/`EV_STRIP`/absence-of-`EV_NO_COMPRESS`), threaded through
@@ -902,7 +930,7 @@ fresh registers instead.
       BE ...`/`#-1 NO SUCH OBJECT`-style string in the reference source for strict
       validation. Confirm/replace once a real ported function actually validates strictly,
       oracle-tested.
-- [ ] **Nested evaluation (`u()` and friends)** -- agreed plan, in order, each step
+- [x] **Nested evaluation (`u()` and friends)** -- agreed plan, in order, each step
       oracle-verified and committed separately:
       1. [x] Split evaluation state (review item 8.1): `ExecutionContext` is one evaluation
          (executor `%!`, enactor `%#`, arguments `%0`-`%9`, as `exec(player, cause, cargs)`),
@@ -937,11 +965,8 @@ fresh registers instead.
          (`world-get-lattr.json`, `world-ufun.json`): permissions, inheritance, C's per-object
          attribute order (`lattr` gives `A C B` after setting B, A, C, clearing and re-setting
          B, then changing A), and the 50-level recursion limit (a self-calling attribute yields
-         49 `x`s, then the error). Attribute text is parsed through `parseCached`. Remaining:
-         `sortby`, `objeval`, `subeval` (needs `EV_NOFCHECK`), `@function`; name-based
-         object matching (needs locations); and the lazy `default` family evaluates its
-         arguments with the ambient parse flags rather than C's `EV_STRIP` (only visible with
-         brace-wrapped arguments).
+         49 `x`s, then the error). Attribute text is parsed through `parseCached`. `sortby`, `objeval`,
+         `subeval`, `@function` and name-based object matching came later.
 - [ ] ANSI-aware string handling. **Step 1 done** (`ansi.json`, 201 cases, most of them run as
       a world player with the `ANSI` flag so the raw codes are recorded): `mushcode.Ansi` (C's
       `ansi_chartab`/`ansi_nchartab`, `strip_ansi`, an allocation-free visible length);
@@ -971,19 +996,16 @@ fresh registers instead.
       Codes the two rules read differently are built with `before(ansi(r,x),\[)` (a bare
       `ESC`). Found on the way: `delete`'s range end is C's `int` sum, so
       `delete(abcdef,1,2147483647)` deletes nothing; `columns` evaluates its list (and a
-      separator longer than one character) a second time. **Left**: `encrypt`/`decrypt` (not
-      ported yet) pass codes through uncoded; object names with codes (`db.c`'s `purenames`,
-      matching on the stripped name, `ok_name` allowing `ESC`) arrive with the name commands;
-      `NOBLEED`'s `normal_to_white` on delivery is not modeled; production's
-      `ANSI_SUBST_FIX` has no spec yet. Production's `FIX_ANSI` is the `fix_ansi` switch (see
-      Production patches).
-- [ ] Enforce the LBUF output-truncation limit (configurable, default 8000 bytes) centrally at
+      separator longer than one character) a second time. **Left**: `NOBLEED`'s
+      `normal_to_white` on delivery is not modeled. Production's `FIX_ANSI` and `ANSI_SUBST_FIX` are
+      switches (see Production patches).
+- [x] Enforce the LBUF output-truncation limit (configurable, default 8000 bytes) centrally at
       the same points C enforces it (function output, substitution expansion, concat
       accumulation), verified against the oracle with over-limit softcode.
 - [x] Implement `func_invk_lim`/`func_nest_lim` invocation/recursion limits with C's exact
       error strings — **per-command scope** shared across nested evaluations (see Decisions),
       with `%q0-9` registers likewise command-global and snapshot/restorable for queueing.
-- [ ] Port `wild.c` wildcard/regex matching semantics (case-insensitivity rules, `*`-group
+- [x] Port `wild.c` wildcard/regex matching semantics (case-insensitivity rules, `*`-group
       capture into `%0`-`%9`, regexp mode) with oracle tests — used by `switch()`, `match()`,
       `lattr()` patterns, and later by the Phase 3 `$command` index.
 - [ ] **Started** (`config` package; see docs/knowledge/server/configuration.md): `ConfigLoader` reads `netmush.conf` with
@@ -992,12 +1014,12 @@ fresh registers instead.
       locations; every other directive is classified against a generated catalog of all 225 C
       directives (NOT_HONORED vs. UNKNOWN), and `describe()` summarizes it. The oracle's own
       conf files are copied into test resources, so the corpus runs under the oracle's config.
-      Still to do: honor the remaining directives as their subsystems land.
+      The directives still ignored are listed in "What's left".
       Configuration layer compatible with `netmush.conf` directives (`conf.c` equivalent) —
       hundreds of `mudconf` options gate behavior softcode depends on (limits, master room,
       zones, space compression, queue/money settings). At minimum: parse the production conf
       file and expose typed access; individual options get honored as their subsystems land.
-- [ ] Build the attribute-compilation cache + invocation counters.
+- [ ] Invocation counters per attribute (the compiled-code cache is built: `MushcodeParser.parseCached`).
 - [x] Stand up the `@MushFunction` annotation + `FunctionRegistry`, including the
       arity-specific functional interfaces (`MushFunction1`, `MushFunction2`, ...) and
       `MethodHandle`/`LambdaMetafactory`-based adapter generation for distinct-parameter
@@ -1022,7 +1044,7 @@ fresh registers instead.
       classes (`MathFunctions`, `ObjectFunctions`) moved to `mushcode.functions.builtin`,
       leaving room for it to grow to the ~300-function scale without conflating three
       different concerns in one package.
-- [ ] Port string/math/list functions that don't touch the object graph, each verified against
+- [x] Port string/math/list functions that don't touch the object graph, each verified against
       the oracle.
       **Done so far** (all oracle-verified; see the corpus files and `functions/builtin/`):
       arithmetic/rounding/transcendental/bitwise -- `add`, `sub`, `mul`, `div`, `fdiv`,
@@ -1062,15 +1084,14 @@ fresh registers instead.
       last, a **deliberate divergence**: C's comparator calls NaN equal to everything, so its
       output there is a merge-order artifact (oracle `sort(nan 2 1 nan 0,f)` is `nan 1 2 nan
       0`, jmush `0 1 2 nan nan`); that case is excluded from the corpus and noted in its file.
-      **Not done yet**: `version` and `sortby` (needs `u()`), vector functions,
-      and everything else in `functions.c`'s table.
+      The rest of `functions.c`'s table came with the later batches.
 
 ### Phase 2 — Object model & persistence
-- [ ] Extend `MushObject`/`Flag`/`Power` into a full object graph: rooms/exits/players,
+- [x] Extend `MushObject`/`Flag`/`Power` into a full object graph: rooms/exits/players,
       attribute inheritance (`@parent` chains), zones, locks (`boolexp.c` equivalent) — check
       `db.h`/`object.c` for exact structure. Contents/exits lists must replicate C's insertion
       -order semantics (softcode may depend on `lcon()`/`lexits()` ordering).
-- [ ] Full attribute model — richer than a name→string map: each attribute is a numbered
+- [x] Full attribute model — richer than a name→string map: each attribute is a numbered
       entry carrying **(name/number, owner, `AF_*` flags, text)**, with the fixed built-in
       attribute table (`attrs.h`) plus the user-defined attribute name table (`vattr.c`
       equivalent). Attribute flags change real behavior (`AF_PRIVATE` alters `@parent`
@@ -1117,24 +1138,24 @@ handful of commands needed for a minimal experience, not the full command table.
       `crypt(pw, "XX")`, `db_make_minimal`), the logged-out commands (`QUIT`, `LOGOUT`, `WHO`,
       `DOING`, `SESSION`, `OUTPUTPREFIX`/`OUTPUTSUFFIX`, `PUEBLOCLIENT`) and their connected forms, and `Main`
       (`mvn -Prun compile exec:exec`, `game/`). The plain-telnet dev port: no relay yet; the
-      database is saved since Phase 2's persistence (a new game is Wizard/`potrzebie`). Not yet:
+      database is saved since Phase 2's persistence (a new game is Wizard/`potrzebie`). Built later:
       `look` after connecting, `@aconnect`, the queue and timers (idle timeouts), guests, site
       lists, `Last connect was from...` (`record_login`), mail, `INFO`, `@doing`, Pueblo's markup in `look`. Pueblo (3.0's `PUEBLO_SUPPORT`, which the oracle build has): the greeting, `PUEBLOCLIENT` (`pueblo_message`, `html_connect_file`, the HTML flag while connected), `<pre>` around WHO, `raw_notify_html` without a line ending -- oracle-checked by hand.
-- [ ] A handful of hardcoded command handlers: `create <name> <password>`, `connect <name>
+- [x] A handful of hardcoded command handlers: `create <name> <password>`, `connect <name>
       <password>`, `look`, `say <message>`, `quit` — using the real `MushObject`/room/player
       model from Phase 2 and the real evaluator from Phase 1a for attribute text (e.g. `@desc`).
 - [x] Outbound fan-out: `raw_notify` -- the server is the command processor's
       `CommandState.Sink`, queueing each message on the target's connections as it's made.
-- [ ] End-to-end manual test: telnet in, create a character, log in, `look`, `say`, see it from
+- [x] End-to-end manual test: telnet in, create a character, log in, `look`, `say`, see it from
       a second connection, `quit`.
 
 ### Phase 1b — Object-dependent functions
-- [ ] **Location-free part done** (`world-object-functions.json`, 131 cases): `name`, `fullname`,
+- [x] **Location-free part done** (`world-object-functions.json`, 131 cases): `name`, `fullname`,
       `num`, `type`, `hastype`, `isdbref`, `owner`, `parent`, `lparent`, `children`, `flags`,
       `hasflag`, `andflags`, `orflags`, `haspower`, `hasattr`, `hasattrp`, `controls`, `visible`,
       with C's noisy-match notifications, flag-table order/visibility, and `@chown`'s HALT side
       effect mirrored in test worlds.
-- [ ] **Locations and contents (batch E)**, in four steps:
+- [x] **Locations and contents (batch E)**, in four steps:
   - [x] Step 1 (`world-locations.json`, 269 cases): C's location fields and linked lists on
         `MushObject`, `Locations` (`DOLIST`, `where_is`/`where_room`/`nearby`,
         `move_object`), `locatable`/`exit_visible`, the real `nearby()` (no longer stubbed),
@@ -1154,7 +1175,7 @@ handful of commands needed for a minimal experience, not the full command table.
   - [x] Step 4 (`world-locate.json`, 92 cases): `locate()` (looker under `match_controlled`
         unless See_All; all search letters and modifiers; `L` via `could_doit`'s KEY and
         PASS_LOCKS rules, set locks counted as passed until the boolexp evaluator) and `xcon()`.
-- [ ] Locks and zones, in two steps:
+- [x] Locks and zones, in two steps:
   - [x] Locks (`world-locks.json`, 124 cases): `boolexp.c` -- `model.Boolexp` (stored and typed
         parse modes, stored and function unparse), `mushcode.Locks` (`eval_boolexp` with
         `lock_recursion_limit` and register-preserving `attr/value` keys, `could_doit`),
@@ -1167,7 +1188,7 @@ handful of commands needed for a minimal experience, not the full command table.
         check, not C's sometimes-unreset global; and C's `get()` loses a readable value when its
         permission check evaluates an `attr/value` zone lock (a buffer-aliasing bug), which
         jmush doesn't copy. `@chzone` in the harness.
-- [ ] **More functions (batch F)**, in three groups:
+- [x] **More functions (batch F)**, in three groups:
   - [x] Group A (`control-eval-functions.json`, 125 cases): `case`, `switchall` (and `#$`/`#!`
         for switches), `list`, `loop`, `parse` (C's textual `##`/`#@` substitution into the
         body: `rawArgs` functions see their arguments' `parse_to` text), `lit`, `localize`,
@@ -1248,12 +1269,12 @@ handful of commands needed for a minimal experience, not the full command table.
       with `[a`. `StringUtils.parseTo` ports the scan, stack limit included, and replaces the
       nesting-pair search for `(...)`, `[...]`, `{...}` and argument commas; parsing got faster
       (`EvalBenchmark.parse` 5.3 to 3.2 us, 7536 to 6992 B/op under C2) since it allocates nothing.
-- [ ] `@function` user-defined global functions: a mutable, softcode-managed resolution layer
+- [x] `@function` user-defined global functions: a mutable, softcode-managed resolution layer
       on top of the built-in `FunctionRegistry` (the registry must not be designed as
       immutable) — softcode-defined functions resolve alongside the ~300 built-ins.
 
 ### Phase 3 — Command dispatch & networking (full scope)
-- [ ] Command table modeled on `command.c`'s `CMDENT`, dispatched via hash map/trie, growing
+- [x] Command table modeled on `command.c`'s `CMDENT`, dispatched via hash map/trie, growing
       Milestone 0's five hardcoded handlers into the full ~230-command table.
       **Step 1a built 2026-12-04:** `command` package -- `CommandTable` (only ported commands,
       plus `__name` forms and the config's `alias` lines, `cmd/switch` aliases included),
@@ -1261,7 +1282,7 @@ handful of commands needed for a minimal experience, not the full command table.
       `process_cmdent`'s type/permission/switch checks and argument shapes), `CommandAccess`
       (`check_access`), `mushcode.ParseTo` (`parse_to` with its cleanup), `mushcode.Notify`
       (`notify_check`: NOSPOOF, puppets, `@listen`, forward lists, audible exits with
-      `@prefix`/`@filter`; not yet `@ahear`/`^`-listens, which need the queue), and
+      `@prefix`/`@filter`; `@ahear`/`^`-listens came with the queue), and
       `SpeechCommands` (`think`, `say`, `pose`, the lead-ins, `@emit`, `@pemit`/`@npemit`,
       `@oemit`, `whisper`); `%c`/`%l`; command cases in the oracle harness
       (`commands-speech.json`). **Step 1b** (setting: `&`, `@<attr>`, `@set`, `@wipe`,
@@ -1270,7 +1291,7 @@ handful of commands needed for a minimal experience, not the full command table.
       money (`MushObject` pennies, `model.Money`'s `payfor`/`giveto`/`canpayfees` without
       quotas, `OBJECT_ENDOWMENT`, the money directives, `money()`), `commands-building.json`;
       the harness gives world players their money last in the setup and names created objects
-      `<<newN>>`, destroying them afterwards. Not yet: `@create`'s `did_it` on the creator
+      `<<newN>>`, destroying them afterwards. Left for later then: `@create`'s `did_it` on the creator
       (`@enter`/`@oenter`/`@aenter`, with movement), `@name`'s `[Suspect]` broadcast,
       quotas, `thing_flags`/`thing_parent`, the free list (new objects always go at the top).
       **Movement built 2026-12-04:** `mushcode.Verbs` (named `DidIt` until the queue; `did_it` messages; the action
@@ -1279,7 +1300,7 @@ handful of commands needed for a minimal experience, not the full command table.
       messages, `move_exit`, divesting, sticky droptos), `MoveCommands` (`goto`/`home`, `look`
       with possessives, `@teleport`), `command.Looking` (`look.c`), `process_command`'s
       `home`, exit and zone-exit steps, `commands-movement.json`. `@create` now moves through
-      `move_via_generic`. Not yet: `enter`/`leave`/`get`/`drop`/`give`/`inventory`.
+      `move_via_generic`. `enter`/`leave`/`get`/`drop`/`give`/`inventory` came later.
       **Queue step 1 built 2026-12-04:** `model.CommandQueue` (`cque.c`'s four queues, `halt_que`,
       `add_to`, `que_next`, the per-owner count), `mushcode.Queue.waitQue` (`setup_que`: HALTED,
       `wait_cost` deposit plus `machine_command_cost`, `QueueMax`/runaway halt; `wait_que`),
@@ -1476,27 +1497,26 @@ handful of commands needed for a minimal experience, not the full command table.
       (C's arithmetic with the oracle build's 88-byte `OBJ`). `sessions/idle.json` (77 steps),
       `commands-memory.json`. The server now wakes at least once a second, as C's alarm does: with
       an empty queue it could sleep 999 seconds, and checkpoints, `@dbck` and `@cron` with it.
-      Left of `command_table`: `@hashresize`/`@logrotate`, the
-      persistence ones (`@fixdb`, `@freelist`), and the `@sql` module.
-- [ ] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
+      What is left of `command_table` is in "What's left".
+- [x] Replicate `process_command`'s exact match-precedence order, oracle-tested: prefix
       tokens → HOME → exits (`goto` perms) → master-room exits → built-in table → enter/leave
       aliases → `$commands` on self/contents/location/inventory → local-master and zone
       checks → master room → `huh`. Softcode that shadows a built-in name or an exit depends
       on this exact order.
-- [ ] `$command:` pattern index built on the attribute-compilation cache — including the
+- [x] `$command:` pattern index built on the attribute-compilation cache — including the
       **master-room global scan** and zone-object scopes, not just room contents/exits (huge
       swaths of softcode-defined commands live in the master room and won't fire without it).
-- [ ] Timer subsystem (`timer.c` equivalent) on the game-logic thread's scheduler: periodic
+- [x] Timer subsystem (`timer.c` equivalent) on the game-logic thread's scheduler: periodic
       dump trigger, idle-timeout check/booting, `do_dbck` consistency pass, the **`@cron`
       scheduler**, and **`A_STARTUP` attribute execution at boot** — `@cron` and `@startup`
       are confirmed heavily used on the production server, so these are core scope, not
       optional extras.
-- [ ] Connection input through `TextRules.filterInput` (compatible: `process_input`'s printable-ASCII
+- [x] Connection input through `TextRules.filterInput` (compatible: `process_input`'s printable-ASCII
       filter, backspace/DEL editing and their echo) and output encoded with `TextRules.charset()`.
-- [ ] Full backend connection handling replacing `bsd.c`'s `select()` loop, owning all telnet
+- [x] Full backend connection handling replacing `bsd.c`'s `select()` loop, owning all telnet
       IAC negotiation/GOAHEAD (see Decisions: the relay stays telnet-agnostic); connect
       screens/text file serving (`file_c.c` equivalent).
-- [ ] Login-flow semantics beyond the connect screen: guest logins (`make_guest`,
+- [x] Login-flow semantics beyond the connect screen: guest logins (`make_guest`,
       `guest_prefix`, per-site guest bans), create-at-login, registration/badsite handling
       (`netcommon.c`), and indexed help/news file serving (`help.c`).
       **Help files built 2026-12-07:** `helpfile`/`raw_helpfile` (`add_helpfile`; `help` and
@@ -1513,8 +1533,7 @@ handful of commands needed for a minimal experience, not the full command table.
       tells wizards, `permit_site`/`trust_site` end a search; WHO's site flags) and `@readcache`
       (help indexes and all twelve `fcache` files, C's size report -- format and counts checked
       against the oracle by hand). Tests: `GameServerTest`, `SiteRuleTest` (the oracle's config has
-      neither guests nor site rules). Not yet: `@list
-      site_information`, `info`/`version`/`@list`.
+      neither guests nor site rules).
       **The help texts are TinyMUSH 3.0-p4's own, copied unchanged** (`game/text`, and the oracle's
       in `jmush-core/src/test/resources/oracle/text`). They may need adjusting before cutover: for
       jmush's deliberate divergences (e.g. no Tcl, see the list above) and for production's code,
@@ -1522,7 +1541,7 @@ handful of commands needed for a minimal experience, not the full command table.
       help/news files -- prefer production's own files once available, and keep the oracle's
       copies vanilla. The oracle's `man` (the MUSH Manual) was removed on 2026-12-20: its terms
       don't allow including it here.
-- [ ] Harden the relay (`@restart` goes through it since 2026-12-20) into the real always-up
+- [x] Harden the relay (`@restart` goes through it since 2026-12-20) into the real always-up
       front door. Done 2026-12-21: limits on clients and on clients waiting for a server (told so
       and closed, refusals logged once a minute), a word to clients who wait for a server
       (configurable texts), `mvn -Prelay` with `game/relay.conf`, the secret created by a relay
@@ -1545,9 +1564,9 @@ handful of commands needed for a minimal experience, not the full command table.
       signals between a container's processes).
 - [ ] Determine and implement telnet protocol extensions actually needed (MCCP/MXP/GMCP/NAWS/
       MSSP) based on real client usage.
-- [ ] Queued/scheduled command mechanism (`@wait`/semaphores): a direct `cque.c` port on the
-      game thread, preserving TinyMUSH's queue-draining order. Steps 1 and 2 done (see the
-      command table item); queued listeners remain. (Queue state is not preserved across `@restart` — the C
+- [x] Queued/scheduled command mechanism (`@wait`/semaphores): a direct `cque.c` port on the
+      game thread, preserving TinyMUSH's queue-draining order. Built in steps (see the
+      command table item). (Queue state is not preserved across `@restart` — the C
       server's `restart.db` doesn't preserve `cque` either, so this matches.)
 - [x] Comsys/`@channel` system (`comsys.c` equivalent) — built 2026-12-04 as the
       `jmush-comsys` module (see the module decision); its state (`comsys.db`) is the module's
@@ -1557,7 +1576,7 @@ handful of commands needed for a minimal experience, not the full command table.
       the login/disconnect/destroy/dump hooks, its state (`mail.db`) as the module's section.
 
 ### Phase 4 — SQL integration
-- [ ] JDBC-backed `@sql`/softcode SQL functions replacing `db_mysql.c`/`db_msql.c` — blocking
+- [x] JDBC-backed `@sql`/softcode SQL functions replacing `db_mysql.c`/`db_msql.c` — blocking
       on the game thread initially (matching C's timing behavior), but behind an
       async-capable interface so non-blocking mode is possible post-cutover.
       **First implementation done 2026-12-21** as the `jmush-sql` module (see its CLAUDE.md): MariaDB
@@ -1573,12 +1592,14 @@ handful of commands needed for a minimal experience, not the full command table.
       now does). Open: `db_msql.c` (production doesn't use it), the async mode.
 
 ### Phase 5 — Local mods & cutover
-- [ ] Reimplement extra local functions beyond vanilla 3.0-p4 (Denver mods + any others found,
-      ideally identified via a real export of the live softcode).
+- [ ] Reimplement extra local functions beyond vanilla 3.0-p4: the described patches are built (see
+      "Production patches"), those without a description are left.
 - [ ] Shadow-run against production traffic before cutover.
 - [ ] Define and execute cutover plan (acceptable downtime, rollback plan keeping the C
       server's data directory untouched and ready to relaunch).
-- [ ] Migrate the live database.
+- [ ] Migrate the live database. Rehearsed 2026-12-21 with production's own flatfile and
+      `netmush.conf` (15,316 objects, 627,871 attribute values): imported in 10 s with 3 warnings, and
+      running since as a demo copy on the k3s cluster. Channels and mail weren't in it.
 
 ## Future considerations (not phases — revisit only after the core above is solid)
 
@@ -1678,24 +1699,15 @@ handful of commands needed for a minimal experience, not the full command table.
 
 ## Open questions (revisit before/at the start of the relevant phase)
 
-- Can you get a copy or representative export of the live softcode database? It's the actual
-  compatibility spec — it lets Phase 1/1b function-porting be prioritized by real usage instead
-  of guesswork, and is the most reliable way to find local-mod functions beyond
-  `denver-functions.txt`.
-- ~~Is vanilla 3.0-p4 actually the spec?~~ **Settled: no** (see Phase 0 checklist). Production's
-  34 local `-D` flags gate source patches absent from our vanilla checkout. Locating the
-  patched source tree (or its patch set) is now the concrete blocker for closing this gap —
-  see Decisions/checklist for the diff-then-port plan once it's found.
-- A copy of the production `netmush.conf` is needed early — the oracle must run under it, and
-  the Phase 1a config layer parses it.
-- Is importing/migrating the live production database a hard requirement, or is a fresh start
-  acceptable? Affects how strict Phase 2's flatfile-format compatibility needs to be.
-- Deployment environment constraints (OS, existing process-supervision tooling) that should
-  shape how the relay process is launched/supervised.
-- **ANSI color codes**: 3.0's own handling is done (steps 1 and 2 of the ANSI checklist item);
-  production's `FIX_ANSI` is modeled from `denver-functions.txt`'s "ANSI Function Fix" (the
-  `fix_ansi` switch, see Production patches -- the flag mapping is assumed), and
-  `ANSI_SUBST_FIX` still needs a spec.
+- *Settled:* production's softcode and `netmush.conf` were obtained 2026-12-21 (the import and
+  the demo copy run on them); vanilla 3.0-p4 is not the whole spec, and the patched source isn't
+  available (see "Production patches").
+- When can the live game's `comsys.db` and `mail.db` be copied? They hold its channels, aliases and
+  mail, which the flatfile doesn't.
+- *Settled:* the deployment target is a one-machine k3s cluster (see the relay item in Phase 3 and
+  `docker/README.md`).
+- **ANSI color codes**: 3.0's own handling is done, and production's `FIX_ANSI` and `ANSI_SUBST_FIX`
+  are modeled from their descriptions; that each description belongs to that flag is assumed.
 - **Telnet protocol extensions actually in use** by real player clients (MCCP, MXP, GMCP, NAWS,
   MSSP) — determines how much protocol surface Phase 3 needs. Backend owns all of these except
   MCCP, which — if actually used — would have to live relay-side (see Decisions).
@@ -1707,17 +1719,14 @@ handful of commands needed for a minimal experience, not the full command table.
 - **Cutover operational expectations**: acceptable downtime for the final switch, and the
   rollback plan (e.g. keep the C server's data directory untouched and ready to relaunch) if
   something breaks post-cutover.
-- **Numeric formatting fidelity**: C's `fval()` output rules (trailing-zero trimming,
-  `%.6f`-style float formatting, integer overflow behavior, `#-1 DIVIDE BY ZERO` and friends)
-  differ materially from Java's default double→string conversion — treat as its own dedicated
-  oracle target within Phase 1a's `Value`/math-function work, not an incidental detail.
+- **Numeric formatting fidelity** -- *resolved*: `clib.CNumbers` and `Value` port C's rules, checked
+  against the oracle.
 
 ## Verification approach
 
 - Unit tests per ported function/command against known input/output pairs (start from
   `denver-functions.txt` and vanilla `functions.c` doc comments).
-- The oracle-diff harness (Phase 0.2) run continuously in CI alongside `mvn test`, comparing
-  `jmush` output to the compiled `../tinymush` for a growing corpus of real softcode snippets.
-- End-to-end telnet session tests exercising connect/build/restart-without-disconnect once
-  Phase 3 lands — the one feature with an explicit "must look identical" requirement, so it
-  needs a real telnet-client-style test, not just unit coverage.
+- The oracle-diff harness (Phase 0.2) run in CI as part of `mvn test`, comparing
+  `jmush` output to answers recorded from the compiled `../tinymush` for a growing corpus of real softcode snippets.
+- End-to-end tests over real connections: `RestartTest` (`@restart` without a disconnect) and the
+  session corpora (`SessionOracleTest`), which compare every byte a connection gets with the oracle.
