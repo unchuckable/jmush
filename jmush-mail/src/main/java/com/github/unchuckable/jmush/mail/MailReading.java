@@ -118,33 +118,57 @@ final class MailReading {
             ms,
             false,
             (mp, i) -> {
-              String text = mail.message(mp.number);
-              MailSupport.notify(ctx, player, MailSupport.DASH_LINE);
-              MailSupport.notify(
+              show(
                   ctx,
                   player,
-                  String.format(
-                      Locale.ROOT,
-                      "%-3d         From:  %-"
-                          + MailSupport.NAME_WIDTH
-                          + "s  At: %-25s  %s\r\n"
-                          + "Fldr   : %-2d Status: %s\r\nTo     : %-65s\r\nSubject: %-65s",
-                      i,
-                      MailSupport.name(db, mp.from),
-                      mp.time,
-                      MailSupport.connectedFor(db, player, mp.from) ? " (Conn)" : "      ",
-                      folder,
-                      MailSupport.statusString(mp),
-                      MailComposing.nameList(db, mp.tolist),
-                      mp.subject));
-              MailSupport.notify(ctx, player, MailSupport.DASH_LINE);
-              MailSupport.notify(ctx, player, text);
-              MailSupport.notify(ctx, player, MailSupport.DASH_LINE);
+                  mp,
+                  i,
+                  folder,
+                  MailSupport.statusString(mp),
+                  "To     : %-65s\r\n".formatted(MailComposing.nameList(db, mp.tolist)),
+                  mail.message(mp.number));
               mp.read |= Mail.M_ISREAD;
             });
     if (selected == 0) {
       MailSupport.notify(ctx, player, "MAIL: You don't have that many matching messages!");
     }
+  }
+
+  /**
+   * Message {@code i} as {@code @mail/read} and {@code /review} show it; {@code toLine} is the
+   * whole "To" line, or empty for none.
+   */
+  private static void show(
+      ExecutionContext ctx,
+      MushObject player,
+      MailItem mp,
+      int i,
+      int folder,
+      String status,
+      String toLine,
+      String text) {
+    Database db = ctx.database();
+    MailSupport.notify(ctx, player, MailSupport.DASH_LINE);
+    MailSupport.notify(
+        ctx,
+        player,
+        String.format(
+            Locale.ROOT,
+            "%-3d         From:  %-"
+                + MailSupport.NAME_WIDTH
+                + "s  At: %-25s  %s\r\n"
+                + "Fldr   : %-2d Status: %s\r\n%sSubject: %-65s",
+            i,
+            MailSupport.name(db, mp.from),
+            mp.time,
+            MailSupport.connectedFor(db, player, mp.from) ? " (Conn)" : "      ",
+            folder,
+            status,
+            toLine,
+            mp.subject));
+    MailSupport.notify(ctx, player, MailSupport.DASH_LINE);
+    MailSupport.notify(ctx, player, text);
+    MailSupport.notify(ctx, player, MailSupport.DASH_LINE);
   }
 
   /** {@code do_mail_list}: with {@code sub}, subjects; else times. */
@@ -260,26 +284,7 @@ final class MailReading {
           String status = MailSupport.statusString(mp);
           String msg =
               MailComposing.exec(ctx, player, mail.message(mp.number), MailComposing.MESSAGE_FLAGS);
-          MailSupport.notify(ctx, player, MailSupport.DASH_LINE);
-          MailSupport.notify(
-              ctx,
-              player,
-              String.format(
-                  Locale.ROOT,
-                  "%-3d         From:  %-"
-                      + MailSupport.NAME_WIDTH
-                      + "s  At: %-25s  %s\r\n"
-                      + "Fldr   : %-2d Status: %s\r\nSubject: %-65s",
-                  i,
-                  MailSupport.name(db, mp.from),
-                  mp.time,
-                  MailSupport.connectedFor(db, player, mp.from) ? " (Conn)" : "      ",
-                  0,
-                  status,
-                  mp.subject));
-          MailSupport.notify(ctx, player, MailSupport.DASH_LINE);
-          MailSupport.notify(ctx, player, msg);
-          MailSupport.notify(ctx, player, MailSupport.DASH_LINE);
+          show(ctx, player, mp, i, 0, status, "", msg);
         }
       }
     }

@@ -156,30 +156,71 @@ final class MailComposing {
     }
   }
 
+  /** Whether {@code player} may start a message from message {@code msg}; says why not. */
+  private static boolean mayStartFrom(ExecutionContext ctx, MushObject player, String msg) {
+    if (player.hasFlag(Flag.PLAYER_MAILS)) {
+      MailSupport.notify(ctx, player, "MAIL: Mail message already in progress.");
+      return false;
+    }
+    if (msg.isEmpty()) {
+      MailSupport.notify(ctx, player, "MAIL: No message list.");
+      return false;
+    }
+    return true;
+  }
+
+  /** Message number {@code msg}, or {@code null} after saying one can't {@code verb} it. */
+  private static MailItem original(
+      ExecutionContext ctx, Mail mail, MushObject player, String msg, String verb) {
+    int num = CNumbers.atoi(msg);
+    if (num == 0) {
+      MailSupport.notify(ctx, player, "MAIL: I don't understand that message number.");
+      return null;
+    }
+    MailItem mp = MailReading.fetch(ctx.database(), mail, player, num);
+    if (mp == null) {
+      MailSupport.notify(ctx, player, "MAIL: You can't " + verb + " non-existent messages.");
+    }
+    return mp;
+  }
+
+  /** The recipient list of a reply to all: the message's other recipients, then its sender. */
+  private static String everyone(Database db, MailItem mp) {
+    StringBuilder names = new StringBuilder();
+    for (String p : mp.tolist.split(" ")) {
+      if (p.isEmpty()) {
+        continue;
+      }
+      if (p.charAt(0) == '*') {
+        Lbuf.appendSafeStr(names, p);
+        Lbuf.appendSafeStr(names, " ");
+      } else if (CNumbers.atoi(p) != mp.from) {
+        Lbuf.appendTruncating(names, "\"");
+        Lbuf.appendSafeStr(names, MailSupport.name(db, CNumbers.atoi(p)));
+        Lbuf.appendTruncating(names, "\"");
+        Lbuf.appendSafeStr(names, " ");
+      }
+    }
+    Lbuf.appendTruncating(names, " ");
+    Lbuf.appendTruncating(names, "\"");
+    Lbuf.appendSafeStr(names, MailSupport.name(db, mp.from));
+    Lbuf.appendTruncating(names, "\"");
+    return names.toString();
+  }
+
   /** {@code do_mail_fwd}: starts a message carrying message {@code msg}'s text. */
   static void forward(
       ExecutionContext ctx, Mail mail, MushObject player, String msg, String tolist) {
     Database db = ctx.database();
-    if (player.hasFlag(Flag.PLAYER_MAILS)) {
-      MailSupport.notify(ctx, player, "MAIL: Mail message already in progress.");
-      return;
-    }
-    if (msg.isEmpty()) {
-      MailSupport.notify(ctx, player, "MAIL: No message list.");
+    if (!mayStartFrom(ctx, player, msg)) {
       return;
     }
     if (tolist.isEmpty()) {
       MailSupport.notify(ctx, player, "MAIL: To whom should I forward?");
       return;
     }
-    int num = CNumbers.atoi(msg);
-    if (num == 0) {
-      MailSupport.notify(ctx, player, "MAIL: I don't understand that message number.");
-      return;
-    }
-    MailItem mp = MailReading.fetch(db, mail, player, num);
+    MailItem mp = original(ctx, mail, player, msg, "forward");
     if (mp == null) {
-      MailSupport.notify(ctx, player, "MAIL: You can't forward non-existent messages.");
       return;
     }
     if (expmailStart(
@@ -210,49 +251,14 @@ final class MailComposing {
   static void reply(
       ExecutionContext ctx, Mail mail, MushObject player, String msg, boolean all, int key) {
     Database db = ctx.database();
-    if (player.hasFlag(Flag.PLAYER_MAILS)) {
-      MailSupport.notify(ctx, player, "MAIL: Mail message already in progress.");
+    if (!mayStartFrom(ctx, player, msg)) {
       return;
     }
-    if (msg.isEmpty()) {
-      MailSupport.notify(ctx, player, "MAIL: No message list.");
-      return;
-    }
-    int num = CNumbers.atoi(msg);
-    if (num == 0) {
-      MailSupport.notify(ctx, player, "MAIL: I don't understand that message number.");
-      return;
-    }
-    MailItem mp = MailReading.fetch(db, mail, player, num);
+    MailItem mp = original(ctx, mail, player, msg, "reply to");
     if (mp == null) {
-      MailSupport.notify(ctx, player, "MAIL: You can't reply to non-existent messages.");
       return;
     }
-    String tolist;
-    if (all) {
-      StringBuilder names = new StringBuilder();
-      for (String p : mp.tolist.split(" ")) {
-        if (p.isEmpty()) {
-          continue;
-        }
-        if (p.charAt(0) == '*') {
-          Lbuf.appendSafeStr(names, p);
-          Lbuf.appendSafeStr(names, " ");
-        } else if (CNumbers.atoi(p) != mp.from) {
-          Lbuf.appendTruncating(names, "\"");
-          Lbuf.appendSafeStr(names, MailSupport.name(db, CNumbers.atoi(p)));
-          Lbuf.appendTruncating(names, "\"");
-          Lbuf.appendSafeStr(names, " ");
-        }
-      }
-      Lbuf.appendTruncating(names, " ");
-      Lbuf.appendTruncating(names, "\"");
-      Lbuf.appendSafeStr(names, MailSupport.name(db, mp.from));
-      Lbuf.appendTruncating(names, "\"");
-      tolist = names.toString();
-    } else {
-      tolist = msg;
-    }
+    String tolist = all ? everyone(db, mp) : msg;
     String subject = mp.subject.startsWith("Re:") ? mp.subject : "Re: " + mp.subject;
     if (expmailStart(ctx, mail, player, tolist, subject)) {
       if ((key & MailCommands.MAIL_QUOTE) != 0) {

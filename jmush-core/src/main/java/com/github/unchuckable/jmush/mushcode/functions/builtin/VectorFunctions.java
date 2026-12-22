@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
 import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendElement;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
@@ -134,11 +135,8 @@ public final class VectorFunctions {
     }
     double length = Math.sqrt(squares);
     StringBuilder out = new StringBuilder();
-    for (int i = 0; i < v.length; i++) {
-      if (i > 0) {
-        appendSafeSep(out, osep);
-      }
-      appendSafeStr(out, Value.ofDouble(v[i] / length).asString());
+    for (double x : v) {
+      appendElement(out, osep, Value.ofDouble(x / length).asString());
     }
     return Value.of(out.toString());
   }
