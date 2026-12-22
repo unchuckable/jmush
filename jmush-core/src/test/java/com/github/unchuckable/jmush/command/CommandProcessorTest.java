@@ -2,12 +2,11 @@ package com.github.unchuckable.jmush.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.model.Database;
-import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.TestParsers;
@@ -36,24 +35,9 @@ class CommandProcessorTest {
   @BeforeEach
   void setUp() {
     db = new Database();
-    room =
-        new MushObject()
-            .setDbRef(DbRef.of(0))
-            .setName("Room")
-            .setType(ObjectType.ROOM)
-            .setOwner(DbRef.of(1));
-    MushObject god =
-        new MushObject()
-            .setDbRef(DbRef.of(1))
-            .setName("God")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(1));
-    player =
-        new MushObject()
-            .setDbRef(DbRef.of(2))
-            .setName("Player")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(2));
+    room = TestGames.object(0, "Room", ObjectType.ROOM, 1);
+    MushObject god = TestGames.object(1, "God", ObjectType.PLAYER, 1);
+    player = TestGames.object(2, "Player", ObjectType.PLAYER, 2);
     db.add(room);
     db.add(god);
     db.add(player);
@@ -85,13 +69,7 @@ class CommandProcessorTest {
   }
 
   private static List<String> received(ExecutionContext ctx, MushObject who) {
-    List<String> out = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(who.getDbRef())) {
-        out.add(n.message());
-      }
-    }
-    return out;
+    return TestGames.told(ctx, who);
   }
 
   private List<String> type(String line) {
@@ -184,13 +162,7 @@ class CommandProcessorTest {
 
   @Test
   void aHaltedObjectsCommandIsRefusedToItsOwner() {
-    MushObject thing =
-        new MushObject()
-            .setDbRef(DbRef.of(3))
-            .setName("Thing")
-            .setType(ObjectType.THING)
-            .setOwner(DbRef.of(2))
-            .addFlag(Flag.HALTED);
+    MushObject thing = TestGames.object(3, "Thing", ObjectType.THING, 2).addFlag(Flag.HALTED);
     db.add(thing);
     ExecutionContext ctx = processor.process(thing, player, false, "think hi", List.of());
     assertEquals(List.of("Attempt to execute command by halted object #3"), received(ctx, player));

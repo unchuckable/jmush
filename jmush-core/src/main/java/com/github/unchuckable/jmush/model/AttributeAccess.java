@@ -17,12 +17,6 @@ import java.util.Set;
 public final class AttributeAccess {
 
   /**
-   * {@code mudconf.parent_nest_lim}'s default; the limit in effect is the database's {@code
-   * parent_recursion_limit} config setting.
-   */
-  public static final int PARENT_NEST_LIMIT = 10;
-
-  /**
    * A looked-up attribute: its text ({@code ""} if none was found), its effective owner and its
    * instance flags -- what {@code atr_get}/{@code atr_pget} hand back through their out-parameters.
    */
@@ -65,10 +59,10 @@ public final class AttributeAccess {
 
   /**
    * {@code atr_pget}: {@code thing}'s value, else the nearest ancestor's, walking {@code @parent}
-   * links up to {@link #PARENT_NEST_LIMIT} levels through good objects. An ancestor's value flagged
-   * {@link AttributeFlag#PRIVATE} is skipped; if the attribute's <em>definition</em> is private,
-   * the walk stops after {@code thing} itself. A value without an explicit owner gets {@code
-   * thing}'s owner -- the object being read, even when the value came from an ancestor.
+   * links up to {@code parent_recursion_limit} levels through good objects. An ancestor's value
+   * flagged {@link AttributeFlag#PRIVATE} is skipped; if the attribute's <em>definition</em> is
+   * private, the walk stops after {@code thing} itself. A value without an explicit owner gets
+   * {@code thing}'s owner -- the object being read, even when the value came from an ancestor.
    */
   public static Resolved getInherited(
       Database db, MushObject thing, AttributeDefinition attribute) {

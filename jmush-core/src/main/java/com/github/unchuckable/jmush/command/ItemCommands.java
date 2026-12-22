@@ -21,6 +21,7 @@ import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
+import com.github.unchuckable.jmush.mushcode.Payment;
 import com.github.unchuckable.jmush.mushcode.Verbs;
 import java.util.List;
 
@@ -487,8 +488,7 @@ final class ItemCommands {
     int cost = CNumbers.atoi(costText);
     if (key == KILL_KILL) {
       cost = Math.min(Math.max(cost, db.config().killMinCost()), db.config().killMaxCost());
-      if (!Money.payFor(db, player, cost)) {
-        Notify.notify(ctx, player, "You don't have enough " + db.config().moneyNamePlural() + ".");
+      if (!Payment.payOrTell(ctx, player, cost)) {
         return;
       }
     } else {

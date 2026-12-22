@@ -1750,72 +1750,157 @@ public final class MushConfig {
     };
   }
 
-  // --- applying directives (ConfigLoader) ---
+  // --- applying directives (ConfigLoader, @admin) ---
 
   /**
-   * {@code cf_set}: applies one directive, recording its source; {@code include} is the loader's.
+   * One directive being given a value, by a line of the file ({@code tell} is null: problems become
+   * {@link Diagnostic}s) or at runtime ({@code tell} gets C's messages). Its readers are C's value
+   * handlers, which differ between the two only in what they say, and in refusing: {@link #status}
+   * is what the handler returned.
+   */
+  private final class Change {
+
+    private final String name;
+    private final String value;
+    private final Source source;
+    private final Consumer<String> tell;
+
+    /** C's status: 0 set, 1 partly, -1 refused. */
+    private int status;
+
+    private Change(String name, String value, Source source, Consumer<String> tell) {
+      this.name = name;
+      this.value = value;
+      this.source = source;
+      this.tell = tell;
+    }
+
+    private boolean atRuntime() {
+      return tell != null;
+    }
+
+    /** Reports a problem of a line of the file; at runtime C says nothing about it. */
+    private void invalid(String detail) {
+      if (!atRuntime()) {
+        report(Diagnostic.Kind.INVALID_VALUE, name, detail, source);
+      }
+    }
+
+    /** Passes a message on that is the same in both cases. */
+    private void problem(String message) {
+      if (atRuntime()) {
+        tell.accept(message);
+      } else {
+        invalid(message);
+      }
+    }
+
+    /** Remembers where the value came from. */
+    private void applied() {
+      sources.put(name, source);
+    }
+
+    private int refuse() {
+      status = -1;
+      return status;
+    }
+
+    /**
+     * {@code cf_bool}: {@code search_nametab} over {@code true}/{@code false}/{@code yes}/{@code
+     * no}/{@code 1}/{@code 0}, accepting any non-empty case-insensitive prefix; anything else is
+     * false.
+     */
+    private int bool() {
+      OptionWord word = option(BOOL_WORDS, value);
+      if (word != null) {
+        return word.value();
+      }
+      invalid(value + " (read as false)");
+      return 0;
+    }
+
+    /**
+     * {@code cf_int}: refused if the catalog's cap ({@code limit}, when positive) is below {@code
+     * atoi(value)}; else {@code sscanf("%d")} (see {@link CNumbers#scanInt}), which C counts as a
+     * success even if it read nothing. Empty: the value stays.
+     */
+    private OptionalInt integer(ConfigDirective directive) {
+      int cap = directive.limit();
+      if (cap > 0 && CNumbers.atoi(value) > cap) {
+        if (atRuntime()) {
+          tell.accept("Value exceeds limit of " + cap);
+        }
+        invalid(value + " (value exceeds limit of " + cap + "; ignored)");
+        refuse();
+        return OptionalInt.empty();
+      }
+      OptionalInt read = CNumbers.scanInt(value);
+      if (read.isEmpty()) {
+        invalid(value + " (ignored)");
+      }
+      return read;
+    }
+
+    /** {@code cf_string}: cut to one less than the buffer size ({@code limit}), if that is set. */
+    private String string(ConfigDirective directive) {
+      int size = directive.limit();
+      if (size <= 0 || value.length() < size) {
+        return value;
+      }
+      if (atRuntime()) {
+        tell.accept("String truncated");
+      }
+      invalid(value + " (string truncated to " + (size - 1) + " characters)");
+      status = 1;
+      return value.substring(0, size - 1);
+    }
+  }
+
+  /**
+   * {@code cf_set}: applies one directive of the file, recording its source; {@code include} is the
+   * loader's.
    */
   void set(String name, String value, Source source) {
-    ProductionPatch patch = ProductionPatch.byDirective(name);
-    if (patch != null) {
-      if (cfBool(name, value, source) != 0) {
-        patches.add(patch);
-      } else {
-        patches.remove(patch);
-      }
-      sources.put(name, source);
-      return;
+    Change change = new Change(name, value, source, null);
+    if (!applyTable(change)) {
+      apply(change);
     }
-    if (name.equals("module")) {
-      addModule(CLocale.strip(value), source);
-      return;
-    }
-    Setting setting = Setting.BY_NAME.get(name);
-    if (setting != null) {
-      apply(setting, value, source);
-      return;
-    }
-    Optional<ConfigDirective> found = ConfigDirectives.byName(name);
-    if (found.isEmpty()) {
-      unknownValues.put(name, value);
-      sources.put(name, source);
-      report(Diagnostic.Kind.UNKNOWN_DIRECTIVE, name, value, source);
-      return;
-    }
-    ConfigDirective directive = found.get();
+  }
+
+  /**
+   * {@code cf_set} while running ({@code @admin}), after the caller has found {@code name} ({@link
+   * #isDirective}) and checked {@link #setPermissions}: C's handler for the directive with its
+   * runtime behaviour, its messages told to the setter. Returns C's status: {@code 0} set, {@code
+   * 1} partly ({@code String truncated}), {@code -1} refused. A site rule goes to the front of its
+   * list, as C links runtime entries first; {@code include} and the help files only work at
+   * startup. Directives jmush doesn't honor keep their value for {@code config()} only, and their
+   * handlers' own checks aren't made. The directives whose tables live elsewhere ({@code access},
+   * {@code alias}, {@code flag_alias}, {@code attr_alias}, {@code function_alias}, {@code
+   * config_access}, {@code config_read_access}) are the caller's.
+   */
+  public int setAtRuntime(String name, String value, Source source, Consumer<String> tell) {
+    return apply(new Change(name, value, source, tell));
+  }
+
+  /**
+   * The directives only the file sets here: lines collected for the tables that live elsewhere, and
+   * C's static ones. Whether {@code change} was one.
+   */
+  private boolean applyTable(Change change) {
+    String name = change.name;
+    String value = change.value;
+    Source source = change.source;
     switch (name) {
+      case "module" -> addModule(CLocale.strip(value), source);
       case "flag_alias" -> alias(flagAliases, name, value, source, false);
       case "attr_alias" -> alias(attributeAliases, name, value, source, true);
       case "function_alias" -> alias(functionAliases, name, value, source, false);
       case "alias" -> commandAlias(name, value, source);
       case "access" -> commandAccess.add(new AccessLine(value, source));
-      case "attr_access",
-              "attr_cmd_access",
-              "flag_access",
-              "function_access",
-              "list_access",
-              "logout_cmd_access",
-              "power_access",
-              "user_attr_access" ->
-          tableAccess.add(new TableAccessLine(name, value, source));
       case "config_access" -> configAccess.add(new ConfigAccessLine(value, false, source));
       case "config_read_access" -> configAccess.add(new ConfigAccessLine(value, true, source));
-      case "forbid_site",
-              "register_site",
-              "guest_site",
-              "permit_site",
-              "suspect_site",
-              "trust_site" ->
-          addSite(
-              name,
-              value,
-              source,
-              false,
-              detail -> report(Diagnostic.Kind.INVALID_VALUE, name, detail, source));
       case "helpfile" -> helpFile(name, value, source, false);
       case "raw_helpfile" -> helpFile(name, value, source, true);
-      case "bad_name" -> badName(value, false);
-      case "good_name" -> badName(value, true);
       case "player_flags",
               "room_flags",
               "exit_flags",
@@ -1827,79 +1912,136 @@ public final class MushConfig {
         // cf_option
         OptionWord action = option(SIGNAL_ACTIONS, CLocale.strip(value));
         if (action == null) {
-          report(Diagnostic.Kind.INVALID_VALUE, name, "Value not found: " + value, source);
-          return;
+          change.invalid("Value not found: " + value);
+        } else {
+          signalActionExit = action.value() == 1;
+          change.applied();
         }
-        signalActionExit = action.value() == 1;
-        sources.put(name, source);
       }
-      case "log", "log_options" ->
-          setLog(
-              name,
-              value,
-              source,
-              detail -> report(Diagnostic.Kind.INVALID_VALUE, name, detail, source));
       default -> {
-        unhonoredValues.put(name, value);
-        report(
-            Diagnostic.Kind.NOT_HONORED,
-            name,
-            value.isEmpty() ? directive.description() : value,
-            source);
-        recordUnhonoredDisplay(directive, value, source);
-        sources.put(name, source);
+        if (!TABLE_ACCESS_DIRECTIVES.contains(name)) {
+          return false;
+        }
+        tableAccess.add(new TableAccessLine(name, value, source));
+      }
+    }
+    return true;
+  }
+
+  /** Every other directive, from the file or at runtime; C's status. */
+  private int apply(Change change) {
+    String name = change.name;
+    ProductionPatch patch = ProductionPatch.byDirective(name);
+    if (patch != null) {
+      if (change.bool() != 0) {
+        patches.add(patch);
+      } else {
+        patches.remove(patch);
+      }
+      change.applied();
+      return 0;
+    }
+    Setting setting = Setting.BY_NAME.get(name);
+    if (setting != null) {
+      return apply(setting, change);
+    }
+    switch (name) {
+      case "forbid_site",
+          "register_site",
+          "guest_site",
+          "permit_site",
+          "suspect_site",
+          "trust_site" -> {
+        return addSite(change);
+      }
+      case "bad_name", "good_name" -> {
+        badName(change.value, name.equals("good_name"));
+        change.applied();
+        return 0;
+      }
+      case "log", "log_options" -> {
+        return setLog(change);
+      }
+      case "include", "module", "helpfile", "raw_helpfile" -> {
+        return change.refuse(); // only valid during startup
+      }
+      default -> {
+        return applyUnhonored(change);
       }
     }
   }
 
   /**
-   * Applies an honored directive by its row's kind. Every row but jmush's own ({@code text_mode})
-   * is in C's catalog, which holds the limits {@code cf_int} and {@code cf_string} check.
+   * Applies an honored directive by its row's kind. Every row but jmush's own is in C's catalog,
+   * which holds the limits {@code cf_int} and {@code cf_string} check.
    */
-  private void apply(Setting setting, String value, Source source) {
-    String name = setting.directive;
+  private int apply(Setting setting, Change change) {
+    boolean ours = setting.jmushDescription != null; // no catalog limits
     int i = setting.ordinal();
     switch (setting.kind) {
-      case BOOL -> ints[i] = cfBool(name, value, source);
+      case BOOL -> ints[i] = change.bool();
       case INT ->
           ints[i] =
-              setting.jmushDescription != null
-                  ? CNumbers.atoi(value) // jmush's own: no catalog limits
-                  : cfInt(catalogEntry(name), value, source).orElse(ints[i]);
-      case STRING ->
-          strings[i] =
-              setting.jmushDescription != null
-                  ? value
-                  : cfString(catalogEntry(name), value, source);
-      case TEXT_MODE -> {
-        setTextMode(name, value, source); // records its source only if accepted
-        return;
+              ours
+                  ? CNumbers.atoi(change.value)
+                  : change.integer(catalogEntry(change.name)).orElse(ints[i]);
+      case STRING -> strings[i] = ours ? change.value : change.string(catalogEntry(change.name));
+      case TEXT_MODE -> setTextMode(change);
+    }
+    if (change.status >= 0) {
+      change.applied();
+    }
+    return change.status;
+  }
+
+  /**
+   * A directive jmush doesn't honor, or doesn't know: only its value is kept, and what {@code
+   * config()} would show after C's handler took it.
+   */
+  private int applyUnhonored(Change change) {
+    String name = change.name;
+    ConfigDirective directive = ConfigDirectives.byName(name).orElse(null);
+    if (directive == null) {
+      if (change.atRuntime() && !claimed.containsKey(name)) {
+        return change.refuse();
+      }
+      unknownValues.put(name, change.value);
+      if (!change.atRuntime()) {
+        report(Diagnostic.Kind.UNKNOWN_DIRECTIVE, name, change.value, change.source);
+      }
+      change.applied();
+      return 0;
+    }
+    if (!change.atRuntime()) {
+      report(
+          Diagnostic.Kind.NOT_HONORED,
+          name,
+          change.value.isEmpty() ? directive.description() : change.value,
+          change.source);
+    }
+    switch (directive.handler()) {
+      case BOOL -> unhonoredDisplay.put(name, Integer.toString(change.bool()));
+      case INT ->
+          change
+              .integer(directive)
+              .ifPresent(read -> unhonoredDisplay.put(name, Integer.toString(read)));
+      case STRING -> unhonoredDisplay.put(name, change.string(directive));
+      case CONST -> change.refuse(); // cf_const refuses any change
+      case OTHER -> {
+        // isn't displayed
       }
     }
-    sources.put(name, source);
+    // what the file says is kept even if C refuses it, for describe() and modules
+    if (change.status >= 0 || !change.atRuntime()) {
+      unhonoredValues.put(name, change.value);
+      change.applied();
+    }
+    return change.status;
   }
 
   private static ConfigDirective catalogEntry(String name) {
     return ConfigDirectives.byName(name)
         .orElseThrow(() -> new IllegalStateException(name + " is not in C's catalog"));
-  }
-
-  /** What {@code config()} would show after C's handler took {@code value}. */
-  private void recordUnhonoredDisplay(ConfigDirective directive, String value, Source source) {
-    String name = directive.name();
-    switch (directive.handler()) {
-      case BOOL -> unhonoredDisplay.put(name, Integer.toString(cfBool(name, value, source)));
-      case INT -> {
-        OptionalInt read = cfInt(directive, value, source);
-        if (read.isPresent()) {
-          unhonoredDisplay.put(name, Integer.toString(read.getAsInt()));
-        }
-      }
-      case STRING -> unhonoredDisplay.put(name, cfString(directive, value, source));
-      case CONST, OTHER -> {
-        // cf_const refuses any change; other kinds aren't displayed
-      }
-    }
   }
 
   void includeFailed(String file, Source source) {
@@ -1929,70 +2071,18 @@ public final class MushConfig {
     }
   }
 
-  /** A {@code text_mode} line (jmush's own directive). */
-  private void setTextMode(String name, String value, Source source) {
-    String v = CLocale.toLower(value);
-    if (!v.equals("compatible")) {
-      report(
-          Diagnostic.Kind.INVALID_VALUE,
-          name,
+  /** {@code text_mode} (jmush's own directive, static). */
+  private void setTextMode(Change change) {
+    String v = CLocale.toLower(change.value);
+    if (change.atRuntime() || !v.equals("compatible")) {
+      change.invalid(
           v.equals("unicode")
               ? "unicode isn't implemented yet; staying compatible"
-              : "expected compatible or unicode: " + value,
-          source);
+              : "expected compatible or unicode: " + change.value);
+      change.refuse();
       return;
     }
     textMode = TextMode.COMPATIBLE;
-    sources.put(name, source);
-  }
-
-  /**
-   * {@code cf_bool}: {@code search_nametab} over {@code true}/{@code false}/{@code yes}/{@code
-   * no}/{@code 1}/{@code 0}, accepting any non-empty case-insensitive prefix; anything else is
-   * false (reported as invalid).
-   */
-  private int cfBool(String name, String value, Source source) {
-    OptionWord word = option(BOOL_WORDS, value);
-    if (word != null) {
-      return word.value();
-    }
-    report(Diagnostic.Kind.INVALID_VALUE, name, value + " (read as false)", source);
-    return 0;
-  }
-
-  /**
-   * {@code cf_int}: refused if the catalog's cap ({@code limit}, when positive) is below {@code
-   * atoi(value)}; else {@code sscanf("%d")} (see {@link CNumbers#scanInt}). Empty: the value stays.
-   */
-  private OptionalInt cfInt(ConfigDirective directive, String value, Source source) {
-    int cap = directive.limit();
-    if (cap > 0 && CNumbers.atoi(value) > cap) {
-      report(
-          Diagnostic.Kind.INVALID_VALUE,
-          directive.name(),
-          value + " (value exceeds limit of " + cap + "; ignored)",
-          source);
-      return OptionalInt.empty();
-    }
-    OptionalInt read = CNumbers.scanInt(value);
-    if (read.isEmpty()) {
-      report(Diagnostic.Kind.INVALID_VALUE, directive.name(), value + " (ignored)", source);
-    }
-    return read;
-  }
-
-  /** {@code cf_string}: cut to one less than the buffer size ({@code limit}), if that is set. */
-  private String cfString(ConfigDirective directive, String value, Source source) {
-    int size = directive.limit();
-    if (size > 0 && value.length() >= size) {
-      report(
-          Diagnostic.Kind.INVALID_VALUE,
-          directive.name(),
-          value + " (string truncated to " + (size - 1) + " characters)",
-          source);
-      return value.substring(0, size - 1);
-    }
-    return value;
   }
 
   private void report(Diagnostic.Kind kind, String directive, String detail, Source source) {
@@ -2035,22 +2125,21 @@ public final class MushConfig {
           "trust_site", new SiteDirective(true, 0));
 
   /**
-   * {@code cf_site}: a rule of the {@code name} directive's kind -- at the end of its list from the
-   * file (whose lines apply in order), first at runtime. Returns C's status: 0, or -1 for a value
-   * that isn't a site (told to {@code problem}).
+   * {@code cf_site}: a rule of the directive's kind -- at the end of its list from the file (whose
+   * lines apply in order), first at runtime. Returns C's status: 0, or -1 for a value that isn't a
+   * site.
    */
-  private int addSite(
-      String name, String value, Source source, boolean atRuntime, Consumer<String> problem) {
-    SiteDirective directive = SITE_DIRECTIVES.get(name);
+  private int addSite(Change change) {
+    SiteDirective directive = SITE_DIRECTIVES.get(change.name);
     List<SiteRule> list = directive.suspect() ? suspectSites : accessSites;
     try {
-      SiteRule rule = SiteRule.parse(value, directive.flag());
-      list.add(atRuntime ? 0 : list.size(), rule);
-      sources.put(name, source);
+      SiteRule rule = SiteRule.parse(change.value, directive.flag());
+      list.add(change.atRuntime() ? 0 : list.size(), rule);
+      change.applied();
       return 0;
     } catch (IllegalArgumentException e) {
-      problem.accept(e.getMessage());
-      return -1;
+      change.problem(e.getMessage());
+      return change.refuse();
     }
   }
 
@@ -2185,10 +2274,10 @@ public final class MushConfig {
   private int logData = LogOptions.DEFAULT_DATA;
 
   /** {@code log}/{@code log_options}: changes the bits and remembers where; C's status. */
-  private int setLog(String name, String value, Source source, Consumer<String> problem) {
-    ModifyBits.Result result = modifyLogBits(name, value, problem);
-    setLogBits(name, result.bits());
-    sources.put(name, source);
+  private int setLog(Change change) {
+    ModifyBits.Result result = modifyLogBits(change.name, change.value, change::problem);
+    setLogBits(change.name, result.bits());
+    change.applied();
     return result.status();
   }
 
@@ -2313,133 +2402,6 @@ public final class MushConfig {
     (read ? readPermissionChanges : setPermissionChanges).put(name, bits);
   }
 
-  // --- cf_set at runtime (@admin) ---
-
-  /**
-   * {@code cf_set} while running ({@code @admin}), after the caller has found {@code name} ({@link
-   * #isDirective}) and checked {@link #setPermissions}: C's handler for the directive with its
-   * runtime behaviour, its messages told to the setter. Returns C's status: {@code 0} set, {@code
-   * 1} partly ({@code String truncated}), {@code -1} refused. A site rule goes to the front of its
-   * list, as C links runtime entries first; {@code include} and the help files only work at
-   * startup. Directives jmush doesn't honor keep their value for {@code config()} only, and their
-   * handlers' own checks aren't made. The directives whose tables live elsewhere ({@code access},
-   * {@code alias}, {@code flag_alias}, {@code attr_alias}, {@code function_alias}, {@code
-   * config_access}, {@code config_read_access}) are the caller's.
-   */
-  public int setAtRuntime(String name, String value, Source source, Consumer<String> tell) {
-    ProductionPatch patch = ProductionPatch.byDirective(name);
-    if (patch != null) {
-      if (runtimeBool(value) != 0) {
-        patches.add(patch);
-      } else {
-        patches.remove(patch);
-      }
-      sources.put(name, source);
-      return 0;
-    }
-    if (name.equals("module")) {
-      return -1; // modules are installed at startup
-    }
-    Setting setting = Setting.BY_NAME.get(name);
-    if (setting != null) {
-      int i = setting.ordinal();
-      int status = 0;
-      switch (setting.kind) {
-        case BOOL -> ints[i] = runtimeBool(value);
-        case INT -> {
-          OptionalInt read = runtimeInt(catalogEntry(name), value, tell);
-          if (read == null) {
-            return -1;
-          }
-          if (read.isPresent()) {
-            ints[i] = read.getAsInt();
-          }
-        }
-        case STRING -> {
-          if (setting.jmushDescription != null) {
-            strings[i] = value;
-          } else {
-            String[] cut = {value};
-            status = runtimeString(catalogEntry(name), cut, tell);
-            strings[i] = cut[0];
-          }
-        }
-        case TEXT_MODE -> {
-          return -1; // static
-        }
-      }
-      sources.put(name, source);
-      return status;
-    }
-    if (name.equals("bad_name") || name.equals("good_name")) {
-      badName(value, name.equals("good_name"));
-      sources.put(name, source);
-      return 0;
-    }
-    if (name.equals("log") || name.equals("log_options")) {
-      return setLog(name, value, source, tell);
-    }
-    Optional<ConfigDirective> found = ConfigDirectives.byName(name);
-    if (found.isEmpty()) {
-      if (!claimed.containsKey(name)) {
-        return -1;
-      }
-      unknownValues.put(name, value);
-      sources.put(name, source);
-      return 0;
-    }
-    ConfigDirective directive = found.get();
-    switch (name) {
-      case "forbid_site",
-          "register_site",
-          "guest_site",
-          "permit_site",
-          "suspect_site",
-          "trust_site" -> {
-        return addSite(name, value, source, true, tell);
-      }
-      case "include", "helpfile", "raw_helpfile" -> {
-        return -1; // only valid during startup
-      }
-      default -> {
-        // a directive jmush doesn't honor yet
-      }
-    }
-    int status = 0;
-    switch (directive.handler()) {
-      case BOOL -> unhonoredDisplay.put(name, Integer.toString(runtimeBool(value)));
-      case INT -> {
-        OptionalInt read = runtimeInt(directive, value, tell);
-        if (read == null) {
-          return -1;
-        }
-        if (read.isPresent()) {
-          unhonoredDisplay.put(name, Integer.toString(read.getAsInt()));
-        }
-      }
-      case STRING -> {
-        String[] cut = {value};
-        status = runtimeString(directive, cut, tell);
-        unhonoredDisplay.put(name, cut[0]);
-      }
-      case CONST -> {
-        return -1; // cf_const refuses any change
-      }
-      case OTHER -> {
-        // recorded only
-      }
-    }
-    unhonoredValues.put(name, value);
-    sources.put(name, source);
-    return status;
-  }
-
-  /** {@code cf_bool} at runtime: like {@link #cfBool}, but nothing to report (C says nothing). */
-  private static int runtimeBool(String value) {
-    OptionWord word = option(BOOL_WORDS, value);
-    return word == null ? 0 : word.value();
-  }
-
   /** {@code search_nametab} over one of {@code conf.c}'s option tables: the entry, or null. */
   private static OptionWord option(List<OptionWord> table, String value) {
     for (OptionWord word : table) {
@@ -2448,32 +2410,6 @@ public final class MushConfig {
       }
     }
     return null;
-  }
-
-  /**
-   * {@code cf_int} at runtime: {@code null} (refused, told) over the cap; else what {@code sscanf}
-   * read, empty if nothing (the value stays, and C still counts it a success).
-   */
-  private static OptionalInt runtimeInt(
-      ConfigDirective directive, String value, Consumer<String> tell) {
-    int cap = directive.limit();
-    if (cap > 0 && CNumbers.atoi(value) > cap) {
-      tell.accept("Value exceeds limit of " + cap);
-      return null;
-    }
-    return CNumbers.scanInt(value);
-  }
-
-  /** {@code cf_string} at runtime: cuts {@code value[0]} to its buffer, telling so (status 1). */
-  private static int runtimeString(
-      ConfigDirective directive, String[] value, Consumer<String> tell) {
-    int size = directive.limit();
-    if (size > 0 && value[0].length() >= size) {
-      value[0] = value[0].substring(0, size - 1);
-      tell.accept("String truncated");
-      return 1;
-    }
-    return 0;
   }
 
   /** The honored directives' names and C defaults, for tests checking them against the catalog. */

@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.mushcode.functions.builtin;
 import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.joinList;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.osepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
@@ -67,15 +68,7 @@ public final class SetFunctions {
     String osep = osepArg(args, 3, String.valueOf(sep));
     List<String> items = list2arr(args.get(0).asString(), sep, SORT_MAX_ELEMENTS);
     ListType type = listType(args, 1, items);
-    List<String> sorted = sortList(items, type);
-    StringBuilder out = new StringBuilder();
-    for (int i = 0; i < sorted.size(); i++) {
-      if (i > 0) {
-        appendSafeSep(out, osep);
-      }
-      appendSafeStr(out, sorted.get(i));
-    }
-    return Value.of(out.toString());
+    return joinList(sortList(items, type), osep);
   }
 
   /**

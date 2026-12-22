@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.Game;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.command.CommandAccess;
-import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
@@ -14,13 +14,10 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.model.Power;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -36,9 +33,7 @@ class SqlModuleTest {
   private static final AtomicInteger DATABASES = new AtomicInteger();
 
   private Game game(String conf) throws IOException {
-    Path file = dir.resolve("netmush.conf");
-    Files.writeString(file, conf);
-    MushConfig config = ConfigLoader.load(file);
+    MushConfig config = TestGames.config(dir, conf);
     Database db = new Database(config);
     Players.makeMinimal(db);
     return Game.assemble(db, List.of(new SqlModule(backend, millis -> sleeps.incrementAndGet())));
@@ -67,7 +62,7 @@ class SqlModuleTest {
 
   private static MushObject player(Game game, String name) {
     Database db = game.database();
-    MushObject p = Players.create(db, name, "secret", false, m -> {});
+    MushObject p = TestGames.player(db, name);
     Locations.move(db, p, Players.startRoom(db));
     p.addFlag(Flag.CONNECTED);
     return p;
@@ -76,13 +71,7 @@ class SqlModuleTest {
   /** What {@code who} was told when typing {@code line}. */
   private static List<String> type(Game game, MushObject who, String line) {
     ExecutionContext ctx = game.processor().typed(who, line);
-    List<String> lines = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(who.getDbRef())) {
-        lines.add(n.message());
-      }
-    }
-    return lines;
+    return TestGames.told(ctx, who);
   }
 
   private static List<String> think(Game game, MushObject who, String expression) {

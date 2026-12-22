@@ -11,7 +11,6 @@ import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
-import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
@@ -21,6 +20,7 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
+import com.github.unchuckable.jmush.mushcode.Payment;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -586,8 +586,7 @@ final class SpeechCommands {
   private static boolean pageCheck(ExecutionContext ctx, MushObject player, MushObject target) {
     Database db = ctx.database();
     int cost = player.hasPower(Power.GUEST) ? 0 : db.config().pageCost();
-    if (!Money.payFor(db, player, cost)) {
-      Notify.notify(ctx, player, "You don't have enough " + db.config().moneyNamePlural() + ".");
+    if (!Payment.payOrTell(ctx, player, cost)) {
       return false;
     }
     if (!target.hasFlag(Flag.CONNECTED)) {

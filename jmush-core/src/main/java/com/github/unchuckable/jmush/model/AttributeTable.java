@@ -146,6 +146,14 @@ public final class AttributeTable {
   }
 
   /**
+   * Whether {@code definition} is still what its name means: false once it's deleted, whose values
+   * objects may still hold.
+   */
+  public boolean isCurrent(AttributeDefinition definition) {
+    return lookup(definition.name()) == definition;
+  }
+
+  /**
    * {@link #byName} without the {@code Optional}: the definition, or {@code null}. For the lookups
    * every {@code u()}/{@code get()}/{@code v()} makes.
    */

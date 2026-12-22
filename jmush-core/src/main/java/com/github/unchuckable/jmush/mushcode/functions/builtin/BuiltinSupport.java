@@ -8,7 +8,7 @@ import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
-import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
+import com.github.unchuckable.jmush.mushcode.functions.FunctionAdapter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -58,11 +58,11 @@ final class BuiltinSupport {
    * before its range check -- typically answering zero arguments first ({@code trim()} and {@code
    * words()} return {@code ""}/{@code 0}, so {@code words(a,b,c)} reads {@code 1 OR 2}, not the
    * {@code BETWEEN 0 AND 2} a {@code minArgs = 0} annotation would give; oracle-verified). The
-   * message is the registry's own ({@link FunctionRegistry#arityError}).
+   * message is the registry's own ({@link FunctionAdapter#arityError}).
    */
   static void checkArgRange(String name, List<Value> args, int min, int max) {
     if (args.size() < min || args.size() > max) {
-      throw new MushValueException(FunctionRegistry.arityError(name, min, max));
+      throw new MushValueException(FunctionAdapter.arityError(name, min, max));
     }
   }
 
@@ -230,6 +230,29 @@ final class BuiltinSupport {
    */
   static void appendSafeSep(StringBuilder buf, String sep) {
     Lbuf.appendTruncating(buf, sep);
+  }
+
+  /**
+   * Appends {@code item} to the list in {@code out}, after a separator if anything is written yet
+   * (C's {@code if (*bufc != bb_p) print_sep(...)}). Returns whether the item fit whole.
+   */
+  static boolean appendElement(StringBuilder out, String osep, String item) {
+    if (out.length() > 0) {
+      appendSafeSep(out, osep);
+    }
+    return appendSafeStr(out, item);
+  }
+
+  /** C's {@code arr2list}: {@code items} with separators between them, empty ones too. */
+  static Value joinList(List<String> items, String osep) {
+    StringBuilder out = new StringBuilder();
+    for (int i = 0; i < items.size(); i++) {
+      if (i > 0) {
+        appendSafeSep(out, osep);
+      }
+      appendSafeStr(out, items.get(i));
+    }
+    return Value.of(out.toString());
   }
 
   /** C {@code safe_chr}: appends {@code c} only while there's room left in LBUF. */

@@ -10,6 +10,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.Parents;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Matching;
@@ -155,10 +156,7 @@ public final class CronCommands {
    * setting it at runtime doesn't arrange.
    */
   public static void preloadDaily(Database db, MushObject thing) {
-    MushObject p = thing;
-    for (int level = 0;
-        MushObject.isGood(p) && level < db.config().parentRecursionLimit();
-        level++, p = db.get(p.getParent())) {
+    for (MushObject p : Parents.chain(db, thing)) {
       if (p.hasFlag(Flag.HAS_DAILY)) {
         db.cron().add(thing.getDbRef(), BuiltinAttributes.DAILY, db.dailyTime(), message -> {});
         return;

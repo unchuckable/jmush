@@ -4,16 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
-import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
-import com.github.unchuckable.jmush.mushcode.TestParsers;
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,25 +29,10 @@ class SetCommandsTest {
   @BeforeEach
   void setUp() {
     db = new Database();
-    MushObject room =
-        new MushObject()
-            .setDbRef(DbRef.of(0))
-            .setName("Room")
-            .setType(ObjectType.ROOM)
-            .setOwner(DbRef.of(1));
-    MushObject god =
-        new MushObject()
-            .setDbRef(DbRef.of(1))
-            .setName("God")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(1));
-    player =
-        new MushObject()
-            .setDbRef(DbRef.of(2))
-            .setName("Player")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(2));
-    box = new MushObject().setDbRef(DbRef.of(3)).setName("Box").setOwner(DbRef.of(2));
+    MushObject room = TestGames.object(0, "Room", ObjectType.ROOM, 1);
+    MushObject god = TestGames.object(1, "God", ObjectType.PLAYER, 1);
+    player = TestGames.object(2, "Player", ObjectType.PLAYER, 2);
+    box = TestGames.object(3, "Box", ObjectType.THING, 2);
     db.add(room);
     db.add(god);
     db.add(player);
@@ -58,19 +40,12 @@ class SetCommandsTest {
     Locations.move(db, god, room.getDbRef());
     Locations.move(db, player, room.getDbRef());
     Locations.move(db, box, player.getDbRef());
-    processor =
-        new CommandProcessor(CommandTable.of(BuiltinCommands.all()), TestParsers.PARSER, db);
+    processor = TestGames.processor(db);
   }
 
   private List<String> type(String line) {
     ExecutionContext ctx = processor.typed(player, line);
-    List<String> out = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(player.getDbRef())) {
-        out.add(n.message());
-      }
-    }
-    return out;
+    return TestGames.told(ctx, player);
   }
 
   @Test

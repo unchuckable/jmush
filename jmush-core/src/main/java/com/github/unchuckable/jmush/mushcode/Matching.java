@@ -11,6 +11,7 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.Parents;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -176,13 +177,9 @@ public final class Matching {
       Set<AttributeDefinition> seen = Collections.newSetFromMap(new IdentityHashMap<>());
       Database db = ctx.database();
       boolean exclude = false;
-      MushObject level = thing;
-      for (int lev = 0;
-          MushObject.isGood(level) && lev < db.config().parentRecursionLimit();
-          lev++) {
+      for (MushObject level : Parents.chain(db, thing)) {
         findWildAttributes(ctx, level, pattern, exclude, seen, locks, found);
         exclude = true;
-        level = db.get(level.getParent());
       }
     } else {
       findWildAttributes(ctx, thing, pattern, false, null, locks, found);
@@ -201,7 +198,7 @@ public final class Matching {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
     for (AttributeDefinition attribute : thing.getAttributes().keySet()) {
-      if (db.attributes().lookup(attribute.name()) != attribute) {
+      if (!db.attributes().isCurrent(attribute)) {
         continue; // a deleted definition: atr_num finds nothing
       }
       if (exclude && (attribute.hasFlag(AttributeFlag.PRIVATE) || seen.contains(attribute))) {

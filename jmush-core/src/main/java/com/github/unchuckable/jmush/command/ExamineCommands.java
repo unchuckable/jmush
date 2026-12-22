@@ -17,6 +17,7 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectNames;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.Parents;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
@@ -306,11 +307,9 @@ final class ExamineCommands {
     Database db = ctx.database();
     Set<AttributeDefinition> seen = Collections.newSetFromMap(new IdentityHashMap<>());
     boolean exclude = false;
-    MushObject level = thing;
-    for (int lev = 0; MushObject.isGood(level) && lev < db.config().parentRecursionLimit(); lev++) {
+    for (MushObject level : Parents.chain(db, thing)) {
       lookAttributes(ctx, player, level, thing, exclude, seen, mode);
       exclude = true;
-      level = db.get(level.getParent());
     }
   }
 
@@ -328,7 +327,7 @@ final class ExamineCommands {
       if (attribute == BuiltinAttributes.DESC || attribute == BuiltinAttributes.LOCK) {
         continue;
       }
-      if (db.attributes().lookup(attribute.name()) != attribute) {
+      if (!db.attributes().isCurrent(attribute)) {
         continue; // a deleted definition: atr_num finds nothing
       }
       if (exclude
@@ -413,7 +412,7 @@ final class ExamineCommands {
     List<AttributeDefinition> readable = new ArrayList<>();
     StringBuilder list = new StringBuilder("Attr list: ");
     for (AttributeDefinition attribute : List.copyOf(thing.getAttributes().keySet())) {
-      if (db.attributes().lookup(attribute.name()) != attribute) {
+      if (!db.attributes().isCurrent(attribute)) {
         continue;
       }
       Resolved value = AttributeAccess.get(thing, attribute);
@@ -540,8 +539,7 @@ final class ExamineCommands {
     List<AttributeDefinition> attributes =
         wild != null ? wild.attributes() : List.copyOf(thing.getAttributes().keySet());
     for (AttributeDefinition attribute : attributes) {
-      if (attribute == BuiltinAttributes.LOCK
-          || db.attributes().lookup(attribute.name()) != attribute) {
+      if (attribute == BuiltinAttributes.LOCK || !db.attributes().isCurrent(attribute)) {
         continue;
       }
       boolean isLock = attribute.hasFlag(AttributeFlag.IS_LOCK);
@@ -719,18 +717,14 @@ final class ExamineCommands {
     boolean canCommand = false;
     boolean isParent = false;
     if ((key & SWEEP_COMMANDS) != 0 && !isExit) {
-      MushObject parent = what;
-      for (int level = 0;
-          MushObject.isGood(parent) && level < db.config().parentRecursionLimit();
-          level++) {
-        if (hasCommands(parent)) {
+      for (MushObject level : Parents.chain(db, what)) {
+        if (hasCommands(level)) {
           canCommand = true;
-          if (level > 0) {
+          if (level != what) {
             isParent = true;
             break;
           }
         }
-        parent = db.get(parent.getParent());
       }
     }
     MushObject owner = db.get(what.getOwner());

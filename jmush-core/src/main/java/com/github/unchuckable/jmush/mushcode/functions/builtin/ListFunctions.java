@@ -1,8 +1,8 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
 import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendElement;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeChar;
-import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.nextToken;
@@ -557,10 +557,7 @@ public final class ListFunctions {
     for (String position : list2arr(args.get(1).asString(), ' ')) {
       int cur = CNumbers.atoi(position) - 1;
       if (cur >= 0 && cur < words.size()) {
-        if (out.length() > 0) {
-          appendSafeSep(out, osep);
-        }
-        appendSafeStr(out, words.get(cur));
+        appendElement(out, osep, words.get(cur));
       }
     }
     return Value.of(out.toString());
@@ -590,10 +587,7 @@ public final class ListFunctions {
     List<String> q = splitTokens(list2, sep);
     StringBuilder out = new StringBuilder();
     for (int i = 0; i < words && i < p.size() && i < q.size(); i++) {
-      if (out.length() > 0) {
-        appendSafeSep(out, osep);
-      }
-      appendSafeStr(out, p.get(i).equals(word) ? q.get(i) : p.get(i));
+      appendElement(out, osep, p.get(i).equals(word) ? q.get(i) : p.get(i));
     }
     return Value.of(out.toString());
   }
@@ -651,10 +645,7 @@ public final class ListFunctions {
   }
 
   private static boolean appendNumber(StringBuilder out, String osep, long n) {
-    if (out.length() > 0) {
-      appendSafeSep(out, osep);
-    }
-    return appendSafeStr(out, Long.toString(n));
+    return appendElement(out, osep, Long.toString(n));
   }
 
   /**
@@ -792,10 +783,7 @@ public final class ListFunctions {
     int wcount = 1;
     for (String token : list2arr(args.get(0).asString(), sep)) {
       if (WildcardMatcher.matches(pattern, token)) {
-        if (out.length() > 0) {
-          appendSafeSep(out, osep);
-        }
-        appendSafeStr(out, Integer.toString(wcount));
+        appendElement(out, osep, Integer.toString(wcount));
       }
       wcount++;
     }

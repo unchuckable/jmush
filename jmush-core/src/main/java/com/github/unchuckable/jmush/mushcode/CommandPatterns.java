@@ -261,7 +261,7 @@ public final class CommandPatterns {
       if (text.isEmpty() || (text.charAt(0) != COMMAND && text.charAt(0) != LISTEN)) {
         return null;
       }
-      if (db.attributes().lookup(attribute.name()) != attribute
+      if (!db.attributes().isCurrent(attribute)
           || attribute.hasFlag(AttributeFlag.NOPROG)
           || value.hasFlag(AttributeFlag.NOPROG)) {
         return null;

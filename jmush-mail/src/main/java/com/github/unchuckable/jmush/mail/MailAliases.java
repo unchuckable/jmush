@@ -27,7 +27,7 @@ final class MailAliases {
    * own alias of that exact name, or God's.
    */
   static MailAlias find(Database db, Mail mail, MushObject player, String alias) {
-    if (alias.startsWith("#") && MailCommands.expMail(db, player)) {
+    if (alias.startsWith("#") && MailAdmin.expMail(db, player)) {
       int x = CNumbers.atoi(alias, 1, alias.length());
       return x < 0 || x >= mail.aliases.size() ? null : mail.aliases.get(x);
     }
@@ -37,7 +37,7 @@ final class MailAliases {
     String name = alias.substring(1);
     int me = player.getDbRef().number();
     for (MailAlias m : mail.aliases) {
-      if ((m.owner == me || MailCommands.isGodRef(m.owner)) && name.equals(m.name)) {
+      if ((m.owner == me || MailSupport.isGodRef(m.owner)) && name.equals(m.name)) {
         return m;
       }
     }
@@ -61,23 +61,23 @@ final class MailAliases {
     Database db = ctx.database();
     MailAlias m = find(db, mail, player, alias);
     if (m == null) {
-      MailCommands.notify(ctx, player, "MAIL: Mail alias " + alias + " not found.");
+      MailSupport.notify(ctx, player, "MAIL: Mail alias " + alias + " not found.");
       return;
     }
     for (int vic : new ArrayList<>(m.members)) {
       MushObject member = vic < 0 ? null : db.get(vic);
       if (member != null && member.getType() == ObjectType.PLAYER) {
-        MailCommands.send(ctx, mail, player, vic, listto, subject, number, flags, silent);
+        MailComposing.send(ctx, mail, player, vic, listto, subject, number, flags, silent);
       } else {
         MushObject god = db.get(Database.GOD);
-        MailCommands.send(
+        MailComposing.send(
             ctx,
             mail,
             god,
             Database.GOD.number(),
             listto,
             subject,
-            MailCommands.addMailMessage(
+            MailComposing.addMailMessage(
                 ctx, mail, player, "Alias Error: Bad Player " + vic + " for " + alias),
             0,
             silent);
@@ -90,23 +90,23 @@ final class MailAliases {
       ExecutionContext ctx, Mail mail, MushObject player, String alias, String tolist) {
     Database db = ctx.database();
     if (player.getType() != ObjectType.PLAYER) {
-      MailCommands.notify(ctx, player, "MAIL: Only players may create mail aliases.");
+      MailSupport.notify(ctx, player, "MAIL: Only players may create mail aliases.");
       return;
     }
     if (alias.isEmpty() || tolist.isEmpty()) {
-      MailCommands.notify(ctx, player, "MAIL: What alias do you want to create?.");
+      MailSupport.notify(ctx, player, "MAIL: What alias do you want to create?.");
       return;
     }
     if (alias.charAt(0) != '*') {
-      MailCommands.notify(ctx, player, "MAIL: All Mail aliases must begin with '*'.");
+      MailSupport.notify(ctx, player, "MAIL: All Mail aliases must begin with '*'.");
       return;
     }
     if (alias.length() > 31) {
-      MailCommands.notify(ctx, player, "MAIL: Alias name too long, truncated.");
+      MailSupport.notify(ctx, player, "MAIL: Alias name too long, truncated.");
       alias = alias.substring(0, 31);
     }
     if (find(db, mail, player, alias) != null) {
-      MailCommands.notify(ctx, player, "MAIL: Mail Alias '" + alias + "' already exists.");
+      MailSupport.notify(ctx, player, "MAIL: Mail Alias '" + alias + "' already exists.");
       return;
     }
     if (mail.aliasSlots == 0) {
@@ -116,7 +116,7 @@ final class MailAliases {
     }
     String name = alias.substring(1);
     MailAlias m = new MailAlias(player.getDbRef().number(), name, name);
-    for (String head : MailCommands.recipientTokens(tolist, Mail.MALIAS_LEN - 1)) {
+    for (String head : MailComposing.recipientTokens(tolist, Mail.MALIAS_LEN - 1)) {
       MushObject target;
       if (CLocale.equalsIgnoreCase(head, "me")) {
         target = player;
@@ -129,9 +129,9 @@ final class MailAliases {
         target = ObjectMatching.lookupPlayer(db, player, head);
       }
       if (target == null || target.getType() != ObjectType.PLAYER) {
-        MailCommands.notify(ctx, player, "MAIL: No such player.");
+        MailSupport.notify(ctx, player, "MAIL: No such player.");
       } else {
-        MailCommands.notify(
+        MailSupport.notify(
             ctx,
             player,
             "MAIL: "
@@ -142,7 +142,7 @@ final class MailAliases {
       }
     }
     mail.aliases.add(m);
-    MailCommands.notify(ctx, player, "MAIL: Alias set '" + alias + "' defined.");
+    MailSupport.notify(ctx, player, "MAIL: Alias set '" + alias + "' defined.");
   }
 
   /** {@code do_malias_list}: the members, newest first. */
@@ -150,22 +150,22 @@ final class MailAliases {
     Database db = ctx.database();
     MailAlias m = find(db, mail, player, alias);
     if (m == null) {
-      MailCommands.notify(ctx, player, "MAIL: Alias '" + alias + "' not found.");
+      MailSupport.notify(ctx, player, "MAIL: Alias '" + alias + "' not found.");
       return;
     }
-    if (!MailCommands.expMail(db, player)
+    if (!MailAdmin.expMail(db, player)
         && player.getDbRef().number() != m.owner
-        && !MailCommands.isGodRef(m.owner)) {
-      MailCommands.notify(ctx, player, "MAIL: Permission denied.");
+        && !MailSupport.isGodRef(m.owner)) {
+      MailSupport.notify(ctx, player, "MAIL: Permission denied.");
       return;
     }
     StringBuilder buf = new StringBuilder();
     Lbuf.appendSafeStr(buf, "MAIL: Alias *" + m.name + ": ");
     for (int i = m.members.size() - 1; i >= 0; i--) {
-      Lbuf.appendSafeStr(buf, MailCommands.name(db, m.members.get(i)));
+      Lbuf.appendSafeStr(buf, MailSupport.name(db, m.members.get(i)));
       Lbuf.appendTruncating(buf, " ");
     }
-    MailCommands.notify(ctx, player, buf.toString());
+    MailSupport.notify(ctx, player, buf.toString());
   }
 
   /** {@code do_malias_list_all}: God's aliases and the player's own (God sees all). */
@@ -173,15 +173,14 @@ final class MailAliases {
     Database db = ctx.database();
     boolean notified = false;
     for (MailAlias m : mail.aliases) {
-      if (MailCommands.isGodRef(m.owner)
+      if (MailSupport.isGodRef(m.owner)
           || m.owner == player.getDbRef().number()
           || AttributeAccess.isGod(player)) {
         if (!notified) {
-          MailCommands.notify(
-              ctx, player, "Name         Description                         Owner");
+          MailSupport.notify(ctx, player, "Name         Description                         Owner");
           notified = true;
         }
-        MailCommands.notify(
+        MailSupport.notify(
             ctx,
             player,
             String.format(
@@ -189,24 +188,24 @@ final class MailAliases {
                 "%-12.12s %-35.35s %-15.15s",
                 m.name,
                 m.description,
-                MailCommands.name(db, m.owner)));
+                MailSupport.name(db, m.owner)));
       }
     }
-    MailCommands.notify(ctx, player, "*****  End of Mail Aliases *****");
+    MailSupport.notify(ctx, player, "*****  End of Mail Aliases *****");
   }
 
   /** {@code do_malias_adminlist}: every alias with its number, for wizards. */
   static void adminList(ExecutionContext ctx, Mail mail, MushObject player) {
     Database db = ctx.database();
-    if (!MailCommands.expMail(db, player)) {
+    if (!MailAdmin.expMail(db, player)) {
       listAll(ctx, mail, player);
       return;
     }
-    MailCommands.notify(
+    MailSupport.notify(
         ctx, player, "Num  Name       Description                              Owner");
     int i = 0;
     for (MailAlias m : mail.aliases) {
-      MailCommands.notify(
+      MailSupport.notify(
           ctx,
           player,
           String.format(
@@ -215,9 +214,9 @@ final class MailAliases {
               i++,
               m.name,
               m.description,
-              MailCommands.name(db, m.owner)));
+              MailSupport.name(db, m.owner)));
     }
-    MailCommands.notify(ctx, player, "***** End of Mail Aliases *****");
+    MailSupport.notify(ctx, player, "***** End of Mail Aliases *****");
   }
 
   /** {@code do_malias_desc}. */
@@ -226,16 +225,16 @@ final class MailAliases {
     Database db = ctx.database();
     MailAlias m = find(db, mail, player, alias);
     if (m == null) {
-      MailCommands.notify(ctx, player, "MAIL: Alias " + alias + " not found.");
-    } else if (!MailCommands.isGodRef(m.owner) || MailCommands.expMail(db, player)) {
+      MailSupport.notify(ctx, player, "MAIL: Alias " + alias + " not found.");
+    } else if (!MailSupport.isGodRef(m.owner) || MailAdmin.expMail(db, player)) {
       if (desc.length() > 63) {
-        MailCommands.notify(ctx, player, "MAIL: Description too long, truncated.");
+        MailSupport.notify(ctx, player, "MAIL: Description too long, truncated.");
         desc = desc.substring(0, 63);
       }
       m.description = desc;
-      MailCommands.notify(ctx, player, "MAIL: Description changed.");
+      MailSupport.notify(ctx, player, "MAIL: Description changed.");
     } else {
-      MailCommands.notify(ctx, player, "MAIL: Permission denied.");
+      MailSupport.notify(ctx, player, "MAIL: Permission denied.");
     }
   }
 
@@ -245,20 +244,20 @@ final class MailAliases {
     Database db = ctx.database();
     MailAlias m = find(db, mail, player, alias);
     if (m == null) {
-      MailCommands.notify(ctx, player, "MAIL: Alias " + alias + " not found.");
+      MailSupport.notify(ctx, player, "MAIL: Alias " + alias + " not found.");
       return;
     }
-    if (!MailCommands.expMail(db, player)) {
-      MailCommands.notify(ctx, player, "MAIL: You cannot do that!");
+    if (!MailAdmin.expMail(db, player)) {
+      MailSupport.notify(ctx, player, "MAIL: You cannot do that!");
       return;
     }
     MushObject no = ObjectMatching.lookupPlayer(db, player, owner);
     if (no == null) {
-      MailCommands.notify(ctx, player, "MAIL: I do not see that here.");
+      MailSupport.notify(ctx, player, "MAIL: I do not see that here.");
       return;
     }
     m.owner = no.getDbRef().number();
-    MailCommands.notify(ctx, player, "MAIL: Owner changed for alias.");
+    MailSupport.notify(ctx, player, "MAIL: Owner changed for alias.");
   }
 
   /** {@code do_malias_add}. */
@@ -266,7 +265,7 @@ final class MailAliases {
     Database db = ctx.database();
     MailAlias m = find(db, mail, player, alias);
     if (m == null) {
-      MailCommands.notify(ctx, player, "MAIL: Alias " + alias + " not found.");
+      MailSupport.notify(ctx, player, "MAIL: Alias " + alias + " not found.");
       return;
     }
     MushObject thing = null;
@@ -274,7 +273,7 @@ final class MailAliases {
       int ref = CNumbers.parseDbref(person, 1, person.length());
       thing = ref < 0 ? null : db.get(ref);
       if (thing == null || thing.getType() != ObjectType.PLAYER) {
-        MailCommands.notify(ctx, player, "MAIL: Only players may be added.");
+        MailSupport.notify(ctx, player, "MAIL: Only players may be added.");
         return;
       }
     }
@@ -282,24 +281,24 @@ final class MailAliases {
       thing = ObjectMatching.lookupPlayer(db, player, person);
     }
     if (thing == null) {
-      MailCommands.notify(ctx, player, "MAIL: I do not see that person here.");
+      MailSupport.notify(ctx, player, "MAIL: I do not see that person here.");
       return;
     }
-    if (MailCommands.isGodRef(m.owner) && !MailCommands.expMail(db, player)) {
-      MailCommands.notify(ctx, player, "MAIL: Permission denied.");
+    if (MailSupport.isGodRef(m.owner) && !MailAdmin.expMail(db, player)) {
+      MailSupport.notify(ctx, player, "MAIL: Permission denied.");
       return;
     }
     int ref = thing.getDbRef().number();
     if (m.members.contains(ref)) {
-      MailCommands.notify(ctx, player, "MAIL: That person is already on the list.");
+      MailSupport.notify(ctx, player, "MAIL: That person is already on the list.");
       return;
     }
     if (m.members.size() >= Mail.MALIAS_LEN - 1) {
-      MailCommands.notify(ctx, player, "MAIL: The list is full.");
+      MailSupport.notify(ctx, player, "MAIL: The list is full.");
       return;
     }
     m.members.add(ref);
-    MailCommands.notify(ctx, player, "MAIL: " + thing.getName() + " added to " + m.name);
+    MailSupport.notify(ctx, player, "MAIL: " + thing.getName() + " added to " + m.name);
   }
 
   /** {@code do_malias_remove}: the message comes whether or not they were on it. */
@@ -308,11 +307,11 @@ final class MailAliases {
     Database db = ctx.database();
     MailAlias m = find(db, mail, player, alias);
     if (m == null) {
-      MailCommands.notify(ctx, player, "MAIL: Alias not found.");
+      MailSupport.notify(ctx, player, "MAIL: Alias not found.");
       return;
     }
-    if (MailCommands.isGodRef(m.owner) && !MailCommands.expMail(db, player)) {
-      MailCommands.notify(ctx, player, "MAIL: Permission denied.");
+    if (MailSupport.isGodRef(m.owner) && !MailAdmin.expMail(db, player)) {
+      MailSupport.notify(ctx, player, "MAIL: Permission denied.");
       return;
     }
     int thing = DbRef.NOTHING.number();
@@ -326,14 +325,12 @@ final class MailAliases {
       }
     }
     if (thing == DbRef.NOTHING.number()) {
-      MailCommands.notify(ctx, player, "MAIL: I do not see that person here.");
+      MailSupport.notify(ctx, player, "MAIL: I do not see that person here.");
       return;
     }
     m.members.remove(Integer.valueOf(thing));
-    MailCommands.notify(
-        ctx,
-        player,
-        "MAIL: " + MailCommands.name(db, thing) + " removed from alias " + alias + ".");
+    MailSupport.notify(
+        ctx, player, "MAIL: " + MailSupport.name(db, thing) + " removed from alias " + alias + ".");
   }
 
   /** {@code do_malias_delete}: the owner's or a wizard's. */
@@ -341,15 +338,15 @@ final class MailAliases {
     Database db = ctx.database();
     MailAlias m = find(db, mail, player, alias);
     if (m == null) {
-      MailCommands.notify(
+      MailSupport.notify(
           ctx, player, "MAIL: Not a valid alias. Remember to prefix the alias name with *.");
       return;
     }
-    if (m.owner == player.getDbRef().number() || MailCommands.expMail(db, player)) {
+    if (m.owner == player.getDbRef().number() || MailAdmin.expMail(db, player)) {
       mail.aliases.remove(m);
-      MailCommands.notify(ctx, player, "MAIL: Alias Deleted.");
+      MailSupport.notify(ctx, player, "MAIL: Alias Deleted.");
     } else {
-      MailCommands.notify(ctx, player, "MAIL: Alias not found.");
+      MailSupport.notify(ctx, player, "MAIL: Alias not found.");
     }
   }
 
@@ -359,26 +356,26 @@ final class MailAliases {
     Database db = ctx.database();
     MailAlias m = find(db, mail, player, alias);
     if (m == null) {
-      MailCommands.notify(ctx, player, "MAIL: I cannot find that alias!");
+      MailSupport.notify(ctx, player, "MAIL: I cannot find that alias!");
       return;
     }
-    if (!MailCommands.expMail(db, player) && m.owner != player.getDbRef().number()) {
-      MailCommands.notify(ctx, player, "MAIL: Permission denied.");
+    if (!MailAdmin.expMail(db, player) && m.owner != player.getDbRef().number()) {
+      MailSupport.notify(ctx, player, "MAIL: Permission denied.");
       return;
     }
     if (!newname.startsWith("*")) {
-      MailCommands.notify(ctx, player, "MAIL: Bad alias.");
+      MailSupport.notify(ctx, player, "MAIL: Bad alias.");
       return;
     }
     if (newname.length() > 31) {
-      MailCommands.notify(ctx, player, "MAIL: Alias name too long, truncated.");
+      MailSupport.notify(ctx, player, "MAIL: Alias name too long, truncated.");
       newname = newname.substring(0, 31);
     }
     if (find(db, mail, player, newname) != null) {
-      MailCommands.notify(ctx, player, "MAIL: That name already exists!");
+      MailSupport.notify(ctx, player, "MAIL: That name already exists!");
       return;
     }
     m.name = newname.substring(1);
-    MailCommands.notify(ctx, player, "MAIL: Mailing Alias renamed.");
+    MailSupport.notify(ctx, player, "MAIL: Mailing Alias renamed.");
   }
 }

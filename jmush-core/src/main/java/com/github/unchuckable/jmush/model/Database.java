@@ -12,7 +12,6 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -53,15 +52,7 @@ public final class Database {
   private final TextRules text;
   private final Map<String, Flag> flagAliases = new HashMap<>();
   private final EnumMap<DefaultFlags, Set<Flag>> defaultFlags = new EnumMap<>(DefaultFlags.class);
-  // player_htab: lowercased name -> player; on a clash the lowest dbref holds the name
-  private final Map<String, MushObject> playerNames = new HashMap<>();
-  // the key each indexed player is filed under (identity: MushObject has no equals)
-  private final Map<MushObject, String> playerKeys = new IdentityHashMap<>();
-  // the players with the CONNECTED flag: find_connected_name's descriptor list
-  private final Set<MushObject> connected = Collections.newSetFromMap(new IdentityHashMap<>());
-  // player_htab's alias entries (do_alias): lowercased alias -> player, and each player's one
-  private final Map<String, MushObject> playerAliases = new HashMap<>();
-  private final Map<MushObject, String> aliasKeys = new IdentityHashMap<>();
+  private final PlayerIndex players;
   // mudstate.doing_hdr: the WHO list's column header
   private String doingHeader = DEFAULT_DOING_HEADER;
   private RandomGenerator random = RandomGenerator.of("L64X128MixRandom");
@@ -120,6 +111,7 @@ public final class Database {
           case UNICODE ->
               throw new UnsupportedOperationException("text_mode unicode isn't implemented yet");
         };
+    this.players = new PlayerIndex(this, text);
     for (AttributeDefinition patchAttribute : PatchAttributes.enabled(config)) {
       attributes.enablePatchAttribute(patchAttribute);
     }
@@ -518,9 +510,7 @@ public final class Database {
    * but a test may set up -- the one with the lowest dbref.
    */
   public MushObject playerByName(String name) {
-    String key = text.toLower(name);
-    MushObject named = playerNames.get(key);
-    return named != null ? named : playerAliases.get(key);
+    return players.byName(name);
   }
 
   /**
@@ -529,34 +519,12 @@ public final class Database {
    * (then nothing changes); a player's earlier alias is dropped.
    */
   public boolean addPlayerAlias(MushObject player, String alias) {
-    String key = text.toLower(alias);
-    MushObject holder = playerNames.get(key);
-    if (holder == null) {
-      holder = playerAliases.get(key);
-    }
-    if (holder != null && MushObject.isGood(holder) && holder.getType() == ObjectType.PLAYER) {
-      return holder == player;
-    }
-    dropAlias(player);
-    playerAliases.put(key, player);
-    aliasKeys.put(player, key);
-    return true;
+    return players.addAlias(player, alias);
   }
 
   /** {@code delete_player_name(player, alias)}: removes the alias if it's {@code player}'s. */
   public void removePlayerAlias(MushObject player, String alias) {
-    String key = text.toLower(alias);
-    if (playerAliases.get(key) == player) {
-      playerAliases.remove(key);
-      aliasKeys.remove(player);
-    }
-  }
-
-  private void dropAlias(MushObject player) {
-    String old = aliasKeys.remove(player);
-    if (old != null && playerAliases.get(old) == player) {
-      playerAliases.remove(old);
-    }
+    players.removeAlias(player, alias);
   }
 
   /** {@code mudstate.doing_hdr}'s initial value. */
@@ -577,53 +545,12 @@ public final class Database {
    * find_connected_name} walks; an unmodifiable view.
    */
   public Set<MushObject> connectedPlayers() {
-    return Collections.unmodifiableSet(connected);
+    return players.connected();
   }
 
-  /**
-   * Re-files {@code object} in the player index after a change to its name, type or flags, or to
-   * whether it's in this database. Cheap when nothing the index depends on changed.
-   *
-   * <p>C's {@code player_htab} also holds each player's {@code @alias} ({@link #addPlayerAlias}):
-   * an object that stops being an indexed player loses its alias here too ({@code destroy_player}'s
-   * {@code delete_player_name}).
-   */
+  /** Re-files {@code object} after a change to its name, type or flags, or to being in here. */
   void playerIndexChanged(MushObject object) {
-    boolean member = object.getDbRef().number() >= 0 && get(object.getDbRef()) == object;
-    boolean player = member && object.getType() == ObjectType.PLAYER;
-    String newKey = player ? text.toLower(object.getName()) : null;
-    String oldKey = playerKeys.get(object);
-    if (oldKey != null && !oldKey.equals(newKey)) {
-      playerKeys.remove(object);
-      if (playerNames.get(oldKey) == object) {
-        playerNames.remove(oldKey);
-        // another player of the same name takes it over (only possible outside C's rules)
-        for (Map.Entry<MushObject, String> other : playerKeys.entrySet()) {
-          if (other.getValue().equals(oldKey)) {
-            claimName(oldKey, other.getKey());
-          }
-        }
-      }
-    }
-    if (newKey != null && !newKey.equals(oldKey)) {
-      playerKeys.put(object, newKey);
-      claimName(newKey, object);
-    }
-    if (!player) {
-      dropAlias(object);
-    }
-    if (player && object.hasFlag(Flag.CONNECTED)) {
-      connected.add(object);
-    } else {
-      connected.remove(object);
-    }
-  }
-
-  private void claimName(String key, MushObject player) {
-    MushObject holder = playerNames.get(key);
-    if (holder == null || holder.getDbRef().number() > player.getDbRef().number()) {
-      playerNames.put(key, player);
-    }
+    players.changed(object);
   }
 
   /** The object with {@code ref}, or {@code null}. */

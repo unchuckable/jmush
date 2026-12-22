@@ -225,7 +225,7 @@ public final class TableCommands {
       ExecutionContext ctx, MushObject player, Database db, String which, CommandHooks.Hook hook) {
     if (hook == null) {
       Notify.notify(ctx, player, which + " Hook: none");
-    } else if (db.attributes().lookup(hook.attribute().name()) != hook.attribute()) {
+    } else if (!db.attributes().isCurrent(hook.attribute())) {
       Notify.notify(ctx, player, which + " Hook contains bad attribute number.");
     } else {
       Notify.notify(

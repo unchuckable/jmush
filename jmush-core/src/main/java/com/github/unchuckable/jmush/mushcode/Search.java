@@ -451,8 +451,7 @@ public final class Search {
       Notify.notify(ctx, player, Matching.NOPERM_MESSAGE);
       return null;
     }
-    if (!Money.payFor(db, player, db.config().searchCost())) {
-      Notify.notify(ctx, player, "You don't have enough " + db.config().moneyNamePlural() + ".");
+    if (!Payment.payOrTell(ctx, player, db.config().searchCost())) {
       return null;
     }
     int total = 0;

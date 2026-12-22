@@ -22,6 +22,7 @@ import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
+import com.github.unchuckable.jmush.mushcode.Payment;
 import com.github.unchuckable.jmush.mushcode.Value;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -567,8 +568,7 @@ final class Comsys {
       Notify.notify(ctx, player, "You cannot transmit on that channel.");
       return;
     }
-    if (!Money.payFor(db, player, player.hasPower(Power.GUEST) ? 0 : chp.charge)) {
-      Notify.notify(ctx, player, "You don't have enough " + db.config().moneyNamePlural() + ".");
+    if (!Payment.payOrTell(ctx, player, player.hasPower(Power.GUEST) ? 0 : chp.charge)) {
       return;
     }
     chp.chargeCollected += chp.charge;

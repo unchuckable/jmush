@@ -34,7 +34,7 @@ public final class MailFunctions {
     Mail mail = Mail.of(db);
     MushObject player = ctx.getExecutor();
     if (args.isEmpty() || args.get(0).asString().isEmpty()) {
-      MailCommands.MailCount c = MailCommands.count(mail, player, 0);
+      MailReading.MailCount c = MailReading.count(mail, player, 0);
       return Value.ofInt(c.read() + c.unread());
     }
     MushObject playerask;
@@ -49,7 +49,7 @@ public final class MailFunctions {
         if (playerask != player && !AttributeAccess.isWizard(db, player)) {
           return Value.of(PERMISSION_DENIED);
         }
-        MailCommands.MailCount c = MailCommands.count(mail, playerask, 0);
+        MailReading.MailCount c = MailReading.count(mail, playerask, 0);
         return Value.of(c.read() + " " + c.unread() + " " + c.cleared());
       }
       playerask = player;
@@ -67,7 +67,7 @@ public final class MailFunctions {
     if (num < 1 || playerask.getType() != ObjectType.PLAYER) {
       return Value.of(NO_SUCH_MESSAGE);
     }
-    MailItem mp = MailCommands.fetch(db, mail, playerask, num);
+    MailItem mp = MailReading.fetch(db, mail, playerask, num);
     return mp == null ? Value.of(NO_SUCH_MESSAGE) : Value.of(Lbuf.cap(mail.message(mp.number)));
   }
 
@@ -98,7 +98,7 @@ public final class MailFunctions {
     if (num < 1 || playerask.getType() != ObjectType.PLAYER) {
       return Value.of(NO_SUCH_MESSAGE);
     }
-    MailItem mp = MailCommands.fetch(db, mail, playerask, num);
+    MailItem mp = MailReading.fetch(db, mail, playerask, num);
     return mp == null ? Value.of(NO_SUCH_MESSAGE) : Value.of("#" + mp.from);
   }
 }

@@ -2,21 +2,18 @@ package com.github.unchuckable.jmush.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.model.ControlFlag;
 import com.github.unchuckable.jmush.model.Database;
-import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
-import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -39,44 +36,20 @@ class SideEffectFunctionsTest {
     Path file = dir.resolve("netmush.conf");
     Files.writeString(file, "");
     db = new Database(ConfigLoader.load(file));
-    MushObject room =
-        new MushObject()
-            .setDbRef(DbRef.of(0))
-            .setName("Room")
-            .setType(ObjectType.ROOM)
-            .setOwner(DbRef.of(1));
-    god =
-        new MushObject()
-            .setDbRef(DbRef.of(1))
-            .setName("God")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(1))
-            .addFlag(Flag.WIZARD);
-    player =
-        new MushObject()
-            .setDbRef(DbRef.of(2))
-            .setName("Player")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(2))
-            .setPennies(1000);
+    MushObject room = TestGames.object(0, "Room", ObjectType.ROOM, 1);
+    god = TestGames.object(1, "God", ObjectType.PLAYER, 1).addFlag(Flag.WIZARD);
+    player = TestGames.object(2, "Player", ObjectType.PLAYER, 2).setPennies(1000);
     for (MushObject x : List.of(room, god, player)) {
       db.add(x);
     }
     Locations.move(db, god, room.getDbRef());
     Locations.move(db, player, room.getDbRef());
-    processor =
-        new CommandProcessor(CommandTable.of(BuiltinCommands.all()), TestParsers.PARSER, db);
+    processor = TestGames.processor(db);
   }
 
   private List<String> type(MushObject who, String line) {
     ExecutionContext ctx = processor.typed(who, line);
-    List<String> out = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(who.getDbRef())) {
-        out.add(n.message());
-      }
-    }
-    return out;
+    return TestGames.told(ctx, who);
   }
 
   @Test

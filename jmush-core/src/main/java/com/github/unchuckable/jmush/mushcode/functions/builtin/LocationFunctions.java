@@ -11,6 +11,7 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.Parents;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
@@ -187,10 +188,7 @@ public final class LocationFunctions {
       return NOTHING;
     }
     StringBuilder out = new StringBuilder();
-    MushObject parent = it;
-    for (int level = 0;
-        MushObject.isGood(parent) && level < db.config().parentRecursionLimit();
-        level++, parent = db.get(parent.getParent())) {
+    for (MushObject parent : Parents.chain(db, it)) {
       if (!parent.getType().hasExits()) {
         continue;
       }

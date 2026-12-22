@@ -545,13 +545,8 @@ public final class Notify {
   /** {@code exec(..., object, player, EV_FIGNORE | EV_EVAL | EV_TOP, ...)} with registers kept. */
   private static String evaluate(
       ExecutionContext ctx, MushObject object, MushObject player, String text) {
-    CommandState.RegisterSnapshot saved = ctx.command().saveRegisters();
-    try {
-      ExecutionContext frame = ctx.withFrame(object, player, List.of());
-      return ctx.parser().evaluate(frame, text, EvalFlags.FIGNORE).asString();
-    } finally {
-      ctx.command().restoreRegisters(saved);
-    }
+    ExecutionContext frame = ctx.withFrame(object, player, List.of());
+    return ctx.parser().evaluateKeepingRegisters(frame, text, EvalFlags.FIGNORE).asString();
   }
 
   /**

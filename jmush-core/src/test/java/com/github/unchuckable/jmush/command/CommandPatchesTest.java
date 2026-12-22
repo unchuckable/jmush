@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.Game;
-import com.github.unchuckable.jmush.config.ConfigLoader;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
@@ -15,12 +15,9 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.PatchAttributes;
 import com.github.unchuckable.jmush.model.Players;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -47,13 +44,11 @@ class CommandPatchesTest {
           + "pemit_any_object yes\n";
 
   private void start(String conf) throws IOException {
-    Path file = dir.resolve("netmush.conf");
-    Files.writeString(file, conf);
-    db = new Database(ConfigLoader.load(file));
+    db = new Database(TestGames.config(dir, conf));
     Players.makeMinimal(db);
     game = Game.assemble(db, List.of());
     god = db.get(Database.GOD);
-    mortal = Players.create(db, "Mortal", "secret", false, m -> {});
+    mortal = TestGames.player(db, "Mortal");
     Locations.move(db, mortal, Players.startRoom(db));
     elsewhere =
         new MushObject()
@@ -66,13 +61,7 @@ class CommandPatchesTest {
 
   private List<String> type(MushObject who, String line) {
     ExecutionContext ctx = game.processor().typed(who, line);
-    List<String> lines = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(who.getDbRef())) {
-        lines.add(n.message());
-      }
-    }
-    return lines;
+    return TestGames.told(ctx, who);
   }
 
   private String think(MushObject who, String code) {

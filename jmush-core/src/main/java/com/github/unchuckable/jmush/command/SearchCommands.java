@@ -15,6 +15,7 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
+import com.github.unchuckable.jmush.mushcode.Payment;
 import com.github.unchuckable.jmush.mushcode.Search;
 import com.github.unchuckable.jmush.mushcode.StringUtils;
 import java.util.BitSet;
@@ -379,8 +380,7 @@ final class SearchCommands {
         return;
       }
     }
-    if (!Money.payFor(db, player, db.config().searchCost())) {
-      Notify.notify(ctx, player, "You don't have enough " + db.config().moneyNamePlural() + ".");
+    if (!Payment.payOrTell(ctx, player, db.config().searchCost())) {
       return;
     }
     DbRef target = thing.getDbRef();

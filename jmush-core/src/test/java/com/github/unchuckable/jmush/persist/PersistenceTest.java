@@ -7,15 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.unchuckable.jmush.command.BuiltinCommands;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.command.CommandProcessor;
-import com.github.unchuckable.jmush.command.CommandTable;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Players;
-import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,8 +36,7 @@ class PersistenceTest {
   private void newGame() {
     db = new Database();
     Players.makeMinimal(db);
-    processor =
-        new CommandProcessor(CommandTable.of(BuiltinCommands.all()), TestParsers.PARSER, db);
+    processor = TestGames.processor(db);
     wizard = db.get(Database.GOD);
   }
 

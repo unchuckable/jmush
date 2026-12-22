@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.github.unchuckable.jmush.Game;
-import com.github.unchuckable.jmush.config.ConfigLoader;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
@@ -14,12 +14,9 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.model.Power;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -38,13 +35,11 @@ class QuotaCommandsTest {
   private MushObject bob;
 
   private void start(String conf) throws IOException {
-    Path file = dir.resolve("netmush.conf");
-    Files.writeString(file, conf);
-    db = new Database(ConfigLoader.load(file));
+    db = new Database(TestGames.config(dir, conf));
     Players.makeMinimal(db);
     game = Game.assemble(db, List.of());
     god = db.get(Database.GOD);
-    bob = Players.create(db, "Bob", "secret", false, m -> {});
+    bob = TestGames.player(db, "Bob");
     Locations.move(db, bob, Players.startRoom(db));
     bob.setPennies(10000);
   }
@@ -52,13 +47,7 @@ class QuotaCommandsTest {
   /** What {@code who} was told while typing {@code line}. */
   private List<String> type(MushObject who, String line) {
     ExecutionContext ctx = game.processor().typed(who, line);
-    List<String> lines = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(who.getDbRef())) {
-        lines.add(n.message());
-      }
-    }
-    return lines;
+    return TestGames.told(ctx, who);
   }
 
   private static String quota(MushObject x) {

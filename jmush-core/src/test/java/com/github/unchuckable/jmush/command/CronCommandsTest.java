@@ -2,7 +2,7 @@ package com.github.unchuckable.jmush.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.github.unchuckable.jmush.config.ConfigLoader;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
@@ -13,11 +13,8 @@ import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
-import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -42,56 +39,28 @@ class CronCommandsTest {
   private CommandProcessor processor;
 
   private void start(String conf) throws IOException {
-    Path file = dir.resolve("netmush.conf");
-    Files.writeString(file, conf);
-    MushConfig config = ConfigLoader.load(file);
+    MushConfig config = TestGames.config(dir, conf);
     db = new Database(config);
     db.setClock(Clock.systemUTC().withZone(ZoneOffset.UTC));
-    MushObject room =
-        new MushObject()
-            .setDbRef(DbRef.of(0))
-            .setName("Room")
-            .setType(ObjectType.ROOM)
-            .setOwner(DbRef.of(1));
-    MushObject god =
-        new MushObject()
-            .setDbRef(DbRef.of(1))
-            .setName("God")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(1));
+    MushObject room = TestGames.object(0, "Room", ObjectType.ROOM, 1);
+    MushObject god = TestGames.object(1, "God", ObjectType.PLAYER, 1);
     player =
-        new MushObject()
-            .setDbRef(DbRef.of(2))
-            .setName("Player")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(2))
+        TestGames.object(2, "Player", ObjectType.PLAYER, 2)
             .setPennies(1000)
             .addFlag(Flag.CONNECTED);
-    clock =
-        new MushObject()
-            .setDbRef(DbRef.of(3))
-            .setName("Clock")
-            .setType(ObjectType.THING)
-            .setOwner(DbRef.of(2));
+    clock = TestGames.object(3, "Clock", ObjectType.THING, 2);
     for (MushObject x : List.of(room, god, player, clock)) {
       db.add(x);
     }
     for (MushObject x : List.of(god, player, clock)) {
       Locations.move(db, x, room.getDbRef());
     }
-    processor =
-        new CommandProcessor(CommandTable.of(BuiltinCommands.all()), TestParsers.PARSER, db);
+    processor = TestGames.processor(db);
   }
 
   private List<String> type(String line) {
     ExecutionContext ctx = processor.typed(player, line);
-    List<String> out = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(player.getDbRef())) {
-        out.add(n.message());
-      }
-    }
-    return out;
+    return TestGames.told(ctx, player);
   }
 
   /** What the player hears when the cron check runs at {@code time} and the queue runs. */
@@ -101,15 +70,7 @@ class CronCommandsTest {
     db.queue().second(db, when); // do_second moves the object queue up
     List<ExecutionContext> ran = new ArrayList<>();
     new QueueRunner(processor).runTop(100, ran);
-    List<String> out = new ArrayList<>();
-    for (ExecutionContext ctx : ran) {
-      for (CommandState.Notification n : ctx.command().notifications()) {
-        if (n.target().equals(player.getDbRef())) {
-          out.add(n.message());
-        }
-      }
-    }
-    return out;
+    return TestGames.told(ran, player);
   }
 
   private static AttributeDefinition attr(Database db, String name) {
@@ -165,12 +126,7 @@ class CronCommandsTest {
     assertEquals(List.of("good morning"), runAt(LocalDateTime.of(2026, 12, 6, 9, 0)));
     // a child gets its own entry only at startup
     MushObject child =
-        new MushObject()
-            .setDbRef(DbRef.of(4))
-            .setName("Child")
-            .setType(ObjectType.THING)
-            .setOwner(DbRef.of(2))
-            .setParent(clock.getDbRef());
+        TestGames.object(4, "Child", ObjectType.THING, 2).setParent(clock.getDbRef());
     db.add(child);
     Locations.move(db, child, DbRef.of(0));
     assertEquals(List.of("Matched 0 cron entries."), type("@crontab child"));

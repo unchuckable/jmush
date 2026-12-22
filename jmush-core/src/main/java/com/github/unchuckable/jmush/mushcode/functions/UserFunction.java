@@ -73,7 +73,7 @@ public record UserFunction(String name, DbRef object, AttributeDefinition attrib
       values.add(
           noEval()
               ? Value.of(RawArgument.textOf(arg))
-              : FunctionRegistry.evaluateArgument(arg, ctx));
+              : FunctionAdapter.evaluateArgument(arg, ctx));
     }
     CommandState state = ctx.command();
     Value limitError = state.enterFunction();

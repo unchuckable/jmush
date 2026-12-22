@@ -12,6 +12,7 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectNames;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.Parents;
 import com.github.unchuckable.jmush.mushcode.Ansi;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Hearing;
@@ -304,29 +305,14 @@ public final class Looking {
       return;
     }
     boolean dark = AttributeAccess.isDark(db, loc);
-    int limit = db.config().parentRecursionLimit();
-    boolean any = false;
-    MushObject parent = loc;
-    for (int level = 0; MushObject.isGood(parent) && level < limit && !any; level++) {
-      if (parent.getType().hasExits()) {
-        for (MushObject exit : Locations.exits(db, parent)) {
-          if (exitShows(db, exit, dark)) {
-            any = true;
-            break;
-          }
-        }
-      }
-      parent = db.get(parent.getParent());
-    }
-    if (!any) {
+    if (!anyExitShows(db, loc, dark)) {
       return;
     }
     Notify.notify(ctx, player, heading);
     boolean transparent = loc.hasFlag(Flag.TRANSPARENT);
     boolean html = player.hasFlag(Flag.HTML);
     StringBuilder list = new StringBuilder();
-    parent = loc;
-    for (int level = 0; MushObject.isGood(parent) && level < limit; level++) {
+    for (MushObject parent : Parents.chain(db, loc)) {
       for (MushObject exit : Locations.exits(db, parent)) {
         if (!exitShows(db, exit, dark)) {
           continue;
@@ -349,7 +335,6 @@ public final class Looking {
           }
         }
       }
-      parent = db.get(parent.getParent());
     }
     if (!transparent) {
       if (html) {
@@ -359,6 +344,20 @@ public final class Looking {
         Notify.notify(ctx, player, list.toString());
       }
     }
+  }
+
+  /** Whether {@code loc} or a parent has an exit to list. */
+  private static boolean anyExitShows(Database db, MushObject loc, boolean dark) {
+    for (MushObject parent : Parents.chain(db, loc)) {
+      if (parent.getType().hasExits()) {
+        for (MushObject exit : Locations.exits(db, parent)) {
+          if (exitShows(db, exit, dark)) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
   }
 
   /** A TRANSPARENT location's description of where an exit goes. */

@@ -3,13 +3,13 @@ package com.github.unchuckable.jmush.command;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
-import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -20,8 +20,7 @@ class DumpCommandsTest {
   void dbcleanForgetsUnusedNamesAndNeverReusesTheirNumbers() {
     Database db = new Database();
     Players.makeMinimal(db);
-    CommandProcessor processor =
-        new CommandProcessor(CommandTable.of(BuiltinCommands.all()), TestParsers.PARSER, db);
+    CommandProcessor processor = TestGames.processor(db);
     MushObject god = db.get(Database.GOD);
     // the broadcasts go to connected players
     god.addFlag(Flag.CONNECTED);

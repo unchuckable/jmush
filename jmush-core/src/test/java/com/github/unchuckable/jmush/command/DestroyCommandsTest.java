@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.Game;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
@@ -12,9 +13,7 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Players;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,13 +40,7 @@ class DestroyCommandsTest {
   /** What {@code to} was told while {@code who} typed {@code line}. */
   private List<String> type(MushObject who, String line, MushObject to) {
     ExecutionContext ctx = game.processor().typed(who, line);
-    List<String> lines = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(to.getDbRef())) {
-        lines.add(n.message());
-      }
-    }
-    return lines;
+    return TestGames.told(ctx, to);
   }
 
   private DbRef create(String name) {
@@ -85,7 +78,7 @@ class DestroyCommandsTest {
 
   @Test
   void aDestroyedPlayersPossessionsGoToTheDestroyer() {
-    MushObject bob = Players.create(db, "Bob", "secret", false, m -> {});
+    MushObject bob = TestGames.player(db, "Bob");
     Locations.move(db, bob, Players.startRoom(db));
     bob.setPennies(100);
     type(bob, "@create Hat", bob);

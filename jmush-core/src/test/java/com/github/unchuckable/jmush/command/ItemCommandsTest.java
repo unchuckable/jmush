@@ -2,21 +2,16 @@ package com.github.unchuckable.jmush.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.github.unchuckable.jmush.config.ConfigLoader;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.Database;
-import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.Ansi;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
-import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,42 +30,13 @@ class ItemCommandsTest {
   private CommandProcessor processor;
 
   private void start(String conf) throws IOException {
-    Path file = dir.resolve("netmush.conf");
-    Files.writeString(file, conf);
-    MushConfig config = ConfigLoader.load(file);
+    MushConfig config = TestGames.config(dir, conf);
     db = new Database(config);
-    MushObject room =
-        new MushObject()
-            .setDbRef(DbRef.of(0))
-            .setName("Room")
-            .setType(ObjectType.ROOM)
-            .setOwner(DbRef.of(1));
-    MushObject god =
-        new MushObject()
-            .setDbRef(DbRef.of(1))
-            .setName("God")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(1));
-    player =
-        new MushObject()
-            .setDbRef(DbRef.of(2))
-            .setName("Player")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(2))
-            .setPennies(1000);
-    other =
-        new MushObject()
-            .setDbRef(DbRef.of(3))
-            .setName("Other")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(3))
-            .setPennies(50);
-    MushObject exit =
-        new MushObject()
-            .setDbRef(DbRef.of(4))
-            .setName("North;n")
-            .setType(ObjectType.EXIT)
-            .setOwner(DbRef.of(2));
+    MushObject room = TestGames.object(0, "Room", ObjectType.ROOM, 1);
+    MushObject god = TestGames.object(1, "God", ObjectType.PLAYER, 1);
+    player = TestGames.object(2, "Player", ObjectType.PLAYER, 2).setPennies(1000);
+    other = TestGames.object(3, "Other", ObjectType.PLAYER, 3).setPennies(50);
+    MushObject exit = TestGames.object(4, "North;n", ObjectType.EXIT, 2);
     for (MushObject x : List.of(room, god, player, other, exit)) {
       db.add(x);
     }
@@ -78,19 +44,12 @@ class ItemCommandsTest {
       Locations.move(db, x, room.getDbRef());
     }
     Locations.addExit(room, exit);
-    processor =
-        new CommandProcessor(CommandTable.of(BuiltinCommands.all()), TestParsers.PARSER, db);
+    processor = TestGames.processor(db);
   }
 
   private List<String> type(String line) {
     ExecutionContext ctx = processor.typed(player, line);
-    List<String> out = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(player.getDbRef())) {
-        out.add(n.message());
-      }
-    }
-    return out;
+    return TestGames.told(ctx, player);
   }
 
   @Test

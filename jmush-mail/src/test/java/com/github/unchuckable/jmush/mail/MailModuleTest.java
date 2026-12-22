@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.Game;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
@@ -12,7 +13,6 @@ import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Players;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.persist.Persistence;
 import com.github.unchuckable.jmush.persist.SqliteStore;
@@ -23,7 +23,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -52,7 +51,7 @@ class MailModuleTest {
   /** A connected player in Limbo. */
   private static MushObject player(Game game, String name) {
     Database db = game.database();
-    MushObject p = Players.create(db, name, "secret", false, m -> {});
+    MushObject p = TestGames.player(db, name);
     Locations.move(db, p, Players.startRoom(db));
     p.addFlag(Flag.CONNECTED);
     return p;
@@ -64,13 +63,7 @@ class MailModuleTest {
 
   /** What {@code to} was told during {@code ctx}'s command. */
   private static List<String> told(ExecutionContext ctx, MushObject to) {
-    List<String> lines = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(to.getDbRef())) {
-        lines.add(n.message());
-      }
-    }
-    return lines;
+    return TestGames.told(ctx, to);
   }
 
   private static MushObject god(Game game) {
@@ -281,7 +274,7 @@ class MailModuleTest {
     type(game, alice, "@mail/quick me/One=first");
     type(game, alice, "@mail/fwd 1=me");
     assertEquals(
-        vanilla + "%r" + MailCommands.DASH_LINE + "%r",
+        vanilla + "%r" + MailSupport.DASH_LINE + "%r",
         alice.getAttribute(BuiltinAttributes.MAILMSG).text());
   }
 }

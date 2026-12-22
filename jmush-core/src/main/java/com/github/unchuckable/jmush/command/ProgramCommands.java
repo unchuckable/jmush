@@ -8,6 +8,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.Parents;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Matching;
@@ -138,15 +139,11 @@ final class ProgramCommands {
    */
   private static AttributeAccess.Resolved nearestValue(
       Database db, MushObject thing, AttributeDefinition attribute) {
-    MushObject current = thing;
-    for (int level = 0;
-        MushObject.isGood(current) && level < db.config().parentRecursionLimit();
-        level++) {
+    for (MushObject current : Parents.chain(db, thing)) {
       AttributeAccess.Resolved value = AttributeAccess.get(current, attribute);
       if (!value.text().isEmpty()) {
         return value;
       }
-      current = db.get(current.getParent());
     }
     return null;
   }

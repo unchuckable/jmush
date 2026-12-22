@@ -316,17 +316,9 @@ public final class Locks {
     if (!readable) {
       return false;
     }
-    CommandState state = ctx.command();
-    CommandState.RegisterSnapshot saved = state.saveRegisters();
-    String result;
-    try {
-      result =
-          ctx.parser()
-              .evaluate(ctx.withFrame(source, player, List.of()), text, EvalFlags.FIGNORE)
-              .asString();
-    } finally {
-      state.restoreRegisters(saved);
-    }
+    ExecutionContext frame = ctx.withFrame(source, player, List.of());
+    String result =
+        ctx.parser().evaluateKeepingRegisters(frame, text, EvalFlags.FIGNORE).asString();
     return NameMatching.stringCompare(db.text(), result, attr.key());
   }
 

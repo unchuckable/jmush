@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.CommandQueue;
@@ -15,11 +16,9 @@ import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.RequestContext;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.Queue;
-import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -59,28 +58,13 @@ class RequestContextTest {
   void setUp() {
     db = new Database(MushConfig.defaults());
     db.setClock(Clock.fixed(Instant.ofEpochSecond(1_000_000), ZoneOffset.UTC));
-    MushObject room =
-        new MushObject()
-            .setDbRef(DbRef.of(0))
-            .setName("Room")
-            .setType(ObjectType.ROOM)
-            .setOwner(DbRef.of(1));
-    god =
-        new MushObject()
-            .setDbRef(DbRef.of(1))
-            .setName("God")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(1));
+    MushObject room = TestGames.object(0, "Room", ObjectType.ROOM, 1);
+    god = TestGames.object(1, "God", ObjectType.PLAYER, 1);
     player =
-        new MushObject()
-            .setDbRef(DbRef.of(2))
-            .setName("Player")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(2))
+        TestGames.object(2, "Player", ObjectType.PLAYER, 2)
             .setPennies(1000)
             .addFlag(Flag.CONNECTED);
-    MushObject widget =
-        new MushObject().setDbRef(DbRef.of(3)).setName("Widget").setOwner(DbRef.of(2));
+    MushObject widget = TestGames.object(3, "Widget", ObjectType.THING, 2);
     for (MushObject x : List.of(room, god, player, widget)) {
       db.add(x);
     }
@@ -90,8 +74,7 @@ class RequestContextTest {
     db.attributes()
         .getOrCreate("PING")
         .ifPresent(a -> widget.setAttribute(a, AttributeValue.of("@pemit %#=pong")));
-    processor =
-        new CommandProcessor(CommandTable.of(BuiltinCommands.all()), TestParsers.PARSER, db);
+    processor = TestGames.processor(db);
     queue = new QueueRunner(processor);
   }
 
@@ -118,15 +101,7 @@ class RequestContextTest {
 
   /** What {@code who} got delivered by the commands that ran. */
   private List<String> delivered(MushObject who) {
-    List<String> out = new ArrayList<>();
-    for (ExecutionContext ctx : ran) {
-      for (CommandState.Notification n : ctx.command().notifications()) {
-        if (n.target().equals(who.getDbRef())) {
-          out.add(n.message());
-        }
-      }
-    }
-    return out;
+    return TestGames.told(ran, who);
   }
 
   @Test

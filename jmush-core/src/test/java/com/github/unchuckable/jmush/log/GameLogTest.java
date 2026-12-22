@@ -8,13 +8,11 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.github.unchuckable.jmush.command.BuiltinCommands;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.command.CommandProcessor;
-import com.github.unchuckable.jmush.command.CommandTable;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Players;
-import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,8 +36,7 @@ class GameLogTest {
     }
     db = new Database();
     Players.makeMinimal(db);
-    processor =
-        new CommandProcessor(CommandTable.of(BuiltinCommands.all()), TestParsers.PARSER, db);
+    processor = TestGames.processor(db);
     god = db.get(Database.GOD);
   }
 

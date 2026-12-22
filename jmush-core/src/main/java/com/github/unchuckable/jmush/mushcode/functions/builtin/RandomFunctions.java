@@ -1,9 +1,9 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
-import static com.github.unchuckable.jmush.mushcode.Lbuf.appendSafeStr;
 import static com.github.unchuckable.jmush.mushcode.Lbuf.appendTruncating;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.appendSafeSep;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.checkArgRange;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.joinList;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.list2arr;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.osepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
@@ -111,14 +111,7 @@ public final class RandomFunctions {
     String osep = args.size() < 3 ? String.valueOf(sep) : osepArg(args, 2, " ");
     List<String> words = list2arr(args.get(0).asString(), sep);
     Collections.shuffle(words, random(ctx));
-    StringBuilder out = new StringBuilder();
-    for (int i = 0; i < words.size(); i++) {
-      if (i > 0) {
-        appendSafeSep(out, osep);
-      }
-      appendSafeStr(out, words.get(i));
-    }
-    return Value.of(out.toString());
+    return joinList(words, osep);
   }
 
   /** {@code scramble(string)}: its characters in random order. */

@@ -272,12 +272,12 @@ public class FunctionRegistryTest {
 
   @Test
   public void arityErrorWording() {
-    assertEquals("#-1 FUNCTION (X) EXPECTS 2 ARGUMENTS", FunctionRegistry.arityError("x", 2, 2));
+    assertEquals("#-1 FUNCTION (X) EXPECTS 2 ARGUMENTS", FunctionAdapter.arityError("x", 2, 2));
     assertEquals(
-        "#-1 FUNCTION (X) EXPECTS 1 OR 2 ARGUMENTS", FunctionRegistry.arityError("x", 1, 2));
+        "#-1 FUNCTION (X) EXPECTS 1 OR 2 ARGUMENTS", FunctionAdapter.arityError("x", 1, 2));
     assertEquals(
         "#-1 FUNCTION (X) EXPECTS BETWEEN 1 AND 3 ARGUMENTS",
-        FunctionRegistry.arityError("x", 1, 3));
+        FunctionAdapter.arityError("x", 1, 3));
   }
 
   /** A function with C permission bits ({@code CA_SQL_OK}'s, as {@code sql()} has). */

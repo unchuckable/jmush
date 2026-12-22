@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.Database;
@@ -13,9 +14,7 @@ import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
-import com.github.unchuckable.jmush.mushcode.TestParsers;
 import com.github.unchuckable.jmush.mushcode.Value;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -50,33 +49,11 @@ class TableCommandsTest {
     Files.writeString(file, "pemit_any_object 1\n" + conf);
     db = new Database(ConfigLoader.load(file));
     db.setClock(Clock.fixed(Instant.ofEpochSecond(1_000_000), ZoneOffset.UTC));
-    MushObject room =
-        new MushObject()
-            .setDbRef(DbRef.of(0))
-            .setName("Room")
-            .setType(ObjectType.ROOM)
-            .setOwner(DbRef.of(1));
-    god =
-        new MushObject()
-            .setDbRef(DbRef.of(1))
-            .setName("God")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(1))
-            .addFlag(Flag.WIZARD);
-    player =
-        new MushObject()
-            .setDbRef(DbRef.of(2))
-            .setName("Player")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(2))
-            .setPennies(1000);
-    widget = new MushObject().setDbRef(DbRef.of(3)).setName("Widget").setOwner(DbRef.of(1));
-    MushObject elsewhere =
-        new MushObject()
-            .setDbRef(DbRef.of(4))
-            .setName("Elsewhere")
-            .setType(ObjectType.ROOM)
-            .setOwner(DbRef.of(1));
+    MushObject room = TestGames.object(0, "Room", ObjectType.ROOM, 1);
+    god = TestGames.object(1, "God", ObjectType.PLAYER, 1).addFlag(Flag.WIZARD);
+    player = TestGames.object(2, "Player", ObjectType.PLAYER, 2).setPennies(1000);
+    widget = TestGames.object(3, "Widget", ObjectType.THING, 1);
+    MushObject elsewhere = TestGames.object(4, "Elsewhere", ObjectType.ROOM, 1);
     for (MushObject x : List.of(room, god, player, widget, elsewhere)) {
       db.add(x);
     }
@@ -86,8 +63,7 @@ class TableCommandsTest {
     set(widget, "FOO", "$foo *:@pemit %#=foo <%0>");
     set(widget, "HB", "[setq(0,%q0B)]");
     set(widget, "HA", "[setq(0,%q0A)]");
-    processor =
-        new CommandProcessor(CommandTable.of(BuiltinCommands.all()), TestParsers.PARSER, db);
+    processor = TestGames.processor(db);
     queue = new QueueRunner(processor);
   }
 
@@ -102,15 +78,7 @@ class TableCommandsTest {
     List<ExecutionContext> ran = new ArrayList<>();
     ran.add(processor.typed(who, line));
     queue.runTop(100, ran);
-    List<String> out = new ArrayList<>();
-    for (ExecutionContext ctx : ran) {
-      for (CommandState.Notification n : ctx.command().notifications()) {
-        if (n.target().equals(who.getDbRef())) {
-          out.add(n.message());
-        }
-      }
-    }
-    return out;
+    return TestGames.told(ran, who);
   }
 
   /** {@code %q0} once {@code who}'s {@code line} has run (hooks included), before the queue. */
@@ -158,7 +126,7 @@ class TableCommandsTest {
     assertEquals(DbRef.of(4), player.getLocation());
     Locations.move(db, player, DbRef.of(0));
 
-    MushObject box = new MushObject().setDbRef(DbRef.of(6)).setName("Box").setOwner(DbRef.of(1));
+    MushObject box = TestGames.object(6, "Box", ObjectType.THING, 1);
     db.add(box);
     Locations.move(db, box, DbRef.of(0));
     box.addFlag(Flag.ENTER_OK);
@@ -190,8 +158,7 @@ class TableCommandsTest {
   @Test
   void useLocksAndStopAreIgnoredUnlessConfigured() throws IOException {
     start("");
-    MushObject other =
-        new MushObject().setDbRef(DbRef.of(5)).setName("Other").setOwner(DbRef.of(1));
+    MushObject other = TestGames.object(5, "Other", ObjectType.THING, 1);
     db.add(other);
     set(other, "FOO", "$foo *:@pemit %#=other <%0>");
     type(god, "@lock/use #3=#1");
@@ -207,7 +174,7 @@ class TableCommandsTest {
     assertEquals(List.of("foo <x>"), type(god, "foo x"));
 
     start("addcommands_obey_stop 1\n");
-    other = new MushObject().setDbRef(DbRef.of(5)).setName("Other").setOwner(DbRef.of(1));
+    other = TestGames.object(5, "Other", ObjectType.THING, 1);
     db.add(other);
     set(other, "FOO", "$foo *:@pemit %#=other <%0>");
     other.addFlag(Flag.STOP);

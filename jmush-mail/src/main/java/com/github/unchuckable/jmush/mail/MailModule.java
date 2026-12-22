@@ -48,14 +48,14 @@ public final class MailModule implements MushModule {
           @Override
           public void loggedIn(ExecutionContext ctx, MushObject player) {
             if (mail.enabled) {
-              MailCommands.checkMail(ctx, mail, player, 0, false);
+              MailReading.checkMail(ctx, mail, player, 0, false);
             }
           }
 
           @Override
           public void disconnecting(ExecutionContext ctx, MushObject player) {
             if (mail.enabled) {
-              MailCommands.purge(ctx, mail, player);
+              MailReading.purge(ctx, mail, player);
             }
           }
         });
@@ -64,10 +64,10 @@ public final class MailModule implements MushModule {
         new ObjectListener() {
           @Override
           public void playerDestroyed(ExecutionContext ctx, MushObject victim, MushObject heir) {
-            MailCommands.flags(ctx, mail, victim, "", Mail.M_CLEARED, false);
-            MailCommands.purge(ctx, mail, victim);
+            MailReading.flags(ctx, mail, victim, "", Mail.M_CLEARED, false);
+            MailReading.purge(ctx, mail, victim);
           }
         });
-    context.dumpListener(ctx -> MailCommands.expire(ctx.database(), mail));
+    context.dumpListener(ctx -> MailAdmin.expire(ctx.database(), mail));
   }
 }

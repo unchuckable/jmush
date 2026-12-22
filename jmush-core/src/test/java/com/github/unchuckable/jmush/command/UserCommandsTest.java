@@ -5,20 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.unchuckable.jmush.config.ConfigLoader;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.Database;
-import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
-import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -43,51 +39,24 @@ class UserCommandsTest {
   private QueueRunner queue;
 
   private void start(String conf) throws IOException {
-    Path file = dir.resolve("netmush.conf");
-    Files.writeString(file, conf);
-    MushConfig config = ConfigLoader.load(file);
+    MushConfig config = TestGames.config(dir, conf);
     db = new Database(config);
     db.setClock(Clock.fixed(Instant.ofEpochSecond(1_000_000), ZoneOffset.UTC));
-    MushObject room =
-        new MushObject()
-            .setDbRef(DbRef.of(0))
-            .setName("Room")
-            .setType(ObjectType.ROOM)
-            .setOwner(DbRef.of(1));
-    MushObject god =
-        new MushObject()
-            .setDbRef(DbRef.of(1))
-            .setName("God")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(1));
+    MushObject room = TestGames.object(0, "Room", ObjectType.ROOM, 1);
+    MushObject god = TestGames.object(1, "God", ObjectType.PLAYER, 1);
     player =
-        new MushObject()
-            .setDbRef(DbRef.of(2))
-            .setName("Player")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(2))
+        TestGames.object(2, "Player", ObjectType.PLAYER, 2)
             .setPennies(1000)
             .addFlag(Flag.CONNECTED);
-    widget = new MushObject().setDbRef(DbRef.of(3)).setName("Widget").setOwner(DbRef.of(2));
+    widget = TestGames.object(3, "Widget", ObjectType.THING, 2);
     for (MushObject x : List.of(room, god, player, widget)) {
       db.add(x);
     }
     Locations.move(db, god, room.getDbRef());
     Locations.move(db, player, room.getDbRef());
     Locations.move(db, widget, room.getDbRef());
-    MushObject master =
-        new MushObject()
-            .setDbRef(DbRef.of(4))
-            .setName("Master")
-            .setType(ObjectType.ROOM)
-            .setOwner(DbRef.of(2))
-            .addFlag(Flag.COMMANDS);
-    MushObject global =
-        new MushObject()
-            .setDbRef(DbRef.of(5))
-            .setName("Global")
-            .setOwner(DbRef.of(2))
-            .addFlag(Flag.COMMANDS);
+    MushObject master = TestGames.object(4, "Master", ObjectType.ROOM, 2).addFlag(Flag.COMMANDS);
+    MushObject global = TestGames.object(5, "Global", ObjectType.THING, 2).addFlag(Flag.COMMANDS);
     db.add(master);
     db.add(global);
     Locations.move(db, global, master.getDbRef());
@@ -98,8 +67,7 @@ class UserCommandsTest {
     set(global, "BOTH", "$both:@pemit %#=global both");
     set(master, "MR", "$mroom:@pemit %#=master room");
     set(player, "OWN", "$own:@pemit %#=own");
-    processor =
-        new CommandProcessor(CommandTable.of(BuiltinCommands.all()), TestParsers.PARSER, db);
+    processor = TestGames.processor(db);
     queue = new QueueRunner(processor);
   }
 
@@ -118,15 +86,7 @@ class UserCommandsTest {
   }
 
   private List<String> told(List<ExecutionContext> contexts) {
-    List<String> out = new ArrayList<>();
-    for (ExecutionContext ctx : contexts) {
-      for (CommandState.Notification n : ctx.command().notifications()) {
-        if (n.target().equals(player.getDbRef())) {
-          out.add(n.message());
-        }
-      }
-    }
-    return out;
+    return TestGames.told(contexts, player);
   }
 
   @Test

@@ -14,7 +14,6 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.PatchAttributes;
 import com.github.unchuckable.jmush.mushcode.AttributeHooks;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Hearing;
@@ -341,16 +340,9 @@ final class Movement {
     if (text.isEmpty()) {
       return DbRef.NOTHING;
     }
-    CommandState.RegisterSnapshot saved = ctx.command().saveRegisters();
-    String result;
-    try {
-      result =
-          ctx.parser()
-              .evaluate(ctx.withFrame(exit, player, List.of()), text, EvalFlags.FIGNORE)
-              .asString();
-    } finally {
-      ctx.command().restoreRegisters(saved);
-    }
+    ExecutionContext frame = ctx.withFrame(exit, player, List.of());
+    String result =
+        ctx.parser().evaluateKeepingRegisters(frame, text, EvalFlags.FIGNORE).asString();
     if (result.isEmpty() || result.charAt(0) != '#') {
       return DbRef.NOTHING;
     }

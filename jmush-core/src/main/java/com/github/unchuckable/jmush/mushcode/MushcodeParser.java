@@ -99,6 +99,17 @@ public final class MushcodeParser {
     return parseCached(text, traced(frame, flags)).evaluateExpression(frame);
   }
 
+  /** {@link #evaluate}, with the command's {@code %q} registers put back afterwards. */
+  public Value evaluateKeepingRegisters(ExecutionContext frame, String text, EvalFlags flags) {
+    CommandState state = frame.command();
+    CommandState.RegisterSnapshot saved = state.saveRegisters();
+    try {
+      return evaluate(frame, text, flags);
+    } finally {
+      state.restoreRegisters(saved);
+    }
+  }
+
   /** {@link #evaluate}, parsed afresh: for one-off texts such as a typed command line. */
   public Value evaluateUncached(ExecutionContext frame, String text, EvalFlags flags) {
     return parse(text, traced(frame, flags)).evaluateExpression(frame);
@@ -228,24 +239,6 @@ public final class MushcodeParser {
   public static final int MAX_FUNCTION_ARGS = 30;
 
   /**
-   * Splits a function call's argument span at top-level commas into at most {@link
-   * #MAX_FUNCTION_ARGS} parsed arguments.
-   */
-  private List<Expression> getParameters(
-      String string, int startIndex, int endIndex, EvalFlags flags) {
-    return getParameters(string, startIndex, endIndex, flags, false);
-  }
-
-  /**
-   * {@link #getParameters(String, int, int, EvalFlags)}, with each argument wrapped in a {@link
-   * RawArgument} carrying its {@link #noEvalText} when {@code raw}.
-   */
-  private List<Expression> getParameters(
-      String string, int startIndex, int endIndex, EvalFlags flags, boolean raw) {
-    return getParameters(string, startIndex, endIndex, flags, raw, 0);
-  }
-
-  /**
    * A function call's whole argument text {@code text} parsed as the arguments of {@code entry}'s
    * function (see {@link #arguments}); {@code depth} is the nesting depth of the call (see {@link
    * #MAX_NESTING_DEPTH}). The {@link FunctionCallResolver.ArgumentParser} {@link
@@ -288,11 +281,6 @@ public final class MushcodeParser {
         : getParameters(string, startIndex, endIndex, argumentFlags, entry.rawArgs(), lazy, depth);
   }
 
-  private List<Expression> getParameters(
-      String string, int startIndex, int endIndex, EvalFlags flags, boolean raw, int depth) {
-    return getParameters(string, startIndex, endIndex, flags, raw, false, depth);
-  }
-
   /**
    * What every {@code FN_NO_EVAL} function evaluates its arguments with: {@code EV_STRIP |
    * EV_FCHECK | EV_EVAL}.
@@ -301,6 +289,11 @@ public final class MushcodeParser {
 
   private static final EvalFlags LAZY_ARGUMENT_FLAGS_TRACED = LAZY_ARGUMENT_FLAGS.withTrace(true);
 
+  /**
+   * Splits a function call's argument span at top-level commas into at most {@link
+   * #MAX_FUNCTION_ARGS} parsed arguments, each wrapped in a {@link RawArgument} carrying its {@link
+   * #noEvalText} when {@code raw}.
+   */
   private List<Expression> getParameters(
       String string,
       int startIndex,
@@ -726,7 +719,7 @@ public final class MushcodeParser {
         Expression nameExpression =
             pendingName.size() == 1 ? pendingName.get(0) : new ConcatExpression(pendingName);
         List<Expression> arguments =
-            getParameters(string, index + 1, endIndex, flags, false, depth);
+            getParameters(string, index + 1, endIndex, flags, false, false, depth);
         String rawArguments = string.substring(index + 1, endIndex);
         finishedExpressions.add(
             new DynamicFunctionExpression(

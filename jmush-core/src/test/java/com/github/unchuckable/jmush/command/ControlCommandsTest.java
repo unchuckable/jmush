@@ -2,23 +2,20 @@ package com.github.unchuckable.jmush.command;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.github.unchuckable.jmush.config.ConfigLoader;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
-import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.TestParsers;
 import com.github.unchuckable.jmush.mushcode.functions.UserFunction;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -45,32 +42,13 @@ class ControlCommandsTest {
   private QueueRunner queue;
 
   private void start(String conf) throws IOException {
-    Path file = dir.resolve("netmush.conf");
-    Files.writeString(file, conf);
-    MushConfig config = ConfigLoader.load(file);
+    MushConfig config = TestGames.config(dir, conf);
     db = new Database(config);
     db.setClock(Clock.fixed(Instant.ofEpochSecond(1_000_000), ZoneOffset.UTC));
-    MushObject room =
-        new MushObject()
-            .setDbRef(DbRef.of(0))
-            .setName("Room")
-            .setType(ObjectType.ROOM)
-            .setOwner(DbRef.of(1));
-    god =
-        new MushObject()
-            .setDbRef(DbRef.of(1))
-            .setName("God")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(1))
-            .setPennies(1000);
-    player =
-        new MushObject()
-            .setDbRef(DbRef.of(2))
-            .setName("Player")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(2))
-            .setPennies(1000);
-    widget = new MushObject().setDbRef(DbRef.of(3)).setName("Widget").setOwner(DbRef.of(1));
+    MushObject room = TestGames.object(0, "Room", ObjectType.ROOM, 1);
+    god = TestGames.object(1, "God", ObjectType.PLAYER, 1).setPennies(1000);
+    player = TestGames.object(2, "Player", ObjectType.PLAYER, 2).setPennies(1000);
+    widget = TestGames.object(3, "Widget", ObjectType.THING, 1);
     for (MushObject x : List.of(room, god, player, widget)) {
       db.add(x);
     }
@@ -97,15 +75,7 @@ class ControlCommandsTest {
     List<ExecutionContext> ran = new ArrayList<>();
     ran.add(processor.typed(who, line));
     queue.runTop(100, ran);
-    List<String> out = new ArrayList<>();
-    for (ExecutionContext ctx : ran) {
-      for (CommandState.Notification n : ctx.command().notifications()) {
-        if (n.target().equals(who.getDbRef())) {
-          out.add(n.message());
-        }
-      }
-    }
-    return out;
+    return TestGames.told(ran, who);
   }
 
   @Test

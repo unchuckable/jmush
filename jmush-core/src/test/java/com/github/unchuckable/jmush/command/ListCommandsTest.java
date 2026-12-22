@@ -6,17 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.Game;
-import com.github.unchuckable.jmush.config.ConfigLoader;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DefaultFlags;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Players;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,28 +37,19 @@ class ListCommandsTest {
   private MushObject bob;
 
   private void start(String conf) throws IOException {
-    Path file = dir.resolve("netmush.conf");
-    Files.writeString(file, conf);
-    db = new Database(ConfigLoader.load(file));
+    db = new Database(TestGames.config(dir, conf));
     Players.makeMinimal(db);
     game = Game.assemble(db, List.of());
     god = db.get(Database.GOD);
-    wiz = Players.create(db, "Wiz", "secret", false, m -> {});
+    wiz = TestGames.player(db, "Wiz");
     wiz.addFlag(Flag.WIZARD);
-    bob = Players.create(db, "Bob", "secret", false, m -> {});
-    Locations.move(db, wiz, Players.startRoom(db));
+    bob = TestGames.player(db, "Bob");
     Locations.move(db, bob, Players.startRoom(db));
   }
 
   private List<String> type(MushObject who, String line) {
     ExecutionContext ctx = game.processor().typed(who, line);
-    List<String> lines = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(who.getDbRef())) {
-        lines.add(n.message());
-      }
-    }
-    return lines;
+    return TestGames.told(ctx, who);
   }
 
   @Test
@@ -191,9 +180,8 @@ class ListCommandsTest {
     assertTrue(
         db.config().diagnostics().stream()
             .anyMatch(d -> d.detail().contains("Entry nosuch not found")));
-    MushObject carol = Players.create(db, "Carol", "secret", false, m -> {});
+    MushObject carol = TestGames.player(db, "Carol");
     assertTrue(carol.hasFlag(Flag.ANSI));
-    Locations.move(db, carol, Players.startRoom(db));
     carol.setPennies(1000);
     type(carol, "@create Box");
     MushObject box = db.get(db.top() - 1);

@@ -3,7 +3,7 @@ package com.github.unchuckable.jmush.command;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.unchuckable.jmush.config.ConfigLoader;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
@@ -16,7 +16,6 @@ import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,17 +38,15 @@ class SearchCommandsTest {
   private CommandProcessor processor;
 
   private void start(String conf) throws IOException {
-    Path file = dir.resolve("netmush.conf");
-    Files.writeString(file, conf);
-    config = ConfigLoader.load(file);
+    config = TestGames.config(dir, conf);
     db = new Database(config);
-    MushObject room = object(0, "Room", ObjectType.ROOM, 1);
-    god = object(1, "God", ObjectType.PLAYER, 1);
-    player = object(2, "Player", ObjectType.PLAYER, 2).setPennies(1000);
-    MushObject other = object(3, "Other", ObjectType.PLAYER, 3);
-    MushObject exit = object(4, "North;n", ObjectType.EXIT, 2);
-    MushObject ball = object(5, "Red Ball", ObjectType.THING, 2);
-    MushObject bat = object(6, "Bat", ObjectType.THING, 3);
+    MushObject room = TestGames.object(0, "Room", ObjectType.ROOM, 1);
+    god = TestGames.object(1, "God", ObjectType.PLAYER, 1);
+    player = TestGames.object(2, "Player", ObjectType.PLAYER, 2).setPennies(1000);
+    MushObject other = TestGames.object(3, "Other", ObjectType.PLAYER, 3);
+    MushObject exit = TestGames.object(4, "North;n", ObjectType.EXIT, 2);
+    MushObject ball = TestGames.object(5, "Red Ball", ObjectType.THING, 2);
+    MushObject bat = TestGames.object(6, "Bat", ObjectType.THING, 3);
     for (MushObject x : List.of(room, god, player, other, exit, ball, bat)) {
       db.add(x);
     }
@@ -64,23 +61,9 @@ class SearchCommandsTest {
             CommandTable.of(BuiltinCommands.all(), config), TestParsers.PARSER, db);
   }
 
-  private static MushObject object(int dbref, String name, ObjectType type, int owner) {
-    return new MushObject()
-        .setDbRef(DbRef.of(dbref))
-        .setName(name)
-        .setType(type)
-        .setOwner(DbRef.of(owner));
-  }
-
   private List<String> type(MushObject who, String line) {
     ExecutionContext ctx = processor.typed(who, line);
-    List<String> out = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(who.getDbRef())) {
-        out.add(n.message());
-      }
-    }
-    return out;
+    return TestGames.told(ctx, who);
   }
 
   @Test

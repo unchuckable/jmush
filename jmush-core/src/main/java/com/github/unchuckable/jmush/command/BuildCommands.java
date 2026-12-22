@@ -20,6 +20,7 @@ import com.github.unchuckable.jmush.model.NameMatching;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectNames;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.Parents;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.model.Quotas;
@@ -319,16 +320,11 @@ final class BuildCommands {
         Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
         return;
       }
-      // ITER_PARENTS
-      MushObject current = parent;
-      for (int level = 0;
-          MushObject.isGood(current) && level < db.config().parentRecursionLimit();
-          level++) {
+      for (MushObject current : Parents.chain(db, parent)) {
         if (current == thing) {
           Notify.notifyQuiet(ctx, player, "You can't have yourself as a parent!");
           return;
         }
-        current = db.get(current.getParent());
       }
     }
     thing.setParent(parent == null ? DbRef.NOTHING : parent.getDbRef());

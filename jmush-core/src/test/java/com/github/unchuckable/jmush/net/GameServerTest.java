@@ -5,10 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.command.BuiltinCommands;
 import com.github.unchuckable.jmush.command.CommandProcessor;
 import com.github.unchuckable.jmush.command.CommandTable;
-import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
@@ -31,7 +31,6 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -72,9 +71,7 @@ class GameServerTest {
   }
 
   private void start(String conf, Consumer<Database> setup) throws IOException {
-    Path file = dir.resolve("netmush.conf");
-    Files.writeString(file, conf);
-    MushConfig config = ConfigLoader.load(file);
+    MushConfig config = TestGames.config(dir, conf);
     db = new Database(config);
     Players.makeMinimal(db);
     setup.accept(db);
@@ -408,11 +405,7 @@ class GameServerTest {
         "",
         database -> {
           MushObject thing =
-              new MushObject()
-                  .setDbRef(DbRef.of(2))
-                  .setName("Starter")
-                  .setOwner(DbRef.of(1))
-                  .setLocation(DbRef.of(0));
+              TestGames.object(2, "Starter", ObjectType.THING, 1).setLocation(DbRef.of(0));
           database.add(thing);
           thing.setAttribute(BuiltinAttributes.STARTUP, AttributeValue.of("&ran me=yes"));
         });
@@ -682,22 +675,13 @@ class GameServerTest {
   /** The prototype guest #2 (money, a kept and a stripped flag, a description) and room #3. */
   private static void guestWorld(Database database) {
     MushObject proto =
-        new MushObject()
-            .setDbRef(DbRef.of(2))
-            .setName("Proto")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(2))
+        TestGames.object(2, "Proto", ObjectType.PLAYER, 2)
             .setPennies(7)
             .addFlag(Flag.TERSE)
             .addFlag(Flag.WIZARD);
     database.add(proto);
     proto.setAttribute(BuiltinAttributes.DESC, "A guest.");
-    database.add(
-        new MushObject()
-            .setDbRef(DbRef.of(3))
-            .setName("Lobby")
-            .setType(ObjectType.ROOM)
-            .setOwner(DbRef.of(1)));
+    database.add(TestGames.object(3, "Lobby", ObjectType.ROOM, 1));
   }
 
   private Client guest(String expect) throws IOException {

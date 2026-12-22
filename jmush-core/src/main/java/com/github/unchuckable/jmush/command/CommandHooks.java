@@ -5,7 +5,6 @@ import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.MushObject;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 
@@ -61,11 +60,11 @@ final class CommandHooks {
     }
     AttributeValue value = thing.getAttribute(hook.attribute());
     String text = value == null ? "" : value.text();
-    CommandState.RegisterSnapshot saved = hooks.preserve ? ctx.command().saveRegisters() : null;
     ExecutionContext frame = ctx.withFrame(thing, ctx.getExecutor(), ctx.getArguments());
-    ctx.parser().evaluate(frame, text, EvalFlags.FIGNORE);
-    if (saved != null) {
-      ctx.command().restoreRegisters(saved);
+    if (hooks.preserve) {
+      ctx.parser().evaluateKeepingRegisters(frame, text, EvalFlags.FIGNORE);
+    } else {
+      ctx.parser().evaluate(frame, text, EvalFlags.FIGNORE);
     }
   }
 

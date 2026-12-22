@@ -6,6 +6,7 @@ import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.model.Parents;
 import com.github.unchuckable.jmush.mushcode.CommandPatterns;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 
@@ -118,18 +119,14 @@ final class UserCommands {
   }
 
   /** The 2.2-style local master rooms: up a ZONE parent chain, each one's contents, no parents. */
-  private void localMasters(MushObject parent) {
-    for (int count = 0;
-        matched == 0
-            && !stop
-            && MushObject.isGood(parent)
-            && parent.hasFlag(Flag.ZONE)
-            && count < config.parentRecursionLimit();
-        count++) {
+  private void localMasters(MushObject first) {
+    for (MushObject parent : Parents.chain(db, first)) {
+      if (matched != 0 || stop || !parent.hasFlag(Flag.ZONE)) {
+        return;
+      }
       if (parent.getType().hasContents()) {
         listCheck(parent.getContents(), false);
       }
-      parent = db.get(parent.getParent());
     }
   }
 

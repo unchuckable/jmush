@@ -4,10 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.Game;
-import com.github.unchuckable.jmush.config.ConfigLoader;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.Database;
-import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.module.HttpRoute;
@@ -24,7 +23,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,14 +50,11 @@ class HttpModuleTest {
 
   /** A game with the module, a mortal Alice, and God's webhooks. */
   private void start(String conf) throws IOException {
-    Path file = dir.resolve("netmush.conf");
-    Files.writeString(file, conf);
-    MushConfig config = ConfigLoader.load(file);
+    MushConfig config = TestGames.config(dir, conf);
     Database db = new Database(config);
     Players.makeMinimal(db);
-    MushObject alice = Players.create(db, "Alice", "secret", false, m -> {});
+    MushObject alice = TestGames.player(db, "Alice");
     alice.setPennies(1000); // for the queue deposits of what the webhooks queue
-    Locations.move(db, alice, Players.startRoom(db));
     Game game = Game.assemble(db, List.of(new HttpModule()));
     MushObject god = db.get(Database.GOD);
     for (String line :

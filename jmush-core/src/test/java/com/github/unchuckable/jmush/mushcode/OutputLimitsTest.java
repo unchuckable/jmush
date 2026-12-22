@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
@@ -32,13 +33,7 @@ class OutputLimitsTest {
     db = new Database();
     MushObject room =
         new MushObject().setDbRef(DbRef.of(0)).setType(ObjectType.ROOM).setOwner(DbRef.of(1));
-    god =
-        new MushObject()
-            .setDbRef(DbRef.of(1))
-            .setName("God")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(1))
-            .addFlag(Flag.WIZARD);
+    god = TestGames.object(1, "God", ObjectType.PLAYER, 1).addFlag(Flag.WIZARD);
     db.add(room).add(god);
     Locations.move(db, god, room.getDbRef());
     for (int i = 2; i < 2 + THINGS; i++) {

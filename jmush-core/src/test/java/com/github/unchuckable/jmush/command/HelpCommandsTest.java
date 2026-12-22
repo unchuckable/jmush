@@ -3,15 +3,13 @@ package com.github.unchuckable.jmush.command;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.unchuckable.jmush.config.ConfigLoader;
+import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.Database;
-import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
-import com.github.unchuckable.jmush.mushcode.CommandState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.io.IOException;
@@ -39,29 +37,11 @@ class HelpCommandsTest {
     Files.createDirectories(dir.resolve("text"));
     Files.writeString(dir.resolve("text/help.txt"), help);
     Files.writeString(dir.resolve("text/plus.txt"), "& plus\nYou are %n, [add(1,2)] add(1,2)  x\n");
-    Path file = dir.resolve("netmush.conf");
-    Files.writeString(file, conf);
-    config = ConfigLoader.load(file);
+    config = TestGames.config(dir, conf);
     db = new Database(config);
-    MushObject room =
-        new MushObject()
-            .setDbRef(DbRef.of(0))
-            .setName("Room")
-            .setType(ObjectType.ROOM)
-            .setOwner(DbRef.of(1));
-    MushObject god =
-        new MushObject()
-            .setDbRef(DbRef.of(1))
-            .setName("God")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(1));
-    player =
-        new MushObject()
-            .setDbRef(DbRef.of(2))
-            .setName("Player")
-            .setType(ObjectType.PLAYER)
-            .setOwner(DbRef.of(2))
-            .addFlag(Flag.CONNECTED);
+    MushObject room = TestGames.object(0, "Room", ObjectType.ROOM, 1);
+    MushObject god = TestGames.object(1, "God", ObjectType.PLAYER, 1);
+    player = TestGames.object(2, "Player", ObjectType.PLAYER, 2).addFlag(Flag.CONNECTED);
     for (MushObject x : List.of(room, god, player)) {
       db.add(x);
     }
@@ -76,13 +56,7 @@ class HelpCommandsTest {
 
   private List<String> type(String line) {
     ExecutionContext ctx = processor.typed(player, line);
-    List<String> out = new ArrayList<>();
-    for (CommandState.Notification n : ctx.command().notifications()) {
-      if (n.target().equals(player.getDbRef())) {
-        out.add(n.message());
-      }
-    }
-    return out;
+    return TestGames.told(ctx, player);
   }
 
   @Test

@@ -40,8 +40,8 @@ public final class AttributeHooks {
     if (value == null || value.text().isEmpty()) {
       return;
     }
-    CommandState.RegisterSnapshot saved = ctx.command().saveRegisters();
-    ctx.parser().evaluate(ctx.withFrame(thing, enactor, args), value.text(), EvalFlags.DEFAULT);
-    ctx.command().restoreRegisters(saved);
+    ctx.parser()
+        .evaluateKeepingRegisters(
+            ctx.withFrame(thing, enactor, args), value.text(), EvalFlags.DEFAULT);
   }
 }
