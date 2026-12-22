@@ -8,6 +8,7 @@ import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.model.Parents;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -65,11 +66,10 @@ public final class CommandPatterns {
     if (!checkParents || !MushObject.isGood(parent)) {
       return matchLevel(ctx, thing, thing, player, type, str, rawStr, null, 0) > 0;
     }
-    int limit = db.config().parentRecursionLimit();
-    MushObject[] levels = new MushObject[Math.max(limit, 1)];
+    MushObject[] levels = new MushObject[Math.max(db.config().parentRecursionLimit(), 1)];
     boolean matched = false;
     MushObject level = thing;
-    for (int depth = 0; MushObject.isGood(level) && depth < limit; depth++) {
+    for (int depth = 0; Parents.visits(db, level, depth); depth++) {
       levels[depth] = level;
       int result = matchLevel(ctx, thing, level, player, type, str, rawStr, levels, depth);
       if (result > 0) {

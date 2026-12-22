@@ -218,6 +218,7 @@ public final class ObjectFunctions {
     StringBuilder out = new StringBuilder(it.getDbRef().toString());
     MushObject current = it;
     MushObject parent = db.get(it.getParent());
+    // not Parents: C asks for the permission, which can run a lock's code, before the limit
     for (int i = 1;
         MushObject.isGood(parent)
             && AttributeAccess.examinable(ctx, player, current)

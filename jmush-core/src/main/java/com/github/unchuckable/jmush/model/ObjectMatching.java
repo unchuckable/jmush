@@ -409,7 +409,7 @@ public final class ObjectMatching {
   private void walkParentExits(MushObject base) {
     MushObject parent = base;
     for (int level = 0;
-        MushObject.isGood(parent) && level < db.config().parentRecursionLimit();
+        Parents.visits(db, parent, level);
         level++, parent = db.get(parent.getParent())) {
       if (matchExitInternal(parent, base, CON_LOCAL)) {
         break;

@@ -293,7 +293,7 @@ final class MoveCommands {
       return false;
     }
     if (leaveEntry != null && CommandAccess.check(db, player, leaveEntry.perms())) {
-      String aliases = AttributeAccess.getInherited(db, loc, BuiltinAttributes.LALIAS).text();
+      String aliases = AttributeAccess.inheritedText(db, loc, BuiltinAttributes.LALIAS);
       if (!aliases.isEmpty() && NameMatching.matchesExitFromList(db.text(), line, aliases)) {
         CommandHooks hooks = CommandHooks.ofBuiltin(db, "leave");
         CommandHooks.run(ctx, hooks, true);
@@ -304,7 +304,7 @@ final class MoveCommands {
     }
     if (enterEntry != null && CommandAccess.check(db, player, enterEntry.perms())) {
       for (MushObject thing : Locations.contents(db, loc)) {
-        String aliases = AttributeAccess.getInherited(db, thing, BuiltinAttributes.EALIAS).text();
+        String aliases = AttributeAccess.inheritedText(db, thing, BuiltinAttributes.EALIAS);
         if (!aliases.isEmpty() && NameMatching.matchesExitFromList(db.text(), line, aliases)) {
           CommandHooks hooks = CommandHooks.ofBuiltin(db, "enter");
           CommandHooks.run(ctx, hooks, true);

@@ -53,6 +53,9 @@ public class EvalBenchmark {
   private static final String STRINGS = "cat(ucstr(abc),strlen(hello world),mid(abcdef,2,3))";
   private static final String ITER = "iter(lnum(100),add(##,1))";
   private static final String UFUN = "u(#2/ADD2,1,2)";
+  /** {@code ADD2} inherited from two levels up. */
+  private static final String INHERITED = "u(#5/ADD2,1,2)";
+
   private static final String UFUN_BY_NAME = "u(lib/ADD2,1,2)";
   private static final String MAP = "map(#2/WRAP,lnum(100))";
   private static final String RECURSION = "u(#2/REC,20)";
@@ -81,6 +84,7 @@ public class EvalBenchmark {
   private Expression strings;
   private Expression iter;
   private Expression ufun;
+  private Expression inherited;
   private Expression ufunByName;
   private Expression map;
   private Expression recursion;
@@ -117,6 +121,18 @@ public class EvalBenchmark {
             .setName("Hall")
             .setType(ObjectType.ROOM);
     db.add(player).add(lib).add(room);
+    db.add(
+        new MushObject()
+            .setDbRef(DbRef.of(4))
+            .setOwner(DbRef.of(1))
+            .setName("middle")
+            .setParent(lib.getDbRef()));
+    db.add(
+        new MushObject()
+            .setDbRef(DbRef.of(5))
+            .setOwner(DbRef.of(1))
+            .setName("child")
+            .setParent(DbRef.of(4)));
     Locations.move(db, player, room.getDbRef());
     Locations.move(db, lib, room.getDbRef());
     set(lib, "ADD2", "[add(%0,%1)]");
@@ -134,6 +150,7 @@ public class EvalBenchmark {
     strings = parser.parse(STRINGS);
     iter = parser.parse(ITER);
     ufun = parser.parse(UFUN);
+    inherited = parser.parse(INHERITED);
     ufunByName = parser.parse(UFUN_BY_NAME);
     map = parser.parse(MAP);
     recursion = parser.parse(RECURSION);
@@ -181,6 +198,11 @@ public class EvalBenchmark {
   @Benchmark
   public Value ufun() {
     return run(ufun);
+  }
+
+  @Benchmark
+  public Value inherited() {
+    return run(inherited);
   }
 
   @Benchmark

@@ -66,23 +66,36 @@ public final class AttributeAccess {
    */
   public static Resolved getInherited(
       Database db, MushObject thing, AttributeDefinition attribute) {
+    AttributeValue value = inheritedValue(db, thing, attribute);
+    return value == null ? empty(thing) : resolve(value, thing);
+  }
+
+  /**
+   * {@link #getInherited}'s text alone, {@code ""} if there's none. It allocates nothing: every
+   * typed line asks for the {@code EnterAlias} of everything in the room.
+   */
+  public static String inheritedText(Database db, MushObject thing, AttributeDefinition attribute) {
+    AttributeValue value = inheritedValue(db, thing, attribute);
+    return value == null ? "" : value.text();
+  }
+
+  /** The stored value {@link #getInherited} finds, never an empty one, or {@code null}. */
+  private static AttributeValue inheritedValue(
+      Database db, MushObject thing, AttributeDefinition attribute) {
     MushObject current = thing;
-    for (int level = 0;
-        MushObject.isGood(current) && level < db.config().parentRecursionLimit();
-        level++) {
+    for (int level = 0; Parents.visits(db, current, level); level++) {
       AttributeValue value = current.getAttribute(attribute);
-      if (value != null && !value.text().isEmpty()) {
-        if (level == 0 || !value.hasFlag(AttributeFlag.PRIVATE)) {
-          return resolve(value, thing);
-        }
+      if (value != null
+          && !value.text().isEmpty()
+          && (level == 0 || !value.hasFlag(AttributeFlag.PRIVATE))) {
+        return value;
       }
-      MushObject parent = db.get(current.getParent());
-      if (level == 0 && MushObject.isGood(parent) && attribute.hasFlag(AttributeFlag.PRIVATE)) {
-        break;
+      if (attribute.hasFlag(AttributeFlag.PRIVATE)) {
+        return null;
       }
-      current = parent;
+      current = db.get(current.getParent());
     }
-    return empty(thing);
+    return null;
   }
 
   private static Resolved resolve(AttributeValue value, MushObject thing) {
