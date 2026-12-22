@@ -98,6 +98,49 @@ class MailModuleTest {
   }
 
   @Test
+  void statisticsTellReadUnreadAndClearedApart() {
+    Game game = game();
+    MushObject alice = player(game, "Alice");
+    MushObject bob = player(game, "Bob");
+    type(game, alice, "@mail/quick Bob/A=1");
+    type(game, alice, "@mail/quick Bob/B=22");
+    type(game, alice, "@mail/quick Bob/C=333");
+    type(game, bob, "@mail/quick Bob/D=4444");
+    type(game, bob, "@mail 1");
+    type(game, bob, "@mail/clear 2");
+    MushObject god = god(game);
+    assertEquals(
+        List.of("There are 4 messages in the mail spool."),
+        told(type(game, god, "@mail/stats"), god));
+    assertEquals(
+        List.of("MAIL: There are 4 msgs in the mail spool, 2 unread, 1 cleared."),
+        told(type(game, god, "@mail/dstats"), god));
+    // each text ends with a space, which counts
+    assertEquals(
+        List.of(
+            "MAIL: There are 1 old msgs in the mail spool, totalling 2 characters.",
+            "MAIL: There are 2 new msgs in the mail spool, totalling 9 characters.",
+            "MAIL: There are 1 cleared msgs in the mail spool, totalling 3 characters."),
+        told(type(game, god, "@mail/fstats"), god));
+    String date = "Last is dated Sun Dec 6 13:00:00 2026";
+    assertEquals(
+        List.of(
+            "Mail statistics for Bob:",
+            "1 messages sent, 1 unread, 0 cleared.",
+            "4 messages received, 2 unread, 1 cleared.",
+            date),
+        told(type(game, god, "@mail/dstats Bob"), god).stream()
+            .map(line -> line.replace("  ", " "))
+            .toList());
+    assertEquals(
+        List.of(
+            "Mail statistics for Alice:",
+            "3 messages sent, 1 unread, 1 cleared, totalling 9 characters.",
+            "0 messages received, 0 unread, 0 cleared, totalling 0 characters."),
+        told(type(game, god, "@mail/fstats Alice"), god));
+  }
+
+  @Test
   void disconnectingPurgesClearedMail() {
     Game game = game();
     MushObject alice = player(game, "Alice");

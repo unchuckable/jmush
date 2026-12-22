@@ -15,7 +15,6 @@ import com.github.unchuckable.jmush.model.Power;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -113,188 +112,17 @@ public final class Search {
   public static Search setup(ExecutionContext ctx, String searchFor) {
     MushObject player = ctx.getExecutor();
     Database db = ctx.database();
-    ParseTo pieces = new ParseTo(searchFor, db.config().spaceCompress());
-    String pname = pieces.next('=', ParseTo.STRIP_TS);
-    String rest = pieces.rest();
-    pname = pname == null || pname.isEmpty() ? "me" : CLocale.toLower(pname);
-    String searchType;
-    if (rest != null && !rest.isEmpty()) {
-      int space = pname.lastIndexOf(' ');
-      if (space >= 0) {
-        searchType = pname.substring(space + 1);
-        pname = pname.substring(0, space);
-      } else {
-        searchType = pname;
-        pname = "";
-      }
-    } else {
-      searchType = "";
-    }
-    if (pname.length() > 1 && pname.charAt(0) == '"' && pname.charAt(pname.length() - 1) == '"') {
-      pname = pname.substring(1, pname.length() - 1);
-    } else if (pname.equals("\"")) {
-      pname = "";
-    }
-    Range range = parseRange(db, rest);
-    String restriction = range.text() == null ? "" : range.text();
-
+    Request request = Request.parse(db, searchFor);
     Search s = new Search();
-    s.lowBound = range.low();
-    s.highBound = range.high();
+    s.lowBound = request.range.low();
+    s.highBound = request.range.high();
     s.wizard = player.hasPower(Power.SEARCH) || AttributeAccess.isWizRoy(db, player);
-    int owner;
-    if (pname.isEmpty()) {
-      owner = s.wizard ? ANY_OWNER : player.getDbRef().number();
-    } else if (pname.charAt(0) == '#') {
-      MushObject o = db.get(CNumbers.atoi(pname, 1, pname.length()));
-      owner =
-          MushObject.isGood(o) && o.getType() == ObjectType.PLAYER
-              ? o.getDbRef().number()
-              : DbRef.NOTHING.number();
-    } else if (pname.equals("me")) {
-      owner = player.getDbRef().number();
-    } else {
-      MushObject found = ObjectMatching.lookupPlayer(db, player, pname);
-      owner = found == null ? DbRef.NOTHING.number() : found.getDbRef().number();
-    }
-    if (owner == DbRef.NOTHING.number()) {
-      Notify.notify(ctx, player, pname + ": No such player");
+    s.owner = s.findOwner(db, player, request.playerName);
+    if (s.owner == DbRef.NOTHING.number()) {
+      Notify.notify(ctx, player, request.playerName + ": No such player");
       return null;
     }
-    s.owner = owner;
-
-    boolean err = false;
-    switch (searchType.isEmpty() ? '\0' : searchType.charAt(0)) {
-      case '\0' -> {}
-      case 'e' -> {
-        if (prefix(db, "exits", searchType)) {
-          s.name = restriction;
-          s.type = ObjectType.EXIT.ordinal();
-        } else if (prefix(db, "evaluate", searchType)) {
-          s.eval = restriction;
-        } else if (prefix(db, "eplayer", searchType)) {
-          s.type = ObjectType.PLAYER.ordinal();
-          s.eval = restriction;
-        } else if (prefix(db, "eroom", searchType)) {
-          s.type = ObjectType.ROOM.ordinal();
-          s.eval = restriction;
-        } else if (prefix(db, "eobject", searchType) || prefix(db, "ething", searchType)) {
-          s.type = ObjectType.THING.ordinal();
-          s.eval = restriction;
-        } else if (prefix(db, "eexit", searchType)) {
-          s.type = ObjectType.EXIT.ordinal();
-          s.eval = restriction;
-        } else {
-          err = true;
-        }
-      }
-      case 'f' -> {
-        if (prefix(db, "flags", searchType)) {
-          if (!convertFlags(ctx, player, restriction, s)) {
-            return null;
-          }
-        } else {
-          err = true;
-        }
-      }
-      case 'n' -> {
-        if (prefix(db, "name", searchType)) {
-          s.name = restriction;
-        } else {
-          err = true;
-        }
-      }
-      case 'o' -> {
-        if (prefix(db, "objects", searchType)) {
-          s.name = restriction;
-          s.type = ObjectType.THING.ordinal();
-        } else {
-          err = true;
-        }
-      }
-      case 'p' -> {
-        if (prefix(db, "players", searchType)) {
-          s.name = restriction;
-          s.type = ObjectType.PLAYER.ordinal();
-          if (pname.isEmpty()) {
-            s.owner = ANY_OWNER;
-          }
-        } else if (prefix(db, "parent", searchType)) {
-          s.parent = Matching.matchControlled(ctx, restriction);
-          if (!MushObject.isGood(s.parent)) {
-            return null;
-          }
-          if (pname.isEmpty()) {
-            s.owner = ANY_OWNER;
-          }
-        } else if (prefix(db, "power", searchType)) {
-          // decode_power: C's table holds the names lowercased and looks them up as given
-          Optional<Power> p =
-              restriction.equals(CLocale.toLower(restriction))
-                  ? Power.forName(restriction)
-                  : Optional.empty();
-          if (p.isEmpty()) {
-            Notify.notify(ctx, player, restriction + ": Power not found.");
-            return null;
-          }
-          s.power = p.get();
-        } else {
-          err = true;
-        }
-      }
-      case 'r' -> {
-        if (prefix(db, "rooms", searchType)) {
-          s.name = restriction;
-          s.type = ObjectType.ROOM.ordinal();
-        } else {
-          err = true;
-        }
-      }
-      case 't' -> {
-        if (prefix(db, "type", searchType)) {
-          if (!restriction.isEmpty()) {
-            if (prefix(db, "rooms", restriction)) {
-              s.type = ObjectType.ROOM.ordinal();
-            } else if (prefix(db, "exits", restriction)) {
-              s.type = ObjectType.EXIT.ordinal();
-            } else if (prefix(db, "objects", restriction) || prefix(db, "things", restriction)) {
-              s.type = ObjectType.THING.ordinal();
-            } else if (prefix(db, "garbage", restriction)) {
-              s.type = ObjectType.GARBAGE.ordinal();
-            } else if (prefix(db, "players", restriction)) {
-              s.type = ObjectType.PLAYER.ordinal();
-              if (pname.isEmpty()) {
-                s.owner = ANY_OWNER;
-              }
-            } else {
-              Notify.notify(ctx, player, restriction + ": unknown type");
-              return null;
-            }
-          }
-        } else if (prefix(db, "things", searchType)) {
-          s.name = restriction;
-          s.type = ObjectType.THING.ordinal();
-        } else {
-          err = true;
-        }
-      }
-      case 'z' -> {
-        if (prefix(db, "zone", searchType)) {
-          s.zone = Matching.matchControlled(ctx, restriction);
-          if (!MushObject.isGood(s.zone)) {
-            return null;
-          }
-          if (pname.isEmpty()) {
-            s.owner = ANY_OWNER;
-          }
-        } else {
-          err = true;
-        }
-      }
-      default -> err = true;
-    }
-    if (err) {
-      Notify.notify(ctx, player, searchType + ": unknown class");
+    if (!s.restrict(ctx, player, request)) {
       return null;
     }
     if (!s.wizard
@@ -317,6 +145,188 @@ public final class Search {
       return null;
     }
     return s;
+  }
+
+  /**
+   * A search as typed; {@code playerName} is empty if a class but no player is given, {@code
+   * searchClass} if there's nothing after the {@code =}.
+   */
+  private record Request(String playerName, String searchClass, Range range) {
+
+    static Request parse(Database db, String searchFor) {
+      ParseTo pieces = new ParseTo(searchFor, db.config().spaceCompress());
+      String first = pieces.next('=', ParseTo.STRIP_TS);
+      String rest = pieces.rest();
+      String playerName = first == null || first.isEmpty() ? "me" : CLocale.toLower(first);
+      String searchClass = "";
+      if (rest != null && !rest.isEmpty()) {
+        int space = playerName.lastIndexOf(' ');
+        searchClass = playerName.substring(space + 1);
+        playerName = space >= 0 ? playerName.substring(0, space) : "";
+      }
+      return new Request(unquoted(playerName), searchClass, parseRange(db, rest));
+    }
+
+    private static String unquoted(String name) {
+      if (name.equals("\"")) {
+        return "";
+      }
+      boolean quoted = name.length() > 1 && name.startsWith("\"") && name.endsWith("\"");
+      return quoted ? name.substring(1, name.length() - 1) : name;
+    }
+
+    String restriction() {
+      return range.text() == null ? "" : range.text();
+    }
+  }
+
+  /** The dbref number of the player called {@code name} here, {@link #ANY_OWNER}, or -1. */
+  private int findOwner(Database db, MushObject player, String name) {
+    if (name.isEmpty()) {
+      return wizard ? ANY_OWNER : player.getDbRef().number();
+    }
+    if (name.equals("me")) {
+      return player.getDbRef().number();
+    }
+    MushObject found;
+    if (name.charAt(0) == '#') {
+      found = db.get(CNumbers.atoi(name, 1, name.length()));
+      if (!MushObject.isGood(found) || found.getType() != ObjectType.PLAYER) {
+        found = null;
+      }
+    } else {
+      found = ObjectMatching.lookupPlayer(db, player, name);
+    }
+    return found == null ? DbRef.NOTHING.number() : found.getDbRef().number();
+  }
+
+  /** The classes, in the order C tries them: a word means the first it's the start of. */
+  private static final List<String> CLASSES =
+      List.of(
+          "exits",
+          "evaluate",
+          "eplayer",
+          "eroom",
+          "eobject",
+          "ething",
+          "eexit",
+          "flags",
+          "name",
+          "objects",
+          "players",
+          "parent",
+          "power",
+          "rooms",
+          "type",
+          "things",
+          "zone");
+
+  /** {@code type=}'s words, in C's order. */
+  private static final List<String> TYPES =
+      List.of("rooms", "exits", "objects", "things", "garbage", "players");
+
+  /** The first of {@code words} that {@code given} is the start of; empty if none is. */
+  private static String firstPrefixed(Database db, List<String> words, String given) {
+    for (String word : words) {
+      if (prefix(db, word, given)) {
+        return word;
+      }
+    }
+    return "";
+  }
+
+  /** Takes over the class and its restriction; {@code false} after saying what's wrong with it. */
+  private boolean restrict(ExecutionContext ctx, MushObject player, Request request) {
+    if (request.searchClass.isEmpty()) {
+      return true;
+    }
+    Database db = ctx.database();
+    String restriction = request.restriction();
+    // these look at everyone's objects unless a player is named
+    boolean everyones = request.playerName.isEmpty();
+    switch (firstPrefixed(db, CLASSES, request.searchClass)) {
+      case "exits" -> byName(ObjectType.EXIT, restriction);
+      case "objects", "things" -> byName(ObjectType.THING, restriction);
+      case "rooms" -> byName(ObjectType.ROOM, restriction);
+      case "players" -> {
+        byName(ObjectType.PLAYER, restriction);
+        owner = everyones ? ANY_OWNER : owner;
+      }
+      case "name" -> name = restriction;
+      case "evaluate" -> eval = restriction;
+      case "eplayer" -> byEval(ObjectType.PLAYER, restriction);
+      case "eroom" -> byEval(ObjectType.ROOM, restriction);
+      case "eobject", "ething" -> byEval(ObjectType.THING, restriction);
+      case "eexit" -> byEval(ObjectType.EXIT, restriction);
+      case "flags" -> {
+        return convertFlags(ctx, player, restriction, this);
+      }
+      case "parent" -> {
+        parent = Matching.matchControlled(ctx, restriction);
+        owner = everyones ? ANY_OWNER : owner;
+        return MushObject.isGood(parent);
+      }
+      case "zone" -> {
+        zone = Matching.matchControlled(ctx, restriction);
+        owner = everyones ? ANY_OWNER : owner;
+        return MushObject.isGood(zone);
+      }
+      case "power" -> {
+        return byPower(ctx, player, restriction);
+      }
+      case "type" -> {
+        return byType(ctx, player, restriction, everyones);
+      }
+      default -> {
+        Notify.notify(ctx, player, request.searchClass + ": unknown class");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private void byName(ObjectType type, String name) {
+    this.type = type.ordinal();
+    this.name = name;
+  }
+
+  private void byEval(ObjectType type, String eval) {
+    this.type = type.ordinal();
+    this.eval = eval;
+  }
+
+  private boolean byPower(ExecutionContext ctx, MushObject player, String name) {
+    // decode_power: C's table holds the names lowercased and looks them up as given
+    power = name.equals(CLocale.toLower(name)) ? Power.forName(name).orElse(null) : null;
+    if (power == null) {
+      Notify.notify(ctx, player, name + ": Power not found.");
+      return false;
+    }
+    return true;
+  }
+
+  private boolean byType(ExecutionContext ctx, MushObject player, String word, boolean everyones) {
+    if (word.isEmpty()) {
+      return true;
+    }
+    ObjectType found =
+        switch (firstPrefixed(ctx.database(), TYPES, word)) {
+          case "rooms" -> ObjectType.ROOM;
+          case "exits" -> ObjectType.EXIT;
+          case "objects", "things" -> ObjectType.THING;
+          case "garbage" -> ObjectType.GARBAGE;
+          case "players" -> ObjectType.PLAYER;
+          default -> null;
+        };
+    if (found == null) {
+      Notify.notify(ctx, player, word + ": unknown type");
+      return false;
+    }
+    type = found.ordinal();
+    if (found == ObjectType.PLAYER && everyones) {
+      owner = ANY_OWNER;
+    }
+    return true;
   }
 
   /** {@code string_prefix(full, given)}: {@code given} starts {@code full}, ignoring case. */

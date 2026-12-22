@@ -96,30 +96,8 @@ final class MailAdmin {
   static void stats(
       ExecutionContext ctx, Mail mail, MushObject player, String name, StatsDetail full) {
     Database db = ctx.database();
-    MushObject target;
-    boolean everyone = false;
-    if (name.isEmpty()) {
-      if (AttributeAccess.isWizard(db, player)) {
-        everyone = true;
-        target = null;
-      } else {
-        target = player;
-      }
-    } else if (name.charAt(0) == '#') {
-      target = db.get(CNumbers.atoi(name, 1, name.length()));
-      if (!MushObject.isGood(target) || target.getType() != ObjectType.PLAYER) {
-        target = null;
-      }
-    } else if (CLocale.equalsIgnoreCase(name, "me")) {
-      target = player;
-    } else {
-      target = ObjectMatching.lookupPlayer(db, player, name);
-    }
-    if (target == null && !everyone) {
-      ObjectMatching md = ObjectMatching.init(ctx, player, name, null);
-      md.matchAbsolute();
-      target = md.result();
-    }
+    boolean everyone = name.isEmpty() && AttributeAccess.isWizard(db, player);
+    MushObject target = everyone ? null : statsTarget(ctx, player, name);
     if (target == null && !everyone) {
       MailSupport.notify(ctx, player, name + ": No such player.");
       return;
@@ -140,160 +118,155 @@ final class MailAdmin {
               + ".");
       return;
     }
-    int fc = 0;
-    int fr = 0;
-    int fu = 0;
-    int tc = 0;
-    int tr = 0;
-    int tu = 0;
-    int fchars = 0;
-    int tchars = 0;
-    int cchars = 0;
     if (everyone) {
-      if (full == StatsDetail.COUNTS) {
-        int count = 0;
-        for (MailItem mp : mail.all()) {
-          count++;
-        }
-        MailSupport.notify(ctx, player, "There are " + count + " messages in the mail spool.");
-      } else if (full == StatsDetail.STATES) {
-        for (MailItem mp : mail.all()) {
-          if (mp.has(Mail.M_CLEARED)) {
-            fc++;
-          } else if (mp.isRead()) {
-            fr++;
-          } else {
-            fu++;
-          }
-        }
-        MailSupport.notify(
-            ctx,
-            player,
-            "MAIL: There are "
-                + (fc + fr + fu)
-                + " msgs in the mail spool, "
-                + fu
-                + " unread, "
-                + fc
-                + " cleared.");
+      spoolStats(ctx, mail, player, full);
+    } else {
+      playerStats(ctx, mail, player, target, full);
+    }
+  }
+
+  private static MushObject statsTarget(ExecutionContext ctx, MushObject player, String name) {
+    Database db = ctx.database();
+    if (name.isEmpty() || CLocale.equalsIgnoreCase(name, "me")) {
+      return player;
+    }
+    MushObject target;
+    if (name.charAt(0) == '#') {
+      target = db.get(CNumbers.atoi(name, 1, name.length()));
+      if (!MushObject.isGood(target) || target.getType() != ObjectType.PLAYER) {
+        target = null;
+      }
+    } else {
+      target = ObjectMatching.lookupPlayer(db, player, name);
+    }
+    if (target == null) {
+      ObjectMatching md = ObjectMatching.init(ctx, player, name, null);
+      md.matchAbsolute();
+      target = md.result();
+    }
+    return target;
+  }
+
+  /** Messages, and their characters, by state. */
+  private static final class Tally {
+    int read;
+    int unread;
+    int cleared;
+    int readChars;
+    int unreadChars;
+    int clearedChars;
+
+    void add(MailItem mp, int length) {
+      if (mp.has(Mail.M_CLEARED)) {
+        cleared++;
+        clearedChars += length;
+      } else if (mp.isRead()) {
+        read++;
+        readChars += length;
       } else {
-        for (MailItem mp : mail.all()) {
-          int length = mail.message(mp.number).length();
-          if (mp.has(Mail.M_CLEARED)) {
-            fc++;
-            cchars += length;
-          } else if (mp.isRead()) {
-            fr++;
-            fchars += length;
-          } else {
-            fu++;
-            tchars += length;
-          }
-        }
-        MailSupport.notify(
-            ctx,
-            player,
-            "MAIL: There are "
-                + fr
-                + " old msgs in the mail spool, totalling "
-                + fchars
-                + " characters.");
-        MailSupport.notify(
-            ctx,
-            player,
-            "MAIL: There are "
-                + fu
-                + " new msgs in the mail spool, totalling "
-                + tchars
-                + " characters.");
-        MailSupport.notify(
-            ctx,
-            player,
-            "MAIL: There are "
-                + fc
-                + " cleared msgs in the mail spool, totalling "
-                + cchars
-                + " characters.");
+        unread++;
+        unreadChars += length;
       }
-      return;
     }
+
+    int total() {
+      return read + unread + cleared;
+    }
+
+    int chars() {
+      return readChars + unreadChars + clearedChars;
+    }
+
+    /** {@code "3 messages sent, 1 unread, 1 cleared"}, and their size if {@code full} has it. */
+    String summary(String done, StatsDetail full) {
+      return total()
+          + " messages "
+          + done
+          + ", "
+          + unread
+          + " unread, "
+          + cleared
+          + " cleared"
+          + (full == StatsDetail.SIZES ? ", totalling " + chars() + " characters." : ".");
+    }
+  }
+
+  /** All the mail there is. */
+  private static void spoolStats(
+      ExecutionContext ctx, Mail mail, MushObject player, StatsDetail full) {
+    Tally all = new Tally();
+    for (MailItem mp : mail.all()) {
+      all.add(mp, full == StatsDetail.SIZES ? mail.message(mp.number).length() : 0);
+    }
+    switch (full) {
+      case COUNTS ->
+          MailSupport.notify(
+              ctx, player, "There are " + all.total() + " messages in the mail spool.");
+      case STATES ->
+          MailSupport.notify(
+              ctx,
+              player,
+              "MAIL: There are "
+                  + all.total()
+                  + " msgs in the mail spool, "
+                  + all.unread
+                  + " unread, "
+                  + all.cleared
+                  + " cleared.");
+      case SIZES -> {
+        spoolSize(ctx, player, all.read, "old", all.readChars);
+        spoolSize(ctx, player, all.unread, "new", all.unreadChars);
+        spoolSize(ctx, player, all.cleared, "cleared", all.clearedChars);
+      }
+    }
+  }
+
+  private static void spoolSize(
+      ExecutionContext ctx, MushObject player, int count, String state, int chars) {
+    MailSupport.notify(
+        ctx,
+        player,
+        "MAIL: There are "
+            + count
+            + " "
+            + state
+            + " msgs in the mail spool, totalling "
+            + chars
+            + " characters.");
+  }
+
+  /** What {@code target} has sent and received. */
+  private static void playerStats(
+      ExecutionContext ctx, Mail mail, MushObject player, MushObject target, StatsDetail full) {
     int who = target.getDbRef().number();
-    if (full == StatsDetail.COUNTS) {
-      for (MailItem mp : mail.all()) {
-        if (mp.from == who) {
-          fr++;
-        }
-        if (mp.to == who) {
-          tr++;
-        }
-      }
-      MailSupport.notify(ctx, player, target.getName() + " sent " + fr + " messages.");
-      MailSupport.notify(ctx, player, target.getName() + " has " + tr + " messages.");
-      return;
-    }
+    Tally sent = new Tally();
+    Tally received = new Tally();
     String last = "";
     for (MailItem mp : mail.all()) {
+      if (mp.from != who && mp.to != who) {
+        continue;
+      }
+      int length = full == StatsDetail.SIZES ? mail.message(mp.number).length() : 0;
       if (mp.from == who) {
-        if (mp.has(Mail.M_CLEARED)) {
-          fc++;
-        } else if (mp.isRead()) {
-          fr++;
-        } else {
-          fu++;
-        }
-        if (full == StatsDetail.SIZES) {
-          fchars += mail.message(mp.number).length();
-        }
+        sent.add(mp, length);
       }
       if (mp.to == who) {
-        if (tr == 0 && tu == 0) {
+        // C's test doesn't count cleared ones: the first other message, else the last cleared one
+        if (received.read == 0 && received.unread == 0) {
           last = mp.time;
         }
-        if (mp.has(Mail.M_CLEARED)) {
-          tc++;
-        } else if (mp.isRead()) {
-          tr++;
-        } else {
-          tu++;
-        }
-        if (full == StatsDetail.SIZES) {
-          tchars += mail.message(mp.number).length();
-        }
+        received.add(mp, length);
       }
     }
-    MailSupport.notify(ctx, player, "Mail statistics for " + target.getName() + ":");
-    if (full == StatsDetail.STATES) {
-      MailSupport.notify(
-          ctx, player, (fc + fr + fu) + " messages sent, " + fu + " unread, " + fc + " cleared.");
-      MailSupport.notify(
-          ctx,
-          player,
-          (tc + tr + tu) + " messages received, " + tu + " unread, " + tc + " cleared.");
-    } else {
-      MailSupport.notify(
-          ctx,
-          player,
-          (fc + fr + fu)
-              + " messages sent, "
-              + fu
-              + " unread, "
-              + fc
-              + " cleared, totalling "
-              + fchars
-              + " characters.");
-      MailSupport.notify(
-          ctx,
-          player,
-          (tc + tr + tu)
-              + " messages received, "
-              + tu
-              + " unread, "
-              + tc
-              + " cleared, totalling "
-              + tchars
-              + " characters.");
+    if (full == StatsDetail.COUNTS) {
+      MailSupport.notify(ctx, player, target.getName() + " sent " + sent.total() + " messages.");
+      MailSupport.notify(ctx, player, target.getName() + " has " + received.total() + " messages.");
+      return;
     }
-    if (tc + tr + tu > 0) {
+    MailSupport.notify(ctx, player, "Mail statistics for " + target.getName() + ":");
+    MailSupport.notify(ctx, player, sent.summary("sent", full));
+    MailSupport.notify(ctx, player, received.summary("received", full));
+    if (received.total() > 0) {
       MailSupport.notify(ctx, player, "Last is dated " + last);
     }
   }

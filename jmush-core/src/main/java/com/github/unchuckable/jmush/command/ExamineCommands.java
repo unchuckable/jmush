@@ -100,13 +100,10 @@ final class ExamineCommands {
       return;
     }
     boolean parents = (key & EXAM_PARENT) != 0;
-    AttributeView.Mode mode = AttributeView.Mode.PLAIN;
-    if ((key & EXAM_PRETTY) != 0) {
-      mode = AttributeView.Mode.PRETTY;
-    }
-    if ((key & EXAM_PAIRS) != 0) {
-      mode = AttributeView.Mode.PAIRS;
-    }
+    AttributeView.Mode mode =
+        (key & EXAM_PAIRS) != 0
+            ? AttributeView.Mode.PAIRS
+            : (key & EXAM_PRETTY) != 0 ? AttributeView.Mode.PRETTY : AttributeView.Mode.PLAIN;
     MushObject thing;
     if (name.isEmpty()) {
       thing = db.get(player.getLocation());
@@ -150,51 +147,12 @@ final class ExamineCommands {
       return;
     }
     if (control || db.config().readRemoteDesc() || Locations.nearby(player, thing)) {
-      Resolved desc = AttributeAccess.get(thing, BuiltinAttributes.DESC);
-      if (!desc.isEmpty()) {
-        if (AttributeAccess.examinable(ctx, player, thing)
-            || desc.owner().equals(player.getOwner())) {
-          AttributeView.view(
-              ctx,
-              player,
-              thing,
-              BuiltinAttributes.DESC,
-              desc.text(),
-              desc.owner(),
-              desc.flags(),
-              true,
-              mode);
-        } else {
-          Looking.showDesc(ctx, player, thing, 0);
-        }
-      }
+      showDescription(ctx, player, thing, mode);
     } else {
       Notify.notify(ctx, player, "<Too far away to get a good look>");
     }
     if (control) {
-      String coins = db.config().moneyNamePlural();
-      if (!coins.isEmpty()) {
-        coins = CLocale.toUpper(coins.substring(0, 1)) + coins.substring(1);
-      }
-      MushObject owner = db.get(thing.getOwner());
-      Notify.notify(
-          ctx,
-          player,
-          "Owner: "
-              + (owner == null ? "" : owner.getName())
-              + "  Key: "
-              + lockText(ctx, player, thing)
-              + " "
-              + coins
-              + ": "
-              + thing.getPennies());
-      if (db.config().haveZones()) {
-        Notify.notify(ctx, player, "Zone: " + unparse(ctx, player, thing.getZone()));
-      }
-      if (!thing.getParent().equals(DbRef.NOTHING)) {
-        Notify.notify(ctx, player, "Parent: " + unparse(ctx, player, thing.getParent()));
-      }
-      Notify.notify(ctx, player, powerDescription(thing));
+      showOwnership(ctx, player, thing);
     }
     if ((key & (EXAM_OWNER | EXAM_BRIEF)) == 0) {
       lookAttributes(ctx, player, thing, parents, mode);
@@ -212,6 +170,57 @@ final class ExamineCommands {
     if (!control) {
       ownedBy(ctx, player, thing);
     }
+  }
+
+  /** The {@code Desc}: as an attribute to those who may examine it or own it, else as seen. */
+  private static void showDescription(
+      ExecutionContext ctx, MushObject player, MushObject thing, AttributeView.Mode mode) {
+    Resolved desc = AttributeAccess.get(thing, BuiltinAttributes.DESC);
+    if (!desc.isEmpty()) {
+      if (AttributeAccess.examinable(ctx, player, thing)
+          || desc.owner().equals(player.getOwner())) {
+        AttributeView.view(
+            ctx,
+            player,
+            thing,
+            BuiltinAttributes.DESC,
+            desc.text(),
+            desc.owner(),
+            desc.flags(),
+            true,
+            mode);
+      } else {
+        Looking.showDesc(ctx, player, thing, 0);
+      }
+    }
+  }
+
+  /** Owner, key and money, zone, parent and powers. */
+  private static void showOwnership(ExecutionContext ctx, MushObject player, MushObject thing) {
+    Database db = ctx.database();
+    String coins = db.config().moneyNamePlural();
+    if (!coins.isEmpty()) {
+      coins = CLocale.toUpper(coins.substring(0, 1)) + coins.substring(1);
+    }
+    MushObject owner = db.get(thing.getOwner());
+    Notify.notify(
+        ctx,
+        player,
+        "Owner: "
+            + (owner == null ? "" : owner.getName())
+            + "  Key: "
+            + lockText(ctx, player, thing)
+            + " "
+            + coins
+            + ": "
+            + thing.getPennies());
+    if (db.config().haveZones()) {
+      Notify.notify(ctx, player, "Zone: " + unparse(ctx, player, thing.getZone()));
+    }
+    if (!thing.getParent().equals(DbRef.NOTHING)) {
+      Notify.notify(ctx, player, "Parent: " + unparse(ctx, player, thing.getParent()));
+    }
+    Notify.notify(ctx, player, powerDescription(thing));
   }
 
   private static String unparse(ExecutionContext ctx, MushObject player, DbRef ref) {

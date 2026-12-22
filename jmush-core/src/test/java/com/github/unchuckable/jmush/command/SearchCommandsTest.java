@@ -18,7 +18,9 @@ import com.github.unchuckable.jmush.mushcode.TestParsers;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -75,6 +77,37 @@ class SearchCommandsTest {
     assertEquals(List.of("***End of List***"), type(player, "@find all"));
     assertEquals(List.of("Red Ball(#5)", "***End of List***"), type(player, "@find ,5,9"));
     assertEquals(1000 - 4 * 100, player.getPennies());
+  }
+
+  /** The first class a word is the start of, in C's order, and whose objects it searches. */
+  @Test
+  void classesMayBeAbbreviated() throws IOException {
+    start("");
+    db.get(6).setParent(DbRef.of(5)).setZone(DbRef.of(5));
+    Map<String, String> found = new LinkedHashMap<>();
+    found.put("e=North", "#4"); // exits
+    found.put("ev=1", "#2 #4 #5");
+    found.put("ep=1", "#2");
+    found.put("er=1", "");
+    found.put("eo=1", "#5");
+    found.put("et=1", "#5");
+    found.put("ee=1", "#4");
+    found.put("f=P", "#2");
+    found.put("n=Red", "#5");
+    found.put("o=R", "#5");
+    found.put("p=O", "#3"); // players, everyone's
+    found.put("pa=red ball", "#6");
+    found.put("po=search", "");
+    found.put("r=R", "");
+    found.put("t=pl", "#1 #2 #3"); // type
+    found.put("t=o", "#5");
+    found.put("th=R", "#5");
+    found.put("z=red ball", "#6");
+    for (Map.Entry<String, String> e : found.entrySet()) {
+      player.setPennies(100);
+      List<String> told = type(player, "think search(" + e.getKey() + ")");
+      assertEquals(e.getValue(), String.join("|", told), e.getKey());
+    }
   }
 
   @Test

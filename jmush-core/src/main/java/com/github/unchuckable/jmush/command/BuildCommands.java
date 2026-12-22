@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.log.GameLog;
 import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeAccess;
@@ -33,6 +34,7 @@ import com.github.unchuckable.jmush.mushcode.Verbs;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Set;
 
 /**
@@ -735,50 +737,19 @@ final class BuildCommands {
           ctx, player, "You don't control " + thing.getName() + ", ignoring /parent.");
       key &= ~CLONE_PARENT;
     }
-    MushObject newOwner =
-        db.get((key & CLONE_PRESERVE) != 0 ? thing.getOwner() : player.getOwner());
-    if (newOwner != null
-        && !newOwner.getDbRef().equals(player.getOwner())
-        && !AttributeAccess.controls(ctx, player, newOwner)) {
-      Notify.notifyQuiet(
-          ctx,
-          player,
-          "You don't control the owner of " + thing.getName() + ", ignoring /preserve.");
-      newOwner = db.get(player.getOwner());
-    }
+    MushObject newOwner = cloneOwner(ctx, player, thing, (key & CLONE_PRESERVE) != 0);
     if (!MushObject.isGood(newOwner)) {
       return;
     }
-    String newName = arg2;
-    int cost = 0;
-    if ((key & CLONE_SET_COST) != 0) {
-      cost = CNumbers.atoi(arg2);
-      newName = null;
+    boolean setCost = (key & CLONE_SET_COST) != 0;
+    String newName = setCost ? "" : arg2;
+    OptionalInt cost = cloneCost(ctx, player, thing, loc, setCost ? arg2 : null);
+    if (cost.isEmpty()) {
+      return;
     }
-    switch (thing.getType()) {
-      case THING -> {
-        if ((key & CLONE_SET_COST) != 0) {
-          cost = Math.min(Math.max(cost, db.config().createMinCost()), db.config().createMaxCost());
-        } else {
-          cost = Money.deposit(db, db.config().cloneCopiesCost() ? thing.getPennies() : 1);
-        }
-      }
-      case ROOM -> cost = db.config().digCost();
-      case EXIT -> {
-        if (!AttributeAccess.controls(ctx, player, loc)) {
-          Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
-          return;
-        }
-        cost = db.config().digCost();
-      }
-      default -> {
-        return;
-      }
-    }
-    boolean ownName =
-        newName != null && !newName.isEmpty() && ObjectNames.okName(db.text(), newName);
-    String cloneName = ownName ? newName : thing.getName();
-    MushObject clone = createObject(ctx, newOwner, thing.getType(), cloneName, cost);
+    boolean named = newName != null && !newName.isEmpty();
+    String cloneName = named && ObjectNames.okName(db.text(), newName) ? newName : thing.getName();
+    MushObject clone = createObject(ctx, newOwner, thing.getType(), cloneName, cost.getAsInt());
     if (clone == null) {
       return;
     }
@@ -789,8 +760,89 @@ final class BuildCommands {
     }
     clone.setName(cloneName);
     if (clone.getType() == ObjectType.THING) {
-      clone.setPennies(Money.endowment(db, cost));
+      clone.setPennies(Money.endowment(db, cost.getAsInt()));
     }
+    clone.setFlags(cloneFlags(db, player, thing, key));
+    if (!player.hasFlag(Flag.QUIET)) {
+      Notify.notify(
+          ctx,
+          player,
+          thing.getName()
+              + " cloned"
+              + (named ? " as " + cloneName : "")
+              + ", new copy is object "
+              + clone.getDbRef()
+              + ".");
+    }
+    placeClone(ctx, player, thing, clone, loc);
+    if (newOwner.getDbRef().equals(thing.getOwner())) {
+      if ((key & CLONE_PARENT) == 0) {
+        clone.setParent(thing.getParent());
+      }
+      Verbs.didIt(ctx, player, clone).action(BuiltinAttributes.ACLONE).perform();
+    } else {
+      if ((key & CLONE_PARENT) == 0 && (AttributeAccess.controls(ctx, player, thing) || parentOk)) {
+        clone.setParent(thing.getParent());
+      }
+      clone.addFlag(Flag.HALTED);
+    }
+  }
+
+  /**
+   * Who gets a clone: with {@code preserve} the original's owner, if {@code player} controls it.
+   */
+  private static MushObject cloneOwner(
+      ExecutionContext ctx, MushObject player, MushObject thing, boolean preserve) {
+    Database db = ctx.database();
+    MushObject own = db.get(player.getOwner());
+    MushObject owner = preserve ? db.get(thing.getOwner()) : own;
+    if (owner != null
+        && !owner.getDbRef().equals(player.getOwner())
+        && !AttributeAccess.controls(ctx, player, owner)) {
+      Notify.notifyQuiet(
+          ctx,
+          player,
+          "You don't control the owner of " + thing.getName() + ", ignoring /preserve.");
+      return own;
+    }
+    return owner;
+  }
+
+  /**
+   * What a clone of {@code thing} in {@code loc} costs, {@code asked} (or {@code null}) being
+   * {@code /cost}'s argument; empty if it can't be made there.
+   */
+  private static OptionalInt cloneCost(
+      ExecutionContext ctx, MushObject player, MushObject thing, MushObject loc, String asked) {
+    MushConfig config = ctx.database().config();
+    switch (thing.getType()) {
+      case THING -> {
+        if (asked != null) {
+          int cost = CNumbers.atoi(asked);
+          return OptionalInt.of(
+              Math.min(Math.max(cost, config.createMinCost()), config.createMaxCost()));
+        }
+        return OptionalInt.of(
+            Money.deposit(ctx.database(), config.cloneCopiesCost() ? thing.getPennies() : 1));
+      }
+      case ROOM -> {
+        return OptionalInt.of(config.digCost());
+      }
+      case EXIT -> {
+        if (!AttributeAccess.controls(ctx, player, loc)) {
+          Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
+          return OptionalInt.empty();
+        }
+        return OptionalInt.of(config.digCost());
+      }
+      default -> {
+        return OptionalInt.empty();
+      }
+    }
+  }
+
+  /** The original's flags, less those a clone loses ({@code /nostrip}, {@code /inherit}). */
+  private static Set<Flag> cloneFlags(Database db, MushObject player, MushObject thing, int key) {
     Set<Flag> flags = EnumSet.noneOf(Flag.class);
     flags.addAll(thing.getFlags());
     boolean noStrip = (key & CLONE_NOSTRIP) != 0;
@@ -799,23 +851,12 @@ final class BuildCommands {
       stripped.remove(Flag.INHERIT);
     }
     flags.removeAll(stripped);
-    clone.setFlags(flags);
-    if (!player.hasFlag(Flag.QUIET)) {
-      if (newName != null && !newName.isEmpty()) {
-        Notify.notify(
-            ctx,
-            player,
-            thing.getName()
-                + " cloned as "
-                + cloneName
-                + ", new copy is object "
-                + clone.getDbRef()
-                + ".");
-      } else {
-        Notify.notify(
-            ctx, player, thing.getName() + " cloned, new copy is object " + clone.getDbRef() + ".");
-      }
-    }
+    return flags;
+  }
+
+  /** Puts a clone where it belongs and links it as the original is. */
+  private static void placeClone(
+      ExecutionContext ctx, MushObject player, MushObject thing, MushObject clone, MushObject loc) {
     switch (thing.getType()) {
       case THING -> {
         clone.setLink(cloneHome(ctx, player, thing));
@@ -835,17 +876,6 @@ final class BuildCommands {
         }
       }
       default -> {}
-    }
-    if (newOwner.getDbRef().equals(thing.getOwner())) {
-      if ((key & CLONE_PARENT) == 0) {
-        clone.setParent(thing.getParent());
-      }
-      Verbs.didIt(ctx, player, clone).action(BuiltinAttributes.ACLONE).perform();
-    } else {
-      if ((key & CLONE_PARENT) == 0 && (AttributeAccess.controls(ctx, player, thing) || parentOk)) {
-        clone.setParent(thing.getParent());
-      }
-      clone.addFlag(Flag.HALTED);
     }
   }
 
