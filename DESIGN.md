@@ -1560,7 +1560,7 @@ handful of commands needed for a minimal experience, not the full command table.
 - [ ] JDBC-backed `@sql`/softcode SQL functions replacing `db_mysql.c`/`db_msql.c` — blocking
       on the game thread initially (matching C's timing behavior), but behind an
       async-capable interface so non-blocking mode is possible post-cutover.
-      **First implementation done 2026-12-21** as the `jmush-sql` module (see CLAUDE.md): MariaDB
+      **First implementation done 2026-12-21** as the `jmush-sql` module (see its CLAUDE.md): MariaDB
       Connector/J (LGPL; user decision, over Oracle's GPL driver), blocking like C, `sql_reconnect`,
       C's messages, `use_sql` through a new `@MushFunction(perms = ...)`; tested on H2 in MySQL
       mode (user decision), no oracle cases (the oracle isn't built with MySQL). Production (probed
@@ -1590,7 +1590,7 @@ handful of commands needed for a minimal experience, not the full command table.
   operations to Lua through the same permission checks `MushFunction`s already enforce.
   This takes the place of 3.0's Tcl integration, which jmush leaves out (see the divergences).
 - **HTTP API: webhooks run as the requesting player** (designed 2026-12-21; first implementation
-  built 2026-12-21 as `jmush-http`, see CLAUDE.md -- its simplifications: keys are per player,
+  built 2026-12-21 as `jmush-http`, see its CLAUDE.md -- its simplifications: keys are per player,
   dying with the last connection, not per connection; the settings are read at startup, not
   `@admin`-able; the code runs as the player's typed commands (split at `;` like a queued
   command list), so request data is evaluated once, and `$`-commands it types queue their actions

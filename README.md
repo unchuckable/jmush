@@ -207,7 +207,7 @@ mvn -Pbench -pl jmush-core test-compile exec:exec             # benchmarks
 ```
 
 - [DESIGN.md](DESIGN.md) has the decisions, deliberate differences and roadmap.
-- [CLAUDE.md](CLAUDE.md) is the detailed guide to the code, including how to record new oracle cases.
+- [CLAUDE.md](CLAUDE.md) is the detailed guide to the code, including how to record new oracle cases; each module has its own.
 
 ## Status
 
