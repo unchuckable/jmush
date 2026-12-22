@@ -986,7 +986,7 @@ fresh registers instead.
 - [ ] Port `wild.c` wildcard/regex matching semantics (case-insensitivity rules, `*`-group
       capture into `%0`-`%9`, regexp mode) with oracle tests — used by `switch()`, `match()`,
       `lattr()` patterns, and later by the Phase 3 `$command` index.
-- [ ] **Started** (`config` package; see CLAUDE.md): `ConfigLoader` reads `netmush.conf` with
+- [ ] **Started** (`config` package; see docs/knowledge/server/configuration.md): `ConfigLoader` reads `netmush.conf` with
       includes; `MushConfig` honors read_remote_name/desc, public_flags, lattr_default_oldstyle,
       the function/parent limits and flag/attr/function aliases, with per-value source
       locations; every other directive is classified against a generated catalog of all 225 C
