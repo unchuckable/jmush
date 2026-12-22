@@ -125,11 +125,9 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   single biggest availability wart worth being able to fix post-cutover.
   Note on dumps: the C server does **not** block during database dumps — `fork_and_dump`
   (`bsd.c`) forks so a copy-on-write child serializes while the parent keeps playing. The JVM
-  can't fork, so jmush starts with **pause-and-dump** (serialize on the game thread; at ~30k
-  objects likely a sub-second pause) and *measures* the real pause with production-sized data;
-  if noticeable, upgrade to **copy-then-dump** (fast in-memory deep copy on the game thread,
-  background thread serializes the copy). The dump goes through the persistence interface so
-  that upgrade touches one place.
+  can't fork, so jmush does **copy-then-dump** (since 2026-12-22; pause-and-dump before, whose
+  pause of about a second on production-sized data was too long): the game thread copies what
+  changed into immutable records, and a background thread writes them (see Persistence).
 
 - **Persistence** (revised 2026-12-06): the in-memory object graph is the only live copy -- every
   read and write during play is in memory, as in C; storage is touched only to load everything
@@ -138,20 +136,26 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   ambiguity: side effects aren't safely re-executable).
   - **Behind an abstraction**: a `persist` package of storage-neutral records (objects with their
     attribute values, user attribute definitions, named module sections of typed tables), a
-    converter between them and the live model, and a `Store` interface (`load()`, `save(changes)`).
+    converter between them and the live model, and a `Store` interface (`load()`, `save(all)`,
+    `update(changes)`).
     Core classes and modules never see the storage. Stores: SQLite first (`sqlite-jdbc`), an
     in-memory one for tests; a text-file store or a delta-file store (a base plus per-dump change
     files, for history) can be added later behind the same interface, chosen by a directive.
   - **Change tracking**: every `MushObject` setter marks the object in its database (one bit per
-    dbref); a dump converts only marked objects, and the marks are cleared once the new file is
-    in place (kept, so retried, if the dump fails). Attribute definitions and module sections are
-    small and rewritten whole. A test (run over the oracle corpus) checks that no change goes
+    dbref), and the attribute table its definitions made, changed or deleted; a dump converts only
+    what is marked, plus the module sections that differ from the last dump's, and marks it again
+    if the dump fails. Deleting a definition also rewrites the objects with values of it: their
+    saved values would otherwise be left without one (until 2026-12-22 such a dump couldn't be
+    loaded). A test (run over the oracle corpus) checks that no change goes
     unmarked.
   - **No file changes in place**: a dump makes a new file and switches to it atomically. The SQLite
     store copies the last dump (`VACUUM INTO`), applies the changes to the copy, syncs it and
-    renames it over the old one, which is kept as the previous generation (`.prev`); a store that
-    can't apply changes (a text file) rewrites everything into the new file instead (`save` can
-    ask for the full state).
+    renames it over the old one, which is kept as the previous generation (`.prev`). A dump
+    without changes writes nothing.
+  - **Written in the background** (2026-12-22): checkpoints and `@dump` make their records on the
+    game thread and write them on another, as C's `fork_dump` child does; one still being
+    written puts the next off ("Dumping. Please try again later."). `@restart`, shutdown and
+    the crash dump wait for it.
   - **Snapshot format, import/export**: the server reads and writes only its own format. C
     flatfiles are handled by a separate tool (the `jmush-flatfile` Maven module, depending on
     `jmush-core`): import of C 3.0 flatfiles (flattened with C's own `db_unload`) is built in
@@ -1077,9 +1081,9 @@ fresh registers instead.
       Persistence decision): `persist` records, `Store`, `SqliteStore` (new file + atomic rename,
       `.prev` kept), change marks on `MushObject`'s setters (checked over the whole command
       corpus), module sections, `@dump`/`@shutdown`, checkpoints (`dump_interval`), crash dumps.
-      Pause-and-dump on the game thread; measured with 30,000 objects x 15 attributes (47 MB): a
-      full dump 2.2 s, 300 changed objects 0.4 s (mostly the file copy), loading 1.1 s. Upgrade to
-      copy-then-dump behind the same interface only if production-sized pauses are noticeable.
+      Written in the background since 2026-12-22: on production's dump (15,316 objects, 627,900
+      values, 115,000 attribute names, 83 MB) a checkpoint had stopped the game for 0.7-1.2 s;
+      now 200 changed objects stop it for 5-15 ms while the file takes 0.4-0.6 s.
 - [x] `jmush-flatfile` import (built 2026-12-06): C 3.0 flatfiles (`db_read`'s `+T` format, as
       `dbconvert <gdbm> x` flattens a GDBM database) into a new jmush dump. Tested on the oracle's
       database: a jmush server on the import answered every object's fields, lock and attributes

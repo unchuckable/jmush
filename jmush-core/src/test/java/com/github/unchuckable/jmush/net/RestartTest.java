@@ -495,6 +495,7 @@ class RestartTest {
     }
     server.shutdown();
     serverThread.join(10_000);
+    assertTrue(persistence.await());
     startServer();
     wiz.until("CONNECT SCREEN\r\n");
     wiz.send("connect Wizard potrzebie\nthink again\n");
@@ -518,7 +519,8 @@ class RestartTest {
     assertFalse(serverThread.isAlive());
     assertTrue(server.crashed());
     assertEquals("Wizard(#1): crash", game.processor().lastCommand());
-    // what Main does: no dump, the sessions to the next server
+    // what Main does: no dump but the one begun, the sessions to the next server
+    assertTrue(persistence.await());
     server.handedOver().orElseThrow().write(dir.resolve("restart"));
     startServer();
     String back = wiz.until("after checkpointed\r\n");

@@ -28,6 +28,7 @@ import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Queue;
 import com.github.unchuckable.jmush.mushcode.Verbs;
 import com.github.unchuckable.jmush.mushcode.functions.builtin.InfoFunctions;
+import com.github.unchuckable.jmush.relay.Acceptor;
 import com.github.unchuckable.jmush.relay.Frames;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -50,6 +51,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.event.Level;
 
 /**
  * The game's network loop: {@code bsd.c}'s {@code shovechars} with {@code netcommon.c}'s command
@@ -120,6 +122,7 @@ public final class GameServer implements Executor, Connections {
   private Selector selector;
   private ServerSocketChannel listener;
   private SelectionKey listenerKey;
+  private Acceptor acceptor;
 
   /** Work for the game thread from other threads ({@link #execute}). */
   private final ConcurrentLinkedQueue<Runnable> tasks = new ConcurrentLinkedQueue<>();
@@ -189,7 +192,15 @@ public final class GameServer implements Executor, Connections {
     listener.bind(address);
     listener.configureBlocking(false);
     listenerKey = listener.register(selector, SelectionKey.OP_ACCEPT);
+    acceptor = new Acceptor(listener, listenerKey, this::acceptFailed);
     return ((InetSocketAddress) listener.getLocalAddress()).getPort();
+  }
+
+  /** Logs that a listener can't accept connections (no file descriptors left, say). */
+  void acceptFailed(IOException e) {
+    GameLog.at(config, LogCategory.PROBLEMS, Level.ERROR)
+        .setCause(e)
+        .log("can't accept connections, trying again");
   }
 
   private void openSelector() throws IOException {
@@ -388,7 +399,10 @@ public final class GameServer implements Executor, Connections {
           checkCounter = config.checkInterval() + now;
           automaticDbck();
         }
-        if (db.isEnabled(ControlFlag.CHECKPOINTING) && dumpCounter <= now) {
+        // one still being written puts the next off
+        if (db.isEnabled(ControlFlag.CHECKPOINTING)
+            && dumpCounter <= now
+            && !db.dumps().running()) {
           dumpCounter = config.dumpInterval() + now;
           DumpCommands.checkpoint(processor.context(db.get(Database.GOD)));
         }
@@ -413,6 +427,10 @@ public final class GameServer implements Executor, Connections {
                     (lastSlice + config.timeslice() * 1_000_000L - System.nanoTime())
                         / 1_000_000L));
       }
+      if (acceptor != null) {
+        acceptor.resume(timeout); // timeout is short enough
+      }
+      relay.resumeAccepting();
       int found = timeout <= 0 ? selector.selectNow() : selector.select(timeout);
       // do_top: a chunk of the queue, a bigger one when nothing arrived
       if (found == 0) {
@@ -589,19 +607,25 @@ public final class GameServer implements Executor, Connections {
     } while (processed > 0);
   }
 
-  private void accept() throws IOException {
-    SocketChannel channel = listener.accept();
+  private void accept() {
+    SocketChannel channel = acceptor.accept();
     if (channel == null) {
       return;
     }
-    channel.configureBlocking(false);
-    InetAddress inetAddress =
-        channel.getRemoteAddress() instanceof InetSocketAddress inet ? inet.getAddress() : null;
-    String address =
-        inetAddress != null
-            ? inetAddress.getHostAddress()
-            : String.valueOf(channel.getRemoteAddress());
-    connect(channel, channel.register(selector, SelectionKey.OP_READ), null, inetAddress, address);
+    InetAddress inetAddress;
+    String address;
+    SelectionKey key;
+    try {
+      channel.configureBlocking(false);
+      SocketAddress remote = channel.getRemoteAddress();
+      inetAddress = remote instanceof InetSocketAddress inet ? inet.getAddress() : null;
+      address = inetAddress != null ? inetAddress.getHostAddress() : String.valueOf(remote);
+      key = channel.register(selector, SelectionKey.OP_READ);
+    } catch (IOException e) {
+      closeQuietly(channel); // gone already
+      return;
+    }
+    connect(channel, key, null, inetAddress, address);
   }
 
   /** {@code new_connection}: a client on {@code channel}, its own or the relay's for it. */

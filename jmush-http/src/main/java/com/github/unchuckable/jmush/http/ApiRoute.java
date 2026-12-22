@@ -17,6 +17,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 /**
  * {@code /api/<path>}: GET or POST with {@code Authorization: Bearer <key>}; arguments from the
@@ -106,11 +108,11 @@ final class ApiRoute implements HttpRoute {
       HealthCheck.respond(exchange, 401, "no key\n");
       return;
     }
-    CompletableFuture<HttpApi.Started> start = new CompletableFuture<>();
-    game.execute(() -> start.complete(api.start(db, method, path, secret, args)));
+    Start start = new Start(() -> api.start(db, method, path, secret, args));
+    game.execute(start);
     HttpApi.Started started;
     try {
-      started = start.get(START_MILLIS, TimeUnit.MILLISECONDS);
+      started = start.await(START_MILLIS, api.timeoutMillis);
     } catch (TimeoutException e) {
       HealthCheck.respond(exchange, 503, "the game is not answering\n");
       return;
@@ -142,6 +144,66 @@ final class ApiRoute implements HttpRoute {
       HealthCheck.respond(exchange, 503, "interrupted\n");
     } catch (ExecutionException e) {
       HealthCheck.respond(exchange, 500, "failed\n");
+    }
+  }
+
+  /**
+   * A request's start on the game thread, which happens or doesn't: once the client has given up on
+   * it (503), it won't run any more; once it runs, the client waits for it.
+   */
+  static final class Start implements Runnable {
+    private final Supplier<HttpApi.Started> body;
+
+    /** Taken by whoever comes first: the game thread to start, or the client to give up. */
+    private final AtomicBoolean decided = new AtomicBoolean();
+
+    private final CompletableFuture<HttpApi.Started> result = new CompletableFuture<>();
+
+    Start(Supplier<HttpApi.Started> body) {
+      this.body = body;
+    }
+
+    @Override
+    public void run() {
+      if (!decided.compareAndSet(false, true)) {
+        return;
+      }
+      HttpApi.Started started = body.get();
+      if (!result.complete(started) && started.request() != null) {
+        started.request().timedOut(); // it took so long that the client has gone after all
+      }
+    }
+
+    /**
+     * Waits {@code startMillis} for the start to begin, then for one that has begun up to {@code
+     * runMillis} more.
+     *
+     * @throws TimeoutException if it didn't begin, and now never will, or didn't end
+     */
+    HttpApi.Started await(long startMillis, long runMillis)
+        throws InterruptedException, ExecutionException, TimeoutException {
+      try {
+        return result.get(startMillis, TimeUnit.MILLISECONDS);
+      } catch (TimeoutException e) {
+        if (decided.compareAndSet(false, true)) {
+          throw e;
+        }
+      } catch (InterruptedException e) {
+        decided.set(true);
+        result.completeExceptionally(e);
+        throw e;
+      }
+      try {
+        return result.get(runMillis, TimeUnit.MILLISECONDS);
+      } catch (TimeoutException e) {
+        if (result.completeExceptionally(e)) {
+          throw e;
+        }
+        return result.get(); // it ended in this very moment
+      } catch (InterruptedException e) {
+        result.completeExceptionally(e);
+        throw e;
+      }
     }
   }
 

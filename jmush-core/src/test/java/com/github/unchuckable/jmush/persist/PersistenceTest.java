@@ -21,6 +21,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.BitSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.Semaphore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -103,16 +105,31 @@ class PersistenceTest {
     Store flaky =
         new Store() {
           @Override
-          public java.util.Optional<Snapshot> load() {
+          public Optional<Snapshot> load() {
             return memory.load();
           }
 
           @Override
-          public void save(Changes changes) throws IOException {
+          public boolean exists() {
+            return memory.exists();
+          }
+
+          @Override
+          public void save(Snapshot all) throws IOException {
+            check();
+            memory.save(all);
+          }
+
+          @Override
+          public void update(Changes changes) throws IOException {
+            check();
+            memory.update(changes);
+          }
+
+          private void check() throws IOException {
             if (fail[0]) {
               throw new IOException("disk full");
             }
-            memory.save(changes);
           }
         };
     Persistence persistence = new Persistence(db, flaky);
@@ -123,6 +140,115 @@ class PersistenceTest {
     fail[0] = false;
     assertTrue(persistence.dump());
     assertEquals(saved(db), saved(loaded(memory)));
+    // the same for one that changes the last, with a deleted attribute
+    type("&temp widget=1");
+    assertTrue(persistence.dump());
+    type("@attribute/delete temp", "@name me=Mage");
+    fail[0] = true;
+    assertFalse(persistence.dump());
+    fail[0] = false;
+    assertTrue(persistence.dump());
+    assertEquals(saved(db), saved(loaded(memory)));
+  }
+
+  /** A store whose dumps wait until the test lets them go on. */
+  private static final class SlowStore implements Store {
+    final MemoryStore memory = new MemoryStore();
+    final Semaphore permits = new Semaphore(0);
+
+    @Override
+    public Optional<Snapshot> load() {
+      return memory.load();
+    }
+
+    @Override
+    public boolean exists() {
+      return memory.exists();
+    }
+
+    @Override
+    public void save(Snapshot all) {
+      permits.acquireUninterruptibly();
+      memory.save(all);
+    }
+
+    @Override
+    public void update(Changes changes) {
+      permits.acquireUninterruptibly();
+      memory.update(changes);
+    }
+  }
+
+  @Test
+  void aStartedDumpIsTheDatabaseAsItWasThen() throws IOException {
+    newGame();
+    SlowStore store = new SlowStore();
+    Persistence persistence = new Persistence(db, store);
+    db.setDumps(persistence);
+    type("@create Widget");
+    for (String name : List.of("first", "second")) { // a whole dump, then one of changes
+      type("&note widget=" + name);
+      Snapshot then = saved(db);
+      persistence.start();
+      assertTrue(persistence.running());
+      type("&note widget=later", "@create Gizmo", "&other me=x");
+      assertEquals(
+          List.of("Dumping. Please try again later."),
+          processor.typed(wizard, "@dump").command().notifications().stream()
+              .map(n -> n.message())
+              .toList());
+      store.permits.release();
+      assertTrue(persistence.await());
+      assertFalse(persistence.running());
+      assertEquals(then, saved(loaded(store)));
+    }
+    // what came while it was written is the next one's
+    store.permits.release();
+    assertTrue(persistence.dump());
+    assertEquals(saved(db), saved(loaded(store)));
+  }
+
+  @Test
+  void aDumpWithoutChangesWritesNothingUnlessTheFileIsGone() throws IOException {
+    newGame();
+    MemoryStore memory = new MemoryStore();
+    Persistence persistence = new Persistence(db, memory);
+    Tables tables = new Tables(List.of(new TableRows(EMPTY, List.of(EMPTY.row(7)))));
+    persistence.attach("mail", tables);
+    assertTrue(persistence.dump());
+    assertTrue(persistence.dump());
+    assertEquals(1, memory.saves());
+    tables.tables = List.of(new TableRows(EMPTY, List.of(EMPTY.row(8))));
+    assertTrue(persistence.dump());
+    assertEquals(2, memory.saves());
+    assertEquals(List.of(EMPTY.row(8)), memory.last().sections().get(0).rows("empty"));
+
+    SqliteStore store = new SqliteStore(dir.resolve("jmush.db"));
+    Persistence toFile = new Persistence(db, store);
+    assertTrue(toFile.dump());
+    Files.delete(store.file());
+    assertTrue(toFile.dump());
+    assertEquals(saved(db), saved(loaded(store)));
+  }
+
+  /** Changing one module's section leaves the others' tables alone. */
+  @Test
+  void onlyChangedSectionsAreWritten() throws IOException {
+    newGame();
+    SqliteStore store = new SqliteStore(dir.resolve("jmush.db"));
+    Persistence persistence = new Persistence(db, store);
+    Tables mail = new Tables(List.of(new TableRows(EMPTY, List.of(EMPTY.row(1)))));
+    Tables notes = new Tables(List.of(new TableRows(NOTE, List.of(NOTE.row("a", 1, null)))));
+    persistence.attach("mail", mail);
+    persistence.attach("notes", notes);
+    assertTrue(persistence.dump());
+    // another table of its own, one fewer than before
+    mail.tables = List.of(new TableRows(NOTE, List.of(NOTE.row("b", 2, "x"))));
+    assertTrue(persistence.dump());
+    Snapshot again = store.load().orElseThrow();
+    assertEquals(
+        List.of(new Section("mail", mail.tables), new Section("notes", notes.tables)),
+        again.sections());
   }
 
   private static final Table NOTE =
@@ -204,9 +330,67 @@ class PersistenceTest {
         again.get(1).getAttributes().get(BuiltinAttributes.LASTPAGE));
   }
 
+  /**
+   * The values other objects have of a deleted attribute go with it, though those objects haven't
+   * changed: the dump would be unreadable, or give them to the next attribute with that number.
+   */
+  @Test
+  void deletingAnAttributeDropsItsValuesFromTheLastDump() throws IOException {
+    newGame();
+    SqliteStore store = new SqliteStore(dir.resolve("jmush.db"));
+    Persistence persistence = new Persistence(db, store);
+    type("@create Box", "&temp box=gone", "&kept box=here");
+    assertTrue(persistence.dump());
+    type("@attribute/delete temp");
+    assertTrue(persistence.dump());
+    Database again = loaded(store);
+    assertEquals(saved(db), saved(again));
+    assertTrue(again.changedObjects().isEmpty());
+    assertEquals("here", again.get(2).getAttribute(again.attributes().lookup("KEPT")).text());
+  }
+
+  @Test
+  void changedAttributeDefinitionsAreSaved() throws IOException {
+    newGame();
+    SqliteStore store = new SqliteStore(dir.resolve("jmush.db"));
+    Persistence persistence = new Persistence(db, store);
+    type("@create Box", "&one box=1", "&two box=2", "&three box=3");
+    assertTrue(persistence.dump());
+    type(
+        "@attribute/rename one=uno",
+        "@attribute/access two=wizard",
+        "@attribute/delete three",
+        "&three box=again",
+        "&four box=4");
+    assertTrue(persistence.dump());
+    assertTrue(db.attributes().changedDefinitions().isEmpty());
+    Database again = loaded(store);
+    assertEquals(saved(db), saved(again));
+    assertTrue(again.attributes().changedDefinitions().isEmpty());
+    assertEquals("1", again.get(2).getAttribute(again.attributes().lookup("UNO")).text());
+  }
+
+  @Test
+  void aDumpWithValuesOfUnknownAttributesLoadsWithoutThem() throws IOException {
+    newGame();
+    type("@create Box", "&temp box=gone", "@create Other");
+    MemoryStore store = new MemoryStore(new Snapshot(List.of(), Snapshots.objects(db), List.of()));
+    Database again = new Database();
+    Persistence persistence = new Persistence(again, store);
+    assertTrue(persistence.load());
+    assertTrue(
+        again.get(2).getAttributes().keySet().stream().allMatch(a -> a.id() < 256), "still there");
+    assertEquals(BitSet.valueOf(new long[] {1 << 2}), again.changedObjects());
+    // a new attribute gets the number: the old value must be gone by then
+    int number = again.attributes().getOrCreate("NEW").orElseThrow().id();
+    assertEquals(db.attributes().lookup("TEMP").id(), number);
+    assertTrue(persistence.dump());
+    assertEquals(saved(again), saved(loaded(store)));
+  }
+
   /** A section handler over fixed tables, remembering what it loaded. */
   private static final class Tables implements SectionHandler {
-    final List<TableRows> tables;
+    List<TableRows> tables;
     Section saved;
 
     Tables(List<TableRows> tables) {

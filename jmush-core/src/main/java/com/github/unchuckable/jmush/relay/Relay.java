@@ -144,6 +144,7 @@ public final class Relay {
   private final Selector selector;
   private final ServerSocketChannel listener;
   private final SelectionKey listenerKey;
+  private final Acceptor acceptor;
   private final CountDownLatch ended = new CountDownLatch(1);
   private final AtomicBoolean resolving = new AtomicBoolean();
 
@@ -183,6 +184,11 @@ public final class Relay {
     listener.bind(address);
     listener.configureBlocking(false);
     listenerKey = listener.register(selector, SelectionKey.OP_ACCEPT);
+    acceptor =
+        new Acceptor(
+            listener,
+            listenerKey,
+            e -> LOG.atError().setCause(e).log("can't accept connections, trying again"));
     resolve();
   }
 
@@ -272,7 +278,7 @@ public final class Relay {
           task.run();
         }
         connectServer(now);
-        selector.select(prepare(now));
+        selector.select(acceptor.resume(prepare(now)));
         Set<SelectionKey> ready = selector.selectedKeys();
         if (ready.contains(listenerKey) && listenerKey.isValid()) {
           accept();
@@ -314,8 +320,8 @@ public final class Relay {
     }
   }
 
-  private void accept() throws IOException {
-    SocketChannel client = listener.accept();
+  private void accept() {
+    SocketChannel client = acceptor.accept();
     if (client == null) {
       return;
     }
@@ -335,7 +341,7 @@ public final class Relay {
       s.frames = new ServerFrames(s);
       sessions.add(s);
     } catch (IOException e) {
-      client.close();
+      close(client);
     }
   }
 

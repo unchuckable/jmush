@@ -11,4 +11,17 @@ public interface Dumps {
 
   /** Writes a dump now; whether it worked (a failure is logged, the changes kept for the next). */
   boolean dump();
+
+  /**
+   * Starts a dump of the database as it is now, written while the game goes on; a failure is logged
+   * and the changes kept for the next.
+   */
+  default void start() {
+    dump();
+  }
+
+  /** {@code mudstate.dumping}: whether a {@link #start}ed dump is still being written. */
+  default boolean running() {
+    return false;
+  }
 }

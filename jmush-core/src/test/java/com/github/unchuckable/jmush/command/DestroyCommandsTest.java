@@ -124,4 +124,20 @@ class DestroyCommandsTest {
     assertEquals(ObjectType.GARBAGE, db.get(box).getType());
     assertEquals(Locations.home(db.get(ball)), db.get(ball).getLocation());
   }
+
+  /**
+   * A contents list that leads back into itself, which C's {@code check_loc_contents} never ends.
+   */
+  @Test
+  void dbckCutsAContentsListThatIsARing() {
+    DbRef first = create("First");
+    DbRef second = create("Second");
+    assertEquals(second, god.getContents());
+    db.get(first).setNext(second);
+    assertEquals(List.of("Done."), type(god, "@dbck", god));
+    assertEquals(second, god.getContents());
+    assertEquals(first, db.get(second).getNext());
+    assertEquals(DbRef.NOTHING, db.get(first).getNext());
+    assertEquals(god.getDbRef(), db.get(first).getLocation());
+  }
 }

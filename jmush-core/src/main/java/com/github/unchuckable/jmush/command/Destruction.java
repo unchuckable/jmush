@@ -417,7 +417,8 @@ public final class Destruction {
    */
   static void checkContentsChains(ExecutionContext ctx) {
     Database db = ctx.database();
-    BitSet marked = new BitSet(db.top());
+    // one more than the last location whose list holds the object; 0: none does
+    int[] listedBy = new int[db.top()];
     for (int i = 0; i < db.top(); i++) {
       MushObject loc = db.get(i);
       if (!checkedLocation(loc)) {
@@ -427,8 +428,11 @@ public final class Destruction {
       DbRef current = loc.getContents();
       while (!current.equals(DbRef.NOTHING)) {
         MushObject obj = db.get(current);
-        if (obj == null || obj.getType() == ObjectType.EXIT || obj.getType() == ObjectType.ROOM) {
-          // a corrupt list: C ends it here
+        if (obj == null
+            || obj.getType() == ObjectType.EXIT
+            || obj.getType() == ObjectType.ROOM
+            || listedBy[current.number()] == i + 1) {
+          // a corrupt list: C ends it here (but goes round one that leads back into itself forever)
           if (back != null) {
             back.setNext(DbRef.NOTHING);
           } else {
@@ -445,7 +449,7 @@ public final class Destruction {
             loc.setContents(next);
           }
         } else {
-          marked.set(current.number());
+          listedBy[current.number()] = i + 1;
           back = obj;
         }
         current = next;
@@ -453,7 +457,7 @@ public final class Destruction {
     }
     for (int i = 0; i < db.top(); i++) {
       MushObject x = db.get(i);
-      if (x != null && !x.hasFlag(Flag.GOING) && !marked.get(i) && x.getType().hasLocation()) {
+      if (x != null && !x.hasFlag(Flag.GOING) && listedBy[i] == 0 && x.getType().hasLocation()) {
         x.setLocation(DbRef.NOTHING);
         x.setNext(DbRef.NOTHING);
         Movement.viaGeneric(ctx, x, DbRef.HOME, null, 0);

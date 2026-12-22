@@ -38,6 +38,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
@@ -650,12 +652,20 @@ class GameServerTest {
   @Test
   void dumpAndShutdownSaveTheDatabase() throws Exception {
     MemoryStore store = new MemoryStore();
+    CompletableFuture<Persistence> persistence = new CompletableFuture<>();
     start(
         "dump_message Saving...\npostdump_message Saved.\n",
-        database -> database.setDumps(new Persistence(database, store)));
+        database -> {
+          persistence.complete(new Persistence(database, store));
+          database.setDumps(persistence.join());
+        });
     Client wizard = connectedAs("Wizard", "potrzebie");
     wizard.command("@create Widget");
     assertEquals("Dumping...\r\nSaving...\r\nSaved.\r\n", wizard.command("@dump"));
+    // it's written on another thread
+    CompletableFuture<Boolean> dumped = new CompletableFuture<>();
+    server.execute(() -> dumped.complete(persistence.join().await()));
+    assertTrue(dumped.get(5, TimeUnit.SECONDS));
     assertEquals(1, store.saves());
     assertEquals("Widget", store.objects().get(2).name());
     wizard.send("@shutdown");

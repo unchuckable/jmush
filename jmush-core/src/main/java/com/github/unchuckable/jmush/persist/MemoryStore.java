@@ -1,7 +1,9 @@
 package com.github.unchuckable.jmush.persist;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 
@@ -27,21 +29,45 @@ public final class MemoryStore implements Store {
   }
 
   @Override
-  public void save(Changes changes) {
-    if (changes.fresh() || last == null) {
-      last = changes.full().get();
-    } else {
-      TreeMap<Integer, ObjectRecord> objects = new TreeMap<>();
-      for (ObjectRecord r : last.objects()) {
-        objects.put(r.dbRef().number(), r);
-      }
-      for (ObjectRecord r : changes.objects()) {
-        objects.put(r.dbRef().number(), r);
-      }
-      last =
-          new Snapshot(
-              changes.definitions(), new ArrayList<>(objects.values()), changes.sections());
+  public boolean exists() {
+    return last != null;
+  }
+
+  @Override
+  public void save(Snapshot all) {
+    last = all;
+    saves++;
+  }
+
+  @Override
+  public void update(Changes changes) {
+    TreeMap<Integer, DefinitionRecord> definitions = new TreeMap<>();
+    for (DefinitionRecord d : last.definitions()) {
+      definitions.put(d.id(), d);
     }
+    for (DefinitionRecord d : changes.definitions()) {
+      definitions.put(d.id(), d);
+    }
+    definitions.keySet().removeAll(changes.deletedDefinitions());
+    TreeMap<Integer, ObjectRecord> objects = new TreeMap<>();
+    for (ObjectRecord r : last.objects()) {
+      objects.put(r.dbRef().number(), r);
+    }
+    for (ObjectRecord r : changes.objects()) {
+      objects.put(r.dbRef().number(), r);
+    }
+    Map<String, Section> sections = new LinkedHashMap<>();
+    for (Section s : last.sections()) {
+      sections.put(s.name(), s);
+    }
+    for (Section s : changes.sections()) {
+      sections.put(s.name(), s);
+    }
+    last =
+        new Snapshot(
+            new ArrayList<>(definitions.values()),
+            new ArrayList<>(objects.values()),
+            new ArrayList<>(sections.values()));
     saves++;
   }
 

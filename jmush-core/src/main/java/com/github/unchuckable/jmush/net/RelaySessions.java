@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.net;
 import com.github.unchuckable.jmush.log.GameLog;
 import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.MushObject;
+import com.github.unchuckable.jmush.relay.Acceptor;
 import com.github.unchuckable.jmush.relay.Frames;
 import com.github.unchuckable.jmush.relay.Handshake;
 import java.io.IOException;
@@ -66,6 +67,7 @@ final class RelaySessions {
   private byte[] secret;
   private ServerSocketChannel listener;
   private SelectionKey listenerKey;
+  private Acceptor acceptor;
   private final List<Arrival> arrivals = new ArrayList<>();
   private final List<Ending> endings = new ArrayList<>();
   private long lastRefusal = Frames.millis() - REFUSAL_LOG_MILLIS;
@@ -90,6 +92,7 @@ final class RelaySessions {
     listener.bind(address, RELAY_BACKLOG);
     listener.configureBlocking(false);
     listenerKey = listener.register(selector, SelectionKey.OP_ACCEPT);
+    acceptor = new Acceptor(listener, listenerKey, server::acceptFailed);
     return ((InetSocketAddress) listener.getLocalAddress()).getPort();
   }
 
@@ -124,8 +127,15 @@ final class RelaySessions {
     }
   }
 
-  private void accept(Selector selector) throws IOException {
-    for (SocketChannel channel = listener.accept(); channel != null; channel = listener.accept()) {
+  /** Before every {@code select}: listens again some time after accepting has failed. */
+  void resumeAccepting() {
+    if (acceptor != null) {
+      acceptor.resume(0);
+    }
+  }
+
+  private void accept(Selector selector) {
+    for (SocketChannel channel = acceptor.accept(); channel != null; channel = acceptor.accept()) {
       if (arrivals.size() >= MAX_ARRIVALS) {
         GameServer.closeQuietly(channel);
         continue;

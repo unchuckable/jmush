@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * A database's attribute definitions: the {@link BuiltinAttributes} plus user-defined names --
@@ -77,6 +78,29 @@ public final class AttributeTable {
   public void setBuiltinFlags(AttributeDefinition builtin, Set<AttributeFlag> flags) {
     builtin.setFlags(flags);
     version++;
+  }
+
+  /**
+   * The user-defined attributes made, changed or deleted since the last dump, by id; ids aren't
+   * used again, so what isn't {@link #byId} any more was deleted.
+   */
+  private final Set<Integer> changed = new TreeSet<>();
+
+  /**
+   * The ids of the user-defined attributes changed since the last dump, deleted ones too; a copy.
+   */
+  public Set<Integer> changedDefinitions() {
+    return new TreeSet<>(changed);
+  }
+
+  /** Marks the user-defined attributes with these ids as changed since the last dump. */
+  public void markChanged(Set<Integer> ids) {
+    changed.addAll(ids);
+  }
+
+  /** Forgets the changes in {@code saved}, which a dump has taken. */
+  public void clearChanged(Set<Integer> saved) {
+    changed.removeAll(saved);
   }
 
   /** Counts the changes to which names resolve to which definitions (defines, deletes, renames). */
@@ -233,6 +257,7 @@ public final class AttributeTable {
     userByName.put(key, definition);
     version++;
     byId.put(id, definition);
+    changed.add(id);
     nextId = Math.max(nextId, id + 1);
     return Optional.of(definition);
   }
@@ -256,6 +281,7 @@ public final class AttributeTable {
       throw new IllegalArgumentException("not a user-defined attribute: " + definition);
     }
     definition.setFlags(flags);
+    changed.add(definition.id());
     version++;
   }
 
@@ -271,6 +297,7 @@ public final class AttributeTable {
       return false;
     }
     byId.remove(removed.id());
+    changed.add(removed.id());
     version++;
     return true;
   }
@@ -291,6 +318,7 @@ public final class AttributeTable {
     }
     userByName.remove(oldKey);
     definition.rename(newKey);
+    changed.add(definition.id());
     userByName.put(newKey, definition);
     version++;
     return true;

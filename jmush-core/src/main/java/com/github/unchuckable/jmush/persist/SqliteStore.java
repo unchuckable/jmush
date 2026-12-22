@@ -10,6 +10,7 @@ import java.nio.channels.FileChannel;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -33,10 +34,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * A {@link Store} in an SQLite file. A save never touches the current file: it copies it ({@code
- * VACUUM INTO}, which also compacts) to {@code <file>.new}, applies the changes there -- or, for a
- * fresh dump, writes everything into a new file --, syncs it to disk, keeps the current file as
- * {@code <file>.prev} and renames the new one over it, atomically.
+ * A {@link Store} in an SQLite file. A dump never touches the current file: it copies it ({@code
+ * VACUUM INTO}, which also compacts) to {@code <file>.new} and applies the changes there -- or
+ * writes everything into a new file --, syncs it to disk, keeps the current file as {@code
+ * <file>.prev} and renames the new one over it, atomically.
  *
  * <p>Enum values (types, flags, powers, attribute flags) are stored by their Java names; the {@code
  * meta} table's {@code format} says which layout a file has. Each module table is an SQL table of
@@ -71,6 +72,9 @@ public final class SqliteStore implements Store {
   /** The core's tables; a module's table name can't be one (see {@link Section#RESERVED}). */
   private static final Set<String> CORE_TABLES =
       Set.of("meta", "attribute_definition", "object", "attribute", "section_table");
+
+  /** So many attribute rows are handed to SQLite at a time, rather than a whole dump's at once. */
+  private static final int BATCH_ROWS = 10_000;
 
   private final Path file;
 
@@ -234,28 +238,15 @@ public final class SqliteStore implements Store {
   // --- saving ---
 
   @Override
-  public void save(Changes changes) throws IOException {
-    Path next = sibling(".new");
-    Files.deleteIfExists(next);
-    Files.deleteIfExists(sibling(".new-journal"));
-    try {
-      boolean full = changes.fresh() || !Files.exists(file);
-      if (!full) {
-        try (Connection c = open(file);
-            PreparedStatement s = c.prepareStatement("VACUUM INTO ?")) {
-          s.setString(1, next.toString());
-          s.execute();
-        }
-      }
-      try (Connection c = open(next)) {
-        try (Statement s = c.createStatement()) {
-          // a scratch file until it's synced and renamed: no journal needed
-          s.execute("PRAGMA journal_mode = OFF");
-          s.execute("PRAGMA synchronous = OFF");
-        }
-        c.setAutoCommit(false);
-        if (full) {
-          Snapshot all = changes.full().get();
+  public boolean exists() {
+    return Files.exists(file);
+  }
+
+  @Override
+  public void save(Snapshot all) throws IOException {
+    replace(
+        next -> {},
+        c -> {
           try (Statement s = c.createStatement()) {
             for (String statement : SCHEMA) {
               s.execute(statement);
@@ -265,11 +256,50 @@ public final class SqliteStore implements Store {
           writeDefinitions(c, all.definitions());
           writeObjects(c, all.objects());
           writeSections(c, all.sections());
-        } else {
+        });
+  }
+
+  @Override
+  public void update(Changes changes) throws IOException {
+    if (!exists()) {
+      throw new NoSuchFileException(file.toString()); // opening it would make an empty one
+    }
+    replace(
+        next -> {
+          try (Connection c = open(file);
+              PreparedStatement s = c.prepareStatement("VACUUM INTO ?")) {
+            s.setString(1, next.toString());
+            s.execute();
+          }
+        },
+        c -> {
           writeDefinitions(c, changes.definitions());
+          deleteDefinitions(c, changes.deletedDefinitions());
           writeObjects(c, changes.objects());
           writeSections(c, changes.sections());
+        });
+  }
+
+  /** A step of writing a dump. */
+  private interface Step<T> {
+    void run(T target) throws SQLException;
+  }
+
+  /** Makes the new file with {@code prepare}, fills it with {@code write} and switches to it. */
+  private void replace(Step<Path> prepare, Step<Connection> write) throws IOException {
+    Path next = sibling(".new");
+    Files.deleteIfExists(next);
+    Files.deleteIfExists(sibling(".new-journal"));
+    try {
+      prepare.run(next);
+      try (Connection c = open(next)) {
+        try (Statement s = c.createStatement()) {
+          // a scratch file until it's synced and renamed: no journal needed
+          s.execute("PRAGMA journal_mode = OFF");
+          s.execute("PRAGMA synchronous = OFF");
         }
+        c.setAutoCommit(false);
+        write.run(c);
         c.commit();
       }
     } catch (SQLException e) {
@@ -323,15 +353,24 @@ public final class SqliteStore implements Store {
 
   private static void writeDefinitions(Connection c, List<DefinitionRecord> definitions)
       throws SQLException {
-    try (Statement s = c.createStatement()) {
-      s.execute("DELETE FROM attribute_definition");
-    }
     try (PreparedStatement s =
-        c.prepareStatement("INSERT INTO attribute_definition (id, name, flags) VALUES (?, ?, ?)")) {
+        c.prepareStatement(
+            "INSERT OR REPLACE INTO attribute_definition (id, name, flags) VALUES (?, ?, ?)")) {
       for (DefinitionRecord d : definitions) {
         s.setInt(1, d.id());
         s.setString(2, d.name());
         s.setString(3, join(d.flags()));
+        s.addBatch();
+      }
+      s.executeBatch();
+    }
+  }
+
+  private static void deleteDefinitions(Connection c, Set<Integer> ids) throws SQLException {
+    try (PreparedStatement s =
+        c.prepareStatement("DELETE FROM attribute_definition WHERE id = ?")) {
+      for (int id : ids) {
+        s.setInt(1, id);
         s.addBatch();
       }
       s.executeBatch();
@@ -349,6 +388,7 @@ public final class SqliteStore implements Store {
             c.prepareStatement(
                 "INSERT INTO attribute (dbref, position, attribute, owner, flags, text)"
                     + " VALUES (?, ?, ?, ?, ?, ?)")) {
+      int rows = 0;
       for (ObjectRecord r : objects) {
         int dbref = r.dbRef().number();
         object.setInt(1, dbref);
@@ -382,6 +422,13 @@ public final class SqliteStore implements Store {
           attribute.setString(6, a.text());
           attribute.addBatch();
         }
+        rows += position;
+        if (rows >= BATCH_ROWS) {
+          object.executeBatch();
+          clear.executeBatch();
+          attribute.executeBatch();
+          rows = 0;
+        }
       }
       object.executeBatch();
       clear.executeBatch();
@@ -389,20 +436,10 @@ public final class SqliteStore implements Store {
     }
   }
 
-  /** Replaces every module table (and the list of them) with {@code sections}. */
+  /** Replaces the tables of each of {@code sections}, and their entries in the list of tables. */
   private static void writeSections(Connection c, List<Section> sections) throws SQLException {
-    List<String> old = new ArrayList<>();
-    try (Statement s = c.createStatement();
-        ResultSet rs = s.executeQuery("SELECT section, name FROM section_table")) {
-      while (rs.next()) {
-        old.add(rs.getString(1) + "_" + rs.getString(2));
-      }
-    }
-    try (Statement s = c.createStatement()) {
-      for (String table : old) {
-        s.execute("DROP TABLE IF EXISTS " + quote(table));
-      }
-      s.execute("DELETE FROM section_table");
+    for (Section section : sections) {
+      dropSection(c, section.name());
     }
     try (PreparedStatement listed =
         c.prepareStatement(
@@ -419,6 +456,28 @@ public final class SqliteStore implements Store {
         }
       }
       listed.executeBatch();
+    }
+  }
+
+  private static void dropSection(Connection c, String section) throws SQLException {
+    List<String> tables = new ArrayList<>();
+    try (PreparedStatement s =
+        c.prepareStatement("SELECT name FROM section_table WHERE section = ?")) {
+      s.setString(1, section);
+      try (ResultSet rs = s.executeQuery()) {
+        while (rs.next()) {
+          tables.add(section + "_" + rs.getString(1));
+        }
+      }
+    }
+    try (Statement s = c.createStatement()) {
+      for (String table : tables) {
+        s.execute("DROP TABLE IF EXISTS " + quote(table));
+      }
+    }
+    try (PreparedStatement s = c.prepareStatement("DELETE FROM section_table WHERE section = ?")) {
+      s.setString(1, section);
+      s.executeUpdate();
     }
   }
 

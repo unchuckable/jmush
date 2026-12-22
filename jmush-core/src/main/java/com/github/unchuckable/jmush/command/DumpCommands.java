@@ -30,8 +30,7 @@ public final class DumpCommands {
   /**
    * {@code do_dump}: dumps now. The switches are C's GDBM and flatfile choices; jmush has one kind
    * of dump, which {@code /structure}, {@code /text} and {@code /flatfile} all make (C flatfiles
-   * come from the {@code jmush-flatfile} tool). Dumps don't run in the background, so C's "Dumping.
-   * Please try again later." can't happen.
+   * come from the {@code jmush-flatfile} tool).
    */
   @MushCommand(
       name = "@dump",
@@ -43,13 +42,27 @@ public final class DumpCommands {
         @CommandSwitch(name = "flatfile", minLength = 1, key = DUMP_FLATFILE, multiple = true)
       })
   private static void dump(ExecutionContext ctx, MushObject player) {
+    if (stillDumping(ctx, player)) {
+      return;
+    }
     Notify.notify(ctx, player, "Dumping...");
     checkpoint(ctx);
   }
 
+  /** {@code mudstate.dumping}: tells {@code player} if a dump is still being written. */
+  private static boolean stillDumping(ExecutionContext ctx, MushObject player) {
+    if (!ctx.database().dumps().running()) {
+      return false;
+    }
+    Notify.notify(ctx, player, "Dumping. Please try again later.");
+    return true;
+  }
+
   /**
    * {@code fork_and_dump}: {@code dump_message} to everyone connected, the modules' {@code
-   * DumpListener}s (C's {@code check_mail_expiration}), the dump, then {@code postdump_message}.
+   * DumpListener}s (C's {@code check_mail_expiration}), the dump, then {@code postdump_message} --
+   * which, as in C with {@code fork_dump}, comes when the dump has begun: it's written while the
+   * game goes on.
    */
   public static void checkpoint(ExecutionContext ctx) {
     Database db = ctx.database();
@@ -58,7 +71,7 @@ public final class DumpCommands {
       Notify.rawBroadcast(ctx, null, before);
     }
     Modules.of(db).beforeDump(ctx);
-    db.dumps().dump();
+    db.dumps().start();
     String after = db.config().postdumpMessage();
     if (!after.isEmpty()) {
       Notify.rawBroadcast(ctx, null, after);
@@ -106,6 +119,9 @@ public final class DumpCommands {
   private static void restart(ExecutionContext ctx, MushObject player, Database db) {
     if (!db.connections().canRestart()) {
       Notify.notify(ctx, player, "The server isn't running behind a relay: it can only @shutdown.");
+      return;
+    }
+    if (stillDumping(ctx, player)) {
       return;
     }
     announceRestart(ctx, player);

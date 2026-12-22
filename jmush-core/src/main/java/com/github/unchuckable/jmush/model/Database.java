@@ -253,7 +253,12 @@ public final class Database {
     return (BitSet) changed.clone();
   }
 
-  /** Forgets the changes in {@code saved}, once a dump has them safely on disk. */
+  /** Marks the objects numbered in {@code numbers} as changed since the last dump. */
+  public void markChanged(BitSet numbers) {
+    changed.or(numbers);
+  }
+
+  /** Forgets the changes in {@code saved}, which a dump has taken. */
   public void clearChanged(BitSet saved) {
     changed.andNot(saved);
   }
