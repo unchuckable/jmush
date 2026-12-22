@@ -563,28 +563,13 @@ class RestartTest {
   }
 
   private static RestartState.Session session(int player, String name) {
-    return new RestartState.Session(
-        "key",
-        "127.0.0.1",
-        1,
-        player,
-        name,
-        0,
-        0,
-        0,
-        0,
-        0,
-        false,
-        false,
-        false,
-        null,
-        null,
-        null,
-        0,
-        0,
-        null,
-        null,
-        null);
+    return RestartState.Session.builder()
+        .key("key")
+        .address("127.0.0.1")
+        .number(1)
+        .player(player)
+        .playerName(name)
+        .build();
   }
 
   @Test

@@ -377,28 +377,29 @@ final class RelaySessions {
   }
 
   private static RestartState.Session session(Descriptor d) {
-    return new RestartState.Session(
-        d.session,
-        d.address,
-        d.number,
-        d.player == null ? -1 : d.player.getDbRef().number(),
-        d.player == null ? null : d.player.getName(),
-        d.connectedAt,
-        d.lastTime,
-        d.commandCount,
-        d.timeout,
-        d.hostInfo,
-        d.autoDark,
-        d.puebloClient,
-        d.gone,
-        d.doing,
-        d.outputPrefix,
-        d.outputSuffix,
-        d.received,
-        d.sentAcked,
-        d.sentOutput(),
-        d.unreadInput(),
-        d.unsentOutput());
+    return RestartState.Session.builder()
+        .key(d.session)
+        .address(d.address)
+        .number(d.number)
+        .player(d.player == null ? -1 : d.player.getDbRef().number())
+        .playerName(d.player == null ? null : d.player.getName())
+        .connectedAt(d.connectedAt)
+        .lastTime(d.lastTime)
+        .commandCount(d.commandCount)
+        .timeout(d.timeout)
+        .hostInfo(d.hostInfo)
+        .autoDark(d.autoDark)
+        .puebloClient(d.puebloClient)
+        .gone(d.gone)
+        .doing(d.doing)
+        .outputPrefix(d.outputPrefix)
+        .outputSuffix(d.outputSuffix)
+        .received(d.received)
+        .sentAcked(d.sentAcked)
+        .sent(d.sentOutput())
+        .input(d.unreadInput())
+        .output(d.unsentOutput())
+        .build();
   }
 
   /**

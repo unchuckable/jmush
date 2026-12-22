@@ -67,7 +67,169 @@ public record RestartState(
       long sentAcked,
       byte[] sent,
       byte[] input,
-      byte[] output) {}
+      byte[] output) {
+
+    /** A session nobody is logged in on, everything else zero, {@code false} or {@code null}. */
+    static Builder builder() {
+      return new Builder();
+    }
+
+    static final class Builder {
+      private String key;
+      private String address;
+      private int number;
+      private int player = -1;
+      private String playerName;
+      private long connectedAt;
+      private long lastTime;
+      private int commandCount;
+      private int timeout;
+      private int hostInfo;
+      private boolean autoDark;
+      private boolean puebloClient;
+      private boolean gone;
+      private String doing;
+      private String outputPrefix;
+      private String outputSuffix;
+      private long received;
+      private long sentAcked;
+      private byte[] sent;
+      private byte[] input;
+      private byte[] output;
+
+      private Builder() {}
+
+      Builder key(String key) {
+        this.key = key;
+        return this;
+      }
+
+      Builder address(String address) {
+        this.address = address;
+        return this;
+      }
+
+      Builder number(int number) {
+        this.number = number;
+        return this;
+      }
+
+      Builder player(int player) {
+        this.player = player;
+        return this;
+      }
+
+      Builder playerName(String playerName) {
+        this.playerName = playerName;
+        return this;
+      }
+
+      Builder connectedAt(long connectedAt) {
+        this.connectedAt = connectedAt;
+        return this;
+      }
+
+      Builder lastTime(long lastTime) {
+        this.lastTime = lastTime;
+        return this;
+      }
+
+      Builder commandCount(int commandCount) {
+        this.commandCount = commandCount;
+        return this;
+      }
+
+      Builder timeout(int timeout) {
+        this.timeout = timeout;
+        return this;
+      }
+
+      Builder hostInfo(int hostInfo) {
+        this.hostInfo = hostInfo;
+        return this;
+      }
+
+      Builder autoDark(boolean autoDark) {
+        this.autoDark = autoDark;
+        return this;
+      }
+
+      Builder puebloClient(boolean puebloClient) {
+        this.puebloClient = puebloClient;
+        return this;
+      }
+
+      Builder gone(boolean gone) {
+        this.gone = gone;
+        return this;
+      }
+
+      Builder doing(String doing) {
+        this.doing = doing;
+        return this;
+      }
+
+      Builder outputPrefix(String outputPrefix) {
+        this.outputPrefix = outputPrefix;
+        return this;
+      }
+
+      Builder outputSuffix(String outputSuffix) {
+        this.outputSuffix = outputSuffix;
+        return this;
+      }
+
+      Builder received(long received) {
+        this.received = received;
+        return this;
+      }
+
+      Builder sentAcked(long sentAcked) {
+        this.sentAcked = sentAcked;
+        return this;
+      }
+
+      Builder sent(byte[] sent) {
+        this.sent = sent;
+        return this;
+      }
+
+      Builder input(byte[] input) {
+        this.input = input;
+        return this;
+      }
+
+      Builder output(byte[] output) {
+        this.output = output;
+        return this;
+      }
+
+      Session build() {
+        return new Session(
+            key,
+            address,
+            number,
+            player,
+            playerName,
+            connectedAt,
+            lastTime,
+            commandCount,
+            timeout,
+            hostInfo,
+            autoDark,
+            puebloClient,
+            gone,
+            doing,
+            outputPrefix,
+            outputSuffix,
+            received,
+            sentAcked,
+            sent,
+            input,
+            output);
+      }
+    }
+  }
 
   /**
    * Marks the players who are still logged in CONNECTED -- right after the database is loaded, so
@@ -167,28 +329,30 @@ public record RestartState(
     List<Session> sessions = new ArrayList<>();
     for (int n = in.readInt(); n > 0; n--) {
       sessions.add(
-          new Session(
-              text(in),
-              text(in),
-              in.readInt(),
-              in.readInt(),
-              text(in),
-              in.readLong(),
-              in.readLong(),
-              in.readInt(),
-              in.readInt(),
-              in.readInt(),
-              in.readBoolean(),
-              in.readBoolean(),
-              in.readBoolean(),
-              text(in),
-              text(in),
-              text(in),
-              in.readLong(),
-              in.readLong(),
-              bytes(in),
-              bytes(in),
-              bytes(in)));
+          // in the order write() has them
+          Session.builder()
+              .key(text(in))
+              .address(text(in))
+              .number(in.readInt())
+              .player(in.readInt())
+              .playerName(text(in))
+              .connectedAt(in.readLong())
+              .lastTime(in.readLong())
+              .commandCount(in.readInt())
+              .timeout(in.readInt())
+              .hostInfo(in.readInt())
+              .autoDark(in.readBoolean())
+              .puebloClient(in.readBoolean())
+              .gone(in.readBoolean())
+              .doing(text(in))
+              .outputPrefix(text(in))
+              .outputSuffix(text(in))
+              .received(in.readLong())
+              .sentAcked(in.readLong())
+              .sent(bytes(in))
+              .input(bytes(in))
+              .output(bytes(in))
+              .build());
     }
     List<String> closed = new ArrayList<>();
     for (int n = in.readInt(); n > 0; n--) {
