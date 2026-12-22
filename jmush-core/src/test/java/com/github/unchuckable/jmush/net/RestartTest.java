@@ -7,15 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.Game;
-import com.github.unchuckable.jmush.command.CallSequence;
-import com.github.unchuckable.jmush.command.CommandAccess;
-import com.github.unchuckable.jmush.command.MushCommand;
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.Connections.TextFile;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Players;
-import com.github.unchuckable.jmush.module.ModuleContext;
+import com.github.unchuckable.jmush.module.CrashModule;
 import com.github.unchuckable.jmush.module.MushModule;
 import com.github.unchuckable.jmush.persist.Persistence;
 import com.github.unchuckable.jmush.persist.SqliteStore;
@@ -77,29 +74,7 @@ class RestartTest {
   private Game game;
   private Persistence persistence;
   private final List<Socket> sockets = new ArrayList<>();
-  private List<MushModule> modules = List.of(new Crasher());
-
-  /** A module whose {@code crash} command fails as a bug in jmush would. */
-  private static final class Crasher implements MushModule {
-    @Override
-    public String name() {
-      return "crasher";
-    }
-
-    @Override
-    public void install(ModuleContext context) {
-      context.commands(CrashCommand.class);
-    }
-  }
-
-  static final class CrashCommand {
-    private CrashCommand() {}
-
-    @MushCommand(name = "crash", perms = CommandAccess.WIZARD, callSequence = CallSequence.NO_ARGS)
-    private static void crash() {
-      throw new IllegalStateException("a bug");
-    }
-  }
+  private List<MushModule> modules = List.of(new CrashModule());
 
   @BeforeEach
   void startRelay() throws IOException {
