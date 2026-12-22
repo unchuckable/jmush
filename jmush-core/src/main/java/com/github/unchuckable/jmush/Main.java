@@ -59,6 +59,9 @@ public final class Main {
   private final Game game;
   private final GameServer server;
 
+  /** What the server before this one handed over; its file is gone (see {@link #putBack}). */
+  private final Optional<RestartState> restart;
+
   /** {@code http_listen}'s, once it listens. */
   private HttpListener http;
 
@@ -104,15 +107,21 @@ public final class Main {
     Files.createDirectories(dumpFile.toAbsolutePath().getParent());
     persistence = new Persistence(db, new SqliteStore(dumpFile));
     loadDatabase();
-    Optional<RestartState> restart = takeRestartState();
+    restart = takeRestartState();
     // before the modules load their state, so they see who is there
     restart.ifPresent(state -> state.markConnected(db));
-    game = Game.assemble(db, ModuleLoader.enabled(config, gameDirectory));
-    game.modules().sections().forEach(persistence::attach);
-    loadHelp();
-    db.setDumps(persistence);
-    logSetup();
-    server = new GameServer(game.processor(), TextFiles.load(config, gameDirectory));
+    try {
+      game = Game.assemble(db, ModuleLoader.enabled(config, gameDirectory));
+      game.modules().sections().forEach(persistence::attach);
+      loadHelp();
+      db.setDumps(persistence);
+      logSetup();
+      server = new GameServer(game.processor(), TextFiles.load(config, gameDirectory));
+    } catch (RuntimeException | Error e) {
+      putBack(e);
+      throw e;
+    }
+    // not put back if this fails: the state itself could be why, and no server would ever start
     restart.ifPresent(server::restore);
   }
 
@@ -138,6 +147,20 @@ public final class Main {
           .setCause(e)
           .log("can't read the restart state: nobody stays logged in");
       return Optional.empty();
+    }
+  }
+
+  /**
+   * This server can't start, because of {@code e}: the sessions it would have continued are for the
+   * next one to find. What fails here is added to {@code e}.
+   */
+  private void putBack(Throwable e) {
+    if (restart.isPresent()) {
+      try {
+        restart.get().write(restartFile);
+      } catch (IOException | RuntimeException problem) {
+        e.addSuppressed(problem);
+      }
     }
   }
 
@@ -170,7 +193,12 @@ public final class Main {
   /** Runs the server to its end and saves the game; returns the exit status. */
   private int serve() throws IOException {
     try {
-      listen();
+      try {
+        listen();
+      } catch (IOException | RuntimeException | Error e) {
+        putBack(e);
+        throw e;
+      }
       terminateOnSignals();
       run();
     } finally {

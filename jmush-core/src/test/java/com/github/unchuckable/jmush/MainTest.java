@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -266,6 +267,29 @@ class MainTest {
     startServer();
     wiz.asks("think note=[get(me/note)].", "note=kept.\r\n");
     assertFalse(left("jmush.db.restart"));
+  }
+
+  @Test
+  void aServerThatCannotStartLeavesTheSessionsToTheNext() throws Exception {
+    startRelay();
+    startServer();
+    Player wiz = connect();
+    wiz.send("@restart");
+    assertEquals(RelayMain.RESTART_STATUS, exitStatus());
+    byte[] sessions = Files.readAllBytes(dir.resolve("jmush.db.restart"));
+    Path conf = dir.resolve("netmush.conf");
+    String good = Files.readString(conf);
+    try (ServerSocket taken = new ServerSocket(0)) {
+      for (String bad : List.of("port " + taken.getLocalPort(), "crash_start yes")) {
+        Files.writeString(conf, good + bad + "\n");
+        launch(false);
+        assertEquals(1, exitStatus());
+        assertArrayEquals(sessions, Files.readAllBytes(dir.resolve("jmush.db.restart")), bad);
+      }
+    }
+    Files.writeString(conf, good);
+    startServer();
+    wiz.asks("think still [name(me)]", "still Wizard\r\n");
   }
 
   @Test
