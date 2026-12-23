@@ -1,0 +1,720 @@
+{
+  "notes": "connect_player's daily pay: paycheck (50 in the oracle's config) or the Allowance attribute at the first login of a day, below earn_limit, not to wizards.",
+  "setup": [
+    {
+      "as": "g",
+      "open": true,
+      "line": "connect Wizard potrzebie",
+      "screen": true,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin command_quota_max=1000000",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin command_quota_increment=1000000",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JPayA=jmushtest",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JPayE=jmushtest",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "sync",
+      "open": true,
+      "line": "connect JPayE jmushtest",
+      "screen": true,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@create JPayThing",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(JPayThing)",
+      "ref": "thing",
+      "screen": false,
+      "wait": 0
+    }
+  ],
+  "steps": [
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JPayA jmushtest",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has connected.\r\n",
+        "sync": "JPayA has connected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "a": "150\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has disconnected.\r\n",
+        "sync": "JPayA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "&last *JPayA=Mon Jan  1 00:00:00 2001",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JPayA jmushtest",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has connected.\r\n",
+        "sync": "JPayA has connected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "a": "200\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has disconnected.\r\n",
+        "sync": "JPayA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JPayA jmushtest",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has connected.\r\n",
+        "sync": "JPayA has connected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "a": "200\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has disconnected.\r\n",
+        "sync": "JPayA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think set(*JPayA,LAST:[left(time(),10)] 00:00:00 1999)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JPayA jmushtest",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has connected.\r\n",
+        "sync": "JPayA has connected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "a": "200\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has disconnected.\r\n",
+        "sync": "JPayA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "&last *JPayA=",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JPayA jmushtest",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has connected.\r\n",
+        "sync": "JPayA has connected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "a": "250\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has disconnected.\r\n",
+        "sync": "JPayA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "&last *JPayA=Mon Jan  1 00:00:00 2001",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "x",
+      "open": true,
+      "line": "connect JPayA wrong",
+      "screen": false,
+      "from": "Either",
+      "wait": 0,
+      "expected": {
+        "x": "Either that player does not exist, or has a different password.\r\n"
+      }
+    },
+    {
+      "as": "x",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "x": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think money(*JPayA)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "250\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@allowance *JPayA=75",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JPayA jmushtest",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has connected.\r\n",
+        "sync": "JPayA has connected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "a": "325\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has disconnected.\r\n",
+        "sync": "JPayA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "&last *JPayA=Mon Jan  1 00:00:00 2001",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@allowance *JPayA=-20",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JPayA jmushtest",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has connected.\r\n",
+        "sync": "JPayA has connected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "a": "305\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has disconnected.\r\n",
+        "sync": "JPayA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "&last *JPayA=Mon Jan  1 00:00:00 2001",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@allowance *JPayA=lots",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JPayA jmushtest",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has connected.\r\n",
+        "sync": "JPayA has connected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "a": "305\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has disconnected.\r\n",
+        "sync": "JPayA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "&last *JPayA=Mon Jan  1 00:00:00 2001",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@allowance *JPayA=",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@allowance <<thing>>=7",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@parent *JPayA=<<thing>>",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Parent set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JPayA jmushtest",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has connected.\r\n",
+        "sync": "JPayA has connected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "a": "312\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has disconnected.\r\n",
+        "sync": "JPayA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "&last *JPayA=Mon Jan  1 00:00:00 2001",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin earn_limit=[money(*JPayA)]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JPayA jmushtest",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has connected.\r\n",
+        "sync": "JPayA has connected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "a": "312\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has disconnected.\r\n",
+        "sync": "JPayA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "&last *JPayA=Mon Jan  1 00:00:00 2001",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin earn_limit=[add(money(*JPayA),1)]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JPayA jmushtest",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has connected.\r\n",
+        "sync": "JPayA has connected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "a": "319\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has disconnected.\r\n",
+        "sync": "JPayA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin earn_limit=10000",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "&last *JPayA=Mon Jan  1 00:00:00 2001",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@set *JPayA=immortal",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": true,
+      "line": "connect JPayA jmushtest",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has connected.\r\n",
+        "sync": "JPayA has connected.\r\n",
+        "a": "<screen>"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "think money(me)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "a": "319\r\n"
+      }
+    },
+    {
+      "as": "a",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JPayA has disconnected.\r\n",
+        "sync": "JPayA has disconnected.\r\n",
+        "a": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think end",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "end\r\n"
+      }
+    }
+  ],
+  "cleanup": [
+    "@admin earn_limit=10000",
+    "@destroy/override/instant <<thing>>",
+    "@destroy/override/instant *JPayA",
+    "@destroy/override/instant *JPayE",
+    "@dbck"
+  ]
+}

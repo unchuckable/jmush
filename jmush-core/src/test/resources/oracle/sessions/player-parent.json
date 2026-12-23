@@ -1,0 +1,145 @@
+{
+  "notes": "player_parent: the parent of players made with @pcreate, @robot and at the login screen.",
+  "setup": [
+    {
+      "as": "g",
+      "open": true,
+      "line": "connect Wizard potrzebie",
+      "screen": true,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin command_quota_max=1000000",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin command_quota_increment=1000000",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@pcreate JParE=jmushtest",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "sync",
+      "open": true,
+      "line": "connect JParE jmushtest",
+      "screen": true,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@create JParThing",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "num(JParThing)",
+      "ref": "thing",
+      "screen": false,
+      "wait": 0
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@va <<thing>>=inherited",
+      "screen": false,
+      "wait": 0
+    }
+  ],
+  "steps": [
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin player_parent=[after(<<thing>>,#)]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think strmatch(#[config(player_parent)],<<thing>>)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "1\r\n"
+      }
+    },
+    {
+      "as": "c",
+      "open": true,
+      "line": "create JParC jmushtest",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JParC has connected.\r\n",
+        "sync": "JParC has connected.\r\n",
+        "c": "<screen>"
+      }
+    },
+    {
+      "as": "c",
+      "open": false,
+      "line": "think parent(me) [v(va)]",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "c": "<<thing>> inherited\r\n"
+      }
+    },
+    {
+      "as": "c",
+      "open": false,
+      "line": "QUIT",
+      "screen": true,
+      "wait": 0,
+      "expected": {
+        "g": "JParC has disconnected.\r\n",
+        "sync": "JParC has disconnected.\r\n",
+        "c": "<screen><closed>"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "think parent(*JParC)",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "<<thing>>\r\n"
+      }
+    },
+    {
+      "as": "g",
+      "open": false,
+      "line": "@admin player_parent=-1",
+      "screen": false,
+      "wait": 0,
+      "expected": {
+        "g": "Set.\r\n"
+      }
+    }
+  ],
+  "cleanup": [
+    "@admin player_parent=-1",
+    "@destroy/override/instant <<thing>>",
+    "@destroy/override/instant *JParC",
+    "@destroy/override/instant *JParE",
+    "@dbck"
+  ]
+}

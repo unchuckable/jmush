@@ -35,6 +35,14 @@ starts on the oracle takes the harness's own input -- and `sessions/program.json
 `program-edge.json` (see the oracle section) record real ones; `program()` is the `program_function`
 patch's, in `SideEffectFunctions`.
 
+## Daily pay
+
+At the first login of a day (`connect_player`, `Logins.payDaily`) a player with less than
+`earn_limit` gets its `Allowance` attribute's number (inherited too; it may be negative) or, without
+one, the `paycheck`. The day is the first ten characters of `Last`, so a year isn't noticed. It is
+paid before the login can still be refused (`max_players`, logins disabled), as in C; wizards and
+others with free money get nothing. `sessions/paycheck.json`.
+
 ## Idle check
 
 **Idle check** (`checkIdle`, C's `check_idle`, every `idle_interval`): `idle_timeout` or the
@@ -82,7 +90,8 @@ oracle harness read them) and as the `Database`'s `model.Connections` (`logged_o
 ## Players and startup
 
 `model.Players`: `create_player` (with `create_obj`'s player part), `check_pass` (`crypt(pw, "XX")`
-via commons-codec), `db_make_minimal`; `model.ObjectNames`:
+via commons-codec), `db_make_minimal`; new players get
+`player_parent` (`sessions/player-parent.json`); `model.ObjectNames`:
 `ok_name`/`ok_player_name`/`ok_password`. `Main [netmush.conf]` runs a server
 (`mvn -Prun compile exec:exec`, default `game/netmush.conf`, port 6260 so the oracle's 6250 stays
 free); it loads its dump (see [Persistence](persistence.md)), or a new game starts as the minimal database: Limbo #0

@@ -49,8 +49,6 @@ public final class Players {
    * database, its own owner, homed at {@code start_home()}, not placed anywhere (the caller moves
    * it). Refusals go to {@code complaints} with C's messages ({@code creator} {@code NOTHING} in C
    * sends them nowhere -- pass a no-op); {@code null} then.
-   *
-   * <p>Not yet: {@code player_parent}, the free list.
    */
   public static MushObject create(
       Database db, String name, String password, boolean guest, Consumer<String> complaints) {
@@ -117,7 +115,11 @@ public final class Players {
       return null;
     }
     MushObject player =
-        new MushObject().setDbRef(db.newObjectRef()).setType(ObjectType.PLAYER).setName(clean);
+        new MushObject()
+            .setDbRef(db.newObjectRef())
+            .setType(ObjectType.PLAYER)
+            .setName(clean)
+            .setParent(db.defaultParent(ObjectType.PLAYER));
     if (robotOwner == null) {
       player.setOwner(player.getDbRef());
       player.setPennies(db.config().startingMoney());

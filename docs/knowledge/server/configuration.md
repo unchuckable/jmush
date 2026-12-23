@@ -32,11 +32,12 @@ speech ones (`space_compress`, `player_listen`, `pemit_any_object`, `pemit_far_p
 `sweep_dark`, `events_daily_hour`, `dump_interval`/`dump_offset`/`dump_message`/`postdump_message`,
 the network ones (`port`, `timeslice`, `command_quota_max`/`_increment`, `retry_limit`,
 `max_players`, `site_chars`, `player_starting_room`/`_home`, `player_name_spaces`, the money ones
-(`starting_money`, `earn_limit`, `create_min_cost`/`_max_cost`, `sacrifice_factor`/`_adjust`,
+(`starting_money`, `paycheck`, `earn_limit`, `create_min_cost`/`_max_cost`, `sacrifice_factor`/`_adjust`,
 `link_cost`, `open_cost`, `dig_cost`, `clone_copies_cost`, `money_name_plural`/`_singular`), the
 quota ones (`quotas`, `typed_quotas`, `room_quota`/`exit_quota`/`thing_quota`/`player_quota`,
 `starting_quota` and the four typed `starting_*_quota`s), the building ones (`building_limit`,
-`autozone`, `default_home`, `wizard_obeys_linklock`), the movement and looking ones
+`autozone`, `default_home`, `wizard_obeys_linklock`, `room_parent`/`exit_parent`/`thing_parent`/
+`player_parent`), the movement and looking ones
 (`exit_calls_move`, `indent_desc`, `find_money_chance`, `quiet_look`, `look_obey_terse`,
 `terse_shows_contents`/`_exits`/`_move_messages`, `format_contents`/`_exits`, `dark_actions`,
 `fixed_home_message`/`fixed_tel_message`, `fascist_teleport`, `move_match_more`, `master_room`), the

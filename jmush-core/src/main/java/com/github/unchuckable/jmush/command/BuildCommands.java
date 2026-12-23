@@ -149,6 +149,7 @@ final class BuildCommands {
             .setType(type)
             .setName(CLocale.compressSpaces(name))
             .setOwner(owner.getDbRef())
+            .setParent(db.defaultParent(type))
             .setZone(db.config().autozone() ? player.getZone() : DbRef.NOTHING)
             .setFlags(db.defaultFlags(DefaultFlags.forType(type)))
             .setPennies(value);

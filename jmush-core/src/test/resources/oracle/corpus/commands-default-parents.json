@@ -1,0 +1,105 @@
+{
+  "notes": "create_obj's room_parent, exit_parent, thing_parent and player_parent; each case sets them back.",
+  "world": {
+    "players": {
+      "mortal": {}
+    },
+    "things": {
+      "p": {
+        "attributes": [
+          {
+            "name": "VA",
+            "text": "from the parent"
+          }
+        ]
+      },
+      "q": {},
+      "orig": {
+        "parent": "q"
+      }
+    }
+  },
+  "cases": [
+    {
+      "expected": "> @admin thing_parent=[after(<<p>>,#)]\ngod| Set.\n> @create JmDefThing\ngod| JmDefThing created as object <<new1>>\n> @admin thing_parent=-1\ngod| Set.\n> @create JmDefOther\ngod| JmDefOther created as object <<new2>>\n= <<p>> from the parent #-1",
+      "commands": [
+        "@admin thing_parent=[after(<<p>>,#)]",
+        "@create JmDefThing",
+        "@admin thing_parent=-1",
+        "@create JmDefOther"
+      ],
+      "check": "[parent(JmDefThing)] [get(JmDefThing/va)] [parent(JmDefOther)]"
+    },
+    {
+      "expected": "> @admin thing_parent=[after(<<p>>,#)]\ngod| Set.\n> think [setq(0,create(JmDefThing,10))][parent(%q0)]\ngod| <<p>>\n> @admin thing_parent=-1\ngod| Set.",
+      "commands": [
+        "@admin thing_parent=[after(<<p>>,#)]",
+        "think [setq(0,create(JmDefThing,10))][parent(%q0)]",
+        "@admin thing_parent=-1"
+      ]
+    },
+    {
+      "expected": "> @admin room_parent=[after(<<p>>,#)]\ngod| Set.\n> @dig JmDefRoom\ngod| JmDefRoom created with room number <<new1>>.\n> @admin room_parent=-1\ngod| Set.\n= <<p>>",
+      "commands": [
+        "@admin room_parent=[after(<<p>>,#)]",
+        "@dig JmDefRoom",
+        "@admin room_parent=-1"
+      ],
+      "check": "parent(lastcreate(me,r))"
+    },
+    {
+      "expected": "> @admin exit_parent=[after(<<p>>,#)]\ngod| Set.\n> @open JmDefExit\ngod| Opened.\n> @admin exit_parent=-1\ngod| Set.\n= <<p>>",
+      "commands": [
+        "@admin exit_parent=[after(<<p>>,#)]",
+        "@open JmDefExit",
+        "@admin exit_parent=-1"
+      ],
+      "check": "parent(lastcreate(me,e))"
+    },
+    {
+      "expected": "> @admin thing_parent=[after(<<p>>,#)]\ngod| Set.\n> @clone <<orig>>=JmDefClone\ngod| JmushFixture_orig cloned as JmDefClone, new copy is object <<new1>>.\n> @clone/parent <<orig>>=JmDefChild\ngod| JmushFixture_orig cloned as JmDefChild, new copy is object <<new2>>.\n> @admin thing_parent=-1\ngod| Set.\n= <<q>> <<orig>>",
+      "commands": [
+        "@admin thing_parent=[after(<<p>>,#)]",
+        "@clone <<orig>>=JmDefClone",
+        "@clone/parent <<orig>>=JmDefChild",
+        "@admin thing_parent=-1"
+      ],
+      "check": "[parent(JmDefClone)] [parent(JmDefChild)]"
+    },
+    {
+      "expected": "> @admin thing_parent=[after(<<p>>,#)]\ngod| Set.\n> @pcreate JmDefPlayer=jmushtest\ngod| New player 'JmDefPlayer' (<<new1>>) created with password 'jmushtest'\n> @admin thing_parent=-1\ngod| Set.\n= #-1",
+      "commands": [
+        "@admin thing_parent=[after(<<p>>,#)]",
+        "@pcreate JmDefPlayer=jmushtest",
+        "@admin thing_parent=-1"
+      ],
+      "check": "parent(*JmDefPlayer)"
+    },
+    {
+      "expected": "> @admin player_parent=[after(<<p>>,#)]\ngod| Set.\n> @pcreate JmDefPlayer=jmushtest\ngod| New player 'JmDefPlayer' (<<new1>>) created with password 'jmushtest'\n> @robot JmDefRobot=jmushtest\ngod| New robot 'JmDefRobot' (<<new2>>) created with password 'jmushtest'\ngod| Your robot has arrived.\n> @admin player_parent=-1\ngod| Set.\n= <<p>> <<p>>",
+      "commands": [
+        "@admin player_parent=[after(<<p>>,#)]",
+        "@pcreate JmDefPlayer=jmushtest",
+        "@robot JmDefRobot=jmushtest",
+        "@admin player_parent=-1"
+      ],
+      "check": "[parent(*JmDefPlayer)] [parent(*JmDefRobot)]"
+    },
+    {
+      "expected": "> @admin thing_parent=99999999\ngod| Set.\n> @create JmDefThing\ngod| JmDefThing created as object <<new1>>\n> @admin thing_parent=-1\ngod| Set.\n= #99999999",
+      "commands": [
+        "@admin thing_parent=99999999",
+        "@create JmDefThing",
+        "@admin thing_parent=-1"
+      ],
+      "check": "parent(JmDefThing)"
+    },
+    {
+      "expected": "> @admin thing_parent=5\nmortal| Permission denied.",
+      "as": "mortal",
+      "commands": [
+        "@admin thing_parent=5"
+      ]
+    }
+  ]
+}

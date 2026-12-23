@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.net;
 
 import com.github.unchuckable.jmush.clib.CBuffers;
 import com.github.unchuckable.jmush.clib.CLocale;
+import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.command.CommandProcessor;
 import com.github.unchuckable.jmush.command.Guests;
 import com.github.unchuckable.jmush.command.Looking;
@@ -22,6 +23,7 @@ import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.LoginData;
+import com.github.unchuckable.jmush.model.Money;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
@@ -32,7 +34,6 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.Queue;
-import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import org.slf4j.event.Level;
@@ -241,7 +242,7 @@ final class Logins {
 
   /**
    * {@code connect_player}: the player, if the password fits (a wrong one is recorded in its login
-   * record); its {@code Last} becomes now.
+   * record). On the first login of a day it gets its pay; its {@code Last} becomes now.
    */
   private MushObject connectPlayer(Descriptor d, String name, String password) {
     MushObject player = ObjectMatching.lookupPlayer(db, null, name, false);
@@ -254,9 +255,30 @@ final class Logins {
       player.setAttribute(BuiltinAttributes.LOGINDATA, record.encode());
       return null;
     }
-    Instant now = db.clock().instant();
-    player.setAttribute(BuiltinAttributes.LAST, CTime.ctime(now, db.clock().getZone()));
+    String now = CTime.ctime(db.clock().instant(), db.clock().getZone());
+    payDaily(player, now);
+    player.setAttribute(BuiltinAttributes.LAST, now);
     return player;
+  }
+
+  /** How much of a {@code ctime} text C compares to tell days apart: {@code Wed Dec 23}. */
+  private static final int DAY_LENGTH = 10;
+
+  /**
+   * {@code connect_player}'s salary: unless {@code player}'s last login was on the same weekday and
+   * date (C ignores the year) or it has {@code earn_limit} already, it gets its {@code Allowance},
+   * which may be inherited, or else the {@code paycheck}.
+   */
+  private void payDaily(MushObject player, String now) {
+    AttributeValue last = player.getAttribute(BuiltinAttributes.LAST);
+    if (last != null && last.text().regionMatches(0, now, 0, DAY_LENGTH)) {
+      return;
+    }
+    if (player.getPennies() >= config.earnLimit()) {
+      return;
+    }
+    String allowance = AttributeAccess.inheritedText(db, player, BuiltinAttributes.ALLOWANCE);
+    Money.giveTo(db, player, allowance.isEmpty() ? config.paycheck() : CNumbers.atoi(allowance));
   }
 
   /** {@code announce_connect}. */

@@ -19,8 +19,9 @@ typed `Boolexp` keys, `obj/attr` locks the value);
 ## Building
 
 `BuildCommands` (`create.c`): `@create` (`createObject` = `create_obj` for rooms/things/exits --
-costs, `building_limit`, `autozone`, `NewObjs`, `ok_exit_name`; `new_home`), `@dig` (exits both
-ways, `/teleport`), `@open` (`open_exit`: link and the back exit, `/inventory`), `@clone` (`atr_cpy`
+costs, `building_limit`, `autozone`, `Database.defaultParent` (`thing_parent` and the like: any
+number, unchecked, as C; `commands-default-parents.json`), `NewObjs`, `ok_exit_name`;
+`new_home`), `@dig` (exits both ways, `/teleport`), `@open` (`open_exit`: link and the back exit, `/inventory`), `@clone` (`atr_cpy`
 with `Write_attr`, or `/parent`; `stripped_flags`, `/cost`, `/preserve`, `/nostrip`, `/inherit`;
 rooms' droptos and exits' destinations re-linked through `link_exit`; `Aclone` if the owner stays,
 else HALTED; `clone_copies_cost`), `@name`, `@parent`, `@link` (exit destination with takeover and

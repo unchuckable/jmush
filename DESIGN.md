@@ -780,9 +780,6 @@ fresh registers instead.
 As of 2026-12-22, checked against C's `command_table`, function table and directive catalog.
 
 Vanilla 3.0:
-- **Money at login**: `paycheck`, below `earn_limit`, and the `Allowance` attribute (`connect_player`:
-  paid at the first login of a day). Production sets `paycheck 50`.
-- **Default parents** of new objects: `room_parent`, `exit_parent`, `thing_parent`, `player_parent`.
 - **Commands**: `@hashresize` and `@startslave` (nothing to do in jmush: they would only answer),
   `@shutdown/abort`.
 - **Directives**: `flag_name`, `logout_cmd_alias` in the config file, `lag_maximum`, `hostnames` (connections

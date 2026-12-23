@@ -238,6 +238,7 @@ public final class MushConfig {
     SACRIFICE_ADJUST("sacrifice_adjust", Kind.INT, "-1"),
     LINK_COST("link_cost", Kind.INT, "1"),
     EARN_LIMIT("earn_limit", Kind.INT, "10000"),
+    PAYCHECK("paycheck", Kind.INT, "0"),
     OPEN_COST("open_cost", Kind.INT, "1"),
     DIG_COST("dig_cost", Kind.INT, "10"),
     CLONE_COPIES_COST("clone_copies_cost", Kind.BOOL, "0"),
@@ -300,6 +301,10 @@ public final class MushConfig {
     MONEY_NAME_SINGULAR("money_name_singular", Kind.STRING, "penny"),
     BUILDING_LIMIT("building_limit", Kind.INT, "50000"),
     AUTOZONE("autozone", Kind.BOOL, "1"),
+    ROOM_PARENT("room_parent", Kind.INT, "-1"),
+    EXIT_PARENT("exit_parent", Kind.INT, "-1"),
+    THING_PARENT("thing_parent", Kind.INT, "-1"),
+    PLAYER_PARENT("player_parent", Kind.INT, "-1"),
     DEFAULT_HOME("default_home", Kind.INT, "-1"),
     WIZARD_OBEYS_LINKLOCK("wizard_obeys_linklock", Kind.BOOL, "0"),
     QUIET_LOOK("quiet_look", Kind.BOOL, "1"),
@@ -684,6 +689,14 @@ public final class MushConfig {
     return integer(Setting.EARN_LIMIT);
   }
 
+  /**
+   * {@code paycheck}: what a player without an {@code Allowance} gets at the first login of a day.
+   * Default 0.
+   */
+  public int paycheck() {
+    return integer(Setting.PAYCHECK);
+  }
+
   /** {@code money_name_plural} ({@code many_coins}). Default {@code pennies}. */
   public String moneyNamePlural() {
     return strings[Setting.MONEY_NAME_PLURAL.ordinal()];
@@ -702,6 +715,26 @@ public final class MushConfig {
   /** {@code autozone}: new objects get their creator's zone. Default on. */
   public boolean autozone() {
     return bool(Setting.AUTOZONE);
+  }
+
+  /** {@code room_parent}: new rooms' parent. NOTHING (-1). */
+  public int roomParent() {
+    return integer(Setting.ROOM_PARENT);
+  }
+
+  /** {@code exit_parent}: new exits' parent. NOTHING (-1). */
+  public int exitParent() {
+    return integer(Setting.EXIT_PARENT);
+  }
+
+  /** {@code thing_parent}: new things' parent. NOTHING (-1). */
+  public int thingParent() {
+    return integer(Setting.THING_PARENT);
+  }
+
+  /** {@code player_parent}: new players' and robots' parent. NOTHING (-1). */
+  public int playerParent() {
+    return integer(Setting.PLAYER_PARENT);
   }
 
   /** {@code default_home}: the home of last resort; NOTHING (-1), the starting home. */

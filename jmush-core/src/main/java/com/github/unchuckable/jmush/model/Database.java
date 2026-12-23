@@ -398,6 +398,20 @@ public final class Database {
   }
 
   /**
+   * The configured parent of new objects of {@code type} ({@code room_parent}, ...); as in C it may
+   * be an object that doesn't exist.
+   */
+  public DbRef defaultParent(ObjectType type) {
+    return DbRef.of(
+        switch (type) {
+          case ROOM -> config.roomParent();
+          case EXIT -> config.exitParent();
+          case PLAYER -> config.playerParent();
+          default -> config.thingParent();
+        });
+  }
+
+  /**
    * {@code cf_set_flags}: {@code value}'s space- or tab-separated flag names (aliases too) replace
    * {@code which} -- at the first known name, so a line of unknown names keeps the old set; an
    * empty line clears it. Unknown names go to {@code tell} as "Entry X not found". Returns C's
