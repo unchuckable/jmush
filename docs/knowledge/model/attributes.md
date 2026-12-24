@@ -19,7 +19,9 @@ then `mvn spotless:apply`, rather than hand-editing (it fails loudly on any entr
 
 `AttributeTable` is `atr_str`/`mkattr`: case-insensitive lookup with 31-character truncation,
 built-ins first, new user attributes uppercased and `ODARK`, `ok_attr_name` rules, delete (old
-values become orphaned) and rename (values follow). `@attribute` (`command.AttributeCommands`,
+values become orphaned) and rename (values follow). `lookup` remembers what it found by the name's
+exact spelling (at most `MAX_FOUND`, never a miss), emptied whenever `version()` changes; anything
+new that changes an existing definition must go through `namesChanged`. `@attribute` (`command.AttributeCommands`,
 `do_attribute`: `/access` via `AttributeTable.setFlags` on user definitions only, `/rename`,
 `/delete`, `/info`; `commands-attribute.json`, `AttributeCommandsTest`).
 

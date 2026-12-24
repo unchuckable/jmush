@@ -34,7 +34,8 @@ contents and the room; a matching STOP object ends it.
 
 `CommandPatterns` keeps a per-object index of its `$`/`^` attributes (`MushObject.patternCache`,
 dropped when a value whose old or new text starts with `$`/`^` is set or cleared, and on
-`AttributeTable.version` changes; literal-prefix prefilter, compiled REGEXP), so a search allocates
+`AttributeTable.version` changes -- a definition deleted, renamed, hidden by an alias or given other
+flags, but not a new name, which softcode makes all the time; literal-prefix prefilter, compiled REGEXP), so a search allocates
 nothing until a pattern matches; USE locks, HALTED, COMMANDS and parent shadowing are checked live
 per search. `CommandBenchmark` (50 objects x 100 patterns, no match). `commands-user.json`,
 `UserCommandsTest`.

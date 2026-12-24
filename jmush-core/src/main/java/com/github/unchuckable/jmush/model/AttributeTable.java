@@ -77,7 +77,7 @@ public final class AttributeTable {
    */
   public void setBuiltinFlags(AttributeDefinition builtin, Set<AttributeFlag> flags) {
     builtin.setFlags(flags);
-    version++;
+    namesChanged();
   }
 
   /**
@@ -103,15 +103,40 @@ public final class AttributeTable {
     changed.removeAll(saved);
   }
 
-  /** Counts the changes to which names resolve to which definitions (defines, deletes, renames). */
+  /** Counts the changes {@link #version()} tells of. */
   private int version;
 
   /**
-   * Changes whenever a name comes to resolve differently (a definition made, deleted or renamed),
-   * for caches of what attributes' names resolve to.
+   * Changes whenever something about the definitions there are does: one deleted, renamed or hidden
+   * by an alias or a built-in, or its flags -- for caches of what objects' attributes are. A new
+   * definition doesn't change it: its name meant nothing before, and no object can have a value
+   * under it yet.
    */
   public int version() {
     return version;
+  }
+
+  /** How many names {@link #found} holds. */
+  static final int MAX_FOUND = 8192;
+
+  /**
+   * What {@link #lookup} found, by the name as it was asked for, which saves uppercasing it and
+   * searching the tables again. Only names that were found (one that wasn't may be defined at any
+   * time) and that aren't cut. Emptied when it's full or {@link #version()} changes. A plain map:
+   * the game thread is its only user, and a Guava cache's bookkeeping on every read costs most of
+   * what this saves.
+   */
+  private final Map<String, AttributeDefinition> found = new HashMap<>();
+
+  /** Existing definitions changed: see {@link #version()}. */
+  private void namesChanged() {
+    version++;
+    found.clear();
+  }
+
+  /** How many names {@link #found} holds, for tests. */
+  int foundNames() {
+    return found.size();
   }
 
   public AttributeTable() {
@@ -134,7 +159,7 @@ public final class AttributeTable {
     String key = normalize(definition.name());
     patchByName.put(key, definition);
     hideUserDefined(key);
-    version++;
+    namesChanged();
   }
 
   /** Whether {@code definition}, one of the {@link PatchAttributes}, is switched on here. */
@@ -172,12 +197,27 @@ public final class AttributeTable {
    * every {@code u()}/{@code get()}/{@code v()} makes.
    */
   public AttributeDefinition lookup(String name) {
+    AttributeDefinition known = found.get(name);
+    return known != null ? known : search(name);
+  }
+
+  /** {@link #lookup} in the tables. */
+  private AttributeDefinition search(String name) {
     String key = normalize(name);
     AttributeDefinition definition = builtin(key);
     if (definition == null) {
       definition = aliases.get(key);
     }
-    return definition != null ? definition : userByName.get(key);
+    if (definition == null) {
+      definition = userByName.get(key);
+    }
+    if (definition != null && name.length() <= MAX_NAME_LENGTH) {
+      if (found.size() >= MAX_FOUND) {
+        found.clear();
+      }
+      found.put(name, definition);
+    }
+    return definition;
   }
 
   /** A built-in by normalized name: C's own, or a switched-on patch's. */
@@ -205,6 +245,7 @@ public final class AttributeTable {
     }
     aliases.put(aliasKey, definition);
     hideUserDefined(aliasKey);
+    namesChanged();
     return true;
   }
 
@@ -278,7 +319,6 @@ public final class AttributeTable {
     }
     AttributeDefinition definition = new AttributeDefinition(id, key, flags);
     userByName.put(key, definition);
-    version++;
     byId.put(id, definition);
     changed.add(id);
     nextId = Math.max(nextId, id + 1);
@@ -305,7 +345,7 @@ public final class AttributeTable {
     }
     definition.setFlags(flags);
     changed.add(definition.id());
-    version++;
+    namesChanged();
   }
 
   /**
@@ -322,7 +362,7 @@ public final class AttributeTable {
     removed.setReachable(false);
     byId.remove(removed.id());
     changed.add(removed.id());
-    version++;
+    namesChanged();
     return true;
   }
 
@@ -345,7 +385,7 @@ public final class AttributeTable {
     definition.setReachable(true); // nothing else has the new name
     changed.add(definition.id());
     userByName.put(newKey, definition);
-    version++;
+    namesChanged();
     return true;
   }
 

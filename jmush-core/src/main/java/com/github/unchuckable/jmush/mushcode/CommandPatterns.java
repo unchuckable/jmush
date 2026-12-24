@@ -23,10 +23,11 @@ import java.util.Map;
  * <p>Every typed line that isn't a built-in searches many objects, so each object keeps an index of
  * its own pattern attributes ({@link MushObject#patternCache}): in attribute order, with the
  * pattern's literal start and any regular expression prepared. It's built on the first search and
- * dropped when the object's attributes change, or when attribute names resolve differently ({@code
- * AttributeTable.version}). Everything C observably does per search still happens per search, in
- * C's order: the USE lock (which may run softcode), HALTED and COMMANDS, the parent walk with a
- * child's attributes hiding its parents'. Nothing is allocated until a pattern matches.
+ * dropped when the object's pattern attributes change, or when existing attribute definitions do
+ * ({@code AttributeTable.version}; a new name isn't one). Everything C observably does per search
+ * still happens per search, in C's order: the USE lock (which may run softcode), HALTED and
+ * COMMANDS, the parent walk with a child's attributes hiding its parents'. Nothing is allocated
+ * until a pattern matches.
  */
 public final class CommandPatterns {
 
@@ -180,7 +181,7 @@ public final class CommandPatterns {
     return WildcardMatcher.capture(pattern, subject, ARGS);
   }
 
-  /** {@code object}'s pattern index, built if it has none or attribute names changed since. */
+  /** {@code object}'s pattern index, built if it has none or definitions changed since. */
   private static Index index(Database db, MushObject object) {
     int version = db.attributes().version();
     if (object.patternCache() instanceof Index index && index.version == version) {
@@ -204,7 +205,7 @@ public final class CommandPatterns {
 
   private static final Pattern[] NO_PATTERNS = new Pattern[0];
 
-  /** One object's pattern attributes, valid while attribute names resolve as at {@code version}. */
+  /** One object's pattern attributes, valid while the table is at {@code version}. */
   private record Index(int version, Pattern[] patterns) {}
 
   /** One {@code $}/{@code ^} attribute, ready to match. */

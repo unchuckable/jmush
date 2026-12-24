@@ -33,14 +33,15 @@ public final class Hearing {
     if (thing.hasFlag(Flag.CONNECTED) || thing.hasFlag(Flag.PUPPET)) {
       return true;
     }
-    boolean monitor = thing.hasFlag(Flag.MONITOR);
+    if (thing.getAttribute(BuiltinAttributes.LISTEN) != null) {
+      return true;
+    }
+    if (!thing.hasFlag(Flag.MONITOR)) {
+      return false; // every write to an attribute asks, so most objects' aren't walked through
+    }
     for (Map.Entry<AttributeDefinition, AttributeValue> entry : thing.getAttributes().entrySet()) {
       AttributeDefinition attribute = entry.getKey();
-      if (attribute == BuiltinAttributes.LISTEN) {
-        return true;
-      }
-      if (monitor
-          && !attribute.hasFlag(AttributeFlag.NOPROG)
+      if (!attribute.hasFlag(AttributeFlag.NOPROG)
           && !entry.getValue().hasFlag(AttributeFlag.NOPROG)
           && entry.getValue().text().startsWith("^")) {
         return true;

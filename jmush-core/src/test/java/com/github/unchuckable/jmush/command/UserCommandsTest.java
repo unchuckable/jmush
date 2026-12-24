@@ -152,4 +152,24 @@ class UserCommandsTest {
     assertEquals(List.of(CommandProcessor.HUH_MESSAGE), type("count"));
     assertEquals(List.of("dyn"), type("dyn"));
   }
+
+  @Test
+  void newAttributeNamesKeepTheIndex() throws IOException {
+    start("");
+    assertEquals(List.of("dyn"), type("dyn"));
+    Object index = widget.patternCache();
+    set(widget, "NEVER_USED_BEFORE", "1");
+    assertEquals(List.of("dyn"), type("dyn"));
+    assertSame(index, widget.patternCache());
+    set(widget, "NEVER_USED_EITHER", "$fresh:@pemit %#=fresh");
+    assertEquals(List.of("fresh"), type("fresh"));
+  }
+
+  @Test
+  void anAliasAddedLaterHidesAnIndexedAttribute() throws IOException {
+    start("");
+    assertEquals(List.of("dyn"), type("dyn"));
+    assertTrue(db.attributes().addAlias("DYN", "Desc"));
+    assertEquals(List.of(CommandProcessor.HUH_MESSAGE), type("dyn"));
+  }
 }

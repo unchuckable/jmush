@@ -2,13 +2,16 @@ package com.github.unchuckable.jmush.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -127,6 +130,10 @@ class AttributeTableTest {
           case 5, 6, 7 -> table.rename(name, other);
           default -> table.getOrCreate(name).ifPresent(made::add);
         }
+        for (String asked : names) {
+          assertSame(searched(table, asked), table.lookup(asked), asked);
+          assertSame(searched(table, asked), table.lookup(asked.toLowerCase(Locale.ROOT)), asked);
+        }
         for (AttributeDefinition definition : made) {
           assertEquals(
               table.lookup(definition.name()) == definition,
@@ -135,6 +142,50 @@ class AttributeTableTest {
         }
       }
     }
+  }
+
+  /** What {@code name} means, from the tables themselves instead of {@code lookup}'s memory. */
+  private static AttributeDefinition searched(AttributeTable table, String name) {
+    AttributeDefinition builtin = table.builtinOrAlias(name);
+    return builtin != null ? builtin : table.userDefined(name);
+  }
+
+  @Test
+  void onlyChangesToExistingDefinitionsChangeTheVersion() {
+    AttributeTable table = new AttributeTable();
+    int version = table.version();
+    AttributeDefinition foo = table.getOrCreate("FOO").orElseThrow();
+    table.getOrCreate("BAR");
+    assertEquals(version, table.version());
+    table.setFlags(foo, Set.of(AttributeFlag.NOPROG));
+    assertNotEquals(version, version = table.version());
+    table.rename("FOO", "BAZ");
+    assertNotEquals(version, version = table.version());
+    table.addAlias("BAZ", "Desc");
+    assertNotEquals(version, version = table.version());
+    table.delete("BAR");
+    assertNotEquals(version, table.version());
+  }
+
+  @Test
+  void aNameThatWasNotFoundIsFoundOnceItIsDefined() {
+    AttributeTable table = new AttributeTable();
+    assertNull(table.lookup("foo"));
+    AttributeDefinition foo = table.getOrCreate("FOO").orElseThrow();
+    assertSame(foo, table.lookup("foo"));
+  }
+
+  @Test
+  void rememberedNamesAreBoundedAndNeverLong() {
+    AttributeTable table = new AttributeTable();
+    for (int i = 0; i < AttributeTable.MAX_FOUND + 100; i++) {
+      AttributeDefinition made = table.getOrCreate("N" + i).orElseThrow();
+      assertSame(made, table.lookup("n" + i));
+      assertTrue(table.foundNames() <= AttributeTable.MAX_FOUND);
+    }
+    int held = table.foundNames();
+    assertSame(table.getOrCreate("A".repeat(31)).orElseThrow(), table.lookup("a".repeat(5000)));
+    assertEquals(held, table.foundNames());
   }
 
   @Test

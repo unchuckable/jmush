@@ -75,4 +75,14 @@ class SetCommandsTest {
     type("@sex box=plural");
     assertEquals(List.of("Box are now listening.", "Set."), type("@set box=PUPPET"));
   }
+
+  @Test
+  void aCaretAttributeMakesOnlyAMonitorObjectListen() {
+    assertEquals(List.of("Set."), type("&HEAR box=^*:think"));
+    assertEquals(List.of("Box is now listening.", "Set."), type("@set box=MONITOR"));
+    assertEquals(List.of("Box is no longer listening.", "Set."), type("&HEAR box="));
+    assertEquals(List.of("Box is now listening.", "Set."), type("&HEAR box=^*:think"));
+    assertEquals(List.of("Set."), type("@listen box=*"));
+    assertEquals(List.of("Cleared."), type("@set box=!MONITOR"));
+  }
 }

@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.bench;
 
+import com.github.unchuckable.jmush.command.BuiltinCommands;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
@@ -12,6 +13,8 @@ import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinFunctions;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -77,6 +80,12 @@ public class EvalBenchmark {
   private static final String VARIABLES = "[setx(count,abc)][x(count)]-%_<count>-[x(COUNT)]";
   private static final String REGISTERS = "[setq(1,abc)][setr(2,%q1%q1)]-%q2-[strlen(%q2)]";
   private static final String GET = "get(#2/WRAP)[get(me/NOTHING)]";
+  /** Lower-case names, as most softcode writes them. */
+  private static final String VGET = "v(note)";
+
+  /** On an object with many attributes: a write must not walk through them. */
+  private static final String SET = "set(#6,counter:1)";
+
   private static final String FOLD = "fold(#2/ADD2,lnum(100),0)";
   private static final String FILTER = "filter(#2/ODD,lnum(100))";
   private static final String ANSI = "[ansi(rh,%n)] %xgok%xn [strlen(ansi(b,abc))] [ljust(%xrx,5)]";
@@ -116,6 +125,8 @@ public class EvalBenchmark {
   private Expression registers;
   private Expression variables;
   private Expression get;
+  private Expression vget;
+  private Expression setLarge;
   private Expression fold;
   private Expression filter;
   private Expression ansi;
@@ -124,7 +135,9 @@ public class EvalBenchmark {
 
   @Setup
   public void setUp() {
-    parser = new MushcodeParser(FunctionRegistry.build(BuiltinFunctions.providers()));
+    List<Class<?>> providers = new ArrayList<>(BuiltinFunctions.providers());
+    providers.addAll(BuiltinCommands.functionProviders()); // set()
+    parser = new MushcodeParser(FunctionRegistry.build(providers));
     db = new Database();
     player =
         new MushObject()
@@ -153,6 +166,13 @@ public class EvalBenchmark {
             .setOwner(DbRef.of(1))
             .setName("child")
             .setParent(DbRef.of(4)));
+    MushObject data =
+        new MushObject().setDbRef(DbRef.of(6)).setOwner(DbRef.of(1)).setName("data");
+    db.add(data);
+    for (int i = 0; i < 1000; i++) {
+      set(data, "VALUE." + i, "1");
+    }
+    set(player, "NOTE", "some text");
     Locations.move(db, player, room.getDbRef());
     Locations.move(db, lib, room.getDbRef());
     set(lib, "ADD2", "[add(%0,%1)]");
@@ -195,11 +215,17 @@ public class EvalBenchmark {
     registers = parser.parse(REGISTERS);
     variables = parser.parse(VARIABLES);
     get = parser.parse(GET);
+    vget = parser.parse(VGET);
+    setLarge = parser.parse(SET);
     fold = parser.parse(FOLD);
     filter = parser.parse(FILTER);
     ansi = parser.parse(ANSI);
     dbrefs = parser.parse(DBREFS);
     ufunLarge = parser.parse(UFUN_LARGE);
+    run(setLarge);
+    if (data.getAttribute(db.attributes().lookup("COUNTER")) == null) {
+      throw new IllegalStateException("set() wrote nothing");
+    }
   }
 
   private void set(MushObject object, String name, String text) {
@@ -306,6 +332,16 @@ public class EvalBenchmark {
   @Benchmark
   public Value mixed() {
     return run(mixed);
+  }
+
+  @Benchmark
+  public Value vget() {
+    return run(vget);
+  }
+
+  @Benchmark
+  public Value setLarge() {
+    return run(setLarge);
   }
 
   @Benchmark
