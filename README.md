@@ -1,3 +1,5 @@
+![jmush](docs/logo/terminal/header@2x.png)
+
 # jmush
 
 **A modern Java server for TinyMUSH 3.0 games.**
