@@ -17,13 +17,14 @@
     <module>jmush-mail</module>
     <module>jmush-http</module>
     <module>jmush-sql</module>
-  </modules>
+    <module>jmush-lua</module>  </modules>
   <properties>
   	<maven.compiler.release>21</maven.compiler.release>
 	<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 	<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
 	<jacoco.version>0.8.14</jacoco.version>
+	<guava.version>33.8.0-jre</guava.version>
 	<junit.version>6.1.1</junit.version>
 	<spotless.version>2.43.0</spotless.version>
 	<surefire.version>3.5.2</surefire.version>
@@ -31,6 +32,30 @@
 
   <dependencyManagement>
     <dependencies>
+      <!-- interners and caches; of its dependencies only failureaccess is needed at run time -->
+      <dependency>
+        <groupId>com.google.guava</groupId>
+        <artifactId>guava</artifactId>
+        <version>${guava.version}</version>
+        <exclusions>
+          <exclusion>
+            <groupId>com.google.guava</groupId>
+            <artifactId>listenablefuture</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>com.google.errorprone</groupId>
+            <artifactId>error_prone_annotations</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>com.google.j2objc</groupId>
+            <artifactId>j2objc-annotations</artifactId>
+          </exclusion>
+        </exclusions>
+      </dependency>
       <dependency>
         <groupId>org.junit.jupiter</groupId>
         <artifactId>junit-jupiter</artifactId>

@@ -182,6 +182,7 @@ forever, [DESIGN.md](DESIGN.md#known-deliberate-divergences) lists it with the r
 | `jmush-comsys` | Channels (`@ccreate`, `addcom`, ...), as a module |
 | `jmush-mail` | `@mail`, as a module |
 | `jmush-sql` | `@sql` and `sql()` over MySQL or MariaDB, as a module |
+| `jmush-lua` | Lua scripts in attributes (`@script`, `lua()`, `@lua`), as a module |
 | `jmush-http` | An HTTP API: webhooks that run softcode as the requesting player, as a module |
 | `jmush-flatfile` | The import and export tool for TinyMUSH flatfiles |
 | `game` | A ready-to-run development game |
@@ -227,7 +228,7 @@ quotas, guests, site rules, help files, channels, mail, SQL, saving, importing a
 - Host name lookups: `WHO` and site rules use IP addresses
 - Text beyond ASCII from players, which TinyMUSH 3.0 doesn't accept either
 
-**Not planned:** TinyMUSH's Tcl functions. An embedded Lua is the likely alternative.
+**Not planned:** TinyMUSH's Tcl functions. The `jmush-lua` module takes their place.
 
 ## Credits
 

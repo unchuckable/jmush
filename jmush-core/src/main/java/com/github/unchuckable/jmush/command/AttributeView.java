@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.command;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.model.AttributeAccess;
+import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
 import com.github.unchuckable.jmush.model.Boolexp;
@@ -92,6 +93,51 @@ final class AttributeView {
       tag = null;
     }
     notify(ctx, player, tag, text, mode);
+  }
+
+  /** A script attribute in {@code examine}: {@code NAME [S...]:}, then its source. */
+  static void viewScript(
+      ExecutionContext ctx,
+      MushObject player,
+      MushObject thing,
+      AttributeDefinition attribute,
+      Resolved value) {
+    StringBuilder tag = new StringBuilder(Ansi.HILITE).append(attribute.name()).append(" [");
+    if (!value.owner().equals(thing.getOwner()) && !value.owner().equals(DbRef.NOTHING)) {
+      tag.append(value.owner());
+    }
+    tag.append('S');
+    letter(tag, value.flags(), AttributeFlag.LOCK, '+');
+    letter(tag, value.flags(), AttributeFlag.PRIVATE, 'I');
+    letter(tag, value.flags(), AttributeFlag.VISUAL, 'V');
+    letter(tag, value.flags(), AttributeFlag.WIZARD, 'w');
+    tag.append(' ').append(value.script().language()).append("]:").append(Ansi.NORMAL);
+    sourceLines(ctx, player, tag.toString(), value.script().source(), false);
+  }
+
+  /**
+   * Tells {@code player} {@code head} and {@code source}, several lines to a message (an empty
+   * message would be lost); with {@code upload}, as the lines {@code @script} takes.
+   */
+  static void sourceLines(
+      ExecutionContext ctx, MushObject player, String head, String source, boolean upload) {
+    StringBuilder out = new StringBuilder(head);
+    for (String line : source.split("\n", -1)) {
+      if (upload && !line.isEmpty() && line.chars().allMatch(c -> c == '.')) {
+        line = "." + line;
+      }
+      if (!line.isEmpty() && out.length() + line.length() + 2 > 7900) {
+        Notify.notify(ctx, player, out.toString());
+        out.setLength(0);
+        out.append(line);
+      } else {
+        out.append("\r\n").append(line);
+      }
+    }
+    if (upload) {
+      out.append("\r\n.");
+    }
+    Notify.notify(ctx, player, out.toString());
   }
 
   private static void notify(

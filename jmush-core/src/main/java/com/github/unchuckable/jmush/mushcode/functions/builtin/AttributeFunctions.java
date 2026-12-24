@@ -14,6 +14,7 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitValues;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.clib.CLocale;
@@ -31,6 +32,7 @@ import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
+import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.Matching.Target;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -97,6 +99,9 @@ public final class AttributeFunctions {
     if (target == null) {
       return NO_MATCH;
     }
+    if (!evaluate) {
+      return textOf(ctx, target);
+    }
     if (target.attribute() == null) {
       return Value.of("");
     }
@@ -104,11 +109,21 @@ public final class AttributeFunctions {
     if (denied != null) {
       return denied;
     }
-    if (!evaluate) {
-      return Value.of(target.resolved().text());
-    }
     recordInvoker(ctx);
     return evaluateAsGetEval(ctx, target);
+  }
+
+  /**
+   * What {@code get()} gives for a parsed {@code obj/attr}: the text, {@code ""} for an attribute
+   * the executor can't see or that there isn't, or the refusal to read it. For a module reading
+   * attributes itself, which must also ask {@code FunctionRegistry.mayCall("get", ctx)}.
+   */
+  public static Value textOf(ExecutionContext ctx, Target target) {
+    if (target.attribute() == null) {
+      return Value.of("");
+    }
+    Value denied = readDenied(ctx, target);
+    return denied != null ? denied : Value.of(target.resolved().text());
   }
 
   /**
@@ -119,7 +134,7 @@ public final class AttributeFunctions {
    * ({@code find_wild_attrs}' locality rule). An unmatched object is {@code #-1 NO MATCH} ({@code
    * lattr_oldstyle} off); no matching attributes is {@code ""}.
    */
-  @MushFunction(name = "lattr")
+  @MushFunction(name = "lattr", lists = true)
   public static Value lattr(ExecutionContext ctx, Value spec) {
     return listAttributes(ctx, spec, 0, 0);
   }
@@ -140,19 +155,16 @@ public final class AttributeFunctions {
     if (thing == null) {
       return db.config().lattrOldstyle() ? Value.of("") : NO_MATCH;
     }
-    StringBuilder out = new StringBuilder();
     List<AttributeDefinition> found = wildAttributes(ctx, thing, pattern);
     int end =
         max > 0
             ? (int) Math.min((long) start + max, found.size())
             : max == 0 ? found.size() : start;
+    List<String> names = new ArrayList<>(Math.max(0, end - start));
     for (int i = start; i < end; i++) {
-      if (out.length() > 0) {
-        appendSafeChar(out, ' ');
-      }
-      appendSafeStr(out, found.get(i).name());
+      names.add(found.get(i).name());
     }
-    return Value.of(out.toString());
+    return ListValue.ofNames(names);
   }
 
   // --- evaluating attribute text: u() and friends ---
@@ -248,7 +260,7 @@ public final class AttributeFunctions {
     ReadCheck check =
         AttributeAccess.checkRead(
             ctx, ctx.getExecutor(), target.thing(), target.attribute(), target.resolved());
-    return check == ReadCheck.ALLOWED ? null : Value.of(check.message());
+    return check == ReadCheck.ALLOWED ? null : ctx.command().refuse(Value.of(check.message()));
   }
 
   /**
@@ -397,7 +409,7 @@ public final class AttributeFunctions {
       return Value.of("");
     }
     StringBuilder out = new StringBuilder();
-    for (String element : list2arr(args.get(1).asString(), sep)) {
+    for (Value element : splitValues(trimSpaceSep(args.get(1).asString(), sep), sep)) {
       if (ctx.command().invocationLimitReached()) {
         break;
       }
@@ -405,7 +417,7 @@ public final class AttributeFunctions {
         appendSafeSep(out, osep);
       }
       String result =
-          evaluateAsExecutor(ctx, code.resolved().text(), List.of(Value.of(element))).asString();
+          evaluateAsExecutor(ctx, code.resolved().text(), List.of(element)).asString();
       appendSafeStr(out, result);
     }
     return Value.of(out.toString());
@@ -435,15 +447,15 @@ public final class AttributeFunctions {
       return Value.of("");
     }
     StringBuilder out = new StringBuilder();
-    for (String element : list2arr(args.get(1).asString(), sep)) {
-      Value result = evaluateAsExecutor(ctx, code.resolved().text(), List.of(Value.of(element)));
+    for (Value element : splitValues(trimSpaceSep(args.get(1).asString(), sep), sep)) {
+      Value result = evaluateAsExecutor(ctx, code.resolved().text(), List.of(element));
       boolean keep = bool ? result.isTruthy(ctx) : result.asString().startsWith("1");
       if (keep) {
         // spelled out: with appendElement(), C2 allocates 12% more per call here
         if (out.length() > 0) {
           appendSafeSep(out, osep);
         }
-        appendSafeStr(out, element);
+        appendSafeStr(out, element.asString());
       }
     }
     return Value.of(out.toString());

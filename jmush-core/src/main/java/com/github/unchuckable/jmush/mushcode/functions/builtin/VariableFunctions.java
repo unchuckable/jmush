@@ -13,6 +13,7 @@ import com.github.unchuckable.jmush.model.TransientState;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
+import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.expressions.RawArgument;
@@ -191,7 +192,7 @@ public final class VariableFunctions {
   }
 
   /** {@code lstack([obj[, sep]])}: the stack, top first. */
-  @MushFunction(name = "lstack", minArgs = 0, maxArgs = 2)
+  @MushFunction(name = "lstack", lists = true, minArgs = 0, maxArgs = 2)
   public static Value lstack(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     MushObject it = optionalStackObject(ctx, args);
@@ -200,15 +201,19 @@ public final class VariableFunctions {
     }
     TransientState state = it.findTransientState();
     StringBuilder out = new StringBuilder();
+    List<String> items = new ArrayList<>();
+    boolean full = false; // C stops at the first item that doesn't fit
     for (int i = 0; state != null && i < state.stackSize(); i++) {
-      if (i > 0) {
-        appendSafeChar(out, sep);
-      }
-      if (appendSafeStr(out, state.stackItem(i))) {
-        break;
+      String item = state.stackItem(i);
+      items.add(item);
+      if (!full) {
+        if (i > 0) {
+          appendSafeChar(out, sep);
+        }
+        full = appendSafeStr(out, item);
       }
     }
-    return Value.of(out.toString());
+    return ListValue.of(out.toString(), items);
   }
 
   // --- x-variables ---
@@ -323,20 +328,10 @@ public final class VariableFunctions {
   }
 
   /** {@code lvars()}: the executor's variable names, in no particular order (C's hash order). */
-  @MushFunction(name = "lvars")
+  @MushFunction(name = "lvars", lists = true)
   public static Value lvars(ExecutionContext ctx) {
     TransientState state = ctx.getExecutor().findTransientState();
-    if (state == null) {
-      return Value.of("");
-    }
-    StringBuilder out = new StringBuilder();
-    for (String name : state.variableNames()) {
-      if (out.length() > 0) {
-        appendSafeChar(out, ' ');
-      }
-      appendSafeStr(out, name);
-    }
-    return Value.of(out.toString());
+    return ListValue.ofNames(state == null ? List.of() : state.variableNames());
   }
 
   /** {@code clearvars()}: deletes all of the executor's variables. */

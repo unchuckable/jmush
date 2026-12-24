@@ -52,6 +52,10 @@ public class EvalBenchmark {
   private static final String ARITHMETIC = "add(mul(3,4),sub(10,2),div(9,3),fdiv(1,3))";
   private static final String STRINGS = "cat(ucstr(abc),strlen(hello world),mid(abcdef,2,3))";
   private static final String ITER = "iter(lnum(100),add(##,1))";
+  /** Stored lists of 100 dbrefs and of 100 words, with a cheap body. */
+  private static final String ITER_DBREFS = "iter(get(#2/MEMBERS),owner(##))";
+  private static final String ITER_WORDS = "iter(get(#2/WORDS),strlen(##))";
+  private static final String MAP_DBREFS = "map(#2/OWNER,get(#2/MEMBERS))";
   private static final String UFUN = "u(#2/ADD2,1,2)";
   /** {@code ADD2} inherited from two levels up. */
   private static final String INHERITED = "u(#5/ADD2,1,2)";
@@ -83,6 +87,9 @@ public class EvalBenchmark {
   private Expression arithmetic;
   private Expression strings;
   private Expression iter;
+  private Expression iterDbrefs;
+  private Expression iterWords;
+  private Expression mapDbrefs;
   private Expression ufun;
   private Expression inherited;
   private Expression ufunByName;
@@ -139,6 +146,9 @@ public class EvalBenchmark {
     set(lib, "WRAP", "<%0>");
     set(lib, "REC", "[ifelse(%0,[u(#2/REC,dec(%0))]-%0,done)]");
     set(lib, "ODD", "[mod(%0,2)]");
+    set(lib, "OWNER", "[owner(%0)]");
+    set(lib, "MEMBERS", "#1 #2 #3 #4 #5 ".repeat(20).trim());
+    set(lib, "WORDS", "alpha beta gamma delta epsilon ".repeat(20).trim());
     set(
         lib,
         "FORMAT",
@@ -149,6 +159,9 @@ public class EvalBenchmark {
     arithmetic = parser.parse(ARITHMETIC);
     strings = parser.parse(STRINGS);
     iter = parser.parse(ITER);
+    iterDbrefs = parser.parse(ITER_DBREFS);
+    iterWords = parser.parse(ITER_WORDS);
+    mapDbrefs = parser.parse(MAP_DBREFS);
     ufun = parser.parse(UFUN);
     inherited = parser.parse(INHERITED);
     ufunByName = parser.parse(UFUN_BY_NAME);
@@ -193,6 +206,21 @@ public class EvalBenchmark {
   @Benchmark
   public Value iter() {
     return run(iter);
+  }
+
+  @Benchmark
+  public Value iterDbrefs() {
+    return run(iterDbrefs);
+  }
+
+  @Benchmark
+  public Value iterWords() {
+    return run(iterWords);
+  }
+
+  @Benchmark
+  public Value mapDbrefs() {
+    return run(mapDbrefs);
   }
 
   @Benchmark

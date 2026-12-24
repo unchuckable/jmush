@@ -351,8 +351,20 @@ final class ExamineCommands {
         if (seen != null) {
           seen.add(attribute);
         }
-        AttributeView.view(
-            ctx, player, level, attribute, value.text(), value.owner(), value.flags(), false, mode);
+        if (value.script() != null) {
+          AttributeView.viewScript(ctx, player, level, attribute, value);
+        } else {
+          AttributeView.view(
+              ctx,
+              player,
+              level,
+              attribute,
+              value.text(),
+              value.owner(),
+              value.flags(),
+              false,
+              mode);
+        }
       }
     }
   }
@@ -390,7 +402,9 @@ final class ExamineCommands {
         // a player's other attributes show from afar, anything else's only nearby
         show = thing.getType() == ObjectType.PLAYER ? !desc : Locations.nearby(player, thing);
       }
-      if (show) {
+      if (show && value.script() != null) {
+        AttributeView.viewScript(ctx, player, thing, attribute, value);
+      } else if (show) {
         AttributeView.view(
             ctx, player, thing, attribute, value.text(), value.owner(), value.flags(), false, mode);
       } else {
@@ -433,6 +447,10 @@ final class ExamineCommands {
     Notify.notify(ctx, player, Lbuf.cap(list.toString()));
     for (AttributeDefinition attribute : readable) {
       Resolved value = AttributeAccess.get(thing, attribute);
+      if (value.script() != null) {
+        AttributeView.viewScript(ctx, player, thing, attribute, value);
+        continue;
+      }
       AttributeView.view(
           ctx,
           player,
@@ -572,18 +590,24 @@ final class ExamineCommands {
                 + Boolexp.unparseDecompile(db, attrLock));
         continue;
       }
-      String head =
-          (attribute.id() < AttributeTable.FIRST_USER_ID ? "@" : "&")
-              + attribute.name()
-              + " "
-              + thingName
-              + "=";
-      Notify.notify(
-          ctx,
-          player,
-          (key & DECOMP_PRETTY) != 0
-              ? AttributeView.prettyPrint(head, value.text())
-              : Lbuf.cap(head + value.text()));
+      if (value.script() != null) {
+        String head =
+            "@script " + thingName + "/" + attribute.name() + "=" + value.script().language();
+        AttributeView.sourceLines(ctx, player, head, value.script().source(), true);
+      } else {
+        String head =
+            (attribute.id() < AttributeTable.FIRST_USER_ID ? "@" : "&")
+                + attribute.name()
+                + " "
+                + thingName
+                + "=";
+        Notify.notify(
+            ctx,
+            player,
+            (key & DECOMP_PRETTY) != 0
+                ? AttributeView.prettyPrint(head, value.text())
+                : Lbuf.cap(head + value.text()));
+      }
       for (Switch entry : SetCommands.ATTRIBUTE_FLAG_NAMES) {
         if (value.flags().contains(AttributeFlag.values()[entry.key()])
             && CommandAccess.check(db, player, entry.perms())) {

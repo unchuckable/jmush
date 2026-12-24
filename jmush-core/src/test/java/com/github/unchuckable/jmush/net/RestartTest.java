@@ -9,11 +9,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.github.unchuckable.jmush.Game;
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
+import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.Connections.TextFile;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Players;
 import com.github.unchuckable.jmush.module.CrashModule;
+import com.github.unchuckable.jmush.module.ModuleContext;
 import com.github.unchuckable.jmush.module.MushModule;
+import com.github.unchuckable.jmush.module.ScriptLanguage;
 import com.github.unchuckable.jmush.persist.Persistence;
 import com.github.unchuckable.jmush.persist.SqliteStore;
 import com.github.unchuckable.jmush.relay.Endpoint;
@@ -340,6 +343,50 @@ class RestartTest {
 
     wiz.send("QUIT\n");
     assertTrue(wiz.toTheEnd().contains("BYE"));
+  }
+
+  /** A script language that takes anything. */
+  private static final class TextScripts implements MushModule {
+    @Override
+    public String name() {
+      return "text";
+    }
+
+    @Override
+    public void install(ModuleContext context) {
+      context.scriptLanguage(
+          new ScriptLanguage() {
+            @Override
+            public String name() {
+              return "txt";
+            }
+
+            @Override
+            public Optional<String> check(String source) {
+              return Optional.empty();
+            }
+          });
+    }
+  }
+
+  @Test
+  void aHalfTypedScriptSurvivesRestartAndItsLinesNeverRunAsCommands() throws Exception {
+    modules = List.of(new TextScripts());
+    startServer();
+    Client wiz = wizard();
+    // @restart comes from a second connection, between two lines of the upload
+    Client other = wizard();
+    wiz.send("@create Box\n@script Box/CODE=txt\nsay one\n\n\tsay two\n");
+    wiz.until("gives up.\r\n");
+    other.send("think sync\n@restart\n");
+    wiz.until("please wait.\r\n");
+    endServer();
+    wiz.send("say three\n.\n");
+    startServer();
+    String told = wiz.until("Script saved: 4 lines");
+    assertFalse(told.contains("You say"), told);
+    AttributeValue value = db.get(2).getAttribute(db.attributes().lookup("CODE"));
+    assertEquals("say one\n\n\tsay two\nsay three", value.script().source());
   }
 
   @Test

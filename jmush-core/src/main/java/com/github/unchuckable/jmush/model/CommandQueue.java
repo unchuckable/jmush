@@ -129,6 +129,18 @@ public final class CommandQueue {
 
   private final List<Entry> semaphoreQueue = new ArrayList<>();
   private final Map<DbRef, Integer> counts = new HashMap<>();
+  private long slot;
+
+  /** A queue entry or a typed line begins: what has a budget per slot starts over. */
+  public void beginSlot() {
+    slot++;
+  }
+
+  /** Numbers the queue entry or typed line running now. */
+  public long slot() {
+    return slot;
+  }
+
   private final String[] registers = emptyRegisters();
 
   /** Ten empty register texts. */

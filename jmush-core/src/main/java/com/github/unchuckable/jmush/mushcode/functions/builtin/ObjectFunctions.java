@@ -22,11 +22,13 @@ import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
+import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.expressions.ContextExpressions;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -204,7 +206,7 @@ public final class ObjectFunctions {
    * {@code lparent(obj)}: {@code obj} followed by its parent chain, as far as the executor can
    * examine and up to 10 entries.
    */
-  @MushFunction(name = "lparent")
+  @MushFunction(name = "lparent", lists = true)
   public static Value lparent(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
@@ -213,9 +215,12 @@ public final class ObjectFunctions {
       return Value.of(MushErrors.NO_MATCH);
     }
     if (!AttributeAccess.examinable(ctx, player, it)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
-    StringBuilder out = new StringBuilder(it.getDbRef().toString());
+    String self = it.getDbRef().toString();
+    StringBuilder out = new StringBuilder(self);
+    List<String> found = new ArrayList<>();
+    found.add(self);
     MushObject current = it;
     MushObject parent = db.get(it.getParent());
     // not Parents: C asks for the permission, which can run a lock's code, before the limit
@@ -225,10 +230,11 @@ public final class ObjectFunctions {
             && i < db.config().parentRecursionLimit();
         i++) {
       Lbuf.appendSafeStr(out, " " + parent.getDbRef()); // C: safe_str(" #%d")
+      found.add(parent.getDbRef().toString());
       current = parent;
       parent = db.get(current.getParent());
     }
-    return Value.of(out.toString());
+    return ListValue.of(out.toString(), found);
   }
 
   /**
@@ -236,7 +242,7 @@ public final class ObjectFunctions {
    * who control {@code obj} or see all ({@code #-1 NO PERMISSION TO USE} otherwise). Like C, an
    * unmatched {@code obj} lists the objects with <em>no</em> parent, to someone who sees all.
    */
-  @MushFunction(name = "children")
+  @MushFunction(name = "children", lists = true)
   public static Value children(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
@@ -245,17 +251,17 @@ public final class ObjectFunctions {
       return Value.of("#-1 NO PERMISSION TO USE");
     }
     DbRef target = it == null ? DbRef.NOTHING : it.getDbRef();
-    StringBuilder out = new StringBuilder();
+    List<DbRef> found = new ArrayList<>();
     for (int i = 0; i < db.top(); i++) { // ascending dbref
       MushObject object = db.get(i);
       if (object == null) {
         continue;
       }
       if (object.getParent().equals(target)) {
-        BuiltinSupport.appendDbRefWord(out, object.getDbRef());
+        found.add(object.getDbRef());
       }
     }
-    return Value.of(out.toString());
+    return ListValue.ofDbRefs(found);
   }
 
   /** {@code flags(obj)}: see {@link AttributeAccess#flagString}; {@code #-1} without a match. */
@@ -308,7 +314,7 @@ public final class ObjectFunctions {
       return Value.of(MushErrors.NOT_FOUND);
     }
     if (!flagsPublicTo(ctx, it)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     Optional<Flag> flag = db.flagByName(flagName.asString());
     return Value.ofInt(
@@ -360,7 +366,7 @@ public final class ObjectFunctions {
       return Value.of(MushErrors.NOT_FOUND);
     }
     if (!flagsPublicTo(ctx, it)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     Optional<Power> power = Power.forName(powerName.asString());
     return Value.ofInt(power.isPresent() && it.hasPower(power.get()) ? 1 : 0);
@@ -468,7 +474,7 @@ public final class ObjectFunctions {
       return Value.of(MushErrors.NO_MATCH);
     }
     if (!AttributeAccess.examinable(ctx, player, thing)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     Optional<AttributeDefinition> attribute = db.attributes().byName(attr.asString());
     if (attribute.isEmpty()) {
@@ -608,13 +614,13 @@ public final class ObjectFunctions {
    * DENIED}); {@code #-1 NO MATCH} for no object, {@code #-1 NO SUCH ATTRIBUTE} or {@code #-1
    * INVALID GREP PATTERN} for an empty pattern or text.
    */
-  @MushFunction(name = "grep")
+  @MushFunction(name = "grep", lists = true)
   public static Value grep(ExecutionContext ctx, Value object, Value pattern, Value text) {
     return grepUtil(ctx, object, pattern, text, false);
   }
 
   /** {@code grepi(obj, attrpattern, text)}: {@link #grep}, ignoring (ASCII) case. */
-  @MushFunction(name = "grepi")
+  @MushFunction(name = "grepi", lists = true)
   public static Value grepi(ExecutionContext ctx, Value object, Value pattern, Value text) {
     return grepUtil(ctx, object, pattern, text, true);
   }
@@ -626,7 +632,7 @@ public final class ObjectFunctions {
       return Value.of(MushErrors.NO_MATCH);
     }
     if (!AttributeAccess.examinable(ctx, ctx.getExecutor(), it)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     if (pattern.asString().isEmpty()) {
       return Value.of("#-1 NO SUCH ATTRIBUTE");
@@ -635,18 +641,15 @@ public final class ObjectFunctions {
     if (wanted.isEmpty()) {
       return Value.of("#-1 INVALID GREP PATTERN");
     }
-    StringBuilder out = new StringBuilder();
+    List<String> names = new ArrayList<>();
     for (AttributeDefinition attribute : Matching.wildAttributes(ctx, it, pattern.asString())) {
       String value = AttributeAccess.get(it, attribute).text();
       boolean found = insensitive ? containsIgnoreCase(value, wanted) : value.contains(wanted);
       if (found) {
-        if (out.length() > 0) {
-          BuiltinSupport.appendSafeChar(out, ' ');
-        }
-        Lbuf.appendSafeStr(out, attribute.name());
+        names.add(attribute.name());
       }
     }
-    return Value.of(out.toString());
+    return ListValue.ofNames(names);
   }
 
   private static boolean containsIgnoreCase(String haystack, String needle) {
@@ -805,7 +808,7 @@ public final class ObjectFunctions {
     }
     MushObject thing = matchThing(ctx, text);
     if (thing == null || !AttributeAccess.examinable(ctx, ctx.getExecutor(), thing)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     return Value.ofInt(memoryUsage(ctx.database(), thing));
   }
@@ -816,7 +819,7 @@ public final class ObjectFunctions {
     Database db = ctx.database();
     MushObject owner = matchThing(ctx, who.asString());
     if (owner == null || !AttributeAccess.examinable(ctx, ctx.getExecutor(), owner)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     int total = 0;
     for (int i = 0; i < db.top(); i++) {

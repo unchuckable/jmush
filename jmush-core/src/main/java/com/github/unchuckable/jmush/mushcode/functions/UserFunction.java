@@ -86,7 +86,7 @@ public record UserFunction(String name, DbRef object, AttributeDefinition attrib
         return BAD_INVOKER;
       }
       if (guard != null && !guard.test(ctx)) {
-        return Value.of(MushErrors.PERMISSION_DENIED);
+        return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
       }
       MushObject holder = ctx.database().get(object);
       if (holder == null) {

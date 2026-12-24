@@ -1,6 +1,8 @@
 package com.github.unchuckable.jmush.mushcode.functions.builtin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -64,6 +66,51 @@ class BuiltinSupportTest {
     assertEquals(List.of("a", "b"), BuiltinSupport.splitTokens("a   b", ' '));
     assertEquals(List.of("", "a"), BuiltinSupport.splitTokens(" a", ' '));
     assertEquals(List.of("a", "", "b", ""), BuiltinSupport.splitTokens("a--b-", '-'));
+  }
+
+  @Test
+  void splitValuesGivesTheSameElementsAsSplitTokens() {
+    List<String> lists =
+        List.of(
+            "",
+            " ",
+            "#",
+            "#1",
+            "#1 #2   #3 ",
+            " #1",
+            "#12 foo #34",
+            "#0 #00 #007 #-1 #-0 #+1",
+            "#12abc #1.5 # #a ##1 12 1#2",
+            "#255 #256 #16777215 #16777216 #99999999 #100000000 #2147483648 #99999999999999999999",
+            "#1|#2||#3|",
+            "|#1 #2|#3",
+            "#1\t#2 #3\r\n",
+            "#\u0661 #\u00b2");
+    for (String list : lists) {
+      for (char sep : new char[] {' ', '|', '#', '1'}) {
+        assertEquals(
+            BuiltinSupport.splitTokens(list, sep),
+            BuiltinSupport.splitValues(list, sep).stream().map(Value::asString).toList(),
+            "'" + list + "' split on '" + sep + "'");
+      }
+    }
+  }
+
+  /** Softcode can name any dbref: only object functions, returning real ones, grow the table. */
+  @Test
+  void splitValuesDoesNotGrowTheDbrefTable() {
+    assertNotSame(
+        BuiltinSupport.splitValues("#16777215", ' ').get(0),
+        BuiltinSupport.splitValues("#16777215", ' ').get(0));
+  }
+
+  @Test
+  void splitValuesSharesDbrefsWhateverTheSeparator() {
+    for (String list : List.of("#12 foo #34", "#12|foo|#34")) {
+      List<Value> values = BuiltinSupport.splitValues(list, list.charAt(3));
+      assertSame(Value.ofDbRef(12), values.get(0));
+      assertSame(Value.ofDbRef(34), values.get(2));
+    }
   }
 
   @Test

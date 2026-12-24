@@ -50,6 +50,7 @@ public final class QueueRunner {
         queue.adjustCount(db, player.getOwner(), -1);
         entry.clearPlayer();
         if (!player.hasFlag(Flag.HALTED)) {
+          queue.beginSlot();
           queue.setRegisters(entry.registers());
           MushObject cause = db.get(entry.cause());
           List<Value> args = new ArrayList<>(entry.args().size());

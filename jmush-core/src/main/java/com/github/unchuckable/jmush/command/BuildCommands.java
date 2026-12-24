@@ -903,6 +903,7 @@ final class BuildCommands {
             attribute,
             AttributeValue.builder()
                 .text(value.text())
+                .script(value.script())
                 .flags(value.flags())
                 .setterOwner(valueOwner)
                 .objectOwner(dest.getOwner())

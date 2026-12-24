@@ -74,6 +74,8 @@ public final class CommandState {
   private final int outputLimit;
   private Instant now;
   private int invocations;
+
+  private Value refusal;
   private int nesting;
 
   /**
@@ -155,6 +157,26 @@ public final class CommandState {
   }
 
   /**
+   * Marks {@code result} as a refused call's: a wrong argument, a permission or a limit, not an
+   * answer. For a module that wants a failure told apart from text that merely looks like one.
+   *
+   * @return {@code result}
+   */
+  public Value refuse(Value result) {
+    refusal = result;
+    return result;
+  }
+
+  /** The result last {@linkplain #refuse marked}, compared by identity, or {@code null}. */
+  public Value refusal() {
+    return refusal;
+  }
+
+  public void clearRefusal() {
+    refusal = null;
+  }
+
+  /**
    * Enters a function dispatch, as {@code eval.c} does once a call's argument count checks out:
    * bumps both counters, then returns the error the call yields instead of running if the nesting
    * level or the invocation count has reached its limit (recursion checked first), else {@code
@@ -169,10 +191,10 @@ public final class CommandState {
     nesting++;
     invocations++;
     if (nesting >= limits.nesting()) {
-      return RECURSION_LIMIT_EXCEEDED;
+      return refuse(RECURSION_LIMIT_EXCEEDED);
     }
     if (invocations >= limits.invocations()) {
-      return INVOCATION_LIMIT_EXCEEDED;
+      return refuse(INVOCATION_LIMIT_EXCEEDED);
     }
     return null;
   }

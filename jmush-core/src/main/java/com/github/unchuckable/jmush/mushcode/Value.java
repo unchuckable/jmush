@@ -20,8 +20,10 @@ import java.util.Arrays;
  *
  * <p>Two values are {@link #equals equal} when their text is: mushcode has no other identity. The
  * shared instances below are only an allocation saving, so never compare values with {@code ==}.
+ *
+ * <p>{@link ListValue}, the only subclass, also remembers the elements a listing function found.
  */
-public final class Value implements Expression {
+public sealed class Value implements Expression permits ListValue {
 
   private final String value;
 
@@ -93,6 +95,34 @@ public final class Value implements Expression {
     return growAndGet(number);
   }
 
+  /**
+   * {@code text[start, end)} as a value, for list elements: the shared instance if it reads exactly
+   * as {@link #ofDbRef(int)} would print it, without a string for it. A number past the table is
+   * left alone, so that text naming huge dbrefs can't make the table grow.
+   */
+  public static Value ofElement(String text, int start, int end) {
+    int digits = end - start - 1;
+    // 8 digits hold MAX_DBREF; "#007" isn't what #7 prints
+    if (digits >= 1
+        && digits <= 8
+        && text.charAt(start) == '#'
+        && (digits == 1 || text.charAt(start + 1) != '0')) {
+      int number = 0;
+      int i = start + 1;
+      for (; i < end; i++) {
+        int digit = text.charAt(i) - '0';
+        if (digit < 0 || digit > 9) {
+          break;
+        }
+        number = number * 10 + digit;
+      }
+      if (i == end && number < dbrefs.length) {
+        return ofDbRef(number);
+      }
+    }
+    return of(text.substring(start, end));
+  }
+
   private static synchronized Value growAndGet(int number) {
     Value[] table = dbrefs;
     if (number >= table.length) {
@@ -108,11 +138,11 @@ public final class Value implements Expression {
     return cached;
   }
 
-  private Value(String value) {
+  Value(String value) {
     this.value = value;
   }
 
-  public String asString() {
+  public final String asString() {
     return value;
   }
 
@@ -254,12 +284,12 @@ public final class Value implements Expression {
   }
 
   @Override
-  public boolean equals(Object other) {
+  public final boolean equals(Object other) {
     return other instanceof Value that && value.equals(that.value);
   }
 
   @Override
-  public int hashCode() {
+  public final int hashCode() {
     return value.hashCode();
   }
 

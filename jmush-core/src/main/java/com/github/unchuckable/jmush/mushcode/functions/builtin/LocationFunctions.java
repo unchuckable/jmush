@@ -13,10 +13,12 @@ import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Parents;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -124,7 +126,7 @@ public final class LocationFunctions {
    * {@code lcon(obj)}: all of {@code obj}'s contents, newest first -- under {@code con()}'s rule,
    * except that "is in it" means C's {@code Location}, not {@code where_is}.
    */
-  @MushFunction(name = "lcon")
+  @MushFunction(name = "lcon", lists = true)
   public static Value lcon(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject it = matchThing(ctx, name.asString());
@@ -136,11 +138,7 @@ public final class LocationFunctions {
             || it == ctx.getEnactor())) {
       return NOTHING;
     }
-    StringBuilder out = new StringBuilder();
-    for (MushObject thing : Locations.contents(db, it)) {
-      BuiltinSupport.appendDbRefWord(out, thing.getDbRef());
-    }
-    return Value.of(out.toString());
+    return listOf(Locations.contents(db, it));
   }
 
   /**
@@ -174,7 +172,7 @@ public final class LocationFunctions {
    * darkness of {@code obj} itself). Only if the executor can examine {@code obj}, is in it, or it
    * caused this; else {@code #-1}.
    */
-  @MushFunction(name = "lexits")
+  @MushFunction(name = "lexits", lists = true)
   public static Value lexits(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject it = matchThing(ctx, name.asString());
@@ -187,7 +185,7 @@ public final class LocationFunctions {
         && it != ctx.getEnactor()) {
       return NOTHING;
     }
-    StringBuilder out = new StringBuilder();
+    List<DbRef> found = new ArrayList<>();
     for (MushObject parent : Parents.chain(db, it)) {
       if (!parent.getType().hasExits()) {
         continue;
@@ -195,11 +193,11 @@ public final class LocationFunctions {
       Set<ExitKey> key = AttributeAccess.exitKey(ctx, player, parent, it);
       for (MushObject exit : Locations.exits(db, parent)) {
         if (AttributeAccess.exitVisible(ctx, exit, player, key)) {
-          BuiltinSupport.appendDbRefWord(out, exit.getDbRef());
+          found.add(exit.getDbRef());
         }
       }
     }
-    return Value.of(out.toString());
+    return ListValue.ofDbRefs(found);
   }
 
   /**
@@ -209,7 +207,7 @@ public final class LocationFunctions {
    * DOLIST}, the walk stops at a member linked to itself; unlike C, a longer cycle in a corrupt
    * database ends after as many steps as there are objects.
    */
-  @MushFunction(name = "xcon")
+  @MushFunction(name = "xcon", lists = true)
   public static Value xcon(ExecutionContext ctx, Value name, Value firstArg, Value lastArg) {
     Database db = ctx.database();
     MushObject it = matchThing(ctx, name.asString());
@@ -223,16 +221,21 @@ public final class LocationFunctions {
     }
     int first = firstArg.atoi();
     int last = lastArg.atoi();
-    StringBuilder out = new StringBuilder();
-    if (first > 0 && last > 0) {
-      List<MushObject> contents = Locations.contents(db, it);
-      int from = (int) Math.min(contents.size(), first - 1L);
-      int to = (int) Math.min(contents.size(), first - 1L + last);
-      for (MushObject thing : contents.subList(from, to)) {
-        BuiltinSupport.appendDbRefWord(out, thing.getDbRef());
-      }
+    if (first <= 0 || last <= 0) {
+      return ListValue.ofDbRefs(List.of());
     }
-    return Value.of(out.toString());
+    List<MushObject> contents = Locations.contents(db, it);
+    int from = (int) Math.min(contents.size(), first - 1L);
+    int to = (int) Math.min(contents.size(), first - 1L + last);
+    return listOf(contents.subList(from, to));
+  }
+
+  private static Value listOf(List<MushObject> objects) {
+    List<String> refs = new ArrayList<>(objects.size());
+    for (MushObject object : objects) {
+      refs.add(Value.ofDbRef(object.getDbRef()).asString());
+    }
+    return ListValue.ofNumbers(refs);
   }
 
   /**
@@ -255,7 +258,7 @@ public final class LocationFunctions {
             ? matchThing(ctx, lookerArg.asString())
             : Matching.matchControlled(ctx, lookerArg.asString());
     if (!MushObject.isGood(looker)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     String flags = flagsArg.asString();
     ObjectType preferred = null;

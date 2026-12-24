@@ -166,6 +166,9 @@ public final class CommandProcessor {
     }
     // C's registers are global: a command starts with what the last one left, until the queue
     // runs (isolated_registers: typed commands start empty and leave nothing)
+    if (interactive) {
+      db.queue().beginSlot();
+    }
     boolean shared = !(interactive && db.config().isolatedRegisters());
     if (shared) {
       ctx.command().loadRegisters(db.queue().registers());

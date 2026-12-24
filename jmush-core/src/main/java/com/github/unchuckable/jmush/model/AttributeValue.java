@@ -1,7 +1,9 @@
 package com.github.unchuckable.jmush.model;
 
-import java.util.Collections;
-import java.util.EnumSet;
+import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.Interner;
+import com.google.common.collect.Interners;
+import com.google.common.collect.Sets;
 import java.util.Set;
 
 /**
@@ -13,13 +15,24 @@ import java.util.Set;
  *     the object being <em>read</em> (see {@code AttributeAccess}), which for an inherited value is
  *     the child, not the parent holding it
  */
-public record AttributeValue(String text, DbRef owner, Set<AttributeFlag> flags) {
+public record AttributeValue(
+    String text, DbRef owner, Set<AttributeFlag> flags, AttributeScript script) {
+
+  /** A value that is plain text. */
+  public AttributeValue(String text, DbRef owner, Set<AttributeFlag> flags) {
+    this(text, owner, flags, null);
+  }
 
   public AttributeValue {
-    flags =
-        Collections.unmodifiableSet(
-            flags.isEmpty() ? EnumSet.noneOf(AttributeFlag.class) : EnumSet.copyOf(flags));
+    // hundreds of thousands of values, and a handful of combinations of flags
+    flags = FLAG_SETS.intern(Sets.immutableEnumSet(flags));
   }
+
+  // Strong on purpose, for now: it holds only combinations of AttributeFlag (16 in a large real
+  // database), though one that has gone out of use stays until restart. Should that ever matter,
+  // Interners.newWeakInterner() is the change.
+  private static final Interner<ImmutableSet<AttributeFlag>> FLAG_SETS =
+      Interners.newStrongInterner();
 
   public static Builder builder() {
     return new Builder();
@@ -40,8 +53,15 @@ public record AttributeValue(String text, DbRef owner, Set<AttributeFlag> flags)
     private Set<AttributeFlag> flags = Set.of();
     private DbRef setterOwner;
     private DbRef objectOwner;
+    private AttributeScript script;
 
     private Builder() {}
+
+    /** The value is this script, its text the encoded form; {@code null}: plain text. */
+    public Builder script(AttributeScript script) {
+      this.script = script;
+      return this;
+    }
 
     public Builder text(String text) {
       this.text = text;
@@ -72,15 +92,16 @@ public record AttributeValue(String text, DbRef owner, Set<AttributeFlag> flags)
     }
 
     public AttributeValue build() {
+      String stored = script == null ? text : script.encoded();
       if (setterOwner == null) {
-        return new AttributeValue(text, owner, flags);
+        return new AttributeValue(stored, owner, flags, script);
       }
       if (owner != null || objectOwner == null) {
         throw new IllegalStateException(
             "setterOwner needs objectOwner, and can't be combined with an explicit owner");
       }
       boolean explicit = !setterOwner.equals(objectOwner) || !flags.isEmpty();
-      return new AttributeValue(text, explicit ? setterOwner : null, flags);
+      return new AttributeValue(stored, explicit ? setterOwner : null, flags, script);
     }
   }
 

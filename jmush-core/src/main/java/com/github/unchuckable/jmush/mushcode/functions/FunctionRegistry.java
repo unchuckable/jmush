@@ -52,6 +52,7 @@ public final class FunctionRegistry {
       boolean catenateArgs,
       boolean lazy,
       boolean rawArgs,
+      boolean lists,
       UserFunction userFunction,
       int fixedArgs,
       Predicate<ExecutionContext> guard) {
@@ -59,7 +60,7 @@ public final class FunctionRegistry {
     /** A built-in function's entry. */
     public FunctionEntry(
         MushFunctionHandler handler, boolean catenateArgs, boolean lazy, boolean rawArgs) {
-      this(handler, catenateArgs, lazy, rawArgs, null, FunctionAdapter.VARIABLE_ARGS, null);
+      this(handler, catenateArgs, lazy, rawArgs, false, null, FunctionAdapter.VARIABLE_ARGS, null);
     }
 
     /**
@@ -78,6 +79,7 @@ public final class FunctionRegistry {
           catenateArgs,
           lazy,
           rawArgs,
+          lists,
           userFunction,
           fixedArgs,
           guard);
@@ -197,6 +199,7 @@ public final class FunctionRegistry {
                 annotation.catenateArgs(),
                 annotation.lazy(),
                 annotation.rawArgs(),
+                annotation.lists(),
                 null,
                 FunctionAdapter.fixedArgs(method, annotation),
                 null);
@@ -285,6 +288,15 @@ public final class FunctionRegistry {
     return entry;
   }
 
+  /**
+   * Whether {@code ctx}'s executor may call the function {@code name} ({@code function_access} and
+   * the built-in restrictions): for code that does a function's work without calling it.
+   */
+  public boolean mayCall(String name, ExecutionContext ctx) {
+    FunctionEntry entry = lookup(name);
+    return entry != null && (entry.guard() == null || entry.guard().test(ctx));
+  }
+
   /** Whether {@code name} is a built-in function here (an alias or switched-on patch included). */
   public boolean isBuiltin(String name) {
     return functions.containsKey(CLocale.toLower(name));
@@ -331,6 +343,7 @@ public final class FunctionRegistry {
             false,
             function.noEval(),
             function.noEval(),
+            false,
             function,
             FunctionAdapter.VARIABLE_ARGS,
             guard));
@@ -408,10 +421,17 @@ public final class FunctionRegistry {
           CommandState state = ctx.command();
           Value limitError = state.enterFunction();
           state.exitFunction();
-          return limitError != null ? limitError : PERMISSION_DENIED;
+          return limitError != null ? limitError : state.refuse(PERMISSION_DENIED);
         };
     return new FunctionEntry(
-        handler, entry.catenateArgs(), entry.lazy(), entry.rawArgs(), null, fixed, null);
+        handler,
+        entry.catenateArgs(),
+        entry.lazy(),
+        entry.rawArgs(),
+        entry.lists(),
+        null,
+        fixed,
+        allowed);
   }
 
   /**

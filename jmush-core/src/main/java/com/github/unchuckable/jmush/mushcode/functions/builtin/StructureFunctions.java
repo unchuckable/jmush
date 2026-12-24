@@ -13,11 +13,11 @@ import com.github.unchuckable.jmush.model.ObjectStructures.Component;
 import com.github.unchuckable.jmush.model.ObjectStructures.Structure;
 import com.github.unchuckable.jmush.model.TransientState;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
 /**
@@ -362,29 +362,16 @@ public final class StructureFunctions {
   }
 
   /** {@code lstructures()}: the executor's structure names, in no particular order. */
-  @MushFunction(name = "lstructures")
+  @MushFunction(name = "lstructures", lists = true)
   public static Value lstructures(ExecutionContext ctx) {
     ObjectStructures tables = findTables(ctx);
-    return tables == null ? Value.of("") : list(tables.structureNames());
+    return ListValue.ofNames(tables == null ? List.of() : tables.structureNames());
   }
 
   /** {@code linstances()}: the executor's instance names, in no particular order. */
-  @MushFunction(name = "linstances")
+  @MushFunction(name = "linstances", lists = true)
   public static Value linstances(ExecutionContext ctx) {
     ObjectStructures tables = findTables(ctx);
-    return tables == null ? Value.of("") : list(tables.instanceNames());
-  }
-
-  private static Value list(Collection<String> names) {
-    StringBuilder out = new StringBuilder();
-    boolean first = true;
-    for (String name : names) {
-      if (!first) {
-        appendSafeChar(out, ' ');
-      }
-      first = false;
-      appendSafeStr(out, name);
-    }
-    return Value.of(out.toString());
+    return ListValue.ofNames(tables == null ? List.of() : tables.instanceNames());
   }
 }

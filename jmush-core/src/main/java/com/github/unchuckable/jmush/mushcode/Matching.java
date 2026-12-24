@@ -123,9 +123,18 @@ public final class Matching {
     if (attribute == null) {
       return new Target(thing, null, null);
     }
-    Resolved resolved = AttributeAccess.getInherited(db, thing, attribute);
+    return attribOf(ctx, thing, attribute);
+  }
+
+  /**
+   * {@link #parseAttrib} for an object and attribute already found: the inherited value, both
+   * {@code null} if the executor can't see it.
+   */
+  public static Target attribOf(
+      ExecutionContext ctx, MushObject thing, AttributeDefinition attribute) {
+    Resolved resolved = AttributeAccess.getInherited(ctx.database(), thing, attribute);
     if (!AttributeAccess.seeAttr(
-        ctx, player, thing, attribute, resolved.owner(), resolved.flags())) {
+        ctx, ctx.getExecutor(), thing, attribute, resolved.owner(), resolved.flags())) {
       return new Target(thing, null, null);
     }
     return new Target(thing, attribute, resolved);

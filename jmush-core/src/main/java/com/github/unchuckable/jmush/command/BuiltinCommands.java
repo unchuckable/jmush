@@ -42,6 +42,7 @@ public final class BuiltinCommands {
             ExamineCommands.class,
             MoveCommands.class,
             QueueCommands.class,
+            ScriptCommands.class,
             QuotaCommands.class,
             RepairCommands.class,
             SearchCommands.class,
