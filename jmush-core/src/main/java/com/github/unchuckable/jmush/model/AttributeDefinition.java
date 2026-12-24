@@ -20,6 +20,9 @@ public final class AttributeDefinition {
   private String name;
   private Set<AttributeFlag> flags;
 
+  /** Of a user-defined attribute: whether its table finds it by its name. */
+  private boolean reachable = true;
+
   AttributeDefinition(int id, String name, Set<AttributeFlag> flags) {
     this.id = id;
     this.name = name;
@@ -41,6 +44,15 @@ public final class AttributeDefinition {
 
   void rename(String newName) {
     this.name = newName;
+  }
+
+  /** Kept by {@link AttributeTable}, for {@link AttributeTable#isCurrent}. */
+  boolean isReachable() {
+    return reachable;
+  }
+
+  void setReachable(boolean reachable) {
+    this.reachable = reachable;
   }
 
   /** {@code @attribute/access}: through {@link AttributeTable#setFlags}, user definitions only. */

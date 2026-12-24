@@ -21,6 +21,7 @@ import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -217,7 +218,7 @@ public final class SideEffectFunctions {
    * minimum), a room ({@code r}) or an unlinked exit ({@code e}, in the creator's exit list); its
    * dbref, or {@code #-1} if {@code create_obj} refused (and said why).
    */
-  @MushFunction(name = "create", minArgs = 2, maxArgs = 3)
+  @MushFunction(name = "create", returns = ResultKind.DBREF, minArgs = 2, maxArgs = 3)
   public static Value create(ExecutionContext ctx, List<Value> args) {
     char type = 't';
     if (args.size() >= 3) {

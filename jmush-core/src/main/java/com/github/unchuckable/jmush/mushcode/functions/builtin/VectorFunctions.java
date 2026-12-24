@@ -13,6 +13,7 @@ import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.List;
 
 /**
@@ -56,7 +57,7 @@ public final class VectorFunctions {
   }
 
   /** {@code vdot(v1, v2[, sep[, osep]])}: the dot product, a single number. */
-  @MushFunction(name = "vdot", minArgs = 2, maxArgs = 4)
+  @MushFunction(name = "vdot", returns = ResultKind.NUMBER, minArgs = 2, maxArgs = 4)
   public static Value vdot(ExecutionContext ctx, List<Value> args) {
     return handleVectors(args, Operation.DOT);
   }
@@ -105,7 +106,7 @@ public final class VectorFunctions {
   }
 
   /** {@code vmag(v[, sep])}: the length; {@code 0} for a zero vector, nothing for an empty one. */
-  @MushFunction(name = "vmag", minArgs = 1, maxArgs = 2)
+  @MushFunction(name = "vmag", returns = ResultKind.NUMBER, minArgs = 1, maxArgs = 2)
   public static Value vmag(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     String vector = args.get(0).asString();
@@ -142,7 +143,7 @@ public final class VectorFunctions {
   }
 
   /** {@code vdim(v[, sep])}: the number of elements; {@code 0} with no argument at all. */
-  @MushFunction(name = "vdim")
+  @MushFunction(name = "vdim", returns = ResultKind.NUMBER)
   public static Value vdim(ExecutionContext ctx, List<Value> args) {
     if (args.isEmpty()) {
       return Value.of("0");

@@ -28,6 +28,7 @@ import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.expressions.ContextExpressions;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,14 +52,14 @@ public final class ObjectFunctions {
   }
 
   /** {@code num(obj)}: the dbref, or {@code #-1}. */
-  @MushFunction(name = "num")
+  @MushFunction(name = "num", returns = ResultKind.DBREF)
   public static Value num(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
     return it == null ? NOTHING : Value.ofDbRef(it.getDbRef());
   }
 
   /** {@code money(obj)}: its pennies, for an object the executor may examine; else {@code #-1}. */
-  @MushFunction(name = "money")
+  @MushFunction(name = "money", returns = ResultKind.NUMBER)
   public static Value money(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
     if (it == null || !AttributeAccess.examinable(ctx, ctx.getExecutor(), it)) {
@@ -129,7 +130,7 @@ public final class ObjectFunctions {
    * {@code hastype(obj, type)}: {@code 1}/{@code 0} by the type's first letter ({@code r}, {@code
    * e}, {@code p}, {@code t}, any case); anything else is {@code #-1 NO SUCH TYPE}.
    */
-  @MushFunction(name = "hastype")
+  @MushFunction(name = "hastype", returns = ResultKind.BOOLEAN)
   public static Value hastype(ExecutionContext ctx, Value name, Value typeName) {
     MushObject it = matchThing(ctx, name.asString());
     if (it == null) {
@@ -157,7 +158,7 @@ public final class ObjectFunctions {
    * {@code isdbref(str)}: {@code #} plus all digits, naming an existing (good) object. No match
    * message.
    */
-  @MushFunction(name = "isdbref")
+  @MushFunction(name = "isdbref", returns = ResultKind.BOOLEAN)
   public static Value isdbref(ExecutionContext ctx, Value text) {
     return Value.ofInt(isGoodDbref(ctx.database(), text.asString()) ? 1 : 0);
   }
@@ -178,7 +179,7 @@ public final class ObjectFunctions {
    * {@code owner(obj)} or {@code owner(obj/attr)}: the object's owner, or the attribute's
    * (inherited) owner; {@code #-1} for an invisible attribute or no match.
    */
-  @MushFunction(name = "owner")
+  @MushFunction(name = "owner", returns = ResultKind.DBREF)
   public static Value owner(ExecutionContext ctx, Value spec) {
     Matching.Target target = Matching.parseAttrib(ctx, spec.asString());
     if (target != null) {
@@ -192,7 +193,7 @@ public final class ObjectFunctions {
    * {@code parent(obj)}: the {@code @parent}, if the executor can examine {@code obj} (or it's the
    * enactor); otherwise {@code #-1}.
    */
-  @MushFunction(name = "parent")
+  @MushFunction(name = "parent", returns = ResultKind.DBREF)
   public static Value parent(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
     if (MushObject.isGood(it)
@@ -206,7 +207,7 @@ public final class ObjectFunctions {
    * {@code lparent(obj)}: {@code obj} followed by its parent chain, as far as the executor can
    * examine and up to 10 entries.
    */
-  @MushFunction(name = "lparent", lists = true)
+  @MushFunction(name = "lparent", returns = ResultKind.LIST)
   public static Value lparent(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
@@ -242,7 +243,7 @@ public final class ObjectFunctions {
    * who control {@code obj} or see all ({@code #-1 NO PERMISSION TO USE} otherwise). Like C, an
    * unmatched {@code obj} lists the objects with <em>no</em> parent, to someone who sees all.
    */
-  @MushFunction(name = "children", lists = true)
+  @MushFunction(name = "children", returns = ResultKind.LIST)
   public static Value children(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
@@ -290,7 +291,7 @@ public final class ObjectFunctions {
    * by name prefix ({@code atr_has_flag}). {@code #-1 NOT FOUND} without a match or for an
    * invisible attribute.
    */
-  @MushFunction(name = "hasflag")
+  @MushFunction(name = "hasflag", returns = ResultKind.BOOLEAN)
   public static Value hasflag(ExecutionContext ctx, Value spec, Value flagName) {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
@@ -359,7 +360,7 @@ public final class ObjectFunctions {
   }
 
   /** {@code haspower(obj, power)} by exact C power name; {@code #-1 NOT FOUND} without a match. */
-  @MushFunction(name = "haspower")
+  @MushFunction(name = "haspower", returns = ResultKind.BOOLEAN)
   public static Value haspower(ExecutionContext ctx, Value name, Value powerName) {
     MushObject it = matchThing(ctx, name.asString());
     if (!MushObject.isGood(it)) {
@@ -373,13 +374,13 @@ public final class ObjectFunctions {
   }
 
   /** {@code orflags(obj, letters)}: see {@link #flagList}. */
-  @MushFunction(name = "orflags")
+  @MushFunction(name = "orflags", returns = ResultKind.BOOLEAN)
   public static Value orflags(ExecutionContext ctx, Value name, Value letters) {
     return Value.ofInt(flagList(ctx, name.asString(), letters.asString(), false) ? 1 : 0);
   }
 
   /** {@code andflags(obj, letters)}: see {@link #flagList}. */
-  @MushFunction(name = "andflags")
+  @MushFunction(name = "andflags", returns = ResultKind.BOOLEAN)
   public static Value andflags(ExecutionContext ctx, Value name, Value letters) {
     return Value.ofInt(flagList(ctx, name.asString(), letters.asString(), true) ? 1 : 0);
   }
@@ -451,13 +452,13 @@ public final class ObjectFunctions {
   }
 
   /** {@code hasattr(obj, attr)}: see {@link #hasAttribute}. */
-  @MushFunction(name = "hasattr")
+  @MushFunction(name = "hasattr", returns = ResultKind.BOOLEAN)
   public static Value hasattr(ExecutionContext ctx, Value name, Value attr) {
     return hasAttribute(ctx, name, attr, false);
   }
 
   /** {@code hasattrp(obj, attr)}: {@link #hasattr}, counting inherited values. */
-  @MushFunction(name = "hasattrp")
+  @MushFunction(name = "hasattrp", returns = ResultKind.BOOLEAN)
   public static Value hasattrp(ExecutionContext ctx, Value name, Value attr) {
     return hasAttribute(ctx, name, attr, true);
   }
@@ -533,7 +534,7 @@ public final class ObjectFunctions {
    * ({@code locatable}, with {@code obj} as the cause too). Both are matched (noisily) first; then
    * {@code #-1 ARG1 NOT FOUND} or {@code #-1 ARG2 NOT FOUND}.
    */
-  @MushFunction(name = "findable")
+  @MushFunction(name = "findable", returns = ResultKind.BOOLEAN)
   public static Value findable(ExecutionContext ctx, Value object, Value victim) {
     MushObject obj = matchThing(ctx, object.asString());
     MushObject it = matchThing(ctx, victim.asString());
@@ -553,7 +554,7 @@ public final class ObjectFunctions {
    * and, with {@code see_owned_dark}, whatever {@code viewer} examines (myopically). Whether the
    * location counts as lit is judged from the executor's view.
    */
-  @MushFunction(name = "sees")
+  @MushFunction(name = "sees", returns = ResultKind.BOOLEAN)
   public static Value sees(ExecutionContext ctx, Value viewerName, Value thingName) {
     Database db = ctx.database();
     MushObject it = matchThing(ctx, viewerName.asString());
@@ -591,7 +592,7 @@ public final class ObjectFunctions {
    * -- only {@code name} (an object name, {@code ok_name}) is known; {@code #-1} for others, {@code
    * 0} if either is empty.
    */
-  @MushFunction(name = "valid")
+  @MushFunction(name = "valid", returns = ResultKind.BOOLEAN)
   public static Value valid(ExecutionContext ctx, List<Value> args) {
     if (args.size() < 2 || args.get(0).asString().isEmpty() || args.get(1).asString().isEmpty()) {
       return Value.ofInt(0);
@@ -614,13 +615,13 @@ public final class ObjectFunctions {
    * DENIED}); {@code #-1 NO MATCH} for no object, {@code #-1 NO SUCH ATTRIBUTE} or {@code #-1
    * INVALID GREP PATTERN} for an empty pattern or text.
    */
-  @MushFunction(name = "grep", lists = true)
+  @MushFunction(name = "grep", returns = ResultKind.LIST)
   public static Value grep(ExecutionContext ctx, Value object, Value pattern, Value text) {
     return grepUtil(ctx, object, pattern, text, false);
   }
 
   /** {@code grepi(obj, attrpattern, text)}: {@link #grep}, ignoring (ASCII) case. */
-  @MushFunction(name = "grepi", lists = true)
+  @MushFunction(name = "grepi", returns = ResultKind.LIST)
   public static Value grepi(ExecutionContext ctx, Value object, Value pattern, Value text) {
     return grepUtil(ctx, object, pattern, text, true);
   }
@@ -662,7 +663,7 @@ public final class ObjectFunctions {
   }
 
   /** {@code controls(a, b)}: {@code 1} if {@code a} controls {@code b}. */
-  @MushFunction(name = "controls")
+  @MushFunction(name = "controls", returns = ResultKind.BOOLEAN)
   public static Value controls(ExecutionContext ctx, Value a, Value b) {
     MushObject x = matchThing(ctx, a.asString());
     if (x == null) {
@@ -680,7 +681,7 @@ public final class ObjectFunctions {
    * attribute on it ({@code See_attr})? The {@code obj/attr} is looked up as the executor (so an
    * attribute the executor can't see falls back to the examine test).
    */
-  @MushFunction(name = "visible")
+  @MushFunction(name = "visible", returns = ResultKind.BOOLEAN)
   public static Value visible(ExecutionContext ctx, Value viewer, Value spec) {
     MushObject it = matchThing(ctx, viewer.asString());
     if (it == null) {
@@ -711,7 +712,7 @@ public final class ObjectFunctions {
    * anything else is {@code lookup_player} -- {@code me}, an exact player name, or a unique
    * connected-player prefix -- else {@code #-1 NO MATCH}.
    */
-  @MushFunction(name = "pfind")
+  @MushFunction(name = "pfind", returns = ResultKind.DBREF)
   public static Value pfind(ExecutionContext ctx, Value name) {
     String text = name.asString();
     if (text.startsWith("#")) {
@@ -727,7 +728,7 @@ public final class ObjectFunctions {
    * the one connected player whose name starts with it; {@code #n} only if it's a player. {@code
    * #-1} for none, {@code #-2} for several; {@code me} isn't special.
    */
-  @MushFunction(name = "pmatch")
+  @MushFunction(name = "pmatch", returns = ResultKind.DBREF)
   public static Value pmatch(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     String text = name.asString();
@@ -789,7 +790,7 @@ public final class ObjectFunctions {
    * {@code objmem(obj)}: the bytes C would count for an object ({@link #memoryUsage}); {@code
    * objmem(obj/pattern)}: the length of the matching attributes' texts the executor may read.
    */
-  @MushFunction(name = "objmem")
+  @MushFunction(name = "objmem", returns = ResultKind.NUMBER)
   public static Value objmem(ExecutionContext ctx, Value what) {
     String text = what.asString();
     if (text.indexOf('/') >= 0) {
@@ -814,7 +815,7 @@ public final class ObjectFunctions {
   }
 
   /** {@code playmem(player)}: {@link #objmem} of everything the object owns. */
-  @MushFunction(name = "playmem")
+  @MushFunction(name = "playmem", returns = ResultKind.NUMBER)
   public static Value playmem(ExecutionContext ctx, Value who) {
     Database db = ctx.database();
     MushObject owner = matchThing(ctx, who.asString());
@@ -835,7 +836,7 @@ public final class ObjectFunctions {
    * {@code programmer(player)}: who has {@code player} in a {@code @program} -- {@code #-1} unless
    * {@code player} ({@code lookup_player}) is connected, examinable and in one.
    */
-  @MushFunction(name = "programmer")
+  @MushFunction(name = "programmer", returns = ResultKind.DBREF)
   public static Value programmer(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject target = ObjectMatching.lookupPlayer(db, ctx.getExecutor(), name.asString());
@@ -855,7 +856,7 @@ public final class ObjectFunctions {
    * object type." A {@code NewObjs} with fewer than four numbers gives {@code #-1} for the missing
    * ones (C reads uninitialized memory there; the server always writes four).
    */
-  @MushFunction(name = "lastcreate")
+  @MushFunction(name = "lastcreate", returns = ResultKind.DBREF)
   public static Value lastcreate(ExecutionContext ctx, Value object, Value type) {
     MushObject player = ctx.getExecutor();
     MushObject thing = matchThing(ctx, object.asString());

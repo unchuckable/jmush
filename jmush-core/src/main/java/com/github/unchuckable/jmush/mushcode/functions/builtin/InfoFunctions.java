@@ -14,6 +14,7 @@ import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -58,7 +59,7 @@ public final class InfoFunctions {
    * {@code lwho()}: the players on every logged-in connection, newest first -- one with several
    * connections that often; DARK ones only for See_Hidden.
    */
-  @MushFunction(name = "lwho", lists = true)
+  @MushFunction(name = "lwho", returns = ResultKind.LIST)
   public static Value lwho(ExecutionContext ctx) {
     boolean seeHidden = AttributeAccess.seeHidden(ctx.database(), ctx.getExecutor());
     List<DbRef> found = new ArrayList<>();
@@ -71,7 +72,7 @@ public final class InfoFunctions {
   }
 
   /** {@code ports(player)}: the descriptor numbers of a player's connections, for wizards. */
-  @MushFunction(name = "ports", lists = true)
+  @MushFunction(name = "ports", returns = ResultKind.LIST)
   public static Value ports(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     if (!AttributeAccess.isWizard(db, ctx.getExecutor())) {
@@ -88,7 +89,7 @@ public final class InfoFunctions {
   }
 
   /** {@code conn(player)}: seconds since the player's oldest connection logged in, or -1. */
-  @MushFunction(name = "conn")
+  @MushFunction(name = "conn", returns = ResultKind.NUMBER)
   public static Value conn(ExecutionContext ctx, Value name) {
     MushObject target = visiblePlayer(ctx, name);
     long now = ctx.database().clock().instant().getEpochSecond();
@@ -102,7 +103,7 @@ public final class InfoFunctions {
   }
 
   /** {@code idle(player)}: seconds since the player typed on any connection, or -1. */
-  @MushFunction(name = "idle")
+  @MushFunction(name = "idle", returns = ResultKind.NUMBER)
   public static Value idle(ExecutionContext ctx, Value name) {
     MushObject target = visiblePlayer(ctx, name);
     long now = ctx.database().clock().instant().getEpochSecond();

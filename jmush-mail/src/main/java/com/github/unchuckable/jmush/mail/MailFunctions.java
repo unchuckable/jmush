@@ -10,6 +10,7 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.List;
 
 /** The mail functions ({@code funceval.c}'s {@code fun_mail} and {@code fun_mailfrom}). */
@@ -75,7 +76,7 @@ public final class MailFunctions {
    * {@code mailfrom(num)} or {@code mailfrom(player,num)} (self or wizards): the sender of message
    * {@code num} of the current folder.
    */
-  @MushFunction(name = "mailfrom", minArgs = 1, maxArgs = 2)
+  @MushFunction(name = "mailfrom", returns = ResultKind.DBREF, minArgs = 1, maxArgs = 2)
   public static Value mailfrom(ExecutionContext ctx, List<Value> args) {
     Database db = ctx.database();
     Mail mail = Mail.of(db);

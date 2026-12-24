@@ -24,6 +24,7 @@ import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.nio.CharBuffer;
 import java.util.HexFormat;
 import java.util.List;
@@ -63,7 +64,7 @@ public final class StringFunctions {
   }
 
   /** {@code comp(a, b)}: C {@code strcmp} sign -- {@code 1}, {@code -1} or {@code 0}. */
-  @MushFunction(name = "comp")
+  @MushFunction(name = "comp", returns = ResultKind.NUMBER)
   public static Value comp(ExecutionContext ctx, Value a, Value b) {
     int x = a.asString().compareTo(b.asString());
     return Value.ofInt(Integer.signum(x));
@@ -74,7 +75,7 @@ public final class StringFunctions {
    * with {@code space_compress} on (the default): ASCII case-insensitive, leading whitespace
    * ignored, and any run of whitespace in one matching any run in the other.
    */
-  @MushFunction(name = "streq")
+  @MushFunction(name = "streq", returns = ResultKind.BOOLEAN)
   public static Value streq(ExecutionContext ctx, Value a, Value b) {
     return Value.ofInt(
         NameMatching.stringCompare(ctx.database().text(), a.asString(), b.asString()) ? 1 : 0);
@@ -86,7 +87,7 @@ public final class StringFunctions {
    * haystack loses its color codes ({@link Ansi#strip}), so the position counts visible characters
    * and a needle with codes in it is never found.
    */
-  @MushFunction(name = "pos")
+  @MushFunction(name = "pos", returns = ResultKind.POSITION)
   public static Value pos(ExecutionContext ctx, Value needle, Value haystack) {
     String h = Ansi.strip(haystack.asString());
     if (h.isEmpty()) {
@@ -628,13 +629,13 @@ public final class StringFunctions {
   }
 
   /** {@code isnum(str)}: {@code 1} if {@code predicates.c}'s {@code is_number} accepts it. */
-  @MushFunction(name = "isnum")
+  @MushFunction(name = "isnum", returns = ResultKind.BOOLEAN)
   public static Value isnum(ExecutionContext ctx, Value str) {
     return Value.ofInt(CNumbers.isNumber(str.asString()) ? 1 : 0);
   }
 
   /** {@code isword(str)}: {@code 1} if every character is an ASCII letter (so {@code ""} is 1). */
-  @MushFunction(name = "isword")
+  @MushFunction(name = "isword", returns = ResultKind.BOOLEAN)
   public static Value isword(ExecutionContext ctx, Value str) {
     String s = str.asString();
     return Value.ofInt(s.chars().allMatch(c -> CLocale.isAlpha((char) c)) ? 1 : 0);
@@ -665,7 +666,7 @@ public final class StringFunctions {
    * {@code strlen(a,b)} is 3, the length of literal {@code a,b}, not an arg-count error) -- see
    * {@code @MushFunction#catenateArgs}.
    */
-  @MushFunction(name = "strlen", catenateArgs = true)
+  @MushFunction(name = "strlen", returns = ResultKind.NUMBER, catenateArgs = true)
   public static Value strlen(ExecutionContext ctx, Value a) {
     return Value.ofInt(Ansi.visibleLength(a.asString()));
   }
@@ -710,7 +711,7 @@ public final class StringFunctions {
    * pattern} (see {@link WildcardMatcher}, the same matcher {@code switch()} and {@code match()}
    * use), else {@code "0"}. Exactly two arguments (functions.c's {@code nargs = 2}).
    */
-  @MushFunction(name = "strmatch")
+  @MushFunction(name = "strmatch", returns = ResultKind.BOOLEAN)
   public static Value strmatch(ExecutionContext ctx, Value str, Value pattern) {
     return Value.of(WildcardMatcher.matches(pattern.asString(), str.asString()) ? "1" : "0");
   }

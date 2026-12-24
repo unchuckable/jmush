@@ -17,6 +17,7 @@ import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.MushValueException;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -73,7 +74,7 @@ public final class StructureFunctions {
    * {@code structure(name, components, types, defaults[, sep[, osep]])}: defines a structure;
    * {@code sep} splits the defaults, {@code osep} (default {@code sep}) is its output delimiter.
    */
-  @MushFunction(name = "structure", minArgs = 4, maxArgs = 6)
+  @MushFunction(name = "structure", returns = ResultKind.BOOLEAN, minArgs = 4, maxArgs = 6)
   public static Value structure(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 4);
     char osep = args.size() < 6 ? sep : specialSeparator(args.get(5));
@@ -179,7 +180,7 @@ public final class StructureFunctions {
    * {@code construct(instance, structure[, components, values[, sep]])}: a new instance with the
    * structure's defaults, then the listed components set to the values (type-checked).
    */
-  @MushFunction(name = "construct", minArgs = 2, maxArgs = 5)
+  @MushFunction(name = "construct", returns = ResultKind.BOOLEAN, minArgs = 2, maxArgs = 5)
   public static Value construct(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 4);
     if (args.size() == 3) {
@@ -235,7 +236,7 @@ public final class StructureFunctions {
    * {@code load(instance, structure, values[, sep])}: a new instance from a delimited list, one
    * value per component (type-checked); {@code sep} defaults to the structure's delimiter.
    */
-  @MushFunction(name = "load", minArgs = 3, maxArgs = 4)
+  @MushFunction(name = "load", returns = ResultKind.BOOLEAN, minArgs = 3, maxArgs = 4)
   public static Value load(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 3);
     ObjectStructures tables = tables(ctx);
@@ -276,7 +277,7 @@ public final class StructureFunctions {
   }
 
   /** {@code modify(instance, component, value)}: sets one component (type-checked). */
-  @MushFunction(name = "modify")
+  @MushFunction(name = "modify", returns = ResultKind.BOOLEAN)
   public static Value modify(
       ExecutionContext ctx, Value instance, Value component, Value newValue) {
     ObjectStructures tables = findTables(ctx);
@@ -334,7 +335,7 @@ public final class StructureFunctions {
   }
 
   /** {@code destruct(instance)}: removes an instance and its values. */
-  @MushFunction(name = "destruct")
+  @MushFunction(name = "destruct", returns = ResultKind.BOOLEAN)
   public static Value destruct(ExecutionContext ctx, Value instance) {
     ObjectStructures tables = findTables(ctx);
     String key = CLocale.toLower(instance.asString());
@@ -346,7 +347,7 @@ public final class StructureFunctions {
   }
 
   /** {@code unstructure(name)}: removes a structure that has no instances. */
-  @MushFunction(name = "unstructure")
+  @MushFunction(name = "unstructure", returns = ResultKind.BOOLEAN)
   public static Value unstructure(ExecutionContext ctx, Value name) {
     ObjectStructures tables = findTables(ctx);
     Structure structure =
@@ -362,14 +363,14 @@ public final class StructureFunctions {
   }
 
   /** {@code lstructures()}: the executor's structure names, in no particular order. */
-  @MushFunction(name = "lstructures", lists = true)
+  @MushFunction(name = "lstructures", returns = ResultKind.LIST)
   public static Value lstructures(ExecutionContext ctx) {
     ObjectStructures tables = findTables(ctx);
     return ListValue.ofNames(tables == null ? List.of() : tables.structureNames());
   }
 
   /** {@code linstances()}: the executor's instance names, in no particular order. */
-  @MushFunction(name = "linstances", lists = true)
+  @MushFunction(name = "linstances", returns = ResultKind.LIST)
   public static Value linstances(ExecutionContext ctx) {
     ObjectStructures tables = findTables(ctx);
     return ListValue.ofNames(tables == null ? List.of() : tables.instanceNames());

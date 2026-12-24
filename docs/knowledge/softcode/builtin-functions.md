@@ -97,7 +97,9 @@ element; use it rather than spelling the steps out) and `splitList` (the same, b
 no elements -- the space-collapses vs. literal-split rule), `nextToken` (`next_token`), C's token
 primitives `trimSpaceSep` (strips only spaces — never Java `trim()`, which also eats tabs/CR/LF;
 oracle-verified `words(%t a)` is 2), `splitToken`/`splitTokens` (`split_token`; an empty string is *one*
-empty token, as C's `do`/`while` loops see it — `member(,)` is 1), `parseOutputSeparator`/`osepArg`
+empty token, as C's `do`/`while` loops see it — `member(,)` is 1),
+`tokenEnd`/`tokenAfter` (the same tokens walked in place, for functions that only look at them:
+`member`, `ladd`, `lmax`, `land` and the like), `parseOutputSeparator`/`osepArg`
 (output separators: `@@` = none, `%r` = CRLF, empty = space; also used by `iter()`), `checkArgRange`
 (`fn_range_check`, its message built by `FunctionRegistry.arityError` like the registry's own; C
 predicates are `clib.CNumbers`/`clib.CLocale`, used directly), `appendSafeChar` (`safe_chr`), and

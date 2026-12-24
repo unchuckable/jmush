@@ -37,6 +37,7 @@ import com.github.unchuckable.jmush.mushcode.Matching.Target;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -134,7 +135,7 @@ public final class AttributeFunctions {
    * ({@code find_wild_attrs}' locality rule). An unmatched object is {@code #-1 NO MATCH} ({@code
    * lattr_oldstyle} off); no matching attributes is {@code ""}.
    */
-  @MushFunction(name = "lattr", lists = true)
+  @MushFunction(name = "lattr", returns = ResultKind.LIST)
   public static Value lattr(ExecutionContext ctx, Value spec) {
     return listAttributes(ctx, spec, 0, 0);
   }
@@ -416,8 +417,7 @@ public final class AttributeFunctions {
       if (out.length() > 0) {
         appendSafeSep(out, osep);
       }
-      String result =
-          evaluateAsExecutor(ctx, code.resolved().text(), List.of(element)).asString();
+      String result = evaluateAsExecutor(ctx, code.resolved().text(), List.of(element)).asString();
       appendSafeStr(out, result);
     }
     return Value.of(out.toString());

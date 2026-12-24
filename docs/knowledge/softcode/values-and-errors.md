@@ -49,10 +49,10 @@ tags: [value, numbers]
   truthy here (unlike `atoi()` truncation, which `not()`/`and()`/`or()` use and treats it as falsy)
   — don't conflate the three.
 
-- `ListValue` — what a listing function (`@MushFunction(lists = true)`: `lcon`, `lattr`, `lwho`, ...)
+- `ListValue` — what a listing function (`@MushFunction(returns = ResultKind.LIST)`: `lcon`, `lattr`, `lwho`, ...)
   returns when it succeeds: a `Value` whose text is cut at the LBUF by C's rule for that function
   (`ofDbRefs`/`ofNumbers` anywhere, `ofNames` by `safe_str`, `of` for a text joined otherwise), plus
-  all its elements, uncut (`items()`), for scripts (`mush.list`). Mushcode only ever sees the text;
+  all its elements, uncut (`items()`), for scripts (`mush.fn`). Mushcode only ever sees the text;
   using `items()` there would need the text uncut and split on the same separator.
 
 See also: [Built-in functions](builtin-functions.md).

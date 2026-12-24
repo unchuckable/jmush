@@ -117,6 +117,9 @@ public final class Main {
       db.setDumps(persistence);
       logSetup();
       server = new GameServer(game.processor(), TextFiles.load(config, gameDirectory));
+      for (MushModule module : game.modules().installed()) {
+        module.starting(game);
+      }
     } catch (RuntimeException | Error e) {
       putBack(e);
       throw e;

@@ -149,27 +149,32 @@ public final class CNumbers {
    * over the value's text.
    */
   public static double atof(String s) {
+    return atof(s, 0, s.length());
+  }
+
+  /** {@link #atof(String)} of {@code s[from, to)}. */
+  public static double atof(String s, int from, int to) {
     // C99 strtod (which aton()/atof() ultimately delegate to) also recognizes NaN, Inf[inity] and
     // hex-float leading forms -- oracle-verified: e.g. eq(NaN,0) -> 0 (a real NaN compares unequal
     // to everything, including itself), add(Infinity,1) -> Inf, add(0x10,1) -> 17 (hex, no exponent
     // required despite the C99 grammar technically mandating one -- glibc's strtod accepts it).
     // A hand-written scanner for strtod's leading forms (whitespace, sign, then NaN, Inf[inity],
     // 0x hex float or decimal); no regex, and no allocation on the common plain-integer path.
-    int n = s.length();
-    int i = CLocale.skipSpace(s, 0);
+    int n = to;
+    int i = CLocale.skipSpace(s, from, to);
     boolean negative = false;
     if (i < n && (s.charAt(i) == '+' || s.charAt(i) == '-')) {
       negative = s.charAt(i) == '-';
       i++;
     }
-    if (CLocale.regionMatchesIgnoreCase(s, i, "nan", 0, 3)) {
+    if (i + 3 <= n && CLocale.regionMatchesIgnoreCase(s, i, "nan", 0, 3)) {
       return Double.NaN;
     }
-    if (CLocale.regionMatchesIgnoreCase(s, i, "inf", 0, 3)) {
+    if (i + 3 <= n && CLocale.regionMatchesIgnoreCase(s, i, "inf", 0, 3)) {
       return negative ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
     }
     if (i + 1 < n && s.charAt(i) == '0' && (s.charAt(i + 1) == 'x' || s.charAt(i + 1) == 'X')) {
-      double hex = scanHexFloat(s, i + 2);
+      double hex = scanHexFloat(s, i + 2, n);
       if (!Double.isNaN(hex)) {
         return negative ? -hex : hex;
       }
@@ -219,14 +224,13 @@ public final class CNumbers {
   }
 
   /**
-   * The hex-float body after {@code 0x}: hex digits, an optional {@code .} and fraction digits, an
-   * optional binary exponent {@code p[+-]digits}. NaN if there's no digit at all (then strtod reads
-   * just the {@code 0}). The span is handed to {@link Double#parseDouble}, which rounds once and
-   * correctly, as glibc's {@code strtod} does ({@code 0x1000000000000081} is {@code 2^60 + 256});
-   * adding digits up in a double would round at every step.
+   * The hex-float body after {@code 0x}, up to {@code n}: hex digits, an optional {@code .} and
+   * fraction digits, an optional binary exponent {@code p[+-]digits}. NaN if there's no digit at
+   * all (then strtod reads just the {@code 0}). The span is handed to {@link Double#parseDouble},
+   * which rounds once and correctly, as glibc's {@code strtod} does ({@code 0x1000000000000081} is
+   * {@code 2^60 + 256}); adding digits up in a double would round at every step.
    */
-  private static double scanHexFloat(String s, int i) {
-    int n = s.length();
+  private static double scanHexFloat(String s, int i, int n) {
     int start = i;
     boolean any = false;
     while (i < n && HexFormat.isHexDigit(s.charAt(i))) {

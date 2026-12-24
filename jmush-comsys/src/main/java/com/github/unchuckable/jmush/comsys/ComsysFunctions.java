@@ -8,6 +8,7 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,7 +24,7 @@ public final class ComsysFunctions {
    * players only while connected and, if DARK, to those who may see hidden players. For the
    * channel's owner and COMM_ALL.
    */
-  @MushFunction(name = "cwho", lists = true)
+  @MushFunction(name = "cwho", returns = ResultKind.LIST)
   public static Value cwho(ExecutionContext ctx, Value channel) {
     Database db = ctx.database();
     Comsys comsys = Comsys.of(db);

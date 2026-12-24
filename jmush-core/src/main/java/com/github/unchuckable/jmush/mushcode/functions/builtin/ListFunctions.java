@@ -12,6 +12,8 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitList;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitToken;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.tokenAfter;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.tokenEnd;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
@@ -20,6 +22,7 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.Token;
 import java.util.List;
 
@@ -40,22 +43,26 @@ public final class ListFunctions {
 
   /**
    * {@code words(list[,sep])}. Element count after splitting {@code list} on {@code sep} (default
-   * space, see {@link BuiltinSupport#parseFillChar}) -- reuses {@link BuiltinSupport#splitList},
-   * since functions.c's {@code countwords} repeatedly calls {@code next_token} (same
-   * collapse-adjacent-run behavior as {@code split_token}), which ends up fully collapsing all runs
-   * for the default separator, same as {@code iter()}'s list-splitting. Zero args (not to be
-   * confused with an empty {@code list} arg) returns {@code "0"}, oracle-verified.
+   * space, see {@link BuiltinSupport#parseFillChar}) -- counts what {@link
+   * BuiltinSupport#splitList} would give, since functions.c's {@code countwords} repeatedly calls
+   * {@code next_token} (same collapse-adjacent-run behavior as {@code split_token}), which ends up
+   * fully collapsing all runs for the default separator, same as {@code iter()}'s list-splitting.
+   * Zero args (not to be confused with an empty {@code list} arg) returns {@code "0"},
+   * oracle-verified.
    */
-  @MushFunction(name = "words")
+  @MushFunction(name = "words", returns = ResultKind.NUMBER)
   public static Value words(ExecutionContext ctx, List<Value> args) {
     if (args.isEmpty()) {
       return Value.of("0");
     }
     checkArgRange("WORDS", args, 1, 2);
-    String list = args.get(0).asString();
     char sep = sepArg(args, 1);
-    List<String> elements = splitList(list, sep);
-    return Value.ofInt(elements.size());
+    String list = trimSpaceSep(args.get(0).asString(), sep);
+    int count = 0;
+    for (int pos = list.isEmpty() ? -1 : 0; pos >= 0; pos = nextToken(list, pos, sep)) {
+      count++;
+    }
+    return Value.ofInt(count);
   }
 
   /**
@@ -124,7 +131,7 @@ public final class ListFunctions {
    * token (oracle-verified: {@code match(,*)} is {@code "1"}, not {@code "0"}, since {@code *}
    * matches the empty string).
    */
-  @MushFunction(name = "match", minArgs = 2, maxArgs = 3)
+  @MushFunction(name = "match", returns = ResultKind.POSITION, minArgs = 2, maxArgs = 3)
   public static Value match(ExecutionContext ctx, List<Value> args) {
     String list = args.get(0).asString();
     String pattern = args.get(1).asString();
@@ -480,12 +487,22 @@ public final class ListFunctions {
    * (case-sensitively) equal to {@code word}, or {@code 0}. An empty list is one empty element (see
    * {@link BuiltinSupport#splitTokens}).
    */
-  @MushFunction(name = "member", minArgs = 2, maxArgs = 3)
+  @MushFunction(name = "member", returns = ResultKind.POSITION, minArgs = 2, maxArgs = 3)
   public static Value member(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 2);
     String word = args.get(1).asString();
-    List<String> tokens = list2arr(args.get(0).asString(), sep);
-    return Value.ofInt(tokens.indexOf(word) + 1);
+    String list = trimSpaceSep(args.get(0).asString(), sep);
+    int length = word.length();
+    int position = 1;
+    int end;
+    for (int pos = 0; pos >= 0; pos = tokenAfter(list, end, sep)) {
+      end = tokenEnd(list, pos, sep);
+      if (end - pos == length && list.startsWith(word, pos)) {
+        return Value.ofInt(position);
+      }
+      position++;
+    }
+    return Value.ofInt(0);
   }
 
   /**
@@ -510,7 +527,7 @@ public final class ListFunctions {
    * and a position in trailing trimmed-off spaces is one past the last element. A {@code charpos}
    * outside the string is {@code #-1} (C's {@code safe_nothing}).
    */
-  @MushFunction(name = "wordpos", minArgs = 2, maxArgs = 3)
+  @MushFunction(name = "wordpos", returns = ResultKind.POSITION, minArgs = 2, maxArgs = 3)
   public static Value wordpos(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 2);
     String list = args.get(0).asString();
@@ -675,24 +692,29 @@ public final class ListFunctions {
    * {@code ladd(list[, sep])}: the {@code aton()} sum of the elements. An empty list is one empty
    * element, so it sums to {@code 0}.
    */
-  @MushFunction(name = "ladd", minArgs = 1, maxArgs = 2)
+  @MushFunction(name = "ladd", returns = ResultKind.NUMBER, minArgs = 1, maxArgs = 2)
   public static Value ladd(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
+    String list = trimSpaceSep(args.get(0).asString(), sep);
     double sum = 0;
-    for (String token : list2arr(args.get(0).asString(), sep)) {
-      sum += CNumbers.atof(token);
+    int end;
+    for (int pos = 0; pos >= 0; pos = tokenAfter(list, end, sep)) {
+      end = tokenEnd(list, pos, sep);
+      sum += CNumbers.atof(list, pos, end);
     }
     return Value.ofDouble(sum);
   }
 
   /** {@code lmax(list[, sep])}: the {@code aton()} maximum of the elements ({@code 0} if empty). */
-  @MushFunction(name = "lmax", minArgs = 1, maxArgs = 2)
+  @MushFunction(name = "lmax", returns = ResultKind.NUMBER, minArgs = 1, maxArgs = 2)
   public static Value lmax(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
-    List<String> tokens = list2arr(args.get(0).asString(), sep);
-    double max = CNumbers.atof(tokens.get(0));
-    for (int i = 1; i < tokens.size(); i++) {
-      double val = CNumbers.atof(tokens.get(i));
+    String list = trimSpaceSep(args.get(0).asString(), sep);
+    int end = tokenEnd(list, 0, sep);
+    double max = CNumbers.atof(list, 0, end);
+    for (int pos = tokenAfter(list, end, sep); pos >= 0; pos = tokenAfter(list, end, sep)) {
+      end = tokenEnd(list, pos, sep);
+      double val = CNumbers.atof(list, pos, end);
       if (max < val) {
         max = val;
       }
@@ -701,13 +723,15 @@ public final class ListFunctions {
   }
 
   /** {@code lmin(list[, sep])}: see {@link #lmax}. */
-  @MushFunction(name = "lmin", minArgs = 1, maxArgs = 2)
+  @MushFunction(name = "lmin", returns = ResultKind.NUMBER, minArgs = 1, maxArgs = 2)
   public static Value lmin(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
-    List<String> tokens = list2arr(args.get(0).asString(), sep);
-    double min = CNumbers.atof(tokens.get(0));
-    for (int i = 1; i < tokens.size(); i++) {
-      double val = CNumbers.atof(tokens.get(i));
+    String list = trimSpaceSep(args.get(0).asString(), sep);
+    int end = tokenEnd(list, 0, sep);
+    double min = CNumbers.atof(list, 0, end);
+    for (int pos = tokenAfter(list, end, sep); pos >= 0; pos = tokenAfter(list, end, sep)) {
+      end = tokenEnd(list, pos, sep);
+      double val = CNumbers.atof(list, pos, end);
       if (min > val) {
         min = val;
       }
@@ -719,11 +743,14 @@ public final class ListFunctions {
    * {@code land(list[, sep])}: {@code 1} if every element is a non-zero {@code atoi()} (so {@code
    * 0.5} and {@code abc} are false, like {@code and()}); an empty list is false.
    */
-  @MushFunction(name = "land", minArgs = 1, maxArgs = 2)
+  @MushFunction(name = "land", returns = ResultKind.BOOLEAN, minArgs = 1, maxArgs = 2)
   public static Value land(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
-    for (String token : list2arr(args.get(0).asString(), sep)) {
-      if (CNumbers.atoi(token) == 0) {
+    String list = trimSpaceSep(args.get(0).asString(), sep);
+    int end;
+    for (int pos = 0; pos >= 0; pos = tokenAfter(list, end, sep)) {
+      end = tokenEnd(list, pos, sep);
+      if (CNumbers.atoi(list, pos, end) == 0) {
         return Value.ofInt(0);
       }
     }
@@ -731,11 +758,14 @@ public final class ListFunctions {
   }
 
   /** {@code lor(list[, sep])}: {@code 1} if any element is a non-zero {@code atoi()}. */
-  @MushFunction(name = "lor", minArgs = 1, maxArgs = 2)
+  @MushFunction(name = "lor", returns = ResultKind.BOOLEAN, minArgs = 1, maxArgs = 2)
   public static Value lor(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
-    for (String token : list2arr(args.get(0).asString(), sep)) {
-      if (CNumbers.atoi(token) != 0) {
+    String list = trimSpaceSep(args.get(0).asString(), sep);
+    int end;
+    for (int pos = 0; pos >= 0; pos = tokenAfter(list, end, sep)) {
+      end = tokenEnd(list, pos, sep);
+      if (CNumbers.atoi(list, pos, end) != 0) {
         return Value.ofInt(1);
       }
     }
@@ -746,7 +776,7 @@ public final class ListFunctions {
    * {@code landbool(list[, sep])}: {@code 1} if every element is true by {@code xlate()} ({@link
    * Value#isTruthy}); stops at the first false one. An empty list is one empty, false element.
    */
-  @MushFunction(name = "landbool", minArgs = 1, maxArgs = 2)
+  @MushFunction(name = "landbool", returns = ResultKind.BOOLEAN, minArgs = 1, maxArgs = 2)
   public static Value landbool(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     for (String element : list2arr(args.get(0).asString(), sep)) {
@@ -758,7 +788,7 @@ public final class ListFunctions {
   }
 
   /** {@code lorbool(list[, sep])}: {@code 1} if any element is true by {@code xlate()}. */
-  @MushFunction(name = "lorbool", minArgs = 1, maxArgs = 2)
+  @MushFunction(name = "lorbool", returns = ResultKind.BOOLEAN, minArgs = 1, maxArgs = 2)
   public static Value lorbool(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     for (String element : list2arr(args.get(0).asString(), sep)) {

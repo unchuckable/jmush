@@ -406,7 +406,7 @@ class LuaModuleTest {
     // unseeable is empty, as get() has it
     assertEquals("value", alice.said("think lua(" + mod + ",read)").strip());
     assertEquals("value #-1 PERMISSION DENIED", alice.said("think lua(" + mod + ",stored)"));
-    assertEquals("value #-1", alice.said("think lua(" + mod + ",match)"));
+    assertEquals("value nil", alice.said("think lua(" + mod + ",match)"));
     String nested = alice.command("think lua(" + mod + ",nested)");
     assertTrue(nested.contains("error "), nested);
     assertTrue(alice.said("think lua(" + mod + ",many)").contains("INVOCATION LIMIT"));
@@ -507,6 +507,7 @@ class LuaModuleTest {
             "function M.stable() local t = {'b1', 'a1', 'b2', 'a2'}",
             "  table.sort(t, function(a, b) return a:sub(1, 1) < b:sub(1, 1) end)",
             "  return table.concat(t, ' ') end",
+            "function M.same() return mush.fn.cat(1/3) == tostring(1/3) end",
             "function M.odd() local t = {3, 1, 2} table.sort(t, function() return true end) return #t end",
             "function M.mixed() table.sort({1, 'a'}) end",
             "function M.long() local t = {} for i = 1, 20000 do t[i] = -i end",
@@ -528,9 +529,9 @@ class LuaModuleTest {
         "  for n, v in mush.iterAttr(obj, pattern) do out[#out+1] = n .. '=' .. v end",
         "  return table.concat(out, ';') end",
         "function M.plain(obj, pattern) local out = {}",
-        "  local names = mush.fn.lattr(obj .. '/' .. pattern)",
-        "  if names:sub(1, 3) == '#-1' then return '' end",
-        "  for n in names:gmatch('%S+') do out[#out+1] = n .. '=' .. mush.fn.get(obj .. '/' .. n) end",
+        "  local found, names = pcall(mush.fn.lattr, obj .. '/' .. pattern)",
+        "  if not found then return '' end",
+        "  for _, n in ipairs(names) do out[#out+1] = n .. '=' .. mush.fn.get(obj .. '/' .. n) end",
         "  return table.concat(out, ';') end",
         "function M.who() return table.concat(mush.names({mush.executor, '#0'}), ',') end",
         "return M");
@@ -607,7 +608,7 @@ class LuaModuleTest {
     assertTrue(forever.contains("LIMIT EXCEEDED") || forever.contains("limit exceeded"), forever);
   }
 
-  /** {@code mush.list} gives what {@code mush.fn}'s text splits into. */
+  /** A listing function gives what its text splits into. */
   @Test
   void listsAreTheElementsOfTheText() throws IOException {
     String box = thing(god, "Box");
@@ -623,15 +624,15 @@ class LuaModuleTest {
             "Lister",
             "local M = {}",
             "function M.same(name, ...)",
-            "  local list = mush.list[name](...)",
-            "  return #list .. ':' .. tostring(table.concat(list, ' ') == mush.fn[name](...))",
+            "  local list = mush.fn[name](...)",
+            "  return #list .. ':' .. tostring(table.concat(list, ' ') == mush.text[name](...))",
             "end",
-            "function M.first(name, ...) return mush.list[name](...)[1] end",
+            "function M.first(name, ...) return mush.fn[name](...)[1] end",
             "function M.own()",
             "  mush.fn.setx('v', 'x') mush.fn.push('b c') mush.fn.push('a')",
-            "  local stack = mush.list.lstack()",
-            "  return #mush.list.lvars() .. #stack .. stack[1] .. '|' .. stack[2]",
-            "    .. #mush.list.lstructures() .. #mush.list.linstances()",
+            "  local stack = mush.fn.lstack()",
+            "  return #mush.fn.lvars() .. #stack .. stack[1] .. '|' .. stack[2]",
+            "    .. #mush.fn.lstructures() .. #mush.fn.linstances()",
             "end",
             "return M");
     god.command("@set " + objectOf(mod) + "=WIZARD"); // for ports()
@@ -670,8 +671,8 @@ class LuaModuleTest {
             "end",
             "function M.count()",
             "  local spec = mush.executor .. '/A_RATHER*'",
-            "  local list = mush.list.lattr(spec)",
-            "  local words = select(2, mush.fn.lattr(spec):gsub('%S+', ''))",
+            "  local list = mush.fn.lattr(spec)",
+            "  local words = select(2, mush.text.lattr(spec):gsub('%S+', ''))",
             "  return #list .. ' ' .. list[400] .. ' ' .. tostring(words < 400)",
             "end",
             "return M");
@@ -680,14 +681,13 @@ class LuaModuleTest {
   }
 
   @Test
-  void failedListsRaiseAndOtherFunctionsAreNotThere() throws IOException {
+  void failedListsRaise() throws IOException {
     String mod =
         module(
             alice,
             "Asker",
             "local M = {}",
-            "function M.try(name, ...) return select(2, pcall(mush.list[name], ...)) end",
-            "function M.has(name) return mush.list[name] ~= nil end",
+            "function M.try(name, ...) return select(2, pcall(mush.fn[name], ...)) end",
             "return M");
     String call = "think lua(" + mod + ",try,";
     String denied = "no such object, or permission denied";
@@ -697,13 +697,96 @@ class LuaModuleTest {
     assertTrue(alice.said(call + "ports,me)").endsWith("ports: " + denied));
     assertTrue(alice.said(call + "lparent,#1)").endsWith("PERMISSION DENIED"));
     assertTrue(alice.said(call + "lcon)").contains("EXPECTS 1 ARGUMENTS"));
-    for (String name : List.of("name", "set", "words", "search", "iter", "nosuch")) {
-      assertEquals("0", alice.said("think lua(" + mod + ",has," + name + ")"), name);
-    }
-    // a function behind function_access is still a listing function
     god.command("@admin function_access=lwho wizard");
-    assertEquals("1", alice.said("think lua(" + mod + ",has,lwho)"));
     assertTrue(alice.said(call + "lwho)").endsWith("PERMISSION DENIED"));
+  }
+
+  /** {@code mush.fn} gives each result as the type its function declares. */
+  @Test
+  void resultsHaveTheirOwnTypes() throws IOException {
+    String box = thing(god, "Box");
+    String mod =
+        module(
+            god,
+            "Types",
+            "local M = {}",
+            "function M.show(name, ...)",
+            "  local ok, v = pcall(mush.fn[name], ...)",
+            "  return (ok and type(v) or 'error') .. ' ' .. tostring(v)",
+            "end",
+            "function M.text(name, ...) local v = mush.text[name](...) return type(v) .. ' ' .. v end",
+            "return M");
+    String show = "think lua(" + mod + ",show,";
+    String[][] cases = {
+      {"hasflag,#1,CONNECTED", "boolean true"},
+      {"hasflag," + box + ",CONNECTED", "boolean false"},
+      {"and,1,0", "boolean false"},
+      {"strmatch,abc,a*", "boolean true"},
+      {"add,1,2", "number 3"},
+      {"fdiv,1,4", "number 0.25"},
+      {"round,2.5,2", "number 2.5"},
+      {"strlen,", "number 0"},
+      {"conn,nobody", "number -1"},
+      {"pos,x,abc", "nil nil"},
+      {"pos,c,abc", "number 3"},
+      {"match,a b,x*", "nil nil"},
+      {"member,a b,b", "number 2"},
+      {"member,a b,x", "nil nil"},
+      {"wordpos,a b,9", "nil nil"},
+      {"money,nobody", "nil nil"},
+      {"owner," + box, "string #1"},
+      {"parent," + box, "nil nil"},
+      {"num,nothing here", "nil nil"},
+      {"pfind,nobody", "nil nil"},
+      {"name," + box, "string Box"},
+      {"mid,12345,1,2", "string 23"},
+    };
+    for (String[] c : cases) {
+      assertEquals(c[1], god.said(show + c[0] + ")"), c[0]);
+    }
+    assertEquals("string 1", god.said("think lua(" + mod + ",text,hasflag,#1,CONNECTED)"));
+    assertEquals("string #-1", god.said("think lua(" + mod + ",text,parent," + box + ")"));
+    for (String failing :
+        List.of("hasflag,nothing here,DARK", "fdiv,1,0", "sqrt,-1", "elock,nobody,me")) {
+      String said = god.said(show + failing + ")");
+      assertTrue(said.contains("error ") && said.contains("#-1 "), failing + ": " + said);
+    }
+  }
+
+  @Test
+  void argumentsAndResultsBecomeWhatMushcodeWouldWrite() throws IOException {
+    String mod =
+        module(
+            god,
+            "Args",
+            "local M = {}",
+            "function M.big() return mush.fn.cat(1e15, 2^53, -1e20, 1e-9, 0.5, 7) end",
+            "function M.same() return mush.fn.cat(1/3) == tostring(1/3) end",
+            "function M.odd() return mush.fn.cat(1/0, -1/0) end",
+            "function M.bool() return mush.fn.cat(true, false) end",
+            "function M.join() return mush.fn.setunion({'c', 'a'}, {'b', 1}) end",
+            "function M.back() return {'#1', '#2', 3} end",
+            "function M.none() return {} end",
+            "function M.round() return mush.fn.words(mush.fn.lwho()) end",
+            "function M.space() return mush.fn.cat({'a b'}) end",
+            "function M.empty() return mush.fn.cat({'a', ''}) end",
+            "function M.long() local t = {} for i = 1, 2000 do t[i] = '#12345' end",
+            "  return mush.fn.words(t) end",
+            "return M");
+    String call = "think lua(" + mod + ",";
+    assertEquals(
+        "1000000000000000 9007199254740992 -100000000000000000000 0 0.5 7",
+        god.said(call + "big)"));
+    assertEquals("1", god.said(call + "same)"));
+    assertEquals("Inf -Inf", god.said(call + "odd)"));
+    assertEquals("1 0", god.said(call + "bool)"));
+    assertEquals("1 a b c", god.said(call + "join)"));
+    assertEquals("#1 #2 3", god.said(call + "back)"));
+    assertEquals("", god.said(call + "none)"));
+    assertEquals("2", god.said(call + "round)"));
+    assertTrue(god.said(call + "space)").contains("element 1 is empty or contains a space"));
+    assertTrue(god.said(call + "empty)").contains("element 2 is empty or contains a space"));
+    assertTrue(god.said(call + "long)").contains("list too long"));
   }
 
   @Test

@@ -8,6 +8,7 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Regexp;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.List;
 
 /**
@@ -48,7 +49,7 @@ public final class RegexpFunctions {
    * in {@code string}, else {@code 0}. The {@code n}th entry of {@code registers} names the {@code
    * %q} register that gets {@code $n}; an entry that isn't 0-9 (C uses {@code -1}) skips it.
    */
-  @MushFunction(name = "regmatch", minArgs = 2, maxArgs = 3)
+  @MushFunction(name = "regmatch", returns = ResultKind.BOOLEAN, minArgs = 2, maxArgs = 3)
   public static Value regmatch(ExecutionContext ctx, List<Value> args) {
     Regexp re = compile(ctx, args.get(1).asString());
     if (re == null) {

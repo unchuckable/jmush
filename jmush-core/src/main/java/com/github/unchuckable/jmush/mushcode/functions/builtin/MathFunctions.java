@@ -6,6 +6,7 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.List;
 
 /**
@@ -24,7 +25,11 @@ public final class MathFunctions {
     // static provider class, do not instantiate
   }
 
-  @MushFunction(name = "add", minArgs = 2, arityMessage = TOO_FEW_ARGUMENTS)
+  @MushFunction(
+      name = "add",
+      returns = ResultKind.NUMBER,
+      minArgs = 2,
+      arityMessage = TOO_FEW_ARGUMENTS)
   public static Value add(ExecutionContext ctx, List<Value> args) {
     double sum = args.get(0).aton();
     for (int i = 1; i < args.size(); i++) {
@@ -33,17 +38,21 @@ public final class MathFunctions {
     return Value.ofDouble(sum);
   }
 
-  @MushFunction(name = "sub")
+  @MushFunction(name = "sub", returns = ResultKind.NUMBER)
   public static Value sub(ExecutionContext ctx, Value a, Value b) {
     return Value.ofDouble(a.aton() - b.aton());
   }
 
-  @MushFunction(name = "abs")
+  @MushFunction(name = "abs", returns = ResultKind.NUMBER)
   public static Value abs(ExecutionContext ctx, Value a) {
     return Value.ofDouble(Math.abs(a.aton()));
   }
 
-  @MushFunction(name = "mul", minArgs = 2, arityMessage = TOO_FEW_ARGUMENTS)
+  @MushFunction(
+      name = "mul",
+      returns = ResultKind.NUMBER,
+      minArgs = 2,
+      arityMessage = TOO_FEW_ARGUMENTS)
   public static Value mul(ExecutionContext ctx, List<Value> args) {
     double product = args.get(0).aton();
     for (int i = 1; i < args.size(); i++) {
@@ -52,7 +61,7 @@ public final class MathFunctions {
     return Value.ofDouble(product);
   }
 
-  @MushFunction(name = "div")
+  @MushFunction(name = "div", returns = ResultKind.NUMBER)
   public static Value div(ExecutionContext ctx, Value a, Value b) {
     int divisor = b.atoi();
     if (divisor == 0) {
@@ -61,7 +70,7 @@ public final class MathFunctions {
     return Value.ofInt(a.atoi() / divisor);
   }
 
-  @MushFunction(name = "fdiv")
+  @MushFunction(name = "fdiv", returns = ResultKind.NUMBER)
   public static Value fdiv(ExecutionContext ctx, Value a, Value b) {
     double divisor = b.aton();
     if (divisor == 0) {
@@ -70,7 +79,7 @@ public final class MathFunctions {
     return Value.ofDouble(a.aton() / divisor);
   }
 
-  @MushFunction(name = "mod")
+  @MushFunction(name = "mod", returns = ResultKind.NUMBER)
   public static Value mod(ExecutionContext ctx, Value a, Value b) {
     int divisor = b.atoi();
     if (divisor == 0) {
@@ -79,17 +88,17 @@ public final class MathFunctions {
     return Value.ofInt(a.atoi() % divisor);
   }
 
-  @MushFunction(name = "inc")
+  @MushFunction(name = "inc", returns = ResultKind.NUMBER)
   public static Value inc(ExecutionContext ctx, Value a) {
     return Value.ofInt(a.atoi() + 1);
   }
 
-  @MushFunction(name = "dec")
+  @MushFunction(name = "dec", returns = ResultKind.NUMBER)
   public static Value dec(ExecutionContext ctx, Value a) {
     return Value.ofInt(a.atoi() - 1);
   }
 
-  @MushFunction(name = "sign")
+  @MushFunction(name = "sign", returns = ResultKind.NUMBER)
   public static Value sign(ExecutionContext ctx, Value a) {
     double num = a.aton();
     return Value.ofInt(num < 0 ? -1 : num > 0 ? 1 : 0);
@@ -97,7 +106,11 @@ public final class MathFunctions {
 
   // max()/min() seed with the first argument and then compare against *every* argument, first
   // included, with a strict </> -- kept literally so NaN handling matches C's.
-  @MushFunction(name = "max", minArgs = 1, arityMessage = TOO_FEW_ARGUMENTS)
+  @MushFunction(
+      name = "max",
+      returns = ResultKind.NUMBER,
+      minArgs = 1,
+      arityMessage = TOO_FEW_ARGUMENTS)
   public static Value max(ExecutionContext ctx, List<Value> args) {
     double max = args.get(0).aton();
     for (Value arg : args) {
@@ -107,7 +120,11 @@ public final class MathFunctions {
     return Value.ofDouble(max);
   }
 
-  @MushFunction(name = "min", minArgs = 1, arityMessage = TOO_FEW_ARGUMENTS)
+  @MushFunction(
+      name = "min",
+      returns = ResultKind.NUMBER,
+      minArgs = 1,
+      arityMessage = TOO_FEW_ARGUMENTS)
   public static Value min(ExecutionContext ctx, List<Value> args) {
     double min = args.get(0).aton();
     for (Value arg : args) {
@@ -117,24 +134,24 @@ public final class MathFunctions {
     return Value.ofDouble(min);
   }
 
-  @MushFunction(name = "trunc")
+  @MushFunction(name = "trunc", returns = ResultKind.NUMBER)
   public static Value trunc(ExecutionContext ctx, Value a) {
     double x = a.aton();
     return Value.ofDouble(x >= 0 ? Math.floor(x) : Math.ceil(x));
   }
 
-  @MushFunction(name = "floor")
+  @MushFunction(name = "floor", returns = ResultKind.NUMBER)
   public static Value floor(ExecutionContext ctx, Value a) {
     return Value.of(formatRounded(Math.floor(a.aton()), 0));
   }
 
-  @MushFunction(name = "ceil")
+  @MushFunction(name = "ceil", returns = ResultKind.NUMBER)
   public static Value ceil(ExecutionContext ctx, Value a) {
     return Value.of(formatRounded(Math.ceil(a.aton()), 0));
   }
 
   /** Places outside 1-6 (including garbage, via {@code atoi}) round to an integer. */
-  @MushFunction(name = "round")
+  @MushFunction(name = "round", returns = ResultKind.NUMBER)
   public static Value round(ExecutionContext ctx, Value a, Value places) {
     int decimals = places.atoi();
     return Value.of(formatRounded(a.aton(), decimals >= 1 && decimals <= 6 ? decimals : 0));
@@ -161,17 +178,17 @@ public final class MathFunctions {
     return formatted.equals("-0") ? "0" : formatted;
   }
 
-  @MushFunction(name = "pi")
+  @MushFunction(name = "pi", returns = ResultKind.NUMBER)
   public static Value pi(ExecutionContext ctx) {
     return Value.of("3.141592654");
   }
 
-  @MushFunction(name = "e")
+  @MushFunction(name = "e", returns = ResultKind.NUMBER)
   public static Value e(ExecutionContext ctx) {
     return Value.of("2.718281828");
   }
 
-  @MushFunction(name = "sqrt")
+  @MushFunction(name = "sqrt", returns = ResultKind.NUMBER)
   public static Value sqrt(ExecutionContext ctx, Value a) {
     double val = a.aton();
     if (val < 0) {
@@ -180,7 +197,7 @@ public final class MathFunctions {
     return Value.ofDouble(Math.sqrt(val));
   }
 
-  @MushFunction(name = "power")
+  @MushFunction(name = "power", returns = ResultKind.NUMBER)
   public static Value power(ExecutionContext ctx, Value base, Value exponent) {
     double val1 = base.aton();
     double val2 = exponent.aton();
@@ -190,12 +207,12 @@ public final class MathFunctions {
     return Value.ofDouble(Math.pow(val1, val2));
   }
 
-  @MushFunction(name = "exp")
+  @MushFunction(name = "exp", returns = ResultKind.NUMBER)
   public static Value exp(ExecutionContext ctx, Value a) {
     return Value.ofDouble(Math.exp(a.aton()));
   }
 
-  @MushFunction(name = "ln")
+  @MushFunction(name = "ln", returns = ResultKind.NUMBER)
   public static Value ln(ExecutionContext ctx, Value a) {
     double val = a.aton();
     if (!(val > 0)) {
@@ -205,7 +222,7 @@ public final class MathFunctions {
   }
 
   /** Base defaults to 10. Note C's message here is "DIVISION", unlike div()'s "DIVIDE". */
-  @MushFunction(name = "log", minArgs = 1, maxArgs = 2)
+  @MushFunction(name = "log", returns = ResultKind.NUMBER, minArgs = 1, maxArgs = 2)
   public static Value log(ExecutionContext ctx, List<Value> args) {
     double val = args.get(0).aton();
     double base = args.size() == 2 ? args.get(1).aton() : 10;
@@ -218,22 +235,22 @@ public final class MathFunctions {
     return Value.ofDouble(Math.log(val) / Math.log(base));
   }
 
-  @MushFunction(name = "sin")
+  @MushFunction(name = "sin", returns = ResultKind.NUMBER)
   public static Value sin(ExecutionContext ctx, Value a) {
     return Value.ofDouble(Math.sin(a.aton()));
   }
 
-  @MushFunction(name = "cos")
+  @MushFunction(name = "cos", returns = ResultKind.NUMBER)
   public static Value cos(ExecutionContext ctx, Value a) {
     return Value.ofDouble(Math.cos(a.aton()));
   }
 
-  @MushFunction(name = "tan")
+  @MushFunction(name = "tan", returns = ResultKind.NUMBER)
   public static Value tan(ExecutionContext ctx, Value a) {
     return Value.ofDouble(Math.tan(a.aton()));
   }
 
-  @MushFunction(name = "asin")
+  @MushFunction(name = "asin", returns = ResultKind.NUMBER)
   public static Value asin(ExecutionContext ctx, Value a) {
     double val = a.aton();
     if (val < -1 || val > 1) {
@@ -242,7 +259,7 @@ public final class MathFunctions {
     return Value.ofDouble(Math.asin(val));
   }
 
-  @MushFunction(name = "acos")
+  @MushFunction(name = "acos", returns = ResultKind.NUMBER)
   public static Value acos(ExecutionContext ctx, Value a) {
     double val = a.aton();
     if (val < -1 || val > 1) {
@@ -251,7 +268,7 @@ public final class MathFunctions {
     return Value.ofDouble(Math.acos(val));
   }
 
-  @MushFunction(name = "atan")
+  @MushFunction(name = "atan", returns = ResultKind.NUMBER)
   public static Value atan(ExecutionContext ctx, Value a) {
     return Value.ofDouble(Math.atan(a.aton()));
   }
@@ -261,14 +278,14 @@ public final class MathFunctions {
    * with a fixed count stands in for a four-/six-parameter {@code MushFunctionN} that doesn't
    * exist; the lone-empty-argument collapse it implies can't change the outcome of a wrong count.
    */
-  @MushFunction(name = "dist2d", minArgs = 4, maxArgs = 4)
+  @MushFunction(name = "dist2d", returns = ResultKind.NUMBER, minArgs = 4, maxArgs = 4)
   public static Value dist2d(ExecutionContext ctx, List<Value> args) {
     return Value.ofInt(
         roundedDistance(
             args.get(0).atoi() - args.get(2).atoi(), args.get(1).atoi() - args.get(3).atoi()));
   }
 
-  @MushFunction(name = "dist3d", minArgs = 6, maxArgs = 6)
+  @MushFunction(name = "dist3d", returns = ResultKind.NUMBER, minArgs = 6, maxArgs = 6)
   public static Value dist3d(ExecutionContext ctx, List<Value> args) {
     return Value.ofInt(
         roundedDistance(
@@ -291,57 +308,57 @@ public final class MathFunctions {
   // shl/shr/band/bor/bnand: C int operators; Java's int shifts mask the count to 5 bits exactly
   // like x86 does (oracle-verified shl(1,33) is 2, shl(1,-1) is -2147483648).
 
-  @MushFunction(name = "shl")
+  @MushFunction(name = "shl", returns = ResultKind.NUMBER)
   public static Value shl(ExecutionContext ctx, Value a, Value b) {
     return Value.ofInt(a.atoi() << b.atoi());
   }
 
-  @MushFunction(name = "shr")
+  @MushFunction(name = "shr", returns = ResultKind.NUMBER)
   public static Value shr(ExecutionContext ctx, Value a, Value b) {
     return Value.ofInt(a.atoi() >> b.atoi());
   }
 
-  @MushFunction(name = "band")
+  @MushFunction(name = "band", returns = ResultKind.NUMBER)
   public static Value band(ExecutionContext ctx, Value a, Value b) {
     return Value.ofInt(a.atoi() & b.atoi());
   }
 
-  @MushFunction(name = "bor")
+  @MushFunction(name = "bor", returns = ResultKind.NUMBER)
   public static Value bor(ExecutionContext ctx, Value a, Value b) {
     return Value.ofInt(a.atoi() | b.atoi());
   }
 
-  @MushFunction(name = "bnand")
+  @MushFunction(name = "bnand", returns = ResultKind.NUMBER)
   public static Value bnand(ExecutionContext ctx, Value a, Value b) {
     return Value.ofInt(a.atoi() & ~b.atoi());
   }
 
-  @MushFunction(name = "eq")
+  @MushFunction(name = "eq", returns = ResultKind.BOOLEAN)
   public static Value eq(ExecutionContext ctx, Value a, Value b) {
     return Value.ofInt(a.aton() == b.aton() ? 1 : 0);
   }
 
-  @MushFunction(name = "neq")
+  @MushFunction(name = "neq", returns = ResultKind.BOOLEAN)
   public static Value neq(ExecutionContext ctx, Value a, Value b) {
     return Value.ofInt(a.aton() != b.aton() ? 1 : 0);
   }
 
-  @MushFunction(name = "gt")
+  @MushFunction(name = "gt", returns = ResultKind.BOOLEAN)
   public static Value gt(ExecutionContext ctx, Value a, Value b) {
     return Value.ofInt(a.aton() > b.aton() ? 1 : 0);
   }
 
-  @MushFunction(name = "gte")
+  @MushFunction(name = "gte", returns = ResultKind.BOOLEAN)
   public static Value gte(ExecutionContext ctx, Value a, Value b) {
     return Value.ofInt(a.aton() >= b.aton() ? 1 : 0);
   }
 
-  @MushFunction(name = "lt")
+  @MushFunction(name = "lt", returns = ResultKind.BOOLEAN)
   public static Value lt(ExecutionContext ctx, Value a, Value b) {
     return Value.ofInt(a.aton() < b.aton() ? 1 : 0);
   }
 
-  @MushFunction(name = "lte")
+  @MushFunction(name = "lte", returns = ResultKind.BOOLEAN)
   public static Value lte(ExecutionContext ctx, Value a, Value b) {
     return Value.ofInt(a.aton() <= b.aton() ? 1 : 0);
   }
@@ -349,7 +366,11 @@ public final class MathFunctions {
   // and/or/xor/not truncate with atoi() (so "0.5" and "abc" are false); the *bool variants and t()
   // use xlate() instead (so they're true). See Value#isTruthy.
 
-  @MushFunction(name = "and", minArgs = 2, arityMessage = TOO_FEW_ARGUMENTS)
+  @MushFunction(
+      name = "and",
+      returns = ResultKind.BOOLEAN,
+      minArgs = 2,
+      arityMessage = TOO_FEW_ARGUMENTS)
   public static Value and(ExecutionContext ctx, List<Value> args) {
     for (Value arg : args) {
       if (arg.atoi() == 0) {
@@ -359,7 +380,11 @@ public final class MathFunctions {
     return Value.ofInt(1);
   }
 
-  @MushFunction(name = "or", minArgs = 2, arityMessage = TOO_FEW_ARGUMENTS)
+  @MushFunction(
+      name = "or",
+      returns = ResultKind.BOOLEAN,
+      minArgs = 2,
+      arityMessage = TOO_FEW_ARGUMENTS)
   public static Value or(ExecutionContext ctx, List<Value> args) {
     for (Value arg : args) {
       if (arg.atoi() != 0) {
@@ -369,7 +394,11 @@ public final class MathFunctions {
     return Value.ofInt(0);
   }
 
-  @MushFunction(name = "xor", minArgs = 2, arityMessage = TOO_FEW_ARGUMENTS)
+  @MushFunction(
+      name = "xor",
+      returns = ResultKind.BOOLEAN,
+      minArgs = 2,
+      arityMessage = TOO_FEW_ARGUMENTS)
   public static Value xor(ExecutionContext ctx, List<Value> args) {
     boolean result = false;
     for (Value arg : args) {
@@ -378,12 +407,16 @@ public final class MathFunctions {
     return Value.ofInt(result ? 1 : 0);
   }
 
-  @MushFunction(name = "not")
+  @MushFunction(name = "not", returns = ResultKind.BOOLEAN)
   public static Value not(ExecutionContext ctx, Value a) {
     return Value.ofInt(a.atoi() == 0 ? 1 : 0);
   }
 
-  @MushFunction(name = "andbool", minArgs = 2, arityMessage = TOO_FEW_ARGUMENTS)
+  @MushFunction(
+      name = "andbool",
+      returns = ResultKind.BOOLEAN,
+      minArgs = 2,
+      arityMessage = TOO_FEW_ARGUMENTS)
   public static Value andbool(ExecutionContext ctx, List<Value> args) {
     for (Value arg : args) {
       if (!arg.isTruthy(ctx)) {
@@ -393,7 +426,11 @@ public final class MathFunctions {
     return Value.ofInt(1);
   }
 
-  @MushFunction(name = "orbool", minArgs = 2, arityMessage = TOO_FEW_ARGUMENTS)
+  @MushFunction(
+      name = "orbool",
+      returns = ResultKind.BOOLEAN,
+      minArgs = 2,
+      arityMessage = TOO_FEW_ARGUMENTS)
   public static Value orbool(ExecutionContext ctx, List<Value> args) {
     for (Value arg : args) {
       if (arg.isTruthy(ctx)) {
@@ -403,7 +440,11 @@ public final class MathFunctions {
     return Value.ofInt(0);
   }
 
-  @MushFunction(name = "xorbool", minArgs = 2, arityMessage = TOO_FEW_ARGUMENTS)
+  @MushFunction(
+      name = "xorbool",
+      returns = ResultKind.BOOLEAN,
+      minArgs = 2,
+      arityMessage = TOO_FEW_ARGUMENTS)
   public static Value xorbool(ExecutionContext ctx, List<Value> args) {
     boolean result = false;
     for (Value arg : args) {
@@ -412,12 +453,12 @@ public final class MathFunctions {
     return Value.ofInt(result ? 1 : 0);
   }
 
-  @MushFunction(name = "notbool")
+  @MushFunction(name = "notbool", returns = ResultKind.BOOLEAN)
   public static Value notbool(ExecutionContext ctx, Value a) {
     return Value.ofInt(a.isTruthy(ctx) ? 0 : 1);
   }
 
-  @MushFunction(name = "t")
+  @MushFunction(name = "t", returns = ResultKind.BOOLEAN)
   public static Value t(ExecutionContext ctx, Value a) {
     return Value.ofInt(a.isTruthy(ctx) ? 1 : 0);
   }
@@ -425,7 +466,7 @@ public final class MathFunctions {
   /**
    * {@code ncomp(a, b)}: {@code -1}, {@code 0} or {@code 1} comparing the numbers ({@code aton}).
    */
-  @MushFunction(name = "ncomp")
+  @MushFunction(name = "ncomp", returns = ResultKind.NUMBER)
   public static Value ncomp(ExecutionContext ctx, Value a, Value b) {
     double x = a.aton();
     double y = b.aton();

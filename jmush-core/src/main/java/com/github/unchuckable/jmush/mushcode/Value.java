@@ -5,6 +5,7 @@ import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
@@ -276,11 +277,59 @@ public sealed class Value implements Expression permits ListValue {
    * fdiv(1,2000000)} is {@code 0}, where Java would give {@code 3}/{@code 0.13}/{@code 1.01}/{@code
    * 0.000001}. Callers handle NaN/infinity themselves (as C's {@code fp_check_weird()} does before
    * it ever reaches {@code printf}).
+   *
+   * <p>Values below {@code 1e9} take a path without {@link BigDecimal}, with the same result.
    */
   public static String formatFixed(double value, int decimals) {
+    double magnitude = Math.abs(value);
+    if (magnitude < 1e9 && decimals >= 0 && decimals < POWERS_OF_TEN.length) {
+      return formatScaled(value < 0, scaledHalfEven(magnitude, decimals), decimals);
+    }
     String digits =
-        new BigDecimal(Math.abs(value)).setScale(decimals, RoundingMode.HALF_EVEN).toPlainString();
+        new BigDecimal(magnitude).setScale(decimals, RoundingMode.HALF_EVEN).toPlainString();
     return value < 0 ? "-" + digits : digits;
+  }
+
+  private static final long[] POWERS_OF_TEN = {
+    1, 10, 100, 1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000
+  };
+
+  /**
+   * {@code magnitude * 10^decimals}, its exact value rounded half-to-even. The fraction times the
+   * power of ten is {@code product + error} exactly, {@code fma} giving what the multiplication
+   * rounded off; the error only matters when the product itself sits on a half.
+   */
+  private static long scaledHalfEven(double magnitude, int decimals) {
+    long power = POWERS_OF_TEN[decimals];
+    long whole = (long) magnitude;
+    double fraction = magnitude - whole;
+    double product = fraction * power;
+    long down = (long) product;
+    long scaled = whole * power + down;
+    double pastHalf = product - down - 0.5;
+    if (pastHalf == 0) {
+      double error = Math.fma(fraction, (double) power, -product);
+      return error > 0 || (error == 0 && (scaled & 1) != 0) ? scaled + 1 : scaled;
+    }
+    return pastHalf > 0 ? scaled + 1 : scaled;
+  }
+
+  /** {@code scaled / 10^decimals} written out, with every decimal place. */
+  private static String formatScaled(boolean negative, long scaled, int decimals) {
+    byte[] text = new byte[21]; // a sign, a point and up to 19 digits
+    int start = text.length;
+    long rest = scaled;
+    for (int written = 0; written <= decimals || rest != 0; written++) {
+      if (written == decimals && decimals > 0) {
+        text[--start] = '.';
+      }
+      text[--start] = (byte) ('0' + rest % 10);
+      rest /= 10;
+    }
+    if (negative) {
+      text[--start] = '-';
+    }
+    return new String(text, start, text.length - start, StandardCharsets.ISO_8859_1);
   }
 
   @Override

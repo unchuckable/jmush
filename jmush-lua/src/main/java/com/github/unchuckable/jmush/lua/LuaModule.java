@@ -1,5 +1,6 @@
 package com.github.unchuckable.jmush.lua;
 
+import com.github.unchuckable.jmush.Game;
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.module.ModuleContext;
 import com.github.unchuckable.jmush.module.MushModule;
@@ -42,6 +43,11 @@ public final class LuaModule implements MushModule {
     context.functions(LuaFunctions.class);
     context.commands(LuaCommands.class);
     context.scriptLanguage(engine);
+  }
+
+  @Override
+  public void starting(Game game) {
+    LuaWarmUp.run(game);
   }
 
   private static int number(ModuleContext context, String name, int standard, String what) {

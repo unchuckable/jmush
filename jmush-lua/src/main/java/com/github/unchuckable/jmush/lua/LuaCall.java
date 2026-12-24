@@ -20,10 +20,12 @@ import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.Matching;
+import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.Queue;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import com.github.unchuckable.jmush.mushcode.functions.builtin.AttributeFunctions;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -34,6 +36,7 @@ import java.util.Map;
 import java.util.Set;
 import org.squiddev.cobalt.Constants;
 import org.squiddev.cobalt.LuaError;
+import org.squiddev.cobalt.LuaNumber;
 import org.squiddev.cobalt.LuaState;
 import org.squiddev.cobalt.LuaString;
 import org.squiddev.cobalt.LuaTable;
@@ -141,7 +144,8 @@ final class LuaCall {
             values[i] = string(args.get(i));
           }
           try {
-            return text(LuaThread.runMain(state, target, ValueFactory.varargsOf(values)).first());
+            return call.argument(
+                LuaThread.runMain(state, target, ValueFactory.varargsOf(values)).first());
           } catch (LuaError e) {
             call.report(e);
             throw e;
@@ -202,6 +206,9 @@ final class LuaCall {
     if (value instanceof org.squiddev.cobalt.LuaBoolean) {
       return value.toBoolean() ? "1" : "0";
     }
+    if (value instanceof LuaNumber number) {
+      return number(number);
+    }
     LuaString string = value.checkLuaString();
     if (string.length() > MAX_STRING) {
       throw new LuaError("string too long");
@@ -213,6 +220,44 @@ final class LuaCall {
     return Lbuf.cap(nul < 0 ? text : text.substring(0, nul));
   }
 
+  /**
+   * A number as Lua writes it, unless that takes an exponent or is no number: C's {@code atoi}
+   * reads {@code 1e+15} as 1, so then as mushcode writes it.
+   */
+  private static String number(LuaNumber number) throws LuaError {
+    double value = number.toDouble();
+    String text = number.checkLuaString().toString(); // as tostring() has it
+    return text.indexOf('e') >= 0 || Double.isNaN(value) || Double.isInfinite(value)
+        ? Lbuf.cap(Value.ofDouble(value).asString())
+        : text;
+  }
+
+  /**
+   * {@link #text}, or a table's elements as a space-separated list, as mushcode takes and gives
+   * them: an element that would read as none or several, and a list too long for an LBUF, are
+   * errors.
+   */
+  private String argument(LuaValue value) throws LuaError {
+    if (!(value instanceof LuaTable table)) {
+      return text(value);
+    }
+    StringBuilder list = new StringBuilder();
+    for (int i = 1, n = table.length(); i <= n; i++) {
+      engine.step();
+      String item = text(table.rawget(i));
+      if (item.isEmpty() || item.indexOf(' ') >= 0) {
+        throw new LuaError("list element " + i + " is empty or contains a space");
+      }
+      if (i > 1) {
+        list.append(' ');
+      }
+      if (list.append(item).length() > Lbuf.MAX_LENGTH) {
+        throw new LuaError("list too long");
+      }
+    }
+    return list.toString();
+  }
+
   private static String shown(LuaValue value) throws LuaError {
     if (value.isNil()) {
       return "nil";
@@ -222,10 +267,10 @@ final class LuaCall {
         : value.typeName();
   }
 
-  private static List<String> texts(Varargs args, int from) throws LuaError {
+  private List<String> texts(Varargs args, int from) throws LuaError {
     List<String> texts = new ArrayList<>();
     for (int i = from; i <= args.count(); i++) {
-      texts.add(text(args.arg(i)));
+      texts.add(argument(args.arg(i)));
     }
     return texts;
   }
@@ -268,8 +313,8 @@ final class LuaCall {
     define(mush, "iterAttr", (s, args) -> host(() -> iterAttr(args)));
     define(mush, "names", (s, args) -> host(() -> names(args.arg(1).checkTable())));
 
-    mush.rawset("fn", lookup(this::function));
-    mush.rawset("list", lookup(this::listFunction));
+    mush.rawset("fn", lookup(name -> function(name, true)));
+    mush.rawset("text", lookup(name -> function(name, false)));
   }
 
   private interface Lookup {
@@ -446,8 +491,11 @@ final class LuaCall {
     return Constants.NONE;
   }
 
-  /** {@code mush.fn.<name>}: a function's text. */
-  private LibFunction.ManyArgs function(String name) {
+  /**
+   * {@code mush.fn.<name>} ({@code typed}: a result of the type the function declares) or {@code
+   * mush.text.<name>} (what mushcode would see).
+   */
+  private LibFunction.ManyArgs function(String name, boolean typed) {
     FunctionRegistry.FunctionEntry entry = findFunction(name);
     if (entry == null) {
       return null;
@@ -459,33 +507,66 @@ final class LuaCall {
               if (isEval && args.count() == 1) {
                 throw new LuaError("use mush.eval to evaluate text");
               }
-              return string(call(entry, texts(args, 1)));
+              Value result = result(entry, texts(args, 1));
+              return typed ? typed(name, entry.returns(), result) : string(result.asString());
             });
   }
 
-  /** {@code mush.list.<name>}: a listing function's elements as a table, none cut off. */
-  private LibFunction.ManyArgs listFunction(String name) {
-    FunctionRegistry.FunctionEntry entry = findFunction(name);
-    return entry == null || !entry.lists()
-        ? null
-        : (s, args) -> host(() -> list(name, result(entry, texts(args, 1))));
+  /**
+   * {@code result} as the type {@code kind} stands for: {@code nil} for no number or object, an
+   * error for text that isn't of the kind, which is how such a function fails.
+   */
+  private LuaValue typed(String name, ResultKind kind, Value result) throws LuaError {
+    String text = result.asString();
+    switch (kind) {
+      case TEXT:
+        return string(text);
+      case LIST:
+        if (result instanceof ListValue list) {
+          return table(list.items());
+        }
+        break;
+      case BOOLEAN:
+        if (text.equals("1") || text.equals("0")) {
+          return ValueFactory.valueOf(text.equals("1"));
+        }
+        break;
+      case NUMBER, POSITION:
+        if (text.isEmpty()
+            || text.equals("#-1")
+            || (kind == ResultKind.POSITION && text.equals("0"))) {
+          return Constants.NIL;
+        }
+        if (text.charAt(0) != '#') {
+          return ValueFactory.valueOf(result.aton());
+        }
+        break;
+      case DBREF:
+        // nothing, an ambiguous name, a player pfind() doesn't know, zone() without zones
+        if (text.isEmpty()
+            || text.equals("#-1")
+            || text.equals("#-2")
+            || text.equals(MushErrors.NO_MATCH)) {
+          return Constants.NIL;
+        }
+        if (CNumbers.isInteger(text, 1, text.length())) {
+          return string(text);
+        }
+        break;
+    }
+    throw new LuaError(
+        name
+            + ": "
+            + (text.isEmpty() || text.equals("#-1")
+                ? "no such object, or permission denied"
+                : text));
   }
 
-  /** The elements of what {@code name} returned; anything but a list is its way of failing. */
-  private LuaTable list(String name, Value result) throws LuaError {
-    if (!(result instanceof ListValue list)) {
-      String text = result.asString();
-      throw new LuaError(
-          name
-              + ": "
-              + (text.isEmpty() || text.equals("#-1")
-                  ? "no such object, or permission denied"
-                  : text));
-    }
+  private LuaTable table(List<String> items) throws LuaError {
     engine.checkLimits();
     LuaTable table = new LuaTable();
     int count = 0;
-    for (String item : list.items()) {
+    for (String item : items) {
       engine.step();
       table.rawset(++count, string(item));
     }

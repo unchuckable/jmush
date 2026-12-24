@@ -17,6 +17,7 @@ import com.github.unchuckable.jmush.mushcode.Locks;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 
 /**
  * Lock functions: {@code lock} and {@code elock} -- {@code functions.c}'s bodies over {@link
@@ -93,7 +94,7 @@ public final class LockFunctions {
    * always readable for this, any other one only per {@code Read_attr} ({@code 0} otherwise).
    * PASS_LOCKS passes everything.
    */
-  @MushFunction(name = "elock")
+  @MushFunction(name = "elock", returns = ResultKind.BOOLEAN)
   public static Value elock(ExecutionContext ctx, Value spec, Value victimName) {
     ObjectLock target = objectAndLock(ctx, spec.asString());
     if (target.error() != null) {

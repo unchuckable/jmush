@@ -15,6 +15,7 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,7 +36,7 @@ public final class ZoneFunctions {
    * {@code zone(obj)}: the object's zone, for those who can examine it; {@code #-1} otherwise or
    * without a match. Nothing at all with zones disabled.
    */
-  @MushFunction(name = "zone")
+  @MushFunction(name = "zone", returns = ResultKind.DBREF)
   public static Value zone(ExecutionContext ctx, Value name) {
     if (!ctx.database().config().haveZones()) {
       return Value.of("");
@@ -48,13 +49,13 @@ public final class ZoneFunctions {
   }
 
   /** {@code inzone(zone)}: the rooms zoned to {@code zone} -- see {@link #scanZone}. */
-  @MushFunction(name = "inzone", lists = true)
+  @MushFunction(name = "inzone", returns = ResultKind.LIST)
   public static Value inzone(ExecutionContext ctx, Value zone) {
     return scanZone(ctx, zone.asString(), ObjectType.ROOM);
   }
 
   /** {@code zwho(zone)}: the players zoned to {@code zone} -- see {@link #scanZone}. */
-  @MushFunction(name = "zwho", lists = true)
+  @MushFunction(name = "zwho", returns = ResultKind.LIST)
   public static Value zwho(ExecutionContext ctx, Value zone) {
     return scanZone(ctx, zone.asString(), ObjectType.PLAYER);
   }

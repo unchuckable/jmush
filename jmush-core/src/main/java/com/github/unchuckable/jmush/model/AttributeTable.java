@@ -131,7 +131,9 @@ public final class AttributeTable {
     if (!PatchAttributes.isPatchAttribute(definition)) {
       throw new IllegalArgumentException("not a patch attribute: " + definition);
     }
-    patchByName.put(normalize(definition.name()), definition);
+    String key = normalize(definition.name());
+    patchByName.put(key, definition);
+    hideUserDefined(key);
     version++;
   }
 
@@ -146,11 +148,23 @@ public final class AttributeTable {
   }
 
   /**
-   * Whether {@code definition} is still what its name means: false once it's deleted, whose values
-   * objects may still hold.
+   * Whether {@code definition} (one of this table's) is still what its name means: false once it's
+   * deleted, whose values objects may still hold, or while a built-in or an alias has its name.
+   * Listing an object's attributes asks this for each one, so user-defined ones, nearly all of
+   * them, are marked instead of looked up.
    */
   public boolean isCurrent(AttributeDefinition definition) {
-    return lookup(definition.name()) == definition;
+    return definition.id() >= FIRST_USER_ID
+        ? definition.isReachable()
+        : lookup(definition.name()) == definition;
+  }
+
+  /** {@code key} now names a built-in or an alias, found before a user-defined attribute. */
+  private void hideUserDefined(String key) {
+    AttributeDefinition hidden = userByName.get(key);
+    if (hidden != null) {
+      hidden.setReachable(false);
+    }
   }
 
   /**
@@ -190,6 +204,7 @@ public final class AttributeTable {
       return false;
     }
     aliases.put(aliasKey, definition);
+    hideUserDefined(aliasKey);
     return true;
   }
 
@@ -304,6 +319,7 @@ public final class AttributeTable {
     if (removed == null) {
       return false;
     }
+    removed.setReachable(false);
     byId.remove(removed.id());
     changed.add(removed.id());
     version++;
@@ -326,6 +342,7 @@ public final class AttributeTable {
     }
     userByName.remove(oldKey);
     definition.rename(newKey);
+    definition.setReachable(true); // nothing else has the new name
     changed.add(definition.id());
     userByName.put(newKey, definition);
     version++;

@@ -56,6 +56,13 @@ public class EvalBenchmark {
   private static final String ITER_DBREFS = "iter(get(#2/MEMBERS),owner(##))";
   private static final String ITER_WORDS = "iter(get(#2/WORDS),strlen(##))";
   private static final String MAP_DBREFS = "map(#2/OWNER,get(#2/MEMBERS))";
+  /** Results with a fraction, formatted as C's {@code %.6f}, and one read back. */
+  private static final String DECIMALS = "[fdiv(1,3)] [add(0.1,0.2)] [mul(fdiv(10,4),1.25)]";
+  private static final String WORDS = "words(get(#2/WORDS))";
+  private static final String MEMBER = "member(get(#2/WORDS),nowhere)";
+  private static final String LADD = "ladd(get(#2/NUMBERS))";
+  private static final String LMAX = "lmax(get(#2/NUMBERS))";
+  private static final String LOR = "lor(get(#2/WORDS))";
   private static final String UFUN = "u(#2/ADD2,1,2)";
   /** {@code ADD2} inherited from two levels up. */
   private static final String INHERITED = "u(#5/ADD2,1,2)";
@@ -90,6 +97,12 @@ public class EvalBenchmark {
   private Expression iterDbrefs;
   private Expression iterWords;
   private Expression mapDbrefs;
+  private Expression decimals;
+  private Expression words;
+  private Expression member;
+  private Expression ladd;
+  private Expression lmax;
+  private Expression lor;
   private Expression ufun;
   private Expression inherited;
   private Expression ufunByName;
@@ -148,6 +161,7 @@ public class EvalBenchmark {
     set(lib, "ODD", "[mod(%0,2)]");
     set(lib, "OWNER", "[owner(%0)]");
     set(lib, "MEMBERS", "#1 #2 #3 #4 #5 ".repeat(20).trim());
+    set(lib, "NUMBERS", "1 22 333 4.5 0.125 ".repeat(20).trim());
     set(lib, "WORDS", "alpha beta gamma delta epsilon ".repeat(20).trim());
     set(
         lib,
@@ -162,6 +176,12 @@ public class EvalBenchmark {
     iterDbrefs = parser.parse(ITER_DBREFS);
     iterWords = parser.parse(ITER_WORDS);
     mapDbrefs = parser.parse(MAP_DBREFS);
+    decimals = parser.parse(DECIMALS);
+    words = parser.parse(WORDS);
+    member = parser.parse(MEMBER);
+    ladd = parser.parse(LADD);
+    lmax = parser.parse(LMAX);
+    lor = parser.parse(LOR);
     ufun = parser.parse(UFUN);
     inherited = parser.parse(INHERITED);
     ufunByName = parser.parse(UFUN_BY_NAME);
@@ -221,6 +241,36 @@ public class EvalBenchmark {
   @Benchmark
   public Value mapDbrefs() {
     return run(mapDbrefs);
+  }
+
+  @Benchmark
+  public Value decimals() {
+    return run(decimals);
+  }
+
+  @Benchmark
+  public Value words() {
+    return run(words);
+  }
+
+  @Benchmark
+  public Value member() {
+    return run(member);
+  }
+
+  @Benchmark
+  public Value ladd() {
+    return run(ladd);
+  }
+
+  @Benchmark
+  public Value lmax() {
+    return run(lmax);
+  }
+
+  @Benchmark
+  public Value lor() {
+    return run(lor);
   }
 
   @Benchmark

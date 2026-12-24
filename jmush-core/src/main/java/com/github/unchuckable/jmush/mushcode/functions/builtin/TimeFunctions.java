@@ -5,6 +5,7 @@ import com.github.unchuckable.jmush.model.CTime;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -31,7 +32,7 @@ public final class TimeFunctions {
   }
 
   /** {@code secs()}: the command's time in seconds since the epoch. */
-  @MushFunction(name = "secs")
+  @MushFunction(name = "secs", returns = ResultKind.NUMBER)
   public static Value secs(ExecutionContext ctx) {
     return Value.of(Long.toString(ctx.command().now(ctx.database().clock()).getEpochSecond()));
   }
@@ -62,7 +63,7 @@ public final class TimeFunctions {
    * seconds since the epoch, read as local time; {@code -1} if it doesn't parse ({@code
    * do_convtime}'s rules, {@link CTime#seconds}).
    */
-  @MushFunction(name = "convtime")
+  @MushFunction(name = "convtime", returns = ResultKind.NUMBER)
   public static Value convtime(ExecutionContext ctx, Value text) {
     OptionalLong seconds = CTime.seconds(ctx.database(), text.asString());
     return Value.of(seconds.isPresent() ? Long.toString(seconds.getAsLong()) : "-1");
@@ -81,7 +82,7 @@ public final class TimeFunctions {
   }
 
   /** {@code restarts()}: how many times the server has restarted. */
-  @MushFunction(name = "restarts")
+  @MushFunction(name = "restarts", returns = ResultKind.NUMBER)
   public static Value restarts(ExecutionContext ctx) {
     return Value.ofInt(ctx.database().restarts());
   }

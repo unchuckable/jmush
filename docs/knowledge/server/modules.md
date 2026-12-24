@@ -27,6 +27,10 @@ name fails the start) and hooks: `LineHandler` (in `CommandProcessor.run` after 
 before `@aconnect`; after CONNECTED is cleared, before `@adisconnect`), `PlayerListener` (after
 `Players.create`).
 
+`starting(Game)` (does nothing by default) is called by `Main` once the game is loaded, before any
+command runs: for work better done then than when a player first needs it (Lua's warm-up). Tests that
+only `Game.assemble` don't get it.
+
 ## Assembly
 
 `Modules` holds the installed result (hook arrays: free without modules) on the `CommandProcessor`

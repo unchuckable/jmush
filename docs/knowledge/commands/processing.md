@@ -62,7 +62,8 @@ reported as `ALIAS_PROBLEM`).
 `MushcodeParser.evaluateKeepingRegisters` evaluates with the `%q`s put back, `model.Parents` is
 `ITER_PARENTS` (`chain` to iterate; the hottest walks -- `getInherited`, `$`-commands, exits -- are
 plain loops around `visits`, which allocate nothing; only `lparent()` has its own loop, for C's
-order of checks), `AttributeTable.isCurrent` whether a value's definition still exists;
+order of checks), `AttributeTable.isCurrent` whether a value's definition still exists (a mark on user-defined ones,
+kept by `delete`, `rename`, `addAlias` and `enablePatchAttribute`);
 `noisyMatch`/`noisyResult` (`match_everything`/any `ObjectMatching` steps, then `match_status`'s
 messages via `notify`; use them rather than spelling the failure messages out), `parse_attrib` and
 `find_wild_attrs`; `mushcode.Hearing` is `Hearer`/`handle_ears` ("X is now listening.");

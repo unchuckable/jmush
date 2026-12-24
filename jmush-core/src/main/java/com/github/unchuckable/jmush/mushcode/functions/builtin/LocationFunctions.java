@@ -18,6 +18,7 @@ import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -44,14 +45,14 @@ public final class LocationFunctions {
    * {@code loc(obj)}: C's {@code Location} -- where a thing is, a room's dropto, an exit's
    * destination.
    */
-  @MushFunction(name = "loc")
+  @MushFunction(name = "loc", returns = ResultKind.DBREF)
   public static Value loc(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
     return locatable(ctx, it) ? Value.ofDbRef(it.getLocation()) : NOTHING;
   }
 
   /** {@code where(obj)}: {@code where_is} -- like {@code loc()}, but an exit's source. */
-  @MushFunction(name = "where")
+  @MushFunction(name = "where", returns = ResultKind.DBREF)
   public static Value where(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
     return locatable(ctx, it) ? Value.ofDbRef(Locations.whereIs(it)) : NOTHING;
@@ -61,7 +62,7 @@ public final class LocationFunctions {
    * {@code rloc(obj, levels)}: {@code Location} followed {@code levels} times (at most {@code
    * notify_recursion_limit}), stopping at anything without a location.
    */
-  @MushFunction(name = "rloc")
+  @MushFunction(name = "rloc", returns = ResultKind.DBREF)
   public static Value rloc(ExecutionContext ctx, Value name, Value levelsArg) {
     Database db = ctx.database();
     int levels = Math.min(levelsArg.atoi(), db.config().notifyRecursionLimit());
@@ -84,7 +85,7 @@ public final class LocationFunctions {
    * {@code room(obj)}: the first room found following {@code Location} outward (at most {@code
    * notify_recursion_limit} steps); a room that isn't locatable is still its own answer.
    */
-  @MushFunction(name = "room")
+  @MushFunction(name = "room", returns = ResultKind.DBREF)
   public static Value room(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject it = matchThing(ctx, name.asString());
@@ -108,7 +109,7 @@ public final class LocationFunctions {
    * {@code con(obj)}: the first of {@code obj}'s contents, if the executor can examine it, is in
    * it, or it caused this.
    */
-  @MushFunction(name = "con")
+  @MushFunction(name = "con", returns = ResultKind.DBREF)
   public static Value con(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
     MushObject player = ctx.getExecutor();
@@ -126,7 +127,7 @@ public final class LocationFunctions {
    * {@code lcon(obj)}: all of {@code obj}'s contents, newest first -- under {@code con()}'s rule,
    * except that "is in it" means C's {@code Location}, not {@code where_is}.
    */
-  @MushFunction(name = "lcon", lists = true)
+  @MushFunction(name = "lcon", returns = ResultKind.LIST)
   public static Value lcon(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject it = matchThing(ctx, name.asString());
@@ -146,7 +147,7 @@ public final class LocationFunctions {
    * exit_visible}, keyed on whether it can examine {@code obj} and whether {@code obj} is dark).
    * Unlike {@code lexits()}, no parents and no permission check beyond that.
    */
-  @MushFunction(name = "exit")
+  @MushFunction(name = "exit", returns = ResultKind.DBREF)
   public static Value exit(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject it = matchThing(ctx, name.asString());
@@ -172,7 +173,7 @@ public final class LocationFunctions {
    * darkness of {@code obj} itself). Only if the executor can examine {@code obj}, is in it, or it
    * caused this; else {@code #-1}.
    */
-  @MushFunction(name = "lexits", lists = true)
+  @MushFunction(name = "lexits", returns = ResultKind.LIST)
   public static Value lexits(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject it = matchThing(ctx, name.asString());
@@ -207,7 +208,7 @@ public final class LocationFunctions {
    * DOLIST}, the walk stops at a member linked to itself; unlike C, a longer cycle in a corrupt
    * database ends after as many steps as there are objects.
    */
-  @MushFunction(name = "xcon", lists = true)
+  @MushFunction(name = "xcon", returns = ResultKind.LIST)
   public static Value xcon(ExecutionContext ctx, Value name, Value firstArg, Value lastArg) {
     Database db = ctx.database();
     MushObject it = matchThing(ctx, name.asString());
@@ -249,7 +250,7 @@ public final class LocationFunctions {
    * nothing matched), {@code X} take one of several ties (C picks at random, jmush the last). An
    * ambiguous result is {@code #-2}, as C prints it.
    */
-  @MushFunction(name = "locate")
+  @MushFunction(name = "locate", returns = ResultKind.DBREF)
   public static Value locate(ExecutionContext ctx, Value lookerArg, Value name, Value flagsArg) {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
@@ -318,7 +319,7 @@ public final class LocationFunctions {
    * executor can examine that place, is it, or is there too. For an exit, the next one the executor
    * may see ({@code exit_visible}).
    */
-  @MushFunction(name = "next")
+  @MushFunction(name = "next", returns = ResultKind.DBREF)
   public static Value next(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     MushObject it = matchThing(ctx, name.asString());
@@ -358,7 +359,7 @@ public final class LocationFunctions {
    * #-1} even with a dropto (C checks {@code Has_home} before {@code Has_dropto}; oracle-verified)
    * -- or an exit's source. Only for objects the executor can examine.
    */
-  @MushFunction(name = "home")
+  @MushFunction(name = "home", returns = ResultKind.DBREF)
   public static Value home(ExecutionContext ctx, Value name) {
     MushObject it = matchThing(ctx, name.asString());
     if (!MushObject.isGood(it) || !AttributeAccess.examinable(ctx, ctx.getExecutor(), it)) {
@@ -380,7 +381,7 @@ public final class LocationFunctions {
    * {@code nearby(obj1, obj2)}: {@code 1} if the two are near each other ({@code nearby}), provided
    * the executor controls or is near at least one of them; else {@code 0}.
    */
-  @MushFunction(name = "nearby")
+  @MushFunction(name = "nearby", returns = ResultKind.BOOLEAN)
   public static Value nearby(ExecutionContext ctx, Value first, Value second) {
     MushObject obj1 = matchThing(ctx, first.asString());
     MushObject obj2 = matchThing(ctx, second.asString());

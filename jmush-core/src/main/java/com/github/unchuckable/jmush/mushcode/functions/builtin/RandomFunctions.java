@@ -12,6 +12,7 @@ import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.Collections;
 import java.util.List;
 import java.util.random.RandomGenerator;
@@ -36,7 +37,7 @@ public final class RandomFunctions {
   }
 
   /** {@code rand(n)}: a number from 0 to {@code n}-1; {@code 0} when {@code n} is below 1. */
-  @MushFunction(name = "rand")
+  @MushFunction(name = "rand", returns = ResultKind.NUMBER)
   public static Value rand(ExecutionContext ctx, Value n) {
     int num = n.atoi();
     return num < 1 ? Value.ofInt(0) : Value.ofInt(random(ctx).nextInt(num));
@@ -46,7 +47,7 @@ public final class RandomFunctions {
    * {@code die(n, sides)}: the sum of {@code n} rolls of a {@code sides}-sided die. {@code 0} for
    * no dice or no sides, {@code #-1 NUMBER OUT OF RANGE} for fewer than 0 or more than 100 dice.
    */
-  @MushFunction(name = "die")
+  @MushFunction(name = "die", returns = ResultKind.NUMBER)
   public static Value die(ExecutionContext ctx, Value count, Value sides) {
     int n = count.atoi();
     int die = sides.atoi();

@@ -136,6 +136,20 @@ final class BuiltinSupport {
     return idx < 0 ? -1 : skipSeparatorRun(s, idx + 1, sep);
   }
 
+  /**
+   * The end of the token at {@code pos}. With {@link #tokenAfter}, walks the same tokens as {@link
+   * #splitTokens} without building anything, for functions that only look at the elements.
+   */
+  static int tokenEnd(String s, int pos, char sep) {
+    int end = s.indexOf(sep, pos);
+    return end < 0 ? s.length() : end;
+  }
+
+  /** Where the token after the one ending at {@code end} starts, or {@code -1} if none does. */
+  static int tokenAfter(String s, int end, char sep) {
+    return end == s.length() ? -1 : skipSeparatorRun(s, end + 1, sep);
+  }
+
   /** From {@code i}, past any further spaces when {@code sep} is the space separator. */
   private static int skipSeparatorRun(String s, int i, char sep) {
     if (sep == ' ') {

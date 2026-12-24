@@ -22,6 +22,7 @@ import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.apache.commons.codec.digest.Crypt;
@@ -47,6 +48,7 @@ public final class PatchFunctions {
    */
   @MushFunction(
       name = "andbool",
+      returns = ResultKind.BOOLEAN,
       lazy = true,
       minArgs = 2,
       arityMessage = TOO_FEW_ARGUMENTS,
@@ -63,6 +65,7 @@ public final class PatchFunctions {
   /** {@code orbool()} with {@code BOOLFIX}: stops at the first true argument. */
   @MushFunction(
       name = "orbool",
+      returns = ResultKind.BOOLEAN,
       lazy = true,
       minArgs = 2,
       arityMessage = TOO_FEW_ARGUMENTS,
@@ -84,7 +87,7 @@ public final class PatchFunctions {
    * {@code 1.9} is true; the description's "-1" for a negative argument is wrong, it's 0). Guess:
    * no arguments is 0.
    */
-  @MushFunction(name = "anyof", patch = ProductionPatch.ANYOF)
+  @MushFunction(name = "anyof", returns = ResultKind.BOOLEAN, patch = ProductionPatch.ANYOF)
   public static Value anyof(ExecutionContext ctx, List<Value> args) {
     boolean any = false;
     for (Value arg : args) {
@@ -255,13 +258,13 @@ public final class PatchFunctions {
   // --- INVOKCTR ---
 
   /** {@code invokctr()}: the function invocations so far this command, this one included. */
-  @MushFunction(name = "invokctr", patch = ProductionPatch.INVOKCTR)
+  @MushFunction(name = "invokctr", returns = ResultKind.NUMBER, patch = ProductionPatch.INVOKCTR)
   public static Value invokctr(ExecutionContext ctx) {
     return Value.ofInt(ctx.command().invocationCount());
   }
 
   /** {@code recurctr()}: the function nesting level, this call included. */
-  @MushFunction(name = "recurctr", patch = ProductionPatch.INVOKCTR)
+  @MushFunction(name = "recurctr", returns = ResultKind.NUMBER, patch = ProductionPatch.INVOKCTR)
   public static Value recurctr(ExecutionContext ctx) {
     return Value.ofInt(ctx.command().nestingLevel());
   }
@@ -276,7 +279,7 @@ public final class PatchFunctions {
    */
   @MushFunction(
       name = "lattrlimit",
-      lists = true,
+      returns = ResultKind.LIST,
       minArgs = 2,
       maxArgs = 3,
       patch = ProductionPatch.LATTRLIMIT)
@@ -320,7 +323,7 @@ public final class PatchFunctions {
    * unmatched {@code victim} fails any real key, and {@code PASS_LOCKS} isn't honored (the key is
    * evaluated directly, not through {@code could_doit}).
    */
-  @MushFunction(name = "elockstr", patch = ProductionPatch.ELOCKSTR)
+  @MushFunction(name = "elockstr", returns = ResultKind.BOOLEAN, patch = ProductionPatch.ELOCKSTR)
   public static Value elockstr(ExecutionContext ctx, Value object, Value victimName, Value key) {
     MushObject player = ctx.getExecutor();
     MushObject thing = Matching.matchThing(ctx, object.asString());

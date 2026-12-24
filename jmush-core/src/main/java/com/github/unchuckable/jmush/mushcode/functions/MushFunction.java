@@ -92,11 +92,10 @@ public @interface MushFunction {
   ArityMessage arityMessage() default ArityMessage.FUNCTION_EXPECTS;
 
   /**
-   * A listing function: whenever it succeeds it returns a {@link
-   * com.github.unchuckable.jmush.mushcode.ListValue}, so scripts can have the elements themselves;
-   * any other value it returns is a failure.
+   * What the function returns when it succeeds, for scripts, which get numbers, booleans and tables
+   * rather than text. A result that isn't of this kind is a failure.
    */
-  boolean lists() default false;
+  ResultKind returns() default ResultKind.TEXT;
 
   /** {@code CA_WIZARD}: for wizards only, until {@code function_access} says otherwise. */
   boolean wizardOnly() default false;

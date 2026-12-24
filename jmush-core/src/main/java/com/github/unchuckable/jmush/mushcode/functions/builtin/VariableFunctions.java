@@ -18,6 +18,7 @@ import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.expressions.RawArgument;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import com.github.unchuckable.jmush.mushcode.functions.ResultKind;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -181,7 +182,7 @@ public final class VariableFunctions {
   }
 
   /** {@code items([obj])}: how many items are on the stack. C checks no argument count. */
-  @MushFunction(name = "items")
+  @MushFunction(name = "items", returns = ResultKind.NUMBER)
   public static Value items(ExecutionContext ctx, List<Value> args) {
     MushObject it = optionalStackObject(ctx, args);
     if (it == null) {
@@ -192,7 +193,7 @@ public final class VariableFunctions {
   }
 
   /** {@code lstack([obj[, sep]])}: the stack, top first. */
-  @MushFunction(name = "lstack", lists = true, minArgs = 0, maxArgs = 2)
+  @MushFunction(name = "lstack", returns = ResultKind.LIST, minArgs = 0, maxArgs = 2)
   public static Value lstack(ExecutionContext ctx, List<Value> args) {
     char sep = sepArg(args, 1);
     MushObject it = optionalStackObject(ctx, args);
@@ -328,7 +329,7 @@ public final class VariableFunctions {
   }
 
   /** {@code lvars()}: the executor's variable names, in no particular order (C's hash order). */
-  @MushFunction(name = "lvars", lists = true)
+  @MushFunction(name = "lvars", returns = ResultKind.LIST)
   public static Value lvars(ExecutionContext ctx) {
     TransientState state = ctx.getExecutor().findTransientState();
     return ListValue.ofNames(state == null ? List.of() : state.variableNames());

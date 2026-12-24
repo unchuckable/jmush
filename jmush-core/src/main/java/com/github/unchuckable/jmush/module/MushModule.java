@@ -1,5 +1,7 @@
 package com.github.unchuckable.jmush.module;
 
+import com.github.unchuckable.jmush.Game;
+
 /**
  * An optional subsystem -- comsys, a bulletin board, ... -- that a game enables with a {@code
  * module <name>} line in its config. Modules are found on the class path and in the game's module
@@ -18,4 +20,10 @@ public interface MushModule {
 
   /** Registers this module's commands, functions and hooks for one game. */
   void install(ModuleContext context);
+
+  /**
+   * Called once when a server starts, with the game loaded and before any command runs: for work
+   * better done now than when a player first needs it. Nothing the game could notice.
+   */
+  default void starting(Game game) {}
 }

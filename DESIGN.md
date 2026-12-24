@@ -1611,6 +1611,17 @@ handful of commands needed for a minimal experience, not the full command table.
   follow. Takes the place of 3.0's Tcl integration. Open: script export/import over HTTP;
   round-trip through the C flatfile; non-ASCII strings (with the text modes); `grep()` over
   source; running code as a required module's holder (needs its own security design).
+  - *The limit checks stay on every instruction* (measured 2026-12-24 on production's `+hotspot`
+    scripts, which take 0.5-1.2 ms). Without any check they'd be about 20% faster; that is all
+    there is to gain, and what it costs is running something before each instruction, not what
+    it does. Cobalt's count hook on every instruction is no faster than the self-re-arming
+    interrupt, and slower once it also arms the interrupt for pattern matching, which only that
+    can stop. A timer thread that interrupts every millisecond gains the whole 20%, but in that
+    time a script can double a string to 1 GB and read it (3.4 s and 1 GB, or out of memory; now
+    stopped after 2 ms), and where an endless loop stops would depend on the machine's load. The
+    hook only every few instructions gains about 11%, and would have to work out where each
+    straight run of instructions ends (calls, metamethods, coroutines, concatenations) to be as
+    strict: too much complexity in safety code for 0.05-0.1 ms a call.
 - **HTTP API: webhooks run as the requesting player** (designed 2026-12-21; first implementation
   built 2026-12-21 as `jmush-http`, see its CLAUDE.md -- its simplifications: keys are per player,
   dying with the last connection, not per connection; the settings are read at startup, not

@@ -52,7 +52,7 @@ public final class FunctionRegistry {
       boolean catenateArgs,
       boolean lazy,
       boolean rawArgs,
-      boolean lists,
+      ResultKind returns,
       UserFunction userFunction,
       int fixedArgs,
       Predicate<ExecutionContext> guard) {
@@ -60,7 +60,15 @@ public final class FunctionRegistry {
     /** A built-in function's entry. */
     public FunctionEntry(
         MushFunctionHandler handler, boolean catenateArgs, boolean lazy, boolean rawArgs) {
-      this(handler, catenateArgs, lazy, rawArgs, false, null, FunctionAdapter.VARIABLE_ARGS, null);
+      this(
+          handler,
+          catenateArgs,
+          lazy,
+          rawArgs,
+          ResultKind.TEXT,
+          null,
+          FunctionAdapter.VARIABLE_ARGS,
+          null);
     }
 
     /**
@@ -79,7 +87,7 @@ public final class FunctionRegistry {
           catenateArgs,
           lazy,
           rawArgs,
-          lists,
+          returns,
           userFunction,
           fixedArgs,
           guard);
@@ -199,7 +207,7 @@ public final class FunctionRegistry {
                 annotation.catenateArgs(),
                 annotation.lazy(),
                 annotation.rawArgs(),
-                annotation.lists(),
+                annotation.returns(),
                 null,
                 FunctionAdapter.fixedArgs(method, annotation),
                 null);
@@ -343,7 +351,7 @@ public final class FunctionRegistry {
             false,
             function.noEval(),
             function.noEval(),
-            false,
+            ResultKind.TEXT,
             function,
             FunctionAdapter.VARIABLE_ARGS,
             guard));
@@ -428,7 +436,7 @@ public final class FunctionRegistry {
         entry.catenateArgs(),
         entry.lazy(),
         entry.rawArgs(),
-        entry.lists(),
+        entry.returns(),
         null,
         fixed,
         allowed);

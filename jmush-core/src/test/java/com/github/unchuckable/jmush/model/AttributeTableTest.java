@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -103,6 +106,48 @@ class AttributeTableTest {
     assertEquals("v", thing.getAttribute(table.byName("bar").orElseThrow()).text());
     assertFalse(table.rename("bar", "Desc"), "can't rename onto a taken name");
     assertFalse(table.rename("Desc", "X"), "built-ins can't be renamed");
+  }
+
+  /** The mark {@code isCurrent} reads says what looking the name up would, whatever happens. */
+  @Test
+  void isCurrentIsWhatTheNameLooksUp() {
+    Random random = new Random(1);
+    String[] names = {"A", "B", "C", "D", "E", "Comsyshook", "Desc"};
+    for (int game = 0; game < 300; game++) {
+      AttributeTable table = new AttributeTable();
+      List<AttributeDefinition> made = new ArrayList<>(BuiltinAttributes.ALL);
+      made.addAll(PatchAttributes.ALL);
+      for (int step = 0; step < 40; step++) {
+        String name = names[random.nextInt(names.length)];
+        String other = names[random.nextInt(names.length)];
+        switch (random.nextInt(12)) {
+          case 0 -> table.addAlias(name, "Desc");
+          case 1 -> table.enablePatchAttribute(PatchAttributes.ALL.get(0));
+          case 2, 3, 4 -> table.delete(name);
+          case 5, 6, 7 -> table.rename(name, other);
+          default -> table.getOrCreate(name).ifPresent(made::add);
+        }
+        for (AttributeDefinition definition : made) {
+          assertEquals(
+              table.lookup(definition.name()) == definition,
+              table.isCurrent(definition),
+              definition.name());
+        }
+      }
+    }
+  }
+
+  @Test
+  void anAliasHidesAUserAttributeUntilItIsRenamed() {
+    AttributeTable table = new AttributeTable();
+    AttributeDefinition foo = table.getOrCreate("FOO").orElseThrow();
+    assertTrue(table.isCurrent(foo));
+    assertTrue(table.addAlias("FOO", "Desc"));
+    assertFalse(table.isCurrent(foo));
+    assertTrue(table.rename("FOO", "BAR"));
+    assertTrue(table.isCurrent(foo));
+    assertTrue(table.delete("BAR"));
+    assertFalse(table.isCurrent(foo));
   }
 
   @Test
