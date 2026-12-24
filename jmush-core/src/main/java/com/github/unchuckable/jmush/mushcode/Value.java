@@ -20,8 +20,10 @@ import java.util.Arrays;
  *
  * <p>Two values are {@link #equals equal} when their text is: mushcode has no other identity. The
  * shared instances below are only an allocation saving, so never compare values with {@code ==}.
+ *
+ * <p>{@link ListValue}, the only subclass, also remembers the elements a listing function found.
  */
-public final class Value implements Expression {
+public sealed class Value implements Expression permits ListValue {
 
   private final String value;
 
@@ -136,11 +138,11 @@ public final class Value implements Expression {
     return cached;
   }
 
-  private Value(String value) {
+  Value(String value) {
     this.value = value;
   }
 
-  public String asString() {
+  public final String asString() {
     return value;
   }
 
@@ -282,12 +284,12 @@ public final class Value implements Expression {
   }
 
   @Override
-  public boolean equals(Object other) {
+  public final boolean equals(Object other) {
     return other instanceof Value that && value.equals(that.value);
   }
 
   @Override
-  public int hashCode() {
+  public final int hashCode() {
     return value.hashCode();
   }
 

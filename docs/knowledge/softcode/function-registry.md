@@ -36,6 +36,8 @@ tags: [functions]
     build) instead of the default `#-1 FUNCTION (X) EXPECTS ...`. A body that must act before its
     range check (C's `fun_trim` returns `""` on zero args first) declares no arity and calls
     `BuiltinSupport.checkArgRange` (a `fn_range_check` port) itself.
+    `lists = true` marks a listing function: on success it must return a `ListValue`, and whatever
+    else it returns is taken as a failure by `mush.list` (`FunctionEntry.lists`).
   - `MushFunction0`…`MushFunction3` — natural-parameter shapes (`(ExecutionContext[, Value...])`)
     for fixed-arity annotated methods, for readability over the raw `List<Value>` form (beyond 3
     parameters, use `List<Value>` with `minArgs == maxArgs`, as `dist2d`/`dist3d` do).

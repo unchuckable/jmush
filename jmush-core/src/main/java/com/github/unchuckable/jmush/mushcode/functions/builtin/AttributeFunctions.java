@@ -32,6 +32,7 @@ import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
+import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.Matching.Target;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
@@ -133,7 +134,7 @@ public final class AttributeFunctions {
    * ({@code find_wild_attrs}' locality rule). An unmatched object is {@code #-1 NO MATCH} ({@code
    * lattr_oldstyle} off); no matching attributes is {@code ""}.
    */
-  @MushFunction(name = "lattr")
+  @MushFunction(name = "lattr", lists = true)
   public static Value lattr(ExecutionContext ctx, Value spec) {
     return listAttributes(ctx, spec, 0, 0);
   }
@@ -154,19 +155,16 @@ public final class AttributeFunctions {
     if (thing == null) {
       return db.config().lattrOldstyle() ? Value.of("") : NO_MATCH;
     }
-    StringBuilder out = new StringBuilder();
     List<AttributeDefinition> found = wildAttributes(ctx, thing, pattern);
     int end =
         max > 0
             ? (int) Math.min((long) start + max, found.size())
             : max == 0 ? found.size() : start;
+    List<String> names = new ArrayList<>(Math.max(0, end - start));
     for (int i = start; i < end; i++) {
-      if (out.length() > 0) {
-        appendSafeChar(out, ' ');
-      }
-      appendSafeStr(out, found.get(i).name());
+      names.add(found.get(i).name());
     }
-    return Value.of(out.toString());
+    return ListValue.ofNames(names);
   }
 
   // --- evaluating attribute text: u() and friends ---

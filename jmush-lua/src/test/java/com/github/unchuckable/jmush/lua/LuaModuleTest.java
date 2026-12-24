@@ -607,6 +607,105 @@ class LuaModuleTest {
     assertTrue(forever.contains("LIMIT EXCEEDED") || forever.contains("limit exceeded"), forever);
   }
 
+  /** {@code mush.list} gives what {@code mush.fn}'s text splits into. */
+  @Test
+  void listsAreTheElementsOfTheText() throws IOException {
+    String box = thing(god, "Box");
+    god.command("@tel " + box + "=here");
+    god.command("&ONE " + box + "=needle");
+    god.command("&TWO " + box + "=hay");
+    String mother = thing(god, "Mother");
+    god.command("@parent " + box + "=" + mother);
+    god.command("@open out");
+    String mod =
+        module(
+            god,
+            "Lister",
+            "local M = {}",
+            "function M.same(name, ...)",
+            "  local list = mush.list[name](...)",
+            "  return #list .. ':' .. tostring(table.concat(list, ' ') == mush.fn[name](...))",
+            "end",
+            "function M.first(name, ...) return mush.list[name](...)[1] end",
+            "function M.own()",
+            "  mush.fn.setx('v', 'x') mush.fn.push('b c') mush.fn.push('a')",
+            "  local stack = mush.list.lstack()",
+            "  return #mush.list.lvars() .. #stack .. stack[1] .. '|' .. stack[2]",
+            "    .. #mush.list.lstructures() .. #mush.list.linstances()",
+            "end",
+            "return M");
+    god.command("@set " + objectOf(mod) + "=WIZARD"); // for ports()
+    String call = "think lua(" + mod + ",same,";
+    for (String args :
+        List.of(
+            "lcon,here",
+            "xcon,here,1,1",
+            "lexits,#0",
+            "children," + mother,
+            "lparent," + box,
+            "lwho",
+            "ports,#1",
+            "lattr," + box,
+            "grep," + box + ",*,needle",
+            "grepi," + box + ",*,NEEDLE")) {
+      String said = god.said(call + args + ")");
+      assertTrue(said.matches("[1-9]\\d*:true"), args + ": " + said);
+    }
+    assertEquals("0:true", god.said(call + "lattr," + box + "/NOPE*)"));
+    assertEquals("0:true", god.said(call + "xcon,here,0,1)"));
+    assertEquals("0:true", god.said(call + "ports,Nobody)"));
+    assertEquals("ONE", god.said("think lua(" + mod + ",first,grep," + box + ",*,needle)"));
+    assertEquals("12a|b c00", god.said("think lua(" + mod + ",own)"));
+  }
+
+  @Test
+  void listsAreNotCutWhereTheTextIs() throws IOException {
+    String mod =
+        module(
+            god,
+            "Many",
+            "local M = {}",
+            "function M.fill()",
+            "  for i = 1, 400 do mush.set(mush.executor, 'A_RATHER_LONG_NAME_' .. i, 'x') end",
+            "end",
+            "function M.count()",
+            "  local spec = mush.executor .. '/A_RATHER*'",
+            "  local list = mush.list.lattr(spec)",
+            "  local words = select(2, mush.fn.lattr(spec):gsub('%S+', ''))",
+            "  return #list .. ' ' .. list[400] .. ' ' .. tostring(words < 400)",
+            "end",
+            "return M");
+    god.command("think lua(" + mod + ",fill)");
+    assertEquals("400 A_RATHER_LONG_NAME_400 true", god.said("think lua(" + mod + ",count)"));
+  }
+
+  @Test
+  void failedListsRaiseAndOtherFunctionsAreNotThere() throws IOException {
+    String mod =
+        module(
+            alice,
+            "Asker",
+            "local M = {}",
+            "function M.try(name, ...) return select(2, pcall(mush.list[name], ...)) end",
+            "function M.has(name) return mush.list[name] ~= nil end",
+            "return M");
+    String call = "think lua(" + mod + ",try,";
+    String denied = "no such object, or permission denied";
+    assertTrue(alice.said(call + "children,#1)").endsWith("children: #-1 NO PERMISSION TO USE"));
+    assertTrue(alice.said(call + "lcon,#1)").endsWith("lcon: " + denied));
+    assertTrue(alice.said(call + "lattr,nowhere)").endsWith("lattr: #-1 NO MATCH"));
+    assertTrue(alice.said(call + "ports,me)").endsWith("ports: " + denied));
+    assertTrue(alice.said(call + "lparent,#1)").endsWith("PERMISSION DENIED"));
+    assertTrue(alice.said(call + "lcon)").contains("EXPECTS 1 ARGUMENTS"));
+    for (String name : List.of("name", "set", "words", "search", "iter", "nosuch")) {
+      assertEquals("0", alice.said("think lua(" + mod + ",has," + name + ")"), name);
+    }
+    // a function behind function_access is still a listing function
+    god.command("@admin function_access=lwho wizard");
+    assertEquals("1", alice.said("think lua(" + mod + ",has,lwho)"));
+    assertTrue(alice.said(call + "lwho)").endsWith("PERMISSION DENIED"));
+  }
+
   @Test
   void libraryModulesAreForEveryone() throws IOException {
     // lua_library's object is #3, the first thing made

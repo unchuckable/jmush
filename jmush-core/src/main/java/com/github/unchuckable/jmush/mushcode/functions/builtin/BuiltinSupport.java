@@ -282,16 +282,4 @@ final class BuiltinSupport {
 
   /** {@code #-1}: C's {@code NOTHING} as a function result. */
   static final Value NOTHING = Value.ofDbRef(DbRef.NOTHING);
-
-  /**
-   * Appends {@code ref} to the space-separated dbref list in {@code out} -- C's {@code if (*bufc !=
-   * bb_p) safe_chr(' ', ...); safe_dbref(...)} -- for {@code lcon()}, {@code children()} and the
-   * like.
-   */
-  static void appendDbRefWord(StringBuilder out, DbRef ref) {
-    if (out.length() > 0) {
-      appendSafeChar(out, ' ');
-    }
-    appendDbRef(out, ref);
-  }
 }

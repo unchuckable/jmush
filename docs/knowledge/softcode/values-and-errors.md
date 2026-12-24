@@ -38,8 +38,8 @@ tags: [value, numbers]
   `Value.of("")` and `ofInt` for -128..1024 return shared instances (as does `ofDbRef`, one per
   dbref number; `iter`, `list`, `map` and `filter` take their lists' dbrefs from there too, through
   `BuiltinSupport.splitValues` and `Value.ofElement`), so never compare `Value`s with `==`
-  (`equals`/`hashCode` are by text; `Value` and every node class are `final`, and each node's
-  `toString()` is a source-like debugging form).
+  (`equals`/`hashCode` are by text; every node class is `final`, `Value` but for its one
+  subclass `ListValue`, and each node's `toString()` is a source-like debugging form).
   `ofDouble`'s string formatting exactly replicates `fval()` (`%.6f`, strip trailing fractional
   zeros, normalize `-0`), with the `%.Nf` step done by `Value.formatFixed` — the double's exact
   binary value rounded half-even, like glibc, *not* `String.format` (which rounds the shortest
@@ -48,5 +48,11 @@ tags: [value, numbers]
   (used by `ifelse()`; the context is for `booleans_oldstyle`): a non-numeric non-empty string is
   truthy here (unlike `atoi()` truncation, which `not()`/`and()`/`or()` use and treats it as falsy)
   — don't conflate the three.
+
+- `ListValue` — what a listing function (`@MushFunction(lists = true)`: `lcon`, `lattr`, `lwho`, ...)
+  returns when it succeeds: a `Value` whose text is cut at the LBUF by C's rule for that function
+  (`ofDbRefs`/`ofNumbers` anywhere, `ofNames` by `safe_str`, `of` for a text joined otherwise), plus
+  all its elements, uncut (`items()`), for scripts (`mush.list`). Mushcode only ever sees the text;
+  using `items()` there would need the text uncut and split on the same separator.
 
 See also: [Built-in functions](builtin-functions.md).

@@ -18,6 +18,7 @@ import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
+import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.Queue;
@@ -267,11 +268,34 @@ final class LuaCall {
     define(mush, "iterAttr", (s, args) -> host(() -> iterAttr(args)));
     define(mush, "names", (s, args) -> host(() -> names(args.arg(1).checkTable())));
 
+    mush.rawset("fn", lookup(this::function));
+    mush.rawset("list", lookup(this::listFunction));
+  }
+
+  private interface Lookup {
+    /** The function {@code name} stands for, or {@code null}. */
+    LibFunction.ManyArgs find(String name);
+  }
+
+  /** A table whose functions are made when first asked for, and kept in it. */
+  private LuaTable lookup(Lookup lookup) throws LuaError {
     LuaTable functions = new LuaTable();
     LuaTable meta = new LuaTable();
-    define(meta, "__index", (s, args) -> function(args.arg(1).checkTable(), args.arg(2)));
+    define(
+        meta,
+        "__index",
+        (s, args) -> {
+          String name = CLocale.toLower(args.arg(2).checkString());
+          LibFunction.ManyArgs body = lookup.find(name);
+          if (body == null) {
+            return Constants.NIL;
+          }
+          LuaValue function = RegisteredFunction.ofV(name, body).create();
+          args.arg(1).checkTable().rawset(name, function);
+          return function;
+        });
     functions.setMetatable(state, meta);
-    mush.rawset("fn", functions);
+    return functions;
   }
 
   private static void define(LuaTable table, String name, LibFunction.ManyArgs body) {
@@ -422,28 +446,50 @@ final class LuaCall {
     return Constants.NONE;
   }
 
-  /** {@code mush.fn.<name>}: made when first asked for, and kept in the table. */
-  private Varargs function(LuaTable functions, LuaValue key) throws LuaError {
-    String name = CLocale.toLower(key.checkString());
+  /** {@code mush.fn.<name>}: a function's text. */
+  private LibFunction.ManyArgs function(String name) {
     FunctionRegistry.FunctionEntry entry = findFunction(name);
     if (entry == null) {
-      return Constants.NIL;
+      return null;
     }
     boolean isEval = entry == frame.parser().functions().lookup("eval");
-    LuaValue function =
-        RegisteredFunction.ofV(
-                name,
-                (s, args) ->
-                    host(
-                        () -> {
-                          if (isEval && args.count() == 1) {
-                            throw new LuaError("use mush.eval to evaluate text");
-                          }
-                          return string(call(entry, texts(args, 1)));
-                        }))
-            .create();
-    functions.rawset(name, function);
-    return function;
+    return (s, args) ->
+        host(
+            () -> {
+              if (isEval && args.count() == 1) {
+                throw new LuaError("use mush.eval to evaluate text");
+              }
+              return string(call(entry, texts(args, 1)));
+            });
+  }
+
+  /** {@code mush.list.<name>}: a listing function's elements as a table, none cut off. */
+  private LibFunction.ManyArgs listFunction(String name) {
+    FunctionRegistry.FunctionEntry entry = findFunction(name);
+    return entry == null || !entry.lists()
+        ? null
+        : (s, args) -> host(() -> list(name, result(entry, texts(args, 1))));
+  }
+
+  /** The elements of what {@code name} returned; anything but a list is its way of failing. */
+  private LuaTable list(String name, Value result) throws LuaError {
+    if (!(result instanceof ListValue list)) {
+      String text = result.asString();
+      throw new LuaError(
+          name
+              + ": "
+              + (text.isEmpty() || text.equals("#-1")
+                  ? "no such object, or permission denied"
+                  : text));
+    }
+    engine.checkLimits();
+    LuaTable table = new LuaTable();
+    int count = 0;
+    for (String item : list.items()) {
+      engine.step();
+      table.rawset(++count, string(item));
+    }
+    return table;
   }
 
   private FunctionRegistry.FunctionEntry findFunction(String name) {
@@ -464,8 +510,12 @@ final class LuaCall {
     return false;
   }
 
-  /** The result of a built-in, a refusal (arguments, permission, limit) raised as an error. */
   private String call(FunctionRegistry.FunctionEntry entry, List<String> args) throws LuaError {
+    return result(entry, args).asString();
+  }
+
+  /** The result of a built-in, a refusal (arguments, permission, limit) raised as an error. */
+  private Value result(FunctionRegistry.FunctionEntry entry, List<String> args) throws LuaError {
     List<Expression> values = new ArrayList<>(args.size());
     if (entry.catenateArgs()) {
       values.add(Value.of(String.join(",", args)));
@@ -480,7 +530,7 @@ final class LuaCall {
     if (state.refusal() == result) {
       throw new LuaError(result.asString());
     }
-    return result.asString();
+    return result;
   }
 
   /** {@code mush.get(object, attribute)}: {@code get()}'s text, {@code nil} for no such object. */

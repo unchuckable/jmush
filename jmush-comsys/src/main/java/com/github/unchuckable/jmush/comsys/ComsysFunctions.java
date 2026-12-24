@@ -2,11 +2,14 @@ package com.github.unchuckable.jmush.comsys;
 
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
-import com.github.unchuckable.jmush.mushcode.Lbuf;
+import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import java.util.ArrayList;
+import java.util.List;
 
 /** The comsys functions ({@code funceval.c}'s {@code fun_cwho}). */
 public final class ComsysFunctions {
@@ -20,7 +23,7 @@ public final class ComsysFunctions {
    * players only while connected and, if DARK, to those who may see hidden players. For the
    * channel's owner and COMM_ALL.
    */
-  @MushFunction(name = "cwho")
+  @MushFunction(name = "cwho", lists = true)
   public static Value cwho(ExecutionContext ctx, Value channel) {
     Database db = ctx.database();
     Comsys comsys = Comsys.of(db);
@@ -32,19 +35,15 @@ public final class ComsysFunctions {
     if (!comsys.enabled || (!Comsys.commAll(db, player) && !player.getDbRef().equals(chp.owner))) {
       return Value.of("#-1 NO PERMISSION TO USE");
     }
-    StringBuilder out = new StringBuilder();
+    List<DbRef> found = new ArrayList<>();
     for (Channel.Member m : chp.connected) {
       MushObject x = db.get(m.player);
       if (!Comsys.isPlayer(x)
           || (Comsys.connected(x)
               && (!Comsys.hidden(x) || AttributeAccess.seeHidden(db, player)))) {
-        if (!out.isEmpty()) {
-          out.append(' ');
-        }
-        m.player.appendTo(out);
+        found.add(m.player);
       }
     }
-    // safe_chr and safe_tprintf_str cut at the LBUF
-    return Value.of(Lbuf.cap(out.toString()));
+    return ListValue.ofDbRefs(found);
   }
 }

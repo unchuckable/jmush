@@ -5,14 +5,17 @@ import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.Connections.Connected;
 import com.github.unchuckable.jmush.model.Database;
+import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectMatching;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
-import com.github.unchuckable.jmush.mushcode.Lbuf;
+import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.MushErrors;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Server-information functions: {@code version}, {@code mudname}, {@code config}, and the
@@ -55,39 +58,33 @@ public final class InfoFunctions {
    * {@code lwho()}: the players on every logged-in connection, newest first -- one with several
    * connections that often; DARK ones only for See_Hidden.
    */
-  @MushFunction(name = "lwho")
+  @MushFunction(name = "lwho", lists = true)
   public static Value lwho(ExecutionContext ctx) {
     boolean seeHidden = AttributeAccess.seeHidden(ctx.database(), ctx.getExecutor());
-    StringBuilder out = new StringBuilder();
+    List<DbRef> found = new ArrayList<>();
     for (Connected c : ctx.database().connections().connected()) {
       if (seeHidden || !c.player().hasFlag(Flag.DARK)) {
-        if (!out.isEmpty()) {
-          Lbuf.appendTruncating(out, " ");
-        }
-        Lbuf.appendTruncating(out, c.player().getDbRef().toString());
+        found.add(c.player().getDbRef());
       }
     }
-    return Value.of(out.toString());
+    return ListValue.ofDbRefs(found);
   }
 
   /** {@code ports(player)}: the descriptor numbers of a player's connections, for wizards. */
-  @MushFunction(name = "ports")
+  @MushFunction(name = "ports", lists = true)
   public static Value ports(ExecutionContext ctx, Value name) {
     Database db = ctx.database();
     if (!AttributeAccess.isWizard(db, ctx.getExecutor())) {
       return Value.of("");
     }
     MushObject target = ObjectMatching.lookupPlayer(db, ctx.getExecutor(), name.asString());
-    StringBuilder out = new StringBuilder();
+    List<String> found = new ArrayList<>();
     for (Connected c : db.connections().connected()) {
       if (c.player() == target) {
-        if (!out.isEmpty()) {
-          Lbuf.appendTruncating(out, " ");
-        }
-        Lbuf.appendTruncating(out, Integer.toString(c.port()));
+        found.add(Integer.toString(c.port()));
       }
     }
-    return Value.of(out.toString());
+    return ListValue.ofNumbers(found);
   }
 
   /** {@code conn(player)}: seconds since the player's oldest connection logged in, or -1. */

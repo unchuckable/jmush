@@ -274,7 +274,12 @@ public final class PatchFunctions {
    * {@code lattrlimit(obj,0)} is {@code lattr(obj)}. Production-verified: a negative start is 0, a
    * negative max lists nothing, an object that doesn't match answers as {@code lattr()} does.
    */
-  @MushFunction(name = "lattrlimit", minArgs = 2, maxArgs = 3, patch = ProductionPatch.LATTRLIMIT)
+  @MushFunction(
+      name = "lattrlimit",
+      lists = true,
+      minArgs = 2,
+      maxArgs = 3,
+      patch = ProductionPatch.LATTRLIMIT)
   public static Value lattrlimit(ExecutionContext ctx, List<Value> args) {
     int max = args.size() > 2 ? args.get(2).atoi() : 0;
     return AttributeFunctions.listAttributes(ctx, args.get(0), startArg(args, 1), max);

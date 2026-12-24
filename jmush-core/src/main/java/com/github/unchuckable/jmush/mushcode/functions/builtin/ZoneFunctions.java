@@ -12,8 +12,10 @@ import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
+import com.github.unchuckable.jmush.mushcode.ListValue;
 import com.github.unchuckable.jmush.mushcode.Value;
 import com.github.unchuckable.jmush.mushcode.functions.MushFunction;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -46,13 +48,13 @@ public final class ZoneFunctions {
   }
 
   /** {@code inzone(zone)}: the rooms zoned to {@code zone} -- see {@link #scanZone}. */
-  @MushFunction(name = "inzone")
+  @MushFunction(name = "inzone", lists = true)
   public static Value inzone(ExecutionContext ctx, Value zone) {
     return scanZone(ctx, zone.asString(), ObjectType.ROOM);
   }
 
   /** {@code zwho(zone)}: the players zoned to {@code zone} -- see {@link #scanZone}. */
-  @MushFunction(name = "zwho")
+  @MushFunction(name = "zwho", lists = true)
   public static Value zwho(ExecutionContext ctx, Value zone) {
     return scanZone(ctx, zone.asString(), ObjectType.PLAYER);
   }
@@ -74,17 +76,17 @@ public final class ZoneFunctions {
       return Value.of("#-1 NO PERMISSION TO USE");
     }
     DbRef target = it == null ? DbRef.NOTHING : it.getDbRef();
-    StringBuilder out = new StringBuilder();
+    List<DbRef> found = new ArrayList<>();
     for (int i = 0; i < db.top(); i++) { // ascending dbref
       MushObject object = db.get(i);
       if (object == null) {
         continue;
       }
       if (object.getType() == type && object.getZone().equals(target)) {
-        BuiltinSupport.appendDbRefWord(out, object.getDbRef());
+        found.add(object.getDbRef());
       }
     }
-    return Value.of(out.toString());
+    return ListValue.ofDbRefs(found);
   }
 
   /**

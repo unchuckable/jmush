@@ -52,6 +52,7 @@ public final class FunctionRegistry {
       boolean catenateArgs,
       boolean lazy,
       boolean rawArgs,
+      boolean lists,
       UserFunction userFunction,
       int fixedArgs,
       Predicate<ExecutionContext> guard) {
@@ -59,7 +60,7 @@ public final class FunctionRegistry {
     /** A built-in function's entry. */
     public FunctionEntry(
         MushFunctionHandler handler, boolean catenateArgs, boolean lazy, boolean rawArgs) {
-      this(handler, catenateArgs, lazy, rawArgs, null, FunctionAdapter.VARIABLE_ARGS, null);
+      this(handler, catenateArgs, lazy, rawArgs, false, null, FunctionAdapter.VARIABLE_ARGS, null);
     }
 
     /**
@@ -78,6 +79,7 @@ public final class FunctionRegistry {
           catenateArgs,
           lazy,
           rawArgs,
+          lists,
           userFunction,
           fixedArgs,
           guard);
@@ -197,6 +199,7 @@ public final class FunctionRegistry {
                 annotation.catenateArgs(),
                 annotation.lazy(),
                 annotation.rawArgs(),
+                annotation.lists(),
                 null,
                 FunctionAdapter.fixedArgs(method, annotation),
                 null);
@@ -340,6 +343,7 @@ public final class FunctionRegistry {
             false,
             function.noEval(),
             function.noEval(),
+            false,
             function,
             FunctionAdapter.VARIABLE_ARGS,
             guard));
@@ -420,7 +424,14 @@ public final class FunctionRegistry {
           return limitError != null ? limitError : state.refuse(PERMISSION_DENIED);
         };
     return new FunctionEntry(
-        handler, entry.catenateArgs(), entry.lazy(), entry.rawArgs(), null, fixed, allowed);
+        handler,
+        entry.catenateArgs(),
+        entry.lazy(),
+        entry.rawArgs(),
+        entry.lists(),
+        null,
+        fixed,
+        allowed);
   }
 
   /**
