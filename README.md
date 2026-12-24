@@ -226,7 +226,7 @@ quotas, guests, site rules, help files, channels, mail, SQL, saving, importing a
 - Host name lookups: `WHO` and site rules use IP addresses
 - Text beyond ASCII from players, which TinyMUSH 3.0 doesn't accept either
 
-**Not planned:** TinyMUSH's Tcl functions. An embedded Lua is the likely alternative.
+**Not planned:** TinyMUSH's Tcl functions. The `jmush-lua` module takes their place.
 
 ## Credits
 
