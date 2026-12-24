@@ -4,16 +4,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-jmush is a Java re-implementation of TinyMUSH (a text-based multiplayer game/MOO server). It covers the server, commands, queue and persistence, with the comsys, `@mail`, the HTTP API and SQL as modules; what softcode and players observe must match TinyMUSH 3.0.
+jmush is a Java re-implementation of TinyMUSH (a text-based multiplayer game/MOO server). It covers the server, commands, queue and persistence, with the comsys, `@mail`, the HTTP API, SQL and Lua scripting as modules; what softcode and players observe must match TinyMUSH 3.0.
 
 ## Commands
 
-The build is multi-module (DESIGN.md's module decision): the parent `pom.xml` lists `jmush-core` (the server and the module API; its tests are also published as a test-jar, so modules can reuse the oracle harness), `jmush-comsys` (the comsys, the first module), `jmush-mail` (`@mail`), `jmush-http` (the HTTP API), `jmush-sql` (`@sql`/`sql()`) and `jmush-flatfile` (the offline TinyMUSH flatfile tool). Optional subsystems are modules of their own, depending only on `jmush-core`.
+The build is multi-module (DESIGN.md's module decision): the parent `pom.xml` lists `jmush-core` (the server and the module API; its tests are also published as a test-jar, so modules can reuse the oracle harness), `jmush-comsys` (the comsys, the first module), `jmush-mail` (`@mail`), `jmush-http` (the HTTP API), `jmush-sql` (`@sql`/`sql()`), `jmush-lua` (Lua scripts) and `jmush-flatfile` (the offline TinyMUSH flatfile tool). Optional subsystems are modules of their own, depending only on `jmush-core`.
 
 - Build and run tests: `mvn clean install`
 - Run a jmush server behind a relay (players stay connected through `@restart`): `mvn -Prelay -pl jmush-core compile exec:exec` (see `docs/knowledge/server/relay-and-restart.md`)
 - Build the container image (`jmush`: the server, or `relay`, by its command; the build runs in Docker, no host JDK needed): `docker/build.sh [--push] [<tag>]`, image name from `$JMUSH_IMAGE`; `docker/k8s-deploy.yml` runs it on Kubernetes (see `docker/README.md`)
-- Run a jmush server: `mvn -Prun -pl jmush-core compile exec:exec` (`-Djmush.conf=...` for another config; `game/netmush.conf` listens on port 6260 and enables the comsys, mail, http (HTTP on 6262) and sql (unconnected until `sql_database` is set) modules, whose jars `mvn install` copies into the git-ignored `game/modules`; a new game is `Wizard`/`potrzebie`, saved to the git-ignored `game/data/jmush.db` at checkpoints, `@dump` and shutdown -- delete it to start over; its log is the git-ignored `game/logs/jmush.log`, see `docs/knowledge/server/logging.md`)
+- Run a jmush server: `mvn -Prun -pl jmush-core compile exec:exec` (`-Djmush.conf=...` for another config; `game/netmush.conf` listens on port 6260 and enables the comsys, mail, http (HTTP on 6262) sql (unconnected until `sql_database` is set) and lua modules, whose jars `mvn install` copies into the git-ignored `game/modules`; a new game is `Wizard`/`potrzebie`, saved to the git-ignored `game/data/jmush.db` at checkpoints, `@dump` and shutdown -- delete it to start over; its log is the git-ignored `game/logs/jmush.log`, see `docs/knowledge/server/logging.md`)
 - Import a TinyMUSH 3.0 flatfile into a new jmush dump: `mvn -q -pl jmush-flatfile compile exec:exec -Dflatfile.args="import <flatfile> <jmush.db> [comsys=<comsys.db>] [mail=<mail.db>]"` (flatten a GDBM database first with C's own `dbconvert <gdbm> x < <structure db> > <flatfile>`; the tool never overwrites a dump; modules' files go through the converters in `game/modules`' jars, so `mvn install` first; `help` lists them)
 - Export a jmush dump back to TinyMUSH 3.0 files: `-Dflatfile.args="export <jmush.db> <flatfile> [comsys=<comsys.db>] [mail=<mail.db>]"` (C's `dbconvert <gdbm> i < <flatfile>` loads it; never overwrites a file)
 - Run tests only: `mvn test`
@@ -29,7 +29,7 @@ Java target is 21 (see `pom.xml`'s `maven.compiler.release`); the codebase alrea
 
 ## Where the details are
 
-`docs/knowledge/index.md` lists topic files on how the code works now (Open Knowledge Format: Markdown with a short header). Before changing an area, read its topic there; it names the C functions ported, the quirks kept on purpose, and the tests. `jmush-comsys`, `jmush-mail`, `jmush-http`, `jmush-sql` and `jmush-flatfile` each have a `CLAUDE.md` of their own. `DESIGN.md` holds decisions, plans and the listed divergences from C.
+`docs/knowledge/index.md` lists topic files on how the code works now (Open Knowledge Format: Markdown with a short header). Before changing an area, read its topic there; it names the C functions ported, the quirks kept on purpose, and the tests. `jmush-comsys`, `jmush-mail`, `jmush-http`, `jmush-sql`, `jmush-lua` and `jmush-flatfile` each have a `CLAUDE.md` of their own. `DESIGN.md` holds decisions, plans and the listed divergences from C.
 
 When a change makes a topic wrong or incomplete, update it in the same commit. Describe the current state, not how it came about; a new topic file also gets a line in the index. Put something in this file only if it matters for every session.
 

@@ -20,7 +20,12 @@ public final class AttributeAccess {
    * A looked-up attribute: its text ({@code ""} if none was found), its effective owner and its
    * instance flags -- what {@code atr_get}/{@code atr_pget} hand back through their out-parameters.
    */
-  public record Resolved(String text, DbRef owner, Set<AttributeFlag> flags) {
+  public record Resolved(
+      String text, DbRef owner, Set<AttributeFlag> flags, AttributeScript script) {
+    public Resolved(String text, DbRef owner, Set<AttributeFlag> flags) {
+      this(text, owner, flags, null);
+    }
+
     public boolean isEmpty() {
       return text.isEmpty();
     }
@@ -100,7 +105,7 @@ public final class AttributeAccess {
 
   private static Resolved resolve(AttributeValue value, MushObject thing) {
     DbRef owner = value.owner() != null ? value.owner() : thing.getOwner();
-    return new Resolved(value.text(), owner, value.flags());
+    return new Resolved(value.text(), owner, value.flags(), value.script());
   }
 
   private static Resolved empty(MushObject thing) {

@@ -255,7 +255,7 @@ public final class LocationFunctions {
             ? matchThing(ctx, lookerArg.asString())
             : Matching.matchControlled(ctx, lookerArg.asString());
     if (!MushObject.isGood(looker)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     String flags = flagsArg.asString();
     ObjectType preferred = null;

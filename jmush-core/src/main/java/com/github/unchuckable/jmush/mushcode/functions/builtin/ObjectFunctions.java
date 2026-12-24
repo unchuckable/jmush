@@ -213,7 +213,7 @@ public final class ObjectFunctions {
       return Value.of(MushErrors.NO_MATCH);
     }
     if (!AttributeAccess.examinable(ctx, player, it)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     StringBuilder out = new StringBuilder(it.getDbRef().toString());
     MushObject current = it;
@@ -308,7 +308,7 @@ public final class ObjectFunctions {
       return Value.of(MushErrors.NOT_FOUND);
     }
     if (!flagsPublicTo(ctx, it)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     Optional<Flag> flag = db.flagByName(flagName.asString());
     return Value.ofInt(
@@ -360,7 +360,7 @@ public final class ObjectFunctions {
       return Value.of(MushErrors.NOT_FOUND);
     }
     if (!flagsPublicTo(ctx, it)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     Optional<Power> power = Power.forName(powerName.asString());
     return Value.ofInt(power.isPresent() && it.hasPower(power.get()) ? 1 : 0);
@@ -468,7 +468,7 @@ public final class ObjectFunctions {
       return Value.of(MushErrors.NO_MATCH);
     }
     if (!AttributeAccess.examinable(ctx, player, thing)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     Optional<AttributeDefinition> attribute = db.attributes().byName(attr.asString());
     if (attribute.isEmpty()) {
@@ -626,7 +626,7 @@ public final class ObjectFunctions {
       return Value.of(MushErrors.NO_MATCH);
     }
     if (!AttributeAccess.examinable(ctx, ctx.getExecutor(), it)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     if (pattern.asString().isEmpty()) {
       return Value.of("#-1 NO SUCH ATTRIBUTE");
@@ -805,7 +805,7 @@ public final class ObjectFunctions {
     }
     MushObject thing = matchThing(ctx, text);
     if (thing == null || !AttributeAccess.examinable(ctx, ctx.getExecutor(), thing)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     return Value.ofInt(memoryUsage(ctx.database(), thing));
   }
@@ -816,7 +816,7 @@ public final class ObjectFunctions {
     Database db = ctx.database();
     MushObject owner = matchThing(ctx, who.asString());
     if (owner == null || !AttributeAccess.examinable(ctx, ctx.getExecutor(), owner)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     int total = 0;
     for (int i = 0; i < db.top(); i++) {

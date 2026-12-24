@@ -17,7 +17,7 @@
     <module>jmush-mail</module>
     <module>jmush-http</module>
     <module>jmush-sql</module>
-  </modules>
+    <module>jmush-lua</module>  </modules>
   <properties>
   	<maven.compiler.release>21</maven.compiler.release>
 	<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

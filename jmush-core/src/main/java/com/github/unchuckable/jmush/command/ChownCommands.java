@@ -190,6 +190,7 @@ final class ChownCommands {
         attribute,
         AttributeValue.builder()
             .text(value.text())
+            .script(value.script())
             .flags(value.flags())
             .setterOwner(owner.getDbRef())
             .objectOwner(thing.getOwner())
@@ -215,6 +216,8 @@ final class ChownCommands {
             entry.getKey(),
             AttributeValue.builder()
                 .text(value.text())
+                .script(value.script())
+                .script(value.script())
                 .flags(value.flags())
                 .setterOwner(owner)
                 .objectOwner(owner)

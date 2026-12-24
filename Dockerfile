@@ -11,14 +11,14 @@ WORKDIR /src
 COPY . .
 # tests run in CI, not here
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -q install -DskipTests -pl jmush-core,jmush-comsys,jmush-mail,jmush-http,jmush-sql -am \
+    mvn -B -q install -DskipTests -pl jmush-core,jmush-comsys,jmush-mail,jmush-http,jmush-sql,jmush-lua -am \
  && mvn -B -q dependency:copy-dependencies -pl jmush-core -DincludeScope=runtime \
       -DoutputDirectory=/out/lib \
  && find jmush-core/target -maxdepth 1 -name 'jmush-core-*.jar' ! -name '*-tests.jar' \
       -exec cp {} /out/lib/ \; \
  && mkdir -p /out/modules \
  && cp -r game/modules/. /out/modules/ \
- && mvn -B -q dependency:copy-dependencies -pl jmush-core,jmush-sql -DincludeScope=runtime \
+ && mvn -B -q dependency:copy-dependencies -pl jmush-core,jmush-sql,jmush-lua -DincludeScope=runtime \
       -Dclassifier=sources -DexcludeArtifactIds=sqlite-jdbc -DoutputDirectory=/out/licenses/sources
 
 # every third-party jar the image ships needs its entry (and licence) in licenses/THIRD-PARTY.txt

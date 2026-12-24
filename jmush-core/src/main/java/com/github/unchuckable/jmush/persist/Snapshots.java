@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.persist;
 import com.github.unchuckable.jmush.log.GameLog;
 import com.github.unchuckable.jmush.log.LogCategory;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
+import com.github.unchuckable.jmush.model.AttributeScript;
 import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
@@ -35,7 +36,8 @@ public final class Snapshots {
       }
       AttributeValue value = e.getValue();
       attributes.add(
-          new AttributeRecord(definition.id(), value.text(), value.owner(), value.flags()));
+          new AttributeRecord(
+              definition.id(), value.text(), value.owner(), value.flags(), value.script() != null));
     }
     EnumSet<Flag> flags =
         object.getFlags().isEmpty()
@@ -149,7 +151,16 @@ public final class Snapshots {
               .log("a value of an attribute that isn't defined, left out");
           continue;
         }
-        object.setAttribute(definition, new AttributeValue(a.text(), a.owner(), a.flags()));
+        AttributeScript script = null;
+        if (a.script()) {
+          script =
+              AttributeScript.decode(a.text())
+                  .orElseThrow(
+                      () ->
+                          new IllegalStateException(
+                              "#" + object.getDbRef().number() + ": unreadable script"));
+        }
+        object.setAttribute(definition, new AttributeValue(a.text(), a.owner(), a.flags(), script));
       }
       db.add(object);
       if (object.getType() == ObjectType.PLAYER) {

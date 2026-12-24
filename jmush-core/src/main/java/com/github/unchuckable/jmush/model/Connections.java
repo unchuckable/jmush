@@ -166,6 +166,31 @@ public interface Connections {
     return null;
   }
 
+  /** A connection's input being collected raw, such as {@code @script}'s upload. */
+  interface LineCapture {
+    /**
+     * Takes the next line, as typed (tabs and 8-bit characters included, an empty one too; one that
+     * was cut for length ends in NUL). Non-null ends the capture: what to tell the player.
+     */
+    String line(String line);
+
+    /** Typed lines that would bring a new connection to this state ({@code @restart}). */
+    List<String> replay();
+  }
+
+  /** Whether {@code player} is typing the command being run (not the queue or another object). */
+  default boolean isTyping(MushObject player) {
+    return false;
+  }
+
+  /**
+   * Gives the next lines of the connection {@code player} is typing on to {@code capture}; false if
+   * {@link #isTyping} is.
+   */
+  default boolean capture(MushObject player, LineCapture capture) {
+    return false;
+  }
+
   /**
    * A player's pending {@code @program} (C's {@code PROG}): who started it ({@code wait_cause},
    * whose commands run) and the {@code %q} registers they'll have. The commands are the player's

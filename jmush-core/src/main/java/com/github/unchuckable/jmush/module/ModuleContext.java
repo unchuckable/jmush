@@ -31,6 +31,7 @@ public final class ModuleContext {
   final List<ObjectListener> objectListeners = new ArrayList<>();
   final List<DumpListener> dumpListeners = new ArrayList<>();
   SectionHandler section;
+  final List<ScriptLanguage> scriptLanguages = new ArrayList<>();
   final Map<String, HttpRoute> httpRoutes = new LinkedHashMap<>();
 
   ModuleContext(MushModule module, MushConfig config, Database database) {
@@ -111,6 +112,11 @@ public final class ModuleContext {
    */
   public void http(String prefix, HttpRoute route) {
     httpRoutes.put(prefix, route);
+  }
+
+  /** Lets {@code @script} upload {@code language}'s scripts. */
+  public void scriptLanguage(ScriptLanguage language) {
+    scriptLanguages.add(language);
   }
 
   /**

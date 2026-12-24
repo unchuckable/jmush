@@ -74,7 +74,7 @@ public final class SideEffectFunctions {
   @MushFunction(name = "link")
   public static Value link(ExecutionContext ctx, Value what, Value where) {
     if (refused(ctx, "@link")) {
-      return NOPERM;
+      return ctx.command().refuse(NOPERM);
     }
     BuildCommands.link(ctx, ctx.getExecutor(), what.asString(), where.asString());
     return EMPTY;
@@ -84,7 +84,7 @@ public final class SideEffectFunctions {
   @MushFunction(name = "tel")
   public static Value tel(ExecutionContext ctx, Value what, Value where) {
     if (refused(ctx, "@teleport")) {
-      return NOPERM;
+      return ctx.command().refuse(NOPERM);
     }
     MoveCommands.teleport(
         ctx, ctx.getExecutor(), ctx.database(), 0, what.asString(), where.asString());
@@ -99,7 +99,7 @@ public final class SideEffectFunctions {
   @MushFunction(name = "program", patch = ProductionPatch.PROGRAM_FUNCTION)
   public static Value program(ExecutionContext ctx, Value player, Value command) {
     if (refused(ctx, "@program")) {
-      return NOPERM;
+      return ctx.command().refuse(NOPERM);
     }
     ProgramCommands.program(
         ctx, ctx.getExecutor(), ctx.database(), player.asString(), command.asString());
@@ -110,7 +110,7 @@ public final class SideEffectFunctions {
   @MushFunction(name = "wipe")
   public static Value wipe(ExecutionContext ctx, Value what) {
     if (refused(ctx, "@wipe")) {
-      return NOPERM;
+      return ctx.command().refuse(NOPERM);
     }
     SetCommands.wipe(ctx, ctx.getExecutor(), what.asString());
     return EMPTY;
@@ -120,7 +120,7 @@ public final class SideEffectFunctions {
   @MushFunction(name = "pemit")
   public static Value pemit(ExecutionContext ctx, Value list, Value message) {
     if (refused(ctx, "@pemit")) {
-      return NOPERM;
+      return ctx.command().refuse(NOPERM);
     }
     SpeechCommands.pemitList(ctx, ctx.getExecutor(), list.asString(), message.asString(), false);
     return EMPTY;
@@ -130,7 +130,7 @@ public final class SideEffectFunctions {
   @MushFunction(name = "remit")
   public static Value remit(ExecutionContext ctx, Value list, Value message) {
     if (refused(ctx, "@pemit")) {
-      return NOPERM;
+      return ctx.command().refuse(NOPERM);
     }
     SpeechCommands.pemitList(ctx, ctx.getExecutor(), list.asString(), message.asString(), true);
     return EMPTY;
@@ -140,7 +140,7 @@ public final class SideEffectFunctions {
   @MushFunction(name = "force")
   public static Value force(ExecutionContext ctx, Value what, Value command) {
     if (refused(ctx, "@force")) {
-      return NOPERM;
+      return ctx.command().refuse(NOPERM);
     }
     ControlCommands.force(ctx, ctx.getExecutor(), what.asString(), command.asString());
     return EMPTY;
@@ -153,7 +153,7 @@ public final class SideEffectFunctions {
       arityMessage = MushFunction.ArityMessage.TOO_FEW_ARGUMENTS)
   public static Value trigger(ExecutionContext ctx, List<Value> args) {
     if (refused(ctx, "@trigger")) {
-      return NOPERM;
+      return ctx.command().refuse(NOPERM);
     }
     List<String> rest = new ArrayList<>(args.size() - 1);
     for (int i = 1; i < args.size(); i++) {
@@ -239,13 +239,13 @@ public final class SideEffectFunctions {
     switch (type) {
       case 'r' -> {
         if (refused(ctx, "@dig")) {
-          return NOPERM;
+          return ctx.command().refuse(NOPERM);
         }
         thing = BuildCommands.createObject(ctx, player, ObjectType.ROOM, name, 0);
       }
       case 'e' -> {
         if (refused(ctx, "@open")) {
-          return NOPERM;
+          return ctx.command().refuse(NOPERM);
         }
         thing = BuildCommands.createObject(ctx, player, ObjectType.EXIT, name, 0);
         if (thing != null) {
@@ -254,7 +254,7 @@ public final class SideEffectFunctions {
       }
       default -> {
         if (refused(ctx, "@create")) {
-          return NOPERM;
+          return ctx.command().refuse(NOPERM);
         }
         int cost = db.config().createMinCost();
         String costText = args.get(1).asString();
@@ -284,7 +284,7 @@ public final class SideEffectFunctions {
   @MushFunction(name = "set")
   public static Value set(ExecutionContext ctx, Value objectText, Value flagText) {
     if (refused(ctx, "@set")) {
-      return NOPERM;
+      return ctx.command().refuse(NOPERM);
     }
     MushObject player = ctx.getExecutor();
     Database db = ctx.database();
@@ -306,7 +306,7 @@ public final class SideEffectFunctions {
         return Value.of(prefix + "#-1 ATTRIBUTE NOT PRESENT ON OBJECT");
       }
       if (!AttributeAccess.setAttr(ctx, player, thing, target.attribute(), own.flags())) {
-        return Value.of(prefix + MushErrors.PERMISSION_DENIED);
+        return ctx.command().refuse(Value.of(prefix + MushErrors.PERMISSION_DENIED));
       }
       Set<AttributeFlag> flags = EnumSet.noneOf(AttributeFlag.class);
       flags.addAll(own.flags());
@@ -320,14 +320,38 @@ public final class SideEffectFunctions {
     }
     MushObject thing = Matching.matchControlled(ctx, spec);
     if (thing == null) {
-      return NOTHING;
+      return ctx.command().refuse(NOTHING);
     }
     int colon = flag.indexOf(':');
     if (colon < 0) {
       SetCommands.setFlag(ctx, 0, thing, flag);
       return EMPTY;
     }
-    Optional<AttributeDefinition> created = db.attributes().getOrCreate(flag.substring(0, colon));
+    return writeAttribute(ctx, thing, flag.substring(0, colon), flag.substring(colon + 1), true);
+  }
+
+  /**
+   * {@code set(object, attribute:text)} with the parts apart and the text taken literally (a
+   * leading {@code _} doesn't copy another attribute), for a module: the same checks; {@code ""} or
+   * why not. The caller answers for {@code function_access} on {@code set}.
+   */
+  public static Value setLiteral(
+      ExecutionContext ctx, String object, String attribute, String text) {
+    if (refused(ctx, "@set")) {
+      return ctx.command().refuse(NOPERM);
+    }
+    MushObject thing = Matching.matchControlled(ctx, object);
+    if (thing == null) {
+      return ctx.command().refuse(NOTHING);
+    }
+    return writeAttribute(ctx, thing, attribute, text, false);
+  }
+
+  private static Value writeAttribute(
+      ExecutionContext ctx, MushObject thing, String name, String text, boolean mayCopy) {
+    MushObject player = ctx.getExecutor();
+    Database db = ctx.database();
+    Optional<AttributeDefinition> created = db.attributes().getOrCreate(name);
     if (created.isEmpty()) {
       return Value.of("#-1 UNABLE TO CREATE ATTRIBUTE");
     }
@@ -335,10 +359,9 @@ public final class SideEffectFunctions {
     AttributeValue own = thing.getAttribute(attribute);
     if (!AttributeAccess.setAttr(
         ctx, player, thing, attribute, own == null ? Set.of() : own.flags())) {
-      return NOPERM;
+      return ctx.command().refuse(NOPERM);
     }
-    String text = flag.substring(colon + 1);
-    if (text.startsWith("_")) {
+    if (mayCopy && text.startsWith("_")) {
       Matching.Target source = Matching.parseAttrib(ctx, text.substring(1));
       if (source == null) {
         return Value.of(MushErrors.NO_MATCH);
@@ -349,7 +372,7 @@ public final class SideEffectFunctions {
               : source.resolved();
       if (!AttributeAccess.seeAttr(
           ctx, player, source.thing(), attribute, resolved.owner(), resolved.flags())) {
-        return NOPERM;
+        return ctx.command().refuse(NOPERM);
       }
       text = resolved.text();
     }
@@ -362,7 +385,10 @@ public final class SideEffectFunctions {
     MushObject player = ctx.getExecutor();
     Resolved current = AttributeAccess.getInherited(ctx.database(), thing, attribute);
     if (!AttributeAccess.setAttr(ctx, player, thing, attribute, current.flags())) {
-      return Value.of("#-1 PERMISSION DENIED.");
+      return ctx.command().refuse(Value.of("#-1 PERMISSION DENIED."));
+    }
+    if (SetCommands.overwritesScript(thing, attribute, text)) {
+      return Value.of("#-1 THAT IS A SCRIPT");
     }
     String value = text;
     if (attribute == BuiltinAttributes.FORWARDLIST) {

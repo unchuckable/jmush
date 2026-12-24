@@ -97,6 +97,9 @@ public final class AttributeFunctions {
     if (target == null) {
       return NO_MATCH;
     }
+    if (!evaluate) {
+      return textOf(ctx, target);
+    }
     if (target.attribute() == null) {
       return Value.of("");
     }
@@ -104,11 +107,21 @@ public final class AttributeFunctions {
     if (denied != null) {
       return denied;
     }
-    if (!evaluate) {
-      return Value.of(target.resolved().text());
-    }
     recordInvoker(ctx);
     return evaluateAsGetEval(ctx, target);
+  }
+
+  /**
+   * What {@code get()} gives for a parsed {@code obj/attr}: the text, {@code ""} for an attribute
+   * the executor can't see or that there isn't, or the refusal to read it. For a module reading
+   * attributes itself, which must also ask {@code FunctionRegistry.mayCall("get", ctx)}.
+   */
+  public static Value textOf(ExecutionContext ctx, Target target) {
+    if (target.attribute() == null) {
+      return Value.of("");
+    }
+    Value denied = readDenied(ctx, target);
+    return denied != null ? denied : Value.of(target.resolved().text());
   }
 
   /**
@@ -248,7 +261,7 @@ public final class AttributeFunctions {
     ReadCheck check =
         AttributeAccess.checkRead(
             ctx, ctx.getExecutor(), target.thing(), target.attribute(), target.resolved());
-    return check == ReadCheck.ALLOWED ? null : Value.of(check.message());
+    return check == ReadCheck.ALLOWED ? null : ctx.command().refuse(Value.of(check.message()));
   }
 
   /**

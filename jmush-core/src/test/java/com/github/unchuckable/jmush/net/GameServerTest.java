@@ -524,12 +524,17 @@ class GameServerTest {
   @Test
   void receiveAssemblesLinesLikeProcessInput() {
     Descriptor d = new Descriptor(null, null, "test", 1, 16384);
-    // backspace takes back a character, CR and 8-bit bytes vanish, empty lines are dropped
+    // backspace takes back a character, CR vanishes; a command sees only printable ASCII, so 8-bit
+    // bytes vanish and an empty line is none -- both stay queued for a line capture (@script)
     byte[] in = {'a', 'b', 8, 'c', '\r', '\n', '\n', (byte) 0xe9, 'x', 127, 'y', '\n'};
     d.receive(in, in.length);
     assertEquals("ac", d.nextLine());
-    assertEquals("y", d.nextLine());
+    assertEquals("", d.nextLine());
+    String last = d.nextLine();
+    assertEquals(2, last.length());
+    assertEquals("y", Descriptor.printable(last));
     assertNull(d.nextLine());
+    assertEquals(0, d.inputSize);
   }
 
   @Test

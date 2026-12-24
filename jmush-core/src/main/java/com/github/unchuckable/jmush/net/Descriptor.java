@@ -98,12 +98,18 @@ final class Descriptor {
   /** {@code program_data}: the {@code @program} that gets this connection's next line, or null. */
   Connections.Program program;
 
+  /** What takes this connection's lines raw instead of as commands, or null. */
+  Connections.LineCapture capture;
+
   /** {@code DS_PUEBLOCLIENT}: the client said PUEBLOCLIENT, so its player gets the HTML flag. */
   boolean puebloClient;
 
   // input: the line being typed, and complete lines waiting for process_commands
-  private final byte[] raw = new byte[TextRules.MAX_INPUT_LINE];
+  private final byte[] raw = new byte[2 * TextRules.MAX_INPUT_LINE];
   private int rawLength;
+  // how many of them are printable ASCII: the line C would have, and whether it lost any
+  private int printableLength;
+  private boolean truncated;
   final Deque<String> input = new ArrayDeque<>();
   int inputSize;
   int inputTotal;
@@ -153,6 +159,7 @@ final class Descriptor {
     outputSuffix = null;
     inputTotal = inputSize;
     outputTotal = 0;
+    capture = null;
   }
 
   /** {@code player} logs in on this connection ({@code DS_CONNECTED}). */
@@ -162,10 +169,11 @@ final class Descriptor {
   }
 
   /**
-   * {@code process_input}: {@code n} bytes read. A newline ends a line (an empty one is dropped);
-   * backspace and DEL take back a character and are echoed as C does; anything else not printable
-   * ASCII is dropped (so CR, telnet negotiation and 8-bit bytes vanish, as on 3.0); past {@link
-   * TextRules#MAX_INPUT_LINE} characters are lost.
+   * {@code process_input}: {@code n} bytes read. A newline ends a line; backspace and DEL take back
+   * a printable character and are echoed as C does; past {@link TextRules#MAX_INPUT_LINE}
+   * characters are lost. Lines are queued with their other bytes (CR and NUL aside), for a {@link
+   * #capture}; a command sees only {@link #printable}'s part, so CR, telnet negotiation and 8-bit
+   * bytes vanish, as on 3.0, and an empty line is no command.
    */
   void receive(byte[] buffer, int n) {
     int in = n;
@@ -173,24 +181,39 @@ final class Descriptor {
     for (int i = 0; i < n; i++) {
       int c = buffer[i] & 0xff;
       if (c == '\n') {
-        if (rawLength > 0) {
-          input.addLast(new String(raw, 0, rawLength, StandardCharsets.ISO_8859_1));
-          rawLength = 0;
-        } else {
+        if (printableLength == 0) {
           in -= 1;
         }
+        String line = new String(raw, 0, rawLength, StandardCharsets.ISO_8859_1);
+        input.addLast(truncated ? line + (char) 0 : line);
+        rawLength = 0;
+        printableLength = 0;
+        truncated = false;
       } else if (c == '\b' || c == 127) {
         queueRaw(c == 127 ? "\b \b" : " \b");
         in -= 2;
-        if (rawLength > 0) {
-          rawLength--;
+        if (printableLength > 0) {
+          while (!isPrintable(raw[--rawLength])) {
+            // drop what the line never had
+          }
+          printableLength--;
         }
-      } else if (rawLength < TextRules.MAX_INPUT_LINE && c >= ' ' && c <= '~') {
-        raw[rawLength++] = (byte) c;
+      } else if (isPrintable(c)) {
+        if (printableLength < TextRules.MAX_INPUT_LINE && rawLength < raw.length) {
+          raw[rawLength++] = (byte) c;
+          printableLength++;
+        } else {
+          in--;
+          lost++;
+          truncated = true;
+        }
       } else {
         in--;
-        if (rawLength >= TextRules.MAX_INPUT_LINE) {
+        if (printableLength >= TextRules.MAX_INPUT_LINE) {
           lost++;
+        }
+        if (c != '\r' && c != 0 && rawLength < raw.length) {
+          raw[rawLength++] = (byte) c;
         }
       }
     }
@@ -200,6 +223,28 @@ final class Descriptor {
     inputTotal += n;
     inputSize += in;
     inputLost += lost;
+  }
+
+  private static boolean isPrintable(int c) {
+    return c >= ' ' && c <= '~';
+  }
+
+  /** The command in a queued line: its printable ASCII characters. */
+  static String printable(String line) {
+    int i = 0;
+    while (i < line.length() && isPrintable(line.charAt(i))) {
+      i++;
+    }
+    if (i == line.length()) {
+      return line;
+    }
+    StringBuilder out = new StringBuilder(line.length()).append(line, 0, i);
+    for (; i < line.length(); i++) {
+      if (isPrintable(line.charAt(i))) {
+        out.append(line.charAt(i));
+      }
+    }
+    return out.toString();
   }
 
   /**
@@ -300,7 +345,10 @@ final class Descriptor {
   String nextLine() {
     String line = input.pollFirst();
     if (line != null) {
-      inputSize -= line.length() + 1;
+      int length = printable(line).length();
+      if (length > 0) {
+        inputSize -= length + 1;
+      }
     }
     return line;
   }
@@ -421,6 +469,11 @@ final class Descriptor {
   /** The waiting lines and the one being typed, for {@link #receive}. */
   byte[] unreadInput() {
     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    if (capture != null) {
+      for (String line : capture.replay()) {
+        bytes.writeBytes((line + "\n").getBytes(StandardCharsets.ISO_8859_1));
+      }
+    }
     for (String line : input) {
       bytes.writeBytes((line + "\n").getBytes(StandardCharsets.ISO_8859_1));
     }
@@ -434,5 +487,8 @@ final class Descriptor {
     outputSize = 0;
     input.clear();
     rawLength = 0;
+    printableLength = 0;
+    truncated = false;
+    capture = null;
   }
 }

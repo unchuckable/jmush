@@ -51,6 +51,12 @@ public final class SqliteStore implements Store {
   /** The layout this class writes, in {@code meta}'s {@code format}. */
   public static final int FORMAT = 2;
 
+  /**
+   * Ends an attribute's flags column when its text is an encoded script: not a flag, but kept there
+   * so dumps without scripts are unchanged.
+   */
+  private static final String SCRIPT_MARK = " SCRIPT";
+
   private static final String APPLICATION = "jmush";
 
   private static final String[] SCHEMA = {
@@ -146,6 +152,11 @@ public final class SqliteStore implements Store {
       while (rs.next()) {
         int owner = rs.getInt(3);
         DbRef ownerRef = rs.wasNull() ? null : DbRef.of(owner);
+        String flags = rs.getString(4);
+        boolean script = flags.endsWith(SCRIPT_MARK);
+        if (script) {
+          flags = flags.substring(0, flags.length() - SCRIPT_MARK.length());
+        }
         attributes
             .computeIfAbsent(rs.getInt(1), k -> new ArrayList<>())
             .add(
@@ -153,7 +164,8 @@ public final class SqliteStore implements Store {
                     rs.getInt(2),
                     rs.getString(5),
                     ownerRef,
-                    names(AttributeFlag.class, rs.getString(4))));
+                    names(AttributeFlag.class, flags),
+                    script));
       }
     }
     List<ObjectRecord> objects = new ArrayList<>();
@@ -418,7 +430,7 @@ public final class SqliteStore implements Store {
           } else {
             attribute.setInt(4, a.owner().number());
           }
-          attribute.setString(5, join(a.flags()));
+          attribute.setString(5, a.script() ? join(a.flags()) + SCRIPT_MARK : join(a.flags()));
           attribute.setString(6, a.text());
           attribute.addBatch();
         }

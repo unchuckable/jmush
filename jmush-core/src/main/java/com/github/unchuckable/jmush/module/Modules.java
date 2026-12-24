@@ -31,6 +31,7 @@ public final class Modules {
           new ObjectListener[0],
           new DumpListener[0],
           Map.of(),
+          Map.of(),
           Map.of());
 
   private final List<MushModule> installed;
@@ -44,6 +45,8 @@ public final class Modules {
   private final Map<String, SectionHandler> sections;
   private final Map<String, HttpRoute> httpRoutes;
 
+  private final Map<String, ScriptLanguage> scriptLanguages;
+
   private Modules(
       List<MushModule> installed,
       List<CommandEntry> commands,
@@ -54,7 +57,9 @@ public final class Modules {
       ObjectListener[] objectListeners,
       DumpListener[] dumpListeners,
       Map<String, SectionHandler> sections,
-      Map<String, HttpRoute> httpRoutes) {
+      Map<String, HttpRoute> httpRoutes,
+      Map<String, ScriptLanguage> scriptLanguages) {
+    this.scriptLanguages = scriptLanguages;
     this.sections = sections;
     this.httpRoutes = httpRoutes;
     this.installed = installed;
@@ -83,6 +88,7 @@ public final class Modules {
     List<DumpListener> dumps = new ArrayList<>();
     Map<String, SectionHandler> sections = new LinkedHashMap<>();
     Map<String, HttpRoute> routes = new LinkedHashMap<>();
+    Map<String, ScriptLanguage> languages = new LinkedHashMap<>();
     for (MushModule module : modules) {
       ModuleContext context = new ModuleContext(module, config, db);
       try {
@@ -102,6 +108,7 @@ public final class Modules {
       if (context.section != null) {
         sections.put(module.name(), context.section);
       }
+      context.scriptLanguages.forEach(l -> languages.putIfAbsent(l.name(), l));
       context.httpRoutes.forEach(
           (prefix, route) -> {
             if (routes.putIfAbsent(prefix, route) != null) {
@@ -122,7 +129,13 @@ public final class Modules {
         objects.toArray(new ObjectListener[0]),
         dumps.toArray(new DumpListener[0]),
         Collections.unmodifiableMap(sections),
-        Collections.unmodifiableMap(routes));
+        Collections.unmodifiableMap(routes),
+        Collections.unmodifiableMap(languages));
+  }
+
+  /** The {@code @script} language called {@code name}, or {@code null}. */
+  public ScriptLanguage scriptLanguage(String name) {
+    return scriptLanguages.get(name);
   }
 
   /** The modules' HTTP routes by path prefix ({@code ModuleContext.http}). */

@@ -285,6 +285,15 @@ public final class FunctionRegistry {
     return entry;
   }
 
+  /**
+   * Whether {@code ctx}'s executor may call the function {@code name} ({@code function_access} and
+   * the built-in restrictions): for code that does a function's work without calling it.
+   */
+  public boolean mayCall(String name, ExecutionContext ctx) {
+    FunctionEntry entry = lookup(name);
+    return entry != null && (entry.guard() == null || entry.guard().test(ctx));
+  }
+
   /** Whether {@code name} is a built-in function here (an alias or switched-on patch included). */
   public boolean isBuiltin(String name) {
     return functions.containsKey(CLocale.toLower(name));
@@ -408,10 +417,10 @@ public final class FunctionRegistry {
           CommandState state = ctx.command();
           Value limitError = state.enterFunction();
           state.exitFunction();
-          return limitError != null ? limitError : PERMISSION_DENIED;
+          return limitError != null ? limitError : state.refuse(PERMISSION_DENIED);
         };
     return new FunctionEntry(
-        handler, entry.catenateArgs(), entry.lazy(), entry.rawArgs(), null, fixed, null);
+        handler, entry.catenateArgs(), entry.lazy(), entry.rawArgs(), null, fixed, allowed);
   }
 
   /**

@@ -42,6 +42,7 @@ description: "How the jmush code works now, by topic. Read the topic for the are
 * [Logging](server/logging.md) - Log categories, GameLog and the Logback configurations.
 * [Configuration](server/configuration.md) - Reading netmush.conf, honored directives, production patches, the directive catalog, @admin.
 * [Module API](server/modules.md) - How optional subsystems are found, installed and hooked in.
+* [Scripts](server/scripts.md) - Script attribute values, @script uploads, their display and storage.
 
 # Testing
 
@@ -53,4 +54,4 @@ description: "How the jmush code works now, by topic. Read the topic for the are
 * `jmush-mail/CLAUDE.md` - `@mail` and mail aliases.
 * `jmush-http/CLAUDE.md` - The HTTP API: `apikey()`, `@webhook`, `/api`.
 * `jmush-sql/CLAUDE.md` - `@sql` and `sql()`.
-* `jmush-flatfile/CLAUDE.md` - Import and export of TinyMUSH files.
+* `jmush-lua/CLAUDE.md` - Lua scripting: `lua()`, `@lua`, `require`, limits.* `jmush-flatfile/CLAUDE.md` - Import and export of TinyMUSH files.

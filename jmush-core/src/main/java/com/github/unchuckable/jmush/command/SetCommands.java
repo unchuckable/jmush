@@ -6,6 +6,7 @@ import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
+import com.github.unchuckable.jmush.model.AttributeScript;
 import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.Boolexp;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
@@ -210,9 +211,48 @@ final class SetCommands {
         return;
       }
       // parseAttrib has checked See_attr on the inherited value
+      if (source.resolved().script() != null) {
+        copyScript(ctx, thing, attribute, source.resolved().script(), key);
+        return;
+      }
       value = source.resolved().text();
     }
     setAttributeInternal(ctx, thing, attribute, value, key);
+  }
+
+  /** What refusing to overwrite a script with text says. */
+  static final String IS_SCRIPT = "That is a script: use @script to change it.";
+
+  /** Whether writing {@code text} would turn {@code thing}'s own script into text. */
+  static boolean overwritesScript(MushObject thing, AttributeDefinition attribute, String text) {
+    AttributeValue own = thing.getAttribute(attribute);
+    return own != null && own.script() != null && !text.isEmpty();
+  }
+
+  /** {@code attr:_obj/attr} of a script: the copy is a script too. */
+  private static void copyScript(
+      ExecutionContext ctx,
+      MushObject thing,
+      AttributeDefinition attribute,
+      AttributeScript script,
+      int key) {
+    MushObject player = ctx.getExecutor();
+    Resolved current = AttributeAccess.getInherited(ctx.database(), thing, attribute);
+    if (!AttributeAccess.setAttr(ctx, player, thing, attribute, current.flags())) {
+      Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
+      return;
+    }
+    thing.setAttribute(
+        attribute,
+        AttributeValue.builder()
+            .script(script)
+            .flags(current.flags())
+            .setterOwner(player.getOwner())
+            .objectOwner(thing.getOwner())
+            .build());
+    if ((key & SET_QUIET) == 0 && !quiet(ctx, key, thing)) {
+      Notify.notifyQuiet(ctx, player, "Set.");
+    }
   }
 
   /**
@@ -226,6 +266,10 @@ final class SetCommands {
     Resolved current = AttributeAccess.getInherited(ctx.database(), thing, attribute);
     if (!AttributeAccess.setAttr(ctx, player, thing, attribute, current.flags())) {
       Notify.notifyQuiet(ctx, player, Matching.NOPERM_MESSAGE);
+      return;
+    }
+    if (overwritesScript(thing, attribute, text)) {
+      Notify.notifyQuiet(ctx, player, IS_SCRIPT);
       return;
     }
     String value = text;
@@ -291,6 +335,7 @@ final class SetCommands {
         attribute,
         AttributeValue.builder()
             .text(own.text())
+            .script(own.script())
             .flags(flags)
             .setterOwner(own.owner())
             .objectOwner(thing.getOwner())
@@ -641,6 +686,10 @@ final class SetCommands {
         continue;
       }
       any = true;
+      if (current.script() != null) {
+        Notify.notifyQuiet(ctx, player, attribute.name() + ": " + IS_SCRIPT);
+        continue;
+      }
       String result = editString(ctx, current.text(), from, to);
       String shown =
           db.config().ansiColors()
@@ -722,6 +771,7 @@ final class SetCommands {
     }
     AttributeDefinition source = db.attributes().lookup(args.get(0));
     String text = "";
+    AttributeScript script = null;
     Set<AttributeFlag> flags = Set.of();
     boolean readable = false;
     if (source != null) {
@@ -729,6 +779,7 @@ final class SetCommands {
       flags = value.flags();
       if (AttributeAccess.seeAttr(ctx, player, thing, source, value.owner(), value.flags())) {
         text = value.text();
+        script = value.script();
         readable = true;
       }
     }
@@ -754,6 +805,7 @@ final class SetCommands {
           target,
           AttributeValue.builder()
               .text(text)
+              .script(script)
               .flags(flags)
               .setterOwner(player.getOwner())
               .objectOwner(thing.getOwner())

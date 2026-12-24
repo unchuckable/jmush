@@ -52,3 +52,10 @@ MariaDB Connector/J -- mariadb-java-client-3.5.11.jar (module sql)
   the library. Its complete source is in the image, as
   /opt/jmush/licenses/sources/mariadb-java-client-3.5.11-sources.jar.
   Source: https://github.com/mariadb-corporation/mariadb-connector-j
+
+Cobalt -- cobalt-0.9.10.jar (module lua)
+  Copyright (c) 2009-2011 Luaj.org; modifications Copyright (c) 2015-2020 SquidDev
+  MIT License: MIT-cobalt.txt. Its number formatting is ported from V8 (Copyright
+  2006-2012 the V8 project authors; Java port Copyright 2021 sir-maniac):
+  BSD-cobalt-doubles.txt
+  Source: https://github.com/cc-tweaked/Cobalt

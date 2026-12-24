@@ -180,6 +180,7 @@ forever, [DESIGN.md](DESIGN.md#known-deliberate-divergences) lists it with the r
 | `jmush-comsys` | Channels (`@ccreate`, `addcom`, ...), as a module |
 | `jmush-mail` | `@mail`, as a module |
 | `jmush-sql` | `@sql` and `sql()` over MySQL or MariaDB, as a module |
+| `jmush-lua` | Lua scripts in attributes (`@script`, `lua()`, `@lua`), as a module |
 | `jmush-http` | An HTTP API: webhooks that run softcode as the requesting player, as a module |
 | `jmush-flatfile` | The import and export tool for TinyMUSH flatfiles |
 | `game` | A ready-to-run development game |

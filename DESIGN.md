@@ -1600,13 +1600,17 @@ handful of commands needed for a minimal experience, not the full command table.
 
 ## Future considerations (not phases — revisit only after the core above is solid)
 
-- **Optional Lua scripting** via sandboxed LuaJ: omit `io`/`os`/`luajava` libraries from the Lua
-  globals table (standard Lua sandboxing pattern — no filesystem/OS/Java-reflection access), add
-  an instruction-count debug hook for CPU budgeting (mirroring TinyMUSH's own function-invocation
-  limits). Stored in attributes via an `AF_LUA`-style flag, reusing the Phase 1a attribute
-  cache (same key, different compiled-value type). A host-function bridge exposes game
-  operations to Lua through the same permission checks `MushFunction`s already enforce.
-  This takes the place of 3.0's Tcl integration, which jmush leaves out (see the divergences).
+- **Lua scripting** (designed 2026-12-22/23; first version built 2026-12-23, see
+  `jmush-lua/CLAUDE.md` and `docs/knowledge/server/scripts.md`). Decisions: every builder may
+  write Lua; code runs with the permissions of the object holding it; a script attribute is a
+  module; the engine is Cobalt, picked over LuaJ 3.0.1 after building the module on both (LuaJ was
+  no faster, needs far more sandbox workarounds and prints numbers wrongly); `require` runs the
+  code as the requirer and loads only from those who control it, or from `lua_library` objects;
+  `lua()` is callable like `u()`; commands are queued; scripts are a
+  value type whose text is an encoded form, with the language recorded, so other languages can
+  follow. Takes the place of 3.0's Tcl integration. Open: script export/import over HTTP;
+  round-trip through the C flatfile; non-ASCII strings (with the text modes); `grep()` over
+  source; running code as a required module's holder (needs its own security design).
 - **HTTP API: webhooks run as the requesting player** (designed 2026-12-21; first implementation
   built 2026-12-21 as `jmush-http`, see its CLAUDE.md -- its simplifications: keys are per player,
   dying with the last connection, not per connection; the settings are read at startup, not

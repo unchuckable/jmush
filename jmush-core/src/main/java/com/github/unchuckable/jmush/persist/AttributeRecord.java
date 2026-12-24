@@ -7,9 +7,15 @@ import java.util.Set;
 /**
  * One attribute value as saved: the definition's id ({@code AttributeDefinition.id()}, the
  * built-ins' {@code attrs.h} numbers), the text, the explicitly recorded owner ({@code null}: none,
- * as {@code AttributeValue}) and the instance flags.
+ * as {@code AttributeValue}), the instance flags and whether the text is an encoded script.
  */
-public record AttributeRecord(int attribute, String text, DbRef owner, Set<AttributeFlag> flags) {
+public record AttributeRecord(
+    int attribute, String text, DbRef owner, Set<AttributeFlag> flags, boolean script) {
+
+  /** A value that is plain text. */
+  public AttributeRecord(int attribute, String text, DbRef owner, Set<AttributeFlag> flags) {
+    this(attribute, text, owner, flags, false);
+  }
 
   public AttributeRecord {
     flags = Set.copyOf(flags);

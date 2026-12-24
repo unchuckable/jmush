@@ -116,7 +116,7 @@ public final class FunctionAdapter {
             }
             Value error = arity.check(args.size());
             if (error != null) {
-              return error;
+              return ctx.command().refuse(error);
             }
             CommandState state = ctx.command();
             Value limitError = state.enterFunction();
@@ -149,7 +149,7 @@ public final class FunctionAdapter {
             List<Value> values = collapseLoneEmpty(evaluateAll(args, ctx));
             Value error = arity.check(values.size());
             if (error != null) {
-              return error;
+              return ctx.command().refuse(error);
             }
             CommandState state = ctx.command();
             Value limitError = state.enterFunction();
@@ -179,7 +179,7 @@ public final class FunctionAdapter {
         // every C function writes into an LBUF: no result is longer, whatever the body built
         return Lbuf.cap(core.execute(ctx, args));
       } catch (MushValueException e) {
-        return Value.of(e.getMessage());
+        return ctx.command().refuse(Value.of(e.getMessage()));
       }
     };
   }
@@ -320,7 +320,7 @@ public final class FunctionAdapter {
                 arityCheck.check(
                     args.isEmpty() ? 0 : collapseLoneEmpty(evaluateAll(args, ctx)).size());
             if (error != null) {
-              return error;
+              return ctx.command().refuse(error);
             }
             CommandState state = ctx.command();
             Value limitError = state.enterFunction();
@@ -443,6 +443,6 @@ public final class FunctionAdapter {
   private static Value wrongCount(
       ArityCheck arityCheck, ExecutionContext ctx, List<Expression> args) {
     evaluateAll(args, ctx);
-    return arityCheck.check(args.size());
+    return ctx.command().refuse(arityCheck.check(args.size()));
   }
 }

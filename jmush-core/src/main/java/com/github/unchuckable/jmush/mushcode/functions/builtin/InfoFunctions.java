@@ -153,7 +153,7 @@ public final class InfoFunctions {
     ConfigDirective.ReadAccess access =
         ConfigDirective.ReadAccess.of(config.readPermissions(value.directive().name()));
     if (!mayRead(ctx, access) || value.value() == null) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     return Value.of(value.value());
   }

@@ -584,12 +584,25 @@ public final class GameServer implements Executor, Connections {
         if (restarting) {
           return; // the next server's
         }
-        if (d.closed || d.quota <= 0 || d.input.isEmpty()) {
+        if (d.closed || (d.quota <= 0 && d.capture == null) || d.input.isEmpty()) {
+          continue;
+        }
+        processed++;
+        if (d.capture != null) {
+          // collected, not run: no quota
+          d.lastTime = now();
+          String told = d.capture.line(d.nextLine());
+          if (told != null) {
+            d.capture = null;
+            queueLine(d, told);
+          }
+          continue;
+        }
+        String line = Descriptor.printable(d.nextLine());
+        if (line.isEmpty()) {
           continue;
         }
         d.quota--;
-        processed++;
-        String line = d.nextLine();
         d.lastTime = now();
         if (GameLog.enabled(config, LogCategory.KEYBOARD_COMMANDS)) {
           GameLog.at(config, LogCategory.KEYBOARD_COMMANDS)
@@ -702,6 +715,11 @@ public final class GameServer implements Executor, Connections {
     return db;
   }
 
+  /** The connection whose typed command is running, or null. */
+  private Descriptor typing;
+
+  private long typingSlot;
+
   // --- commands --------------------------------------------------------------------------------
 
   /** {@code handle_prog}'s prompt, ended by telnet's GOAHEAD. */
@@ -784,7 +802,13 @@ public final class GameServer implements Executor, Connections {
       queueLine(d, d.outputPrefix);
     }
     if (loggedOut == null) {
-      processor.typed(d.player, command);
+      typing = d;
+      typingSlot = db.queue().slot() + 1; // what typed() begins
+      try {
+        processor.typed(d.player, command);
+      } finally {
+        typing = null;
+      }
     } else if (!AccessDirectives.mayUseLoggedOut(db, loggedOut.name())) {
       queueLine(d, Matching.NOPERM_MESSAGE);
     } else {
@@ -793,6 +817,21 @@ public final class GameServer implements Executor, Connections {
     if (fix && !d.closed && d.outputSuffix != null) {
       queueLine(d, d.outputSuffix);
     }
+  }
+
+  @Override
+  public boolean isTyping(MushObject player) {
+    // not a queue entry run from inside the typed command, as @kick does
+    return typing != null && typing.player == player && db.queue().slot() == typingSlot;
+  }
+
+  @Override
+  public boolean capture(MushObject player, LineCapture capture) {
+    if (!isTyping(player)) {
+      return false;
+    }
+    typing.capture = capture;
+    return true;
   }
 
   @Override

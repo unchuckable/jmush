@@ -394,7 +394,7 @@ public final class PatchFunctions {
     }
     if (!AttributeAccess.controls(ctx, player, exit)
         || !AttributeAccess.controls(ctx, player, loc)) {
-      return Value.of(MushErrors.PERMISSION_DENIED);
+      return ctx.command().refuse(Value.of(MushErrors.PERMISSION_DENIED));
     }
     Locations.moveExit(ctx.database(), exit, loc);
     return Value.of("");
