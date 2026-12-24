@@ -24,6 +24,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -456,6 +457,44 @@ class LuaModuleTest {
     String told = alice.command("think lua(" + mod + ",f)") + alice.sync();
     assertTrue(told.contains("script error: "), told);
     assertTrue(told.contains("stack traceback"), told);
+  }
+
+  @Test
+  void theShippedUtilsLibraryRunsCommands() throws IOException {
+    assertEquals("#3", thing(god, "Library"));
+    String told =
+        god.upload(
+            "#3/LIB_UTILS",
+            Files.readAllLines(Path.of("scripts/utils.lua")).toArray(String[]::new));
+    assertTrue(told.contains("Script saved"), told);
+    String mod =
+        module(
+            alice,
+            "Cmds",
+            "local u = require('lib/utils')",
+            "local M = {}",
+            "function M.greet(who) return u.command('Greet', function()",
+            "  u.check(who ~= '', 'Say who.')",
+            "  u.check(who ~= 'nobody', '%s is not here.', who)",
+            "  return 'Hello, ' .. who end) end",
+            "function M.quiet() return u.command('Quiet', function() end) end",
+            "function M.bug() return u.command('Bug', function() local x x.y = 1 end) end",
+            "return M");
+    String call = "think lua(" + mod + ",";
+    // without heading() and headerr()
+    assertEquals("Greet: Hello, Bo", alice.said(call + "greet,Bo)"));
+    assertEquals("Greet: nobody is not here.", alice.said(call + "greet,nobody)"));
+    String bug = alice.command(call + "bug)") + alice.sync();
+    assertTrue(bug.contains("script error: ") && bug.contains("attempt to index"), bug);
+    // and with the game's own
+    String box = thing(god, "Formats");
+    god.command("&H " + box + "=== %0 == %1");
+    god.command("&E " + box + "=!! %0 !! %1");
+    god.command("@function heading=" + box + "/H");
+    god.command("@function headerr=" + box + "/E");
+    assertEquals("== Greet == Hello, Bo", alice.said(call + "greet,Bo)"));
+    assertEquals("!! Greet !! Say who.", alice.said(call + "greet,)"));
+    assertEquals("", alice.said(call + "quiet)").strip());
   }
 
   @Test

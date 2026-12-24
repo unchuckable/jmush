@@ -18,4 +18,6 @@ Lua scripting; jmush-only (C has nothing like it). The core part (script values,
 
 **Loops inside library code escape the count.** So `table.insert`/`remove`/`move` are written in Lua (`TABLE_FUNCTIONS`), `sort` is a stable Java merge sort that counts each comparison, `rep`/`concat`/`unpack` are bounded Java, `string.pack`, `table.create`, `load` and `loadstring` are gone, and concatenation results are length-checked after the instruction (Cobalt's ropes allocate nothing). Check a new or upgraded library function for this.
 
+**`scripts/utils.lua`** (tested, not loaded by the server): the library for command scripts -- `u.command(title, body, ...)` with `u.check(ok, format, ...)` instead of `switch(0, ...)` chains, shown through the game's `heading()`/`headerr()` if it has them. Install it by hand: a `lua_library` object, `@script <object>/LIB_UTILS=lua`, the file's lines, then `.`; a command is then `$+x *:@pemit %#=lua(me/SCRIPT,function,%0)`.
+
 Tests: `LuaModuleTest` (a server and sockets).
