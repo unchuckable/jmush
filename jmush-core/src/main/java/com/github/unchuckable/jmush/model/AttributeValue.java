@@ -1,7 +1,9 @@
 package com.github.unchuckable.jmush.model;
 
-import java.util.Collections;
-import java.util.EnumSet;
+import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.Interner;
+import com.google.common.collect.Interners;
+import com.google.common.collect.Sets;
 import java.util.Set;
 
 /**
@@ -22,10 +24,15 @@ public record AttributeValue(
   }
 
   public AttributeValue {
-    flags =
-        Collections.unmodifiableSet(
-            flags.isEmpty() ? EnumSet.noneOf(AttributeFlag.class) : EnumSet.copyOf(flags));
+    // hundreds of thousands of values, and a handful of combinations of flags
+    flags = FLAG_SETS.intern(Sets.immutableEnumSet(flags));
   }
+
+  // Strong on purpose, for now: it holds only combinations of AttributeFlag (16 in a large real
+  // database), though one that has gone out of use stays until restart. Should that ever matter,
+  // Interners.newWeakInterner() is the change.
+  private static final Interner<ImmutableSet<AttributeFlag>> FLAG_SETS =
+      Interners.newStrongInterner();
 
   public static Builder builder() {
     return new Builder();

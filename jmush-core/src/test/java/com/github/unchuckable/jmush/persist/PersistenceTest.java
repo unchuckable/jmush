@@ -9,6 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.command.CommandProcessor;
+import com.github.unchuckable.jmush.model.AttributeDefinition;
+import com.github.unchuckable.jmush.model.AttributeFlag;
+import com.github.unchuckable.jmush.model.AttributeValue;
 import com.github.unchuckable.jmush.model.BuiltinAttributes;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.DbRef;
@@ -18,8 +21,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.BitSet;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Semaphore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -403,5 +408,32 @@ class PersistenceTest {
     public void load(Database db, Section saved) {
       this.saved = saved;
     }
+  }
+
+  @Test
+  void repeatedValuesShareOneInstanceOnceLoaded(@TempDir Path dir) throws Exception {
+    Database db = new Database();
+    Players.makeMinimal(db);
+    AttributeDefinition definition = db.attributes().getOrCreate("SHARED").orElseThrow();
+    for (int i = 0; i < 2; i++) {
+      db.get(i)
+          .setAttribute(
+              definition,
+              AttributeValue.builder()
+                  .text(new String("1"))
+                  .flags(EnumSet.of(AttributeFlag.VISUAL))
+                  .build());
+    }
+    SqliteStore store = new SqliteStore(dir.resolve("shared.db"));
+    assertTrue(new Persistence(db, store).dump());
+    Database loaded = new Database();
+    assertTrue(new Persistence(loaded, store).load());
+    AttributeDefinition reloaded = loaded.attributes().lookup("SHARED");
+    AttributeValue first = loaded.get(0).getAttribute(reloaded);
+    AttributeValue second = loaded.get(1).getAttribute(reloaded);
+    assertSame(first.text(), second.text());
+    assertSame(first.flags(), second.flags());
+    assertEquals(Set.of(AttributeFlag.VISUAL), first.flags());
+    assertThrows(UnsupportedOperationException.class, () -> first.flags().add(AttributeFlag.DARK));
   }
 }

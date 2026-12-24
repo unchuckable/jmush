@@ -35,6 +35,11 @@ Apache Commons Codec -- commons-codec-1.20.0.jar
   Apache License, Version 2.0: Apache-2.0.txt; its NOTICE: NOTICE-commons-codec.txt
   Source: https://commons.apache.org/proper/commons-codec/
 
+Guava -- guava-33.8.0-jre.jar, failureaccess-1.0.3.jar
+  Copyright (C) The Guava Authors
+  Apache License, Version 2.0: Apache-2.0.txt
+  Source: https://github.com/google/guava
+
 SQLite JDBC -- sqlite-jdbc-3.54.1.0.jar
   Copyright (c) 2007 David Crawshaw, Taro L. Saito and the sqlite-jdbc contributors
   Apache License, Version 2.0: Apache-2.0.txt; the files derived from David

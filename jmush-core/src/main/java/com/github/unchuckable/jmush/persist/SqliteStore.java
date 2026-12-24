@@ -5,6 +5,8 @@ import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.ObjectType;
 import com.github.unchuckable.jmush.model.Power;
+import com.google.common.collect.Interner;
+import com.google.common.collect.Interners;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -143,6 +145,10 @@ public final class SqliteStore implements Store {
   }
 
   private static List<ObjectRecord> readObjects(Connection c) throws SQLException {
+    // the database repeats itself (owners, "1", "0", code shared by many objects), so one instance
+    // of each, pooled only while loading
+    Interner<DbRef> refs = Interners.newStrongInterner();
+    Interner<String> texts = Interners.newStrongInterner();
     Map<Integer, List<AttributeRecord>> attributes = new HashMap<>();
     try (Statement s = c.createStatement();
         ResultSet rs =
@@ -151,7 +157,7 @@ public final class SqliteStore implements Store {
                     + " ORDER BY dbref, position")) {
       while (rs.next()) {
         int owner = rs.getInt(3);
-        DbRef ownerRef = rs.wasNull() ? null : DbRef.of(owner);
+        DbRef ownerRef = rs.wasNull() ? null : refs.intern(DbRef.of(owner));
         String flags = rs.getString(4);
         boolean script = flags.endsWith(SCRIPT_MARK);
         if (script) {
@@ -162,7 +168,7 @@ public final class SqliteStore implements Store {
             .add(
                 new AttributeRecord(
                     rs.getInt(2),
-                    rs.getString(5),
+                    texts.intern(rs.getString(5)),
                     ownerRef,
                     names(AttributeFlag.class, flags),
                     script));
@@ -178,17 +184,17 @@ public final class SqliteStore implements Store {
         int dbref = rs.getInt(1);
         objects.add(
             ObjectRecord.builder()
-                .dbRef(DbRef.of(dbref))
+                .dbRef(refs.intern(DbRef.of(dbref)))
                 .name(rs.getString(2))
                 .type(ObjectType.valueOf(rs.getString(3)))
-                .owner(DbRef.of(rs.getInt(4)))
-                .parent(DbRef.of(rs.getInt(5)))
-                .zone(DbRef.of(rs.getInt(6)))
-                .location(DbRef.of(rs.getInt(7)))
-                .contents(DbRef.of(rs.getInt(8)))
-                .exits(DbRef.of(rs.getInt(9)))
-                .next(DbRef.of(rs.getInt(10)))
-                .link(DbRef.of(rs.getInt(11)))
+                .owner(refs.intern(DbRef.of(rs.getInt(4))))
+                .parent(refs.intern(DbRef.of(rs.getInt(5))))
+                .zone(refs.intern(DbRef.of(rs.getInt(6))))
+                .location(refs.intern(DbRef.of(rs.getInt(7))))
+                .contents(refs.intern(DbRef.of(rs.getInt(8))))
+                .exits(refs.intern(DbRef.of(rs.getInt(9))))
+                .next(refs.intern(DbRef.of(rs.getInt(10))))
+                .link(refs.intern(DbRef.of(rs.getInt(11))))
                 .pennies(rs.getInt(12))
                 .flags(names(Flag.class, rs.getString(13)))
                 .powers(names(Power.class, rs.getString(14)))
