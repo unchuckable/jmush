@@ -36,8 +36,10 @@ tags: [value, numbers]
   also recognizes the `NaN`/`Infinity`/hex-float leading forms C99 `strtod` does, oracle-verified;
   `aton`/`atoi` are hand-written scanners, not regexes, since they're the hottest allocation path).
   `Value.of("")` and `ofInt` for -128..1024 return shared instances (as does `ofDbRef`, one per
-  dbref number), so never compare `Value`s with `==` (`equals`/`hashCode` are by text; `Value` and
-  every node class are `final`, and each node's `toString()` is a source-like debugging form).
+  dbref number; `iter`, `list`, `map` and `filter` take their lists' dbrefs from there too, through
+  `BuiltinSupport.splitValues` and `Value.ofElement`), so never compare `Value`s with `==`
+  (`equals`/`hashCode` are by text; `Value` and every node class are `final`, and each node's
+  `toString()` is a source-like debugging form).
   `ofDouble`'s string formatting exactly replicates `fval()` (`%.6f`, strip trailing fractional
   zeros, normalize `-0`), with the `%.Nf` step done by `Value.formatFixed` — the double's exact
   binary value rounded half-even, like glibc, *not* `String.format` (which rounds the shortest

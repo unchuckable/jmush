@@ -93,6 +93,34 @@ public final class Value implements Expression {
     return growAndGet(number);
   }
 
+  /**
+   * {@code text[start, end)} as a value, for list elements: the shared instance if it reads exactly
+   * as {@link #ofDbRef(int)} would print it, without a string for it. A number past the table is
+   * left alone, so that text naming huge dbrefs can't make the table grow.
+   */
+  public static Value ofElement(String text, int start, int end) {
+    int digits = end - start - 1;
+    // 8 digits hold MAX_DBREF; "#007" isn't what #7 prints
+    if (digits >= 1
+        && digits <= 8
+        && text.charAt(start) == '#'
+        && (digits == 1 || text.charAt(start + 1) != '0')) {
+      int number = 0;
+      int i = start + 1;
+      for (; i < end; i++) {
+        int digit = text.charAt(i) - '0';
+        if (digit < 0 || digit > 9) {
+          break;
+        }
+        number = number * 10 + digit;
+      }
+      if (i == end && number < dbrefs.length) {
+        return ofDbRef(number);
+      }
+    }
+    return of(text.substring(start, end));
+  }
+
   private static synchronized Value growAndGet(int number) {
     Value[] table = dbrefs;
     if (number >= table.length) {

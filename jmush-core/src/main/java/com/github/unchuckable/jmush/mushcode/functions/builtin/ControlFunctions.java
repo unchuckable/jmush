@@ -5,6 +5,8 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseOutputSeparator;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitList;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitValues;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.clib.CNumbers;
 import com.github.unchuckable.jmush.clib.WildcardMatcher;
@@ -177,17 +179,23 @@ public final class ControlFunctions {
     return iterate(context, list, sep, args.get(1), osep);
   }
 
+  /** {@code splitList}'s elements, as values. */
+  private static List<Value> listValues(String list, char sep) {
+    String trimmed = trimSpaceSep(list, sep);
+    return trimmed.isEmpty() ? List.of() : splitValues(trimmed, sep);
+  }
+
   /**
    * {@code iter()}'s loop: {@code body} once per element of {@code list} (split on {@code sep}),
    * the results joined with {@code osep}. Also production's {@code itersq()}, with no separator.
    */
   static Value iterate(
       ExecutionContext context, String list, char sep, Expression body, String osep) {
-    List<String> elements = splitList(list, sep);
+    List<Value> elements = listValues(list, sep);
 
     StringBuilder result = new StringBuilder();
     for (int i = 0; i < elements.size() && !context.command().invocationLimitReached(); i++) {
-      context.command().pushLoop(Value.of(elements.get(i)), i + 1);
+      context.command().pushLoop(elements.get(i), i + 1);
       try {
         String elementResult = body.evaluateExpression(context).asString();
         if (result.length() > 0) {
@@ -213,9 +221,9 @@ public final class ControlFunctions {
     String list = args.get(0).evaluateExpression(context).asString();
     char sep =
         args.size() > 2 ? parseFillChar(Value.of(RawArgument.textOf(args.get(2))), ' ') : ' ';
-    List<String> elements = splitList(list, sep);
+    List<Value> elements = listValues(list, sep);
     for (int i = 0; i < elements.size() && !context.command().invocationLimitReached(); i++) {
-      context.command().pushLoop(Value.of(elements.get(i)), i + 1);
+      context.command().pushLoop(elements.get(i), i + 1);
       try {
         String result = args.get(1).evaluateExpression(context).asString();
         context.command().notify(context.getEnactor().getDbRef(), result);

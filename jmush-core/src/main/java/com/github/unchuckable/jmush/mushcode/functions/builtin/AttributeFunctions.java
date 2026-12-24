@@ -14,6 +14,7 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.parseFillChar;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.sepArg;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitTokens;
+import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.splitValues;
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.clib.CLocale;
@@ -410,7 +411,7 @@ public final class AttributeFunctions {
       return Value.of("");
     }
     StringBuilder out = new StringBuilder();
-    for (String element : list2arr(args.get(1).asString(), sep)) {
+    for (Value element : splitValues(trimSpaceSep(args.get(1).asString(), sep), sep)) {
       if (ctx.command().invocationLimitReached()) {
         break;
       }
@@ -418,7 +419,7 @@ public final class AttributeFunctions {
         appendSafeSep(out, osep);
       }
       String result =
-          evaluateAsExecutor(ctx, code.resolved().text(), List.of(Value.of(element))).asString();
+          evaluateAsExecutor(ctx, code.resolved().text(), List.of(element)).asString();
       appendSafeStr(out, result);
     }
     return Value.of(out.toString());
@@ -448,15 +449,15 @@ public final class AttributeFunctions {
       return Value.of("");
     }
     StringBuilder out = new StringBuilder();
-    for (String element : list2arr(args.get(1).asString(), sep)) {
-      Value result = evaluateAsExecutor(ctx, code.resolved().text(), List.of(Value.of(element)));
+    for (Value element : splitValues(trimSpaceSep(args.get(1).asString(), sep), sep)) {
+      Value result = evaluateAsExecutor(ctx, code.resolved().text(), List.of(element));
       boolean keep = bool ? result.isTruthy(ctx) : result.asString().startsWith("1");
       if (keep) {
         // spelled out: with appendElement(), C2 allocates 12% more per call here
         if (out.length() > 0) {
           appendSafeSep(out, osep);
         }
-        appendSafeStr(out, element);
+        appendSafeStr(out, element.asString());
       }
     }
     return Value.of(out.toString());

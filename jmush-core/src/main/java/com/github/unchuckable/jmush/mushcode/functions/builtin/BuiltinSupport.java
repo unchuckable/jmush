@@ -167,6 +167,24 @@ final class BuiltinSupport {
   }
 
   /**
+   * {@link #splitTokens} for loops that hand each element on as a {@link Value}: dbrefs come from
+   * the shared ones ({@link Value#ofElement}).
+   */
+  static List<Value> splitValues(String s, char sep) {
+    List<Value> values = new ArrayList<>();
+    int pos = 0;
+    while (true) {
+      int end = s.indexOf(sep, pos);
+      if (end < 0) {
+        values.add(Value.ofElement(s, pos, s.length()));
+        return values;
+      }
+      values.add(Value.ofElement(s, pos, end));
+      pos = skipSeparatorRun(s, end + 1, sep);
+    }
+  }
+
+  /**
    * An output-separator argument (C {@code delim_check} with {@code allow_special}): like {@link
    * #parseFillChar} (empty means a space, more than one character is an error), plus two special
    * values -- {@code @@} ({@code NULL_DELIM_VAR}) means no separator at all, and a CR/LF pair (what
