@@ -18,7 +18,6 @@ import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSup
 import static com.github.unchuckable.jmush.mushcode.functions.builtin.BuiltinSupport.trimSpaceSep;
 
 import com.github.unchuckable.jmush.clib.CLocale;
-import com.github.unchuckable.jmush.config.ProductionPatch;
 import com.github.unchuckable.jmush.model.AttributeAccess;
 import com.github.unchuckable.jmush.model.AttributeAccess.ReadCheck;
 import com.github.unchuckable.jmush.model.AttributeAccess.Resolved;
@@ -316,10 +315,7 @@ public final class AttributeFunctions {
    * {@code udefault()}, {@code map()} and the other attribute-driven functions don't).
    */
   private static void recordInvoker(ExecutionContext ctx) {
-    Database db = ctx.database();
-    if (db.config().patchEnabled(ProductionPatch.SAVE_INVOKER)) {
-      db.setInvoker(ctx.getExecutor().getDbRef());
-    }
+    ctx.database().recordInvoker(ctx.getExecutor());
   }
 
   /**

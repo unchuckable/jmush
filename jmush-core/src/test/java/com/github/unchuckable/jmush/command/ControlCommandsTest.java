@@ -134,4 +134,43 @@ class ControlCommandsTest {
         ExecutionContext.builder().parser(parser).database(db).player(widget).build();
     assertEquals("#-1 BAD INVOKER", parser.parse("jmg(2)").evaluateExpression(ctx).asString());
   }
+
+  /** Softcode checks its caller's permissions by {@code %@}: it mustn't be a caller before. */
+  @Test
+  void aFunctionSeesItsCallerAsTheInvoker() throws IOException {
+    start("save_invoker yes\n");
+    setAttribute("WHO", "%@");
+    setAttribute("INNER", "[u(#3/first,x)]");
+    type(god, "@function/priv jmw=#3/who");
+    type(god, "@function jmu=#3/who");
+    type(god, "@function/priv jmi=#3/inner");
+    type(god, "@set #3/who=visual");
+    // jmi()'s u() leaves the widget as %@, for the whole game
+    assertEquals(List.of("x #3 #2"), type(player, "think [jmi()] %@ [jmw()]"));
+    assertEquals(List.of("x #3 #2"), type(player, "think [jmi()] %@ [jmu()]"));
+    assertEquals(List.of("x #3"), type(god, "think [jmi()] %@"));
+    assertEquals(List.of("#2"), type(player, "think [jmw()]"));
+    // recorded after the arguments, so they can't put another caller in its place
+    assertEquals(List.of("#2"), type(player, "think jmw([jmi()])"));
+  }
+
+  @Test
+  void aRefusedFunctionCallDoesNotChangeTheInvoker() throws IOException {
+    start("save_invoker yes\n");
+    setAttribute("WHO", "%@");
+    type(god, "@function jmr=#3/who");
+    widget.addFlag(Flag.GOING);
+    ExecutionContext ctx =
+        ExecutionContext.builder().parser(parser).database(db).player(widget).build();
+    parser.parse("jmr()").evaluateExpression(ctx);
+    assertEquals("#0", db.invoker().toString());
+  }
+
+  @Test
+  void withoutThePatchFunctionCallsRecordNoInvoker() throws IOException {
+    start("");
+    type(god, "@function jmn=#3/double");
+    assertEquals(List.of("4"), type(player, "think jmn(2)"));
+    assertEquals("#0", db.invoker().toString());
+  }
 }

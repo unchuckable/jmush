@@ -697,7 +697,10 @@ Entries:
   caller (the executor making the call, not the enactor) once they've found an attribute they may
   read, before evaluating it, and nothing restores it (`before:#0 I:#51 after:#51`); `obju()`,
   `map()`, `fold()`, `filter()`, `foreach()`, `udefault()`, `edefault()` and `sortby()`
-  don't. Guess: it starts as `#0` (C's zeroed `mudstate`). One earlier probe showed `get_eval()`
+  don't. Calling an `@function` sets it too, after its arguments and before
+  the body (production-verified 2026-12-25, for `/priv` ones: a mortal's call was refused by a
+  check of `%@` that `#72` passes, with `%@` left at `#72` earlier in the line and by an argument);
+  assumed for the others. Guess: it starts as `#0` (C's zeroed `mudstate`). One earlier probe showed `get_eval()`
   on a missing attribute setting it; repeated probes didn't, so that's treated as a fluke. Without
   the switch `%@` is `@`, as on vanilla.
 - **`program_function` (`PROGRAM_FUNCTION`)** -- `program(player,obj/attr)`: `@program` with the

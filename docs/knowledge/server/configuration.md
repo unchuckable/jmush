@@ -61,7 +61,8 @@ Functions a patch adds carry `@MushFunction(patch = ...)` and live in
 `crypt` via commons-codec, `elockstr` (a stored-mode key), `obju`
 (`AttributeFunctions.callAttribute` evaluated as `ControlFunctions.evaluator`)); the substitution
 patches `ansi_subst_fix` (`%c` = `%x`) and `save_invoker` (`%@` = `Database.invoker()`, set by
-`u`/`ulocal`/`get_eval`/`eval`) are parse-time, so a server builds its parser with
+`u`/`ulocal`/`get_eval`/`eval` and every `@function` call: Denver's softcode checks permissions
+by it) are parse-time, so a server builds its parser with
 `new MushcodeParser(registry.forConfig(config), config)`; `FunctionRegistry.build` keeps them aside
 and only `forConfig` adds those whose switch is on, so with it off the name doesn't resolve, as on
 vanilla.

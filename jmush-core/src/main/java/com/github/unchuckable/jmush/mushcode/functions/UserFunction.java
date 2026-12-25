@@ -31,7 +31,8 @@ import java.util.function.Predicate;
  * the call's own evaluation flags (C passes its {@code eval} on -- so inside {@code [...]} an
  * unknown function in the body is an error, and in a command argument braces are stripped), or
  * plain {@code EV_FCHECK | EV_EVAL} with {@link #NO_EVAL}. With {@link #PRESERVE} the {@code %q}
- * registers are put back afterwards.
+ * registers are put back afterwards. With production's {@code SAVE_INVOKER}, the caller is {@code
+ * %@} in the body.
  *
  * @param name the name as C keeps it, uppercased
  * @param flags {@link #NO_EVAL}, {@link #PRIVILEGED}, {@link #PRESERVE} (C's {@code FN_*} bits)
@@ -93,6 +94,9 @@ public record UserFunction(String name, DbRef object, AttributeDefinition attrib
         return Value.of("");
       }
       String text = AttributeAccess.get(holder, attribute).text();
+      // permission checks in softcode rely on this: without it, %@ in the body would be whoever
+      // called u() last, anywhere in the game
+      ctx.database().recordInvoker(player);
       MushObject executor = (flags & PRIVILEGED) != 0 ? holder : player;
       CommandState.RegisterSnapshot saved = (flags & PRESERVE) != 0 ? state.saveRegisters() : null;
       try {

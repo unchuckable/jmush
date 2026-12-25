@@ -3,6 +3,7 @@ package com.github.unchuckable.jmush.model;
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.config.MushConfig.Diagnostic;
+import com.github.unchuckable.jmush.config.ProductionPatch;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -337,17 +338,19 @@ public final class Database {
 
   /**
    * {@code %@} with production's {@code SAVE_INVOKER} patch: the executor that last called {@code
-   * u()}, {@code ulocal()}, {@code eval()} or {@code get_eval()} on an attribute it could read.
-   * Game-wide and never restored, as on production. Starts as {@code #0} (guess: C's zeroed {@code
-   * mudstate}).
+   * u()}, {@code ulocal()}, {@code eval()} or {@code get_eval()} on an attribute it could read, or
+   * an {@code @function}. Game-wide and never restored, as on production. Starts as {@code #0}
+   * (guess: C's zeroed {@code mudstate}).
    */
   public DbRef invoker() {
     return invoker;
   }
 
-  /** Records {@link #invoker}. */
-  public void setInvoker(DbRef invoker) {
-    this.invoker = invoker;
+  /** Records {@code caller} as {@link #invoker}, if the patch is on. */
+  public void recordInvoker(MushObject caller) {
+    if (config.patchEnabled(ProductionPatch.SAVE_INVOKER)) {
+      invoker = caller.getDbRef();
+    }
   }
 
   public MushConfig config() {
