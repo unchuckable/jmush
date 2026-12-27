@@ -1,0 +1,7 @@
+& NEWBIE_CHANNEL
+  Config parameters: newbie_channel <channel>
+                     newbie_calias <alias>.  Default: new
+ 
+  New players join this channel under this alias, besides the public
+  channel.
+ 

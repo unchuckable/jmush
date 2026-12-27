@@ -1,0 +1,23 @@
+& MATCHDELIM()
+  Function: matchdelim(<string>,<open>,<close>[,<start>[,<output delim>]])
+ 
+  Finds the first pair of delimiters in <string>, such as parentheses, and
+  returns the positions of its two characters. The first position is 0.
+  Pairs of the same kind inside it are skipped over.
+ 
+  <open> and <close> can hold several characters: the first of <open> goes
+  with the first of <close>, and so on. An opening character that is never
+  closed is skipped. A character after % or \ doesn't count.
+ 
+  If <start> is given, the search begins at that position. The two results
+  are separated by <output delim>, a space by default.
+ 
+  Example:
+    > say matchdelim(a<b<c>d>e,<,>)
+    You say "1 7"
+ 
+  Returns '#-1 #-1' if there is no opening character, and the length of the
+  string and #-1 if there is one but none is closed.
+ 
+  See also: POS(), POSALL()
+ 

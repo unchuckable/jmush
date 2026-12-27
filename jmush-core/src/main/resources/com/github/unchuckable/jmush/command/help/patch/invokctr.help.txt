@@ -1,0 +1,16 @@
+& INVOKCTR()
+  Function: invokctr()
+ 
+  Returns how many functions the current command has called so far. A
+  command that reaches the limit, function_invocation_limit, gets errors
+  instead of results.
+ 
+  See also: RECURCTR()
+ 
+& RECURCTR()
+  Function: recurctr()
+ 
+  Returns how deeply the current function call is nested, itself included.
+ 
+  See also: INVOKCTR()
+ 

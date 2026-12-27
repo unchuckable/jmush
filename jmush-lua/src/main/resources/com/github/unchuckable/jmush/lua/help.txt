@@ -1,0 +1,137 @@
+& Lua
+  Attributes can hold scripts in the language Lua instead of softcode. A
+  script is a set of functions that softcode, commands and other scripts
+  call:
+ 
+    > @create Dice
+    > @script Dice/ROLLER=lua
+    Enter lua source; '.' on its own saves, '.abort' gives up.
+    local M = {}
+    function M.roll(count)
+      local total = 0
+      for i = 1, tonumber(count) do total = total + mush.fn.die(1, 6) end
+      return total
+    end
+    return M
+    .
+    Script saved: 7 lines, 151 characters.
+    > say lua(Dice/ROLLER,roll,3)
+    You say "11"
+ 
+  See also: @script, @lua, LUA(), Lua API, Lua errors, Lua limits
+  The language itself is described at https://www.lua.org/manual/5.2/
+ 
+& Lua API
+  A script reaches the game through the table 'mush':
+ 
+    mush.fn.<name>(...)      calls a function of the game, such as name() or
+                             your own from @function. See 'help Lua values'.
+    mush.text.<name>(...)    the same, but returns the text softcode gets
+    mush.get(obj, attr)      the text of an attribute, nil without the object
+    mush.set(obj, attr, val) sets an attribute to exactly this text
+    mush.iterAttr(obj, pat)  loops over the attributes that match a pattern:
+                               for name, value in mush.iterAttr(o, 'SKILL_*')
+    mush.names(objects)      the names of many objects at once
+    mush.command(cmd, ...)   queues a command. The other values are its %0
+                             to %9.
+    mush.eval(text)          evaluates text as softcode
+    mush.executor            the object the script is on
+    mush.enactor             the object that caused this, as %#
+    print(...)               sends a line to the script's owner
+    require(name)            loads another script. See 'help Lua require'.
+ 
+  Functions with a name Lua reserves are called like this:
+    mush.fn['and'](1, 0)
+ 
+  See also: Lua values, Lua require
+ 
+& Lua values
+  mush.fn returns what fits the function: true or false for a yes or no, a
+  number, a table for a list, or a string. If there is nothing to return,
+  such as an object that wasn't found, you get nil. If the game refuses a
+  call, that is an error in the script.
+ 
+  Values you pass become text: true is 1 and false is 0, nil is empty, and a
+  table is a list separated by spaces, so its items can't contain any.
+ 
+  What you pass to mush.fn is never evaluated as softcode, whatever a player
+  typed. Text given to mush.eval() is, and a command queued with
+  mush.command() evaluates its text as usual. Pass what players type as an
+  extra value and use %0, but not in a command that evaluates its text twice,
+  such as a queued 'think'.
+ 
+& Lua require
+  Syntax: local other = require('<object>/<attribute>')
+          local lib = require('lib/<name>')
+ 
+  Loads another script and returns its table of functions. The first form
+  takes a dbref, such as '#123/TOOLS'. You need to be able to read the
+  attribute, and it must belong to somebody who controls the script that
+  loads it.
+ 
+  The second form loads the attribute LIB_<NAME> of one of the game's library
+  objects, which everybody can use.
+ 
+  The code runs as the object of the script that loaded it.
+ 
+& Lua errors
+  If a script fails, lua() returns '#-1 LUA ERROR: ' and the reason. The
+  script's owner is sent the message and where it happened.
+ 
+  A script can stop itself with error('reason'), and catch the errors of
+  others with pcall(). Going over a limit can't be caught.
+ 
+& Lua limits
+  Each command may only run a certain number of Lua instructions, for a
+  certain time, and use so much memory. The limits hold for all scripts in
+  one command together. Scripts can call each other through lua() up to 10
+  levels deep.
+ 
+  A script can have 8000 characters: plain ASCII and tabs. Use require() to
+  spread a larger one over several attributes.
+ 
+  Nothing a script stores in its variables is kept for the next call. Use
+  attributes for that.
+ 
+& LUA()
+  Function: lua(<object>/<attribute>,<function>[,<arg 1>[,<arg 2>...]])
+ 
+  Calls a function of a Lua script and returns its result. As with u(), you
+  must be able to read the attribute, and the script runs as the object it is
+  on. The arguments arrive as strings.
+ 
+  A function whose name starts with _ can't be called from outside the
+  script.
+ 
+  If the script fails, the result starts with '#-1 LUA ERROR: '.
+ 
+  See also: Lua, @lua, U()
+ 
+& @LUA
+  Command: @lua <object>/<attribute>/<function>[=<arg 1>[,<arg 2>...]]
+ 
+  Queues a call to a function of a Lua script, as @trigger does for an
+  attribute with commands. You must control the object. What the function
+  returns is ignored.
+ 
+  See also: Lua, LUA(), @script, @trigger
+ 
+& @SCRIPT
+  Command: @script <object>/<attribute>=<language>
+ 
+  Stores a script in an attribute. All lines you type next belong to the
+  script, until a line with only a '.' saves it. '.abort' gives up instead.
+  To have a script line that is only dots, type one dot more.
+ 
+  A script with an error in it isn't saved. The name of the attribute can
+  only have letters, digits and _, and it can't be one of the game's own,
+  such as DESC.
+ 
+  'examine' shows a script, and '@decompile' the lines to upload it with. You
+  can't overwrite a script with & or @edit: upload it again, or clear the
+  attribute first.
+ 
+  The language this game has is 'lua'.
+ 
+  See also: Lua
+ 

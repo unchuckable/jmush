@@ -1,0 +1,11 @@
+& @DECOMPILE/DB
+  Command: @decompile/db <object>[/<wildcard attribute>]
+ 
+  Works like @decompile, but the commands name the object by its dbref, and
+  the one that would create it is left out. The output changes the object
+  itself instead of making a copy.
+ 
+  Can't be combined with the /pretty switch.
+ 
+  See also: @decompile
+ 

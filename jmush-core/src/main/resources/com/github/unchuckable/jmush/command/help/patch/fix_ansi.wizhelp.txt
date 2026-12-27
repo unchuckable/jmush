@@ -1,0 +1,8 @@
+& FIX_ANSI
+  Config parameter: fix_ansi <yes/no>.  Default: no
+ 
+  In TinyMUSH 3.0, the end of an ansi() call inside another one also ends the
+  outer one's colors. If this is 'yes', the outer colors continue:
+ 
+    ansi(hg,green [ansi(hy,yellow)] and green again)
+ 

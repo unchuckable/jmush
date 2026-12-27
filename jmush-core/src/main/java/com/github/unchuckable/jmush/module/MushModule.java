@@ -1,6 +1,10 @@
 package com.github.unchuckable.jmush.module;
 
 import com.github.unchuckable.jmush.Game;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 
 /**
  * An optional subsystem -- comsys, a bulletin board, ... -- that a game enables with a {@code
@@ -26,4 +30,18 @@ public interface MushModule {
    * better done now than when a player first needs it. Nothing the game could notice.
    */
   default void starting(Game game) {}
+
+  /**
+   * What this module adds to the game's {@code command} ({@code help} or {@code wizhelp}), in the
+   * format of {@code text/help.txt}, or {@code null} for nothing: the resource {@code
+   * <command>.txt} next to the module's class, unless overridden. {@code help modules} sends
+   * players to its first topic. A topic the game's own help file has stays the game's.
+   */
+  default String help(String command) {
+    try (InputStream in = getClass().getResourceAsStream(command + ".txt")) {
+      return in == null ? null : new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+    } catch (IOException e) {
+      throw new UncheckedIOException("can't read the " + command + " of module " + name(), e);
+    }
+  }
 }

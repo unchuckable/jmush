@@ -1,0 +1,19 @@
+& @ATTRIBUTE/SETACCESS
+  Command: @attribute/access <pattern>=<list of flags>
+           @attribute/setaccess <pattern>=<list of flags>
+ 
+  Where <pattern> has a * or a ?, @attribute/access sets the flags of
+  attributes that don't exist yet: a new attribute whose name matches gets
+  them, instead of those in user_attr_access. This makes a family of
+  attributes hidden or wizard-only:
+ 
+    > @attribute/access ST.*=hidden wizard
+ 
+  @attribute/setaccess also gives the flags to matching attributes that
+  already exist.
+ 
+  Patterns aren't saved. Set them again after each restart, for example from
+  a @startup.
+ 
+  See also: @attribute, user_attr_access
+ 

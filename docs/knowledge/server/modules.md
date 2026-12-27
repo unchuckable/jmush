@@ -31,6 +31,13 @@ before `@aconnect`; after CONNECTED is cleared, before `@adisconnect`), `PlayerL
 command runs: for work better done then than when a player first needs it (Lua's warm-up). Tests that
 only `Game.assemble` don't get it.
 
+## Help
+
+`MushModule.help(command)` is what the module adds to the game's `help` and `wizhelp`: by default the
+resources `help.txt` and `wizhelp.txt` in the package of the module's class, in the format of
+`game/text/help.txt`. `help modules` names the first topic as the one to start at. See the help files
+in [Connections](connections.md); check a module's texts with `HelpChecks.assertDocumented`.
+
 ## Assembly
 
 `Modules` holds the installed result (hook arrays: free without modules) on the `CommandProcessor`

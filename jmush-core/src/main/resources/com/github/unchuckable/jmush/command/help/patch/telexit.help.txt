@@ -1,0 +1,9 @@
+& TELEXIT()
+  Function: telexit(<exit>,<room>)
+ 
+  Moves an exit to another room. You must control both the exit and the
+  room. Returns nothing if it worked, otherwise an error that starts with
+  #-1.
+ 
+  See also: @open, @teleport
+ 

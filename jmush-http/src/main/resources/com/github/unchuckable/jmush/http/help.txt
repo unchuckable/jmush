@@ -1,0 +1,49 @@
+& HTTP API
+  Programs outside the game, such as a web page, can ask it questions as you.
+  The game's wizards decide what can be asked. A program needs your key: see
+  'help apikey()'.
+ 
+  What a program asks runs with your permissions, and counts as commands you
+  type.
+ 
+  For those who write the code:
+ 
+    httparg(<name>)     a value the program sent
+    httpmethod()        GET or POST
+ 
+  The code is a list of commands, as in @trigger. The answer is what you
+  would have seen, also from commands it queues.
+ 
+  See also: APIKEY(), HTTPARG(), HTTPMETHOD()
+ 
+& APIKEY()
+  Function: apikey()
+ 
+  Returns your personal key for the HTTP API. You must be connected and use
+  the function yourself: code of others can't get your key this way. Wizards
+  and royalty have none unless the game allows it.
+ 
+  The key works until you disconnect. Treat it like a password: whoever has
+  it can use the API as you.
+ 
+  A program sends it with each request, in this header:
+    Authorization: Bearer <key>
+ 
+  See also: HTTP API
+ 
+& HTTPARG()
+  Function: httparg(<name>)
+ 
+  In code that answers an HTTP request, returns the value the request gave
+  <name>, in its address, form or JSON body. Upper and lower case are the
+  same in names. Returns nothing if there is no such value.
+ 
+  See also: HTTP API, HTTPMETHOD()
+ 
+& HTTPMETHOD()
+  Function: httpmethod()
+ 
+  In code that answers an HTTP request, returns GET or POST.
+ 
+  See also: HTTP API, HTTPARG()
+ 

@@ -1,0 +1,54 @@
+& HTTP API
+  The game can answer HTTP requests with softcode. A request is made with a
+  player's key and runs as that player. To publish an attribute, use
+  @webhook:
+ 
+    > &WHO api=think [name(me)] asked for [httparg(what)]: [words(lwho())]
+    > @webhook/add who=api/WHO
+ 
+  A request for /api/who?what=players with Bob's key is then answered:
+ 
+    Bob asked for players: 1
+ 
+  Nothing is published until you do so. The server must have an http_listen
+  address (see 'wizhelp jmush config'). jmush doesn't encrypt HTTP: put a web
+  server that does in front of it before you open it to the internet.
+ 
+  See also: @webhook, http_timeout, help HTTP API
+ 
+& @WEBHOOK
+  Command: @webhook/add <path>=<object>/<attribute>
+           @webhook/post <path>=<object>/<attribute>
+           @webhook/delete <path>
+           @webhook[/list]
+ 
+  /add makes GET requests to /api/<path> run the attribute, and /post does it
+  for POST requests. /delete removes both. /list shows all.
+ 
+  The attribute is a list of commands, run as the player whose key was sent.
+  Read what the request holds with httparg(). It is typed by strangers, so
+  don't evaluate it again with s(), eval() or @force.
+ 
+  A path can have letters, digits and any of - . _ and ~.
+ 
+  Webhooks aren't saved. Add them from a @startup.
+ 
+  See also: HTTP API
+ 
+& http_timeout
+  Config parameter: http_timeout <seconds>.             Default: 10
+                    http_open_requests <number>.        Default: 4
+                    http_privileged_keys <yes/no>.      Default: no
+                    http_cors_origins <list>.           Default: <null>
+ 
+  http_timeout is how long a request may take. A request that queues @wait
+  commands waits for them until then.
+ 
+  http_open_requests is how many requests a player can have open at once.
+ 
+  http_privileged_keys gives wizards and royalty keys as well. A stolen key
+  then has their powers, so leave this off if you can.
+ 
+  http_cors_origins lists the web sites whose pages may use the API from a
+  browser, such as https://game.example.org.
+ 

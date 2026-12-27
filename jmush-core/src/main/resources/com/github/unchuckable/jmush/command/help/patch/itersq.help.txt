@@ -1,0 +1,11 @@
+& ITERSQ()
+  Function: itersq(<list>,<eval>[,<delim>])
+ 
+  Works like iter(), but puts nothing between the results.
+ 
+  Example:
+    > say itersq(a b c,##-)
+    You say "a-b-c-"
+ 
+  See also: ITER()
+ 

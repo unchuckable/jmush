@@ -1,0 +1,9 @@
+& %C
+  Substitution: %c<color>, %C<color>
+ 
+  Works exactly like %x: %ch is highlighted, %cr red, %cn normal, and so on.
+  In TinyMUSH 3.0, %c is the text of the current command instead, which this
+  game doesn't have.
+ 
+  See also: ANSI(), SUBSTITUTIONS
+ 

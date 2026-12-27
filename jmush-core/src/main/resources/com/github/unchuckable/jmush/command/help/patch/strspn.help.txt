@@ -1,0 +1,26 @@
+& STRSPN()
+  Function: strspn(<characters>,<string>[,<start>])
+ 
+  Returns the position of the first character of <string> that is one of
+  <characters>, or -1 if there is none. The first position is 0. If <start>
+  is given, the search begins at that position; the result still counts from
+  the beginning of the string. Upper and lower case are different.
+ 
+  Example:
+    > say strspn(aeiou,mushroom)
+    You say "1"
+ 
+  See also: STRNSPN(), POS()
+ 
+& STRNSPN()
+  Function: strnspn(<characters>,<string>[,<start>])
+ 
+  Returns the position of the first character of <string> that is not one
+  of <characters>, or -1 if there is none. Otherwise like strspn().
+ 
+  Example:
+    > say strnspn(0123456789,42nd)
+    You say "2"
+ 
+  See also: STRSPN()
+ 

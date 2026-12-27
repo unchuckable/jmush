@@ -44,7 +44,7 @@ When a change makes a topic wrong or incomplete, update it in the same commit. D
 - **Failures**: never catch an unexpected exception and carry on; the server rolls back to the last checkpoint.
 - **Logging** goes through `GameLog`, never `System.err`.
 - **Naming**: `setX` mutates, `withX` returns a copy; four or more constructor parameters get a builder with bare-name setters, except on hot paths.
-- **New functions and commands**: list the provider class in `BuiltinFunctions.providers()` or `BuiltinCommands.all()`.
+- **New functions and commands**: list the provider class in `BuiltinFunctions.providers()` or `BuiltinCommands.all()`. What TinyMUSH doesn't have also needs a help topic: in the module's `help.txt`/`wizhelp.txt` or the core's (see the help files in `docs/knowledge/server/connections.md`).
 
 ## Handling the oracle and production
 

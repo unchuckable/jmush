@@ -1,0 +1,17 @@
+& ELOCKSTR()
+  Function: elockstr(<object>,<victim>,<key>)
+ 
+  Returns 1 if <victim> would pass <key> as a lock on <object>, otherwise 0.
+  Works like elock(), but with the key given as text. You must control
+  <object>.
+ 
+  <key> must be written as the server stores it: '#123' for an object, but
+  not its name, 'me' or '*player'. Attribute keys and operators work as
+  usual. A key that can't be read passes everyone.
+ 
+  Example:
+    > say elockstr(me,#12,#12|sex:f*)
+    You say "1"
+ 
+  See also: ELOCK(), @lock
+ 

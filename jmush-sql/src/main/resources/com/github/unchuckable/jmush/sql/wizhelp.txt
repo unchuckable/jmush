@@ -1,0 +1,29 @@
+& SQL
+  The sql module connects the game to a MySQL or MariaDB database, for @sql
+  and sql(). See also: sql_host, sql_database, sql_username, sql_password,
+  sql_reconnect, and jmush's own sql_timeout and sql_options.
+ 
+  The game does nothing else while it waits for the database, so a slow query
+  stops everybody. Set sql_timeout, and make sure that queries use an index.
+ 
+  sql_host can have a port, as in db.example.org:3306. 'localhost' is
+  connected to over the network, not through a Unix domain socket.
+ 
+& sql_timeout
+  Config parameter: sql_timeout <seconds>.  Default: 0
+ 
+  Stops a query that takes longer than this. 0 means no limit.
+ 
+& sql_options
+  Config parameter: sql_options <options>.  Default: <null>
+ 
+  Settings for the database driver, MariaDB Connector/J, joined by '&'. For
+  example, sslMode=trust accepts the certificate that MySQL makes for itself.
+ 
+& sql_username
+  Config parameters: sql_username <name>.      Default: <null>
+                     sql_password <password>.  Default: <null>
+ 
+  The account the game uses in the SQL database. Keep the config file
+  readable only by those who may know the password.
+ 

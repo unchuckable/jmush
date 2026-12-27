@@ -1,0 +1,16 @@
+& POSALL()
+  Function: posall(<target>,<search>[,<start>])
+ 
+  Returns a list of all positions in <target> where <search> occurs, or
+  nothing if it doesn't. The first position is 0, unlike in pos(). If
+  <start> is given, the search begins at that position. Matches don't
+  overlap.
+ 
+  Example:
+    > say posall(banana,an)
+    You say "1 3"
+ 
+  Note that the string to look for comes second here, but first in pos().
+ 
+  See also: POS(), LPOS()
+ 

@@ -1,0 +1,15 @@
+& %@
+  Substitution: %@
+ 
+  The dbref of the object that last called u(), ulocal(), eval(), get_eval()
+  or a function made with @function. An attribute can use it to check which
+  object is calling it.
+ 
+  There is only one such value for the whole game, and it isn't restored when
+  a call returns. So read it first thing, before calling anything else:
+ 
+    > &CHECK obj=[setq(0,%@)][ifelse(controls(%q0,me),yes,no)]
+ 
+  Other functions that call attributes, such as map() or obju(), don't set
+  it.
+ 

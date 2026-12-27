@@ -1,0 +1,13 @@
+& OBJU()
+  Function: obju(<evaluator>,<object>/<attribute>[,<arg 1>[,<arg 2>...]])
+ 
+  Fetches an attribute with your permissions and evaluates it with those of
+  <evaluator>, as if it belonged to that object. Use it to run code from
+  players without giving it your object's powers.
+ 
+  As with objeval(), the evaluator must have your owner, or you must be a
+  Wizard, and it can't be God; otherwise, the code runs as you. Registers
+  that the attribute sets are restored, as in ulocal().
+ 
+  See also: OBJEVAL(), U(), ULOCAL()
+ 

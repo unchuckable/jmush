@@ -1,0 +1,11 @@
+& jmush
+  This game runs on jmush, a server that works like TinyMUSH 3.0 and adds
+  some things of its own. Everything else in 'help' is TinyMUSH 3.0's.
+ 
+  Some additions are optional, so games differ. To see what this one has:
+ 
+    help modules    parts of the server, such as channels or Lua scripts
+    help patches    functions and changes other TinyMUSH games have made
+ 
+  Wizards: see also 'wizhelp jmush'.
+ 

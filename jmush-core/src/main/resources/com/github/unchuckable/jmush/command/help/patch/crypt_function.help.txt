@@ -1,0 +1,11 @@
+& CRYPT()
+  Function: crypt(<string>,<salt>)
+ 
+  Returns <string> encrypted by the Unix function crypt(). <salt> is two
+  characters, or starts with $1$, $5$ or $6$ for the newer methods MD5,
+  SHA-256 and SHA-512. The same string and salt always give the same
+  result.
+ 
+  The two-character method is weak and looks only at the first 8 characters
+  of <string>. Don't rely on it to protect a password.
+ 

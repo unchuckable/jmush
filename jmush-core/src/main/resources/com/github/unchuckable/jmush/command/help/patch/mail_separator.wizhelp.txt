@@ -1,0 +1,6 @@
+& MAIL_SEPARATOR
+  Config parameter: mail_separator <yes/no>.  Default: no
+ 
+  If this is 'yes', @mail/forward puts a line of dashes after the forwarded
+  text, so what you add is set apart.
+ 

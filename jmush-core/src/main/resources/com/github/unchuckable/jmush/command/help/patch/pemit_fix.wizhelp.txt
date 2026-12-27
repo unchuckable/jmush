@@ -1,0 +1,8 @@
+& PEMIT_FIX
+  Config parameter: pemit_fix <yes/no>.  Default: no
+ 
+  With pemit_any_object, @pemit reaches objects anywhere, but @pemit/list
+  and pemit() don't. If this is 'yes', they do as well.
+ 
+  See also: pemit_any_object
+ 

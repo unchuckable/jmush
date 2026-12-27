@@ -1,0 +1,13 @@
+& LATTRLIMIT()
+  Function: lattrlimit(<object>[/<wildcard pattern>],<start>[,<max>])
+ 
+  Returns a part of the list that lattr() returns, for objects with too many
+  attributes for one list. <start> is how many attributes to leave out at the
+  beginning, and <max> how many to return at most. Without <max>, or if it
+  is 0, the rest of the list is returned.
+ 
+  Example, the second hundred attributes of 'data':
+    > say lattrlimit(data,100,100)
+ 
+  See also: LATTR()
+ 

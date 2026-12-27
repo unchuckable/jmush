@@ -1,0 +1,37 @@
+& Lua
+  The Lua module lets everyone who can build write scripts: see 'help Lua'.
+  Scripts run with the permissions of the object they are on, as softcode
+  does.
+ 
+  See also: @lua/eval, lua_library, lua_time_limit
+ 
+& @LUA/EVAL
+  Command: @lua/eval <Lua code>
+ 
+  Runs a line of Lua as you and shows what it returns. Only a connected
+  wizard can type this command: it doesn't work in the queue.
+ 
+  Example:
+    > @lua/eval return mush.fn.name('#0')
+    Limbo
+ 
+& lua_library
+  Config parameter: lua_library <list of numbers>.  Default: <null>
+ 
+  The objects whose LIB_<NAME> attributes every script can load with
+  require('lib/<name>'). Give their dbrefs without the #.
+ 
+  A library runs with the permissions of whatever loads it. Whoever can
+  change one of these objects can act as anyone who uses it, so they should
+  belong to #1.
+ 
+& lua_time_limit
+  Config parameter: lua_time_limit <milliseconds>.      Default: 200
+                    lua_instruction_limit <number>.     Default: 1000000
+                    lua_memory_limit <bytes>.           Default: 33554432
+ 
+  What the Lua scripts of one command can use together before they are
+  stopped. The game does nothing else while a script runs, so keep the time
+  short. The memory counts everything a script asks for, also what it no
+  longer needs.
+ 

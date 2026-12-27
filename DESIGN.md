@@ -508,7 +508,9 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
 - **Help files are indexed when read.** jmush builds `mkindx`'s index itself when it loads a help
   file (no `.indx` files, no `mkindx` step) and keeps the text in memory; C reads the index at
   startup but the `.txt` at every lookup, so a file edited in between shows text from stale
-  positions there. A wildcard `help` lists its matches alphabetically, not in hash order. A
+  positions there. A wildcard `help` lists its matches alphabetically, not in hash order.
+  `help` and `wizhelp` also have topics for what jmush adds (`HelpSupplements`: the core, the modules
+  and the patches that are on), so wildcard searches list more; the game's own topics win. A
   `helpfile` line naming a built-in command is refused (C repoints the built-in to `do_help`
   with a meaningless file number).
 - **TRACE quotes each scan's raw source.** C's trace lines show the text `exec()` was handed,

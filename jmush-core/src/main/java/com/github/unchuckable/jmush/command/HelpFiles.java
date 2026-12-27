@@ -15,19 +15,25 @@ import java.util.List;
  */
 public final class HelpFiles {
 
-  private static final HelpFiles NONE = new HelpFiles(List.of(), List.of(), null, null);
+  private static final HelpFiles NONE = new HelpFiles(List.of(), List.of(), null, null, null);
 
   private final List<HelpFile> files;
   private final List<String> problems;
   private final MushConfig config;
   private final Path gameDirectory;
+  private final HelpSupplements supplements;
 
   private HelpFiles(
-      List<HelpFile> files, List<String> problems, MushConfig config, Path gameDirectory) {
+      List<HelpFile> files,
+      List<String> problems,
+      MushConfig config,
+      Path gameDirectory,
+      HelpSupplements supplements) {
     this.files = List.copyOf(files);
     this.problems = List.copyOf(problems);
     this.config = config;
     this.gameDirectory = gameDirectory;
+    this.supplements = supplements;
   }
 
   /**
@@ -35,18 +41,24 @@ public final class HelpFiles {
    * that can't be read has no topics (C logs it), and is listed in {@link #problems()}.
    */
   public static HelpFiles load(MushConfig config, Path gameDirectory) {
+    return load(config, gameDirectory, HelpSupplements.NONE);
+  }
+
+  /** {@link #load(MushConfig, Path)}, with {@code supplements} added to the files. */
+  public static HelpFiles load(MushConfig config, Path gameDirectory, HelpSupplements supplements) {
     List<HelpFile> files = new ArrayList<>();
     List<String> problems = new ArrayList<>();
     for (MushConfig.HelpFileLine line : config.helpFiles()) {
       Path path = gameDirectory.resolve(line.path() + ".txt");
+      HelpFile file = HelpFile.EMPTY;
       try {
-        files.add(HelpFile.of(Files.readAllBytes(path)));
+        file = HelpFile.of(Files.readAllBytes(path));
       } catch (IOException e) {
-        files.add(HelpFile.EMPTY);
         problems.add("can't read " + path + " for " + line.command());
       }
+      files.add(file.with(supplements.texts(line.command(), file)));
     }
-    return new HelpFiles(files, problems, config, gameDirectory);
+    return new HelpFiles(files, problems, config, gameDirectory, supplements);
   }
 
   /**
@@ -54,7 +66,7 @@ public final class HelpFiles {
    * stay none).
    */
   public HelpFiles reload() {
-    return config == null ? this : load(config, gameDirectory);
+    return config == null ? this : load(config, gameDirectory, supplements);
   }
 
   /** The help files {@code db} has, or none. */

@@ -72,7 +72,19 @@ Tests in `GameServerTest`, `SiteRuleTest`.
 `command.HelpFile` indexing the `.txt` at load as `mkindx` + `helpindex_read` would (no `.indx`
 files), `HelpFiles` on the database (`Main` loads them; `OracleWorld` attaches the oracle's copies
 from `src/test/resources/oracle/text`). The texts are vanilla 3.0-p4's -- may need edits for jmush's
-divergences and production's patches (DESIGN.md). `commands-help.json`, `HelpCommandsTest`.
+divergences (DESIGN.md). `commands-help.json`, `HelpCommandsTest`.
+
+**What jmush adds** (`command.HelpSupplements`, `HelpFile.with`; jmush-only): `Main` merges texts of
+jmush's own into `help` and `wizhelp`, never into other help files or the oracle's -- the core's
+(resources `command/help/<help|wizhelp>.txt`), each switched-on production patch's
+(`command/help/patch/<directive>.<help|wizhelp>.txt`) and each installed module's
+(`MushModule.help`: by default the resource `help.txt`/`wizhelp.txt` next to the module's class) --
+and two topics made up from what the game runs, `modules` and `patches`. A topic the game's file has
+stays the game's (also one C's prefix rule hides), so a game can replace any of them; a new topic's
+full name wins over an older topic's prefix, its own prefixes don't. `@readcache` reads the files
+again and keeps the supplements. In these texts a blank line is a line with a space (empty ones
+aren't shown). `HelpSupplementsTest`, and `HelpChecks` (test-jar): lines under 80 characters, no
+topic the game's file has, a topic for every command and function.
 
 ## Pueblo
 

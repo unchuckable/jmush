@@ -1,0 +1,9 @@
+& PROGRAM()
+  Function: program(<player>,<object>/<attribute>)
+ 
+  Does the same as the command
+    @program <player>=<object>/<attribute>
+  and returns nothing.
+ 
+  See also: @program
+ 

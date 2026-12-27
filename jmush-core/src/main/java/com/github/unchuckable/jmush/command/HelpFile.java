@@ -5,9 +5,12 @@ import com.github.unchuckable.jmush.clib.WildcardMatcher;
 import com.github.unchuckable.jmush.mushcode.Lbuf;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * One indexed help file ({@code help.c}): its text and the topic index C's {@code mkindx} would
@@ -26,6 +29,10 @@ import java.util.Map;
  * <p>Divergences: C reads the index at startup (and {@code @readcache}) but the {@code .txt} file
  * at every lookup, so editing it in between shows text from stale positions; jmush reads both at
  * once. C lists wildcard matches in hash-table order, jmush alphabetically.
+ *
+ * <p>Supplements ({@link #with}, jmush-only) are texts in the same format added after the file's: a
+ * topic the file has stays the file's, but a new one's full name wins over a prefix of others,
+ * which would hide it.
  */
 public final class HelpFile {
 
@@ -42,14 +49,27 @@ public final class HelpFile {
   private final String text;
   private final Map<String, Integer> positions = new HashMap<>();
   private final List<String> topics = new ArrayList<>();
+  // every topic's name, also those only reachable as a prefix of another
+  private final Set<String> names = new HashSet<>();
+  private String firstTopic;
 
   private HelpFile(String text) {
+    this(text, text.length());
+  }
+
+  /** {@code text} up to {@code ownEnd} is the file's, the rest supplements'. */
+  private HelpFile(String text, int ownEnd) {
     this.text = text;
     int pos = 0;
     while (pos < text.length()) {
       int end = chunkEnd(pos, INDEX_LINE_SIZE);
       if (text.charAt(pos) == '&') {
-        add(topicName(pos + 1, end), end);
+        String topic = topicName(pos + 1, end);
+        if (pos < ownEnd) {
+          add(topic, end);
+        } else {
+          addSupplement(topic, end);
+        }
       }
       pos = end;
     }
@@ -64,6 +84,22 @@ public final class HelpFile {
   /** Indexes a help file's bytes (C reads them as they are: ISO-8859-1). */
   public static HelpFile of(byte[] raw) {
     return new HelpFile(new String(raw, StandardCharsets.ISO_8859_1));
+  }
+
+  /** This file with {@code supplements} added, an earlier one's topic winning over a later's. */
+  public HelpFile with(List<String> supplements) {
+    if (supplements.isEmpty()) {
+      return this;
+    }
+    StringBuilder all = new StringBuilder(text);
+    for (String supplement : supplements) {
+      if (!all.isEmpty() && all.charAt(all.length() - 1) != '\n') {
+        all.append('\n');
+      }
+      // a nameless topic: what a supplement has before its first one belongs to nobody
+      all.append("&\n").append(supplement);
+    }
+    return new HelpFile(all.toString(), text.length());
   }
 
   /** Where {@code fgets(buf, size)} starting at {@code from} stops: after a newline or size-1. */
@@ -99,6 +135,7 @@ public final class HelpFile {
   /** {@code helpindex_read}: the topic and its prefixes, first position added winning. */
   private void add(String topic, int position) {
     String key = CLocale.toLower(topic);
+    name(key);
     for (int n = key.length(); n > 0; n--) {
       if (!CLocale.isSpace(key.charAt(n - 1))
           && positions.putIfAbsent(key.substring(0, n), position) == null
@@ -106,6 +143,42 @@ public final class HelpFile {
         topics.add(key);
       }
     }
+  }
+
+  private void addSupplement(String topic, int position) {
+    int length = topic.length();
+    while (length > 0 && CLocale.isSpace(topic.charAt(length - 1))) {
+      length--;
+    }
+    String key = CLocale.toLower(topic.substring(0, length));
+    if (key.isEmpty() || !name(key)) {
+      return;
+    }
+    positions.put(key, position);
+    topics.add(key);
+    for (int n = length - 1; n > 0; n--) {
+      if (!CLocale.isSpace(key.charAt(n - 1))) {
+        positions.putIfAbsent(key.substring(0, n), position);
+      }
+    }
+  }
+
+  /** Notes a topic's name: whether it is new. */
+  private boolean name(String key) {
+    if (firstTopic == null && !key.isEmpty()) {
+      firstTopic = key;
+    }
+    return names.add(key);
+  }
+
+  /** The listed topics, alphabetically. */
+  public List<String> topics() {
+    return Collections.unmodifiableList(topics);
+  }
+
+  /** The name of the text's first topic, or {@code null} without any. */
+  String firstTopic() {
+    return firstTopic;
   }
 
   /** The text position of the topic {@code key} (lowercase) or a prefix of one, or -1. */

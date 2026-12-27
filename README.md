@@ -116,7 +116,8 @@ Channel 'Gossip' added with alias 'g'.
 [Gossip] Wizard says, "Anyone here?"
 ```
 
-`help` and `wizhelp` in the game have the full TinyMUSH 3.0 documentation.
+`help` and `wizhelp` in the game have the full TinyMUSH 3.0 documentation, and topics for what jmush
+adds: start with `help jmush` and `help modules`.
 
 ## Lua scripts
 
@@ -147,7 +148,7 @@ Script saved: 7 lines, 151 characters.
 - A script has the permissions of the object it's on, and `require` loads shared libraries.
 - Instructions, time and memory are limited, by default to 200 ms and 32 MB per command.
 
-The full description is in [jmush-lua/CLAUDE.md](jmush-lua/CLAUDE.md).
+In the game, `help lua` has the details; the full description is in [jmush-lua/CLAUDE.md](jmush-lua/CLAUDE.md).
 
 ## HTTP API
 
@@ -295,9 +296,9 @@ forever, [DESIGN.md](DESIGN.md#known-deliberate-divergences) lists it with the r
 Implement
 [`MushModule`](jmush-core/src/main/java/com/github/unchuckable/jmush/module/MushModule.java), name
 the class in the jar's `META-INF/services`, put the jar into `game/modules` and add `module <name>`
-to `netmush.conf`. Modules can add commands, functions, event hooks, HTTP routes and script
-languages, and save their own tables with the game. `jmush-comsys` is a complete example. A module
-that needs libraries names them in its jar manifest's `Class-Path` and puts them into
+to `netmush.conf`. Modules can add commands, functions, help topics, event hooks, HTTP routes and
+script languages, and save their own tables with the game. `jmush-comsys` is a complete example. A
+module that needs libraries names them in its jar manifest's `Class-Path` and puts them into
 `game/modules/lib`, as `jmush-sql` does with its database driver.
 
 ## Development
@@ -329,7 +330,6 @@ change.
 - A few configuration directives, such as `flag_name` and `lag_maximum`
 - The `NOBLEED` flag's color handling
 - Text beyond ASCII from players, which TinyMUSH 3.0 doesn't accept either
-- In-game help for what jmush adds: `help` has TinyMUSH 3.0's texts
 
 The local patches are modeled on their documentation and on how the patched game behaves, not on its
 source, so details may differ. [DESIGN.md](DESIGN.md#production-patches) says what is verified.

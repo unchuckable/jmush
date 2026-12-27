@@ -1,0 +1,59 @@
+& jmush
+  This game runs on jmush, which works like TinyMUSH 3.0. The topics here
+  that aren't TinyMUSH's:
+ 
+    wizhelp modules          the modules this game runs
+    wizhelp patches          changes of other games that are switched on
+    wizhelp jmush config     jmush's own config parameters
+    wizhelp relay            keeping players connected through @restart
+ 
+  Some of TinyMUSH's topics don't apply. The database is one SQLite file,
+  so there is no GDBM file, cache or compression to look after. Help files
+  need no mkindx: '@readcache' reads and indexes them again.
+ 
+  '@list process' shows the server's memory, '@list cache' the softcode it
+  keeps parsed.
+ 
+& jmush config
+  Config parameters only jmush has. All but isolated_registers are read
+  when the server starts.
+ 
+    module <name>                 runs a module. One line for each.
+    module_directory <path>       where the modules' jars are. Default:
+                                  modules
+    snapshot_database <path>      the database file. Default: data/jmush.db
+    http_listen <address:port>    answers HTTP there, for health checks and
+                                  modules. A port alone can be reached from
+                                  this machine only. Default: off
+    relay_listen <address:port>   see 'wizhelp relay'
+    relay_secret_file <path>      see 'wizhelp relay'
+    isolated_registers <yes/no>   see 'wizhelp isolated_registers'
+ 
+  Paths are relative to the directory of the config file. Modules and
+  patches have parameters of their own: see 'wizhelp modules' and 'wizhelp
+  patches'.
+ 
+& isolated_registers
+  Config parameter: isolated_registers <yes/no>.  Default: no
+ 
+  As in TinyMUSH, the %q registers of a typed command are still set when the
+  next command is typed, by whoever it is, until the queue runs. If this is
+  'yes', each typed command starts with empty registers and leaves none
+  behind.
+ 
+& relay
+  A relay is a small program in front of the server that holds the players'
+  connections. Players then stay connected through '@restart', a new
+  version of the server and a short network failure.
+ 
+  Without a relay, '@restart' refuses to run, and '@shutdown' is the only
+  way to stop the server.
+ 
+  relay_listen <address:port> is where the server waits for the relay, and
+  relay_secret_file <path> a file with a secret of at least 16 characters
+  that both share. The connection isn't encrypted, so keep it on a network
+  you trust. jmush's README tells how to start a relay.
+ 
+  If the server is killed, players stay connected but have to log in again,
+  and changes since the last dump are lost.
+ 

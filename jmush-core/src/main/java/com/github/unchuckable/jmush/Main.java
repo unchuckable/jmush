@@ -1,6 +1,7 @@
 package com.github.unchuckable.jmush;
 
 import com.github.unchuckable.jmush.command.HelpFiles;
+import com.github.unchuckable.jmush.command.HelpSupplements;
 import com.github.unchuckable.jmush.config.ConfigLoader;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.log.GameLog;
@@ -168,7 +169,8 @@ public final class Main {
   }
 
   private void loadHelp() {
-    HelpFiles help = HelpFiles.load(config, gameDirectory);
+    HelpFiles help =
+        HelpFiles.load(config, gameDirectory, HelpSupplements.of(config, game.modules()));
     for (String problem : help.problems()) {
       GameLog.at(config, LogCategory.PROBLEMS, Level.WARN)
           .addKeyValue("problem", problem)

@@ -1,0 +1,15 @@
+& MOVEHOOK
+  Config parameters: movehook_before <number>
+                     movehook_after <number>
+ 
+  Every time a player or thing moves, two attributes are evaluated:
+ 
+    MOVEBEFOREHOOK, on the object movehook_before, before the move, with
+      %0 = who moves, %1 = the old location, %2 = the new one
+    MOVEAFTERHOOK, on the object movehook_after, after the move, with
+      %0 = who moves, %1 = the new location, %2 = the old one
+ 
+  The numbers are dbrefs without the #. The attributes are evaluated as the
+  object they are on, and what they return is ignored. They run for every
+  move in the game, so keep them short.
+ 

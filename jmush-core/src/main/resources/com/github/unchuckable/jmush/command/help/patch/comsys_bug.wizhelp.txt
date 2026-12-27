@@ -1,0 +1,9 @@
+& COMSYS_BUG
+  Config parameter: comsys_bug <number>
+ 
+  Every time something is said on a channel, the attribute COMSYSHOOK of
+  this object is evaluated, with %0 = the channel and %1 = the line as its
+  members see it. The number is the object's dbref without the #. What the
+  attribute returns is ignored. Use it to keep a channel's history, for
+  example.
+ 
