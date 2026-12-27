@@ -26,6 +26,14 @@ public final class Ansi {
    */
   public static final String NORMAL = "\033[0m";
 
+  /**
+   * What ends an {@code ansi()} with the {@code fix_ansi} patch on: an outer {@code ansi()} puts
+   * its own codes in its place, and what is left is sent as {@link #NORMAL} ({@link
+   * #endsToNormal}). Production's database is full of them. It is long as {@code NORMAL}, but isn't
+   * one to the functions that look for it. Terminals would strike the text through.
+   */
+  public static final String ANSI_END = "\033[9m";
+
   /** {@code ANSI_HILITE}: bold. */
   public static final String HILITE = "\033[1m";
 
@@ -100,6 +108,11 @@ public final class Ansi {
       }
     }
     return out.toString();
+  }
+
+  /** {@code s} as it is sent with {@code fix_ansi} on: every {@link #ANSI_END} a real reset. */
+  public static String endsToNormal(String s) {
+    return s.indexOf(ESC) < 0 ? s : s.replace(ANSI_END, NORMAL);
   }
 
   /**

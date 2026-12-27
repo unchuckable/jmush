@@ -1432,9 +1432,9 @@ public final class MushConfig {
   }
 
   /**
-   * {@code fix_ansi} (jmush only; production's {@code FIX_ANSI} patch, an assumed mapping -- see
-   * DESIGN.md's production patches): {@code ansi()} follows every reset in its text with its own
-   * codes again. Default off, as vanilla TinyMUSH.
+   * {@code fix_ansi} (jmush only; production's {@code FIX_ANSI} patch, see DESIGN.md's production
+   * patches): {@code ansi()} goes back to its own codes where an {@code ansi()} inside it ends.
+   * Default off, as vanilla TinyMUSH.
    */
   public boolean fixAnsi() {
     return patchEnabled(ProductionPatch.FIX_ANSI);

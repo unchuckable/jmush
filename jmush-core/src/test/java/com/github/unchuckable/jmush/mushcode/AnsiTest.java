@@ -114,26 +114,46 @@ class AnsiTest {
   }
 
   @Test
-  void fixAnsiRestartsColorsAfterNestedResets() throws IOException {
+  void fixAnsiGoesBackToTheOuterColors() throws IOException {
+    // as production sent them, 2026-12-27 (ESC[9m sent as ESC[0m)
+    String[][] cases = {
+      {"[ansi(hw,L17)] rest", "<1;37>L17<0> rest"},
+      {
+        "[ansi(hg,green [ansi(hy,yellow)] green)] rest",
+        "<1;32>green <1;33>yellow<1;32> green<0> rest"
+      },
+      {"[ansi(hg,a [ansi(y,b [ansi(r,c)] d)] e)]", "<1;32>a <33>b <31>c<33> d<1;32> e<0>"},
+      {"%xh%xgA[ansi(hy,B)]C%xnD", "<1><32>A<1;33>B<0>C<0>D"},
+      {"[ansi(hg,a%xnb)]c", "<1;32>a<0>b<0>c"},
+      {"[ansi(hg,a%xrb%xnc[ansi(y,d)]e)]f", "<1;32>a<31>b<0>c<33>d<1;32>e<0>f"},
+      {"[ansi(q,a[ansi(hy,b)]c)]d", "a<1;33>bc<0>d"},
+      {"[ansi(,a[ansi(hy,b)]c)]d", "a<1;33>b<0>cd"},
+      {"[ansi(n,a[ansi(hy,b)]c)]d", "<0>a<1;33>b<0>c<0>d"},
+      {"[ansi(hg,ansi(hy,b))]d", "<1;32><1;33>b<1;32><0>d"},
+      {"[mid(ansi(hg,abcdef),1,3)]d", "<1;32>bcd<0>d"},
+      {"[left(ansi(hg,abc)def,4)]|[right(abc[ansi(hg,def)],2)]|", "<1;32>abc<0>d<0>|<1;32>ef<0>|"},
+      {
+        "[edit(ansi(hg,abc)def,b,X)]|[edit(ansi(hg,abc)def,e,X)]|",
+        "<1;32>aXc<0>def<0>|<1;32>abc<0>dXf<0>|"
+      },
+      {"[edit(ansi(hw,x),9m,NINE)]", "<1;37>x<0><0>"},
+      {
+        "[ljust(ansi(hg,abc),6,.)]|[center(ansi(hg,abc),7,.)]|", "<1;32>abc<0>...|..<1;32>abc<0>..|"
+      },
+      {"[strtrunc(ansi(hg,abcdef),2)]|[squish(ansi(hg,a%b%bb))]|", "<1;32>ab<0>|<1;32>a b<0>|"},
+      {"[translate(ansi(hg,abc)d,1)]|[translate(ansi(hg,abc)d,0)]", "%xh%xgabcd|abcd"},
+      {"[ucstr(ansi(hg,abc)d)]", "\033[1;32MABC\033[9MD"},
+      {"[iter(ansi(hg,a b) c,<##>)]", "<<1;32>a> <b<0>> <c>"},
+      {"[strlen(ansi(hg,abc)d)] [stripansi(ansi(hg,abc)d)]", "4 abcd"},
+      {"[strmatch(ansi(hw,x),*9m)] [strmatch(ansi(hw,x),*0m)] [strmatch(%xhx,*0m)]", "1 0 1"},
+    };
     Database db = database("fix_ansi yes\n");
-    MushObject god = god();
-    String green = "\033[1;32m";
-    String yellow = "\033[1;33m";
-    String red = "\033[1;31m";
-    String n = Ansi.NORMAL;
-    // denver-functions.txt's example: the second "green" stays green
-    assertEquals(
-        green + "green " + yellow + "yellow" + n + green + " green" + n,
-        eval(db, god, "[ansi(hg,green [ansi(hy,yellow)] green)]"));
-    // any depth: each level restarts its own colors after the resets inside it
-    assertEquals(
-        green + "a " + yellow + "b " + red + "c" + n + green + yellow + " b" + n + green + " a" + n,
-        eval(db, god, "[ansi(hg,a [ansi(hy,b [ansi(hr,c)] b)] a)]"));
-    // a %xn inside snaps back to ansi()'s colors too
-    assertEquals("\033[31ma" + n + "\033[31mb" + n, eval(db, god, "ansi(r,a%xnb)"));
-    // text without resets, and ansi() without codes, are as in vanilla
-    assertEquals("\033[31mab" + n, eval(db, god, "ansi(r,ab)"));
-    assertEquals("a" + n + "b" + n, eval(db, god, "ansi(z,a%xnb)"));
+    for (String[] c : cases) {
+      assertEquals(
+          c[1].replaceAll("<([0-9;]+)>", "\033[$1m"),
+          Ansi.endsToNormal(eval(db, god(), c[0])),
+          c[0]);
+    }
   }
 
   @Test
@@ -159,13 +179,13 @@ class AnsiTest {
   }
 
   @Test
-  void fixAnsiKeepsTheLbufLimitAndTheFinalReset() throws IOException {
+  void fixAnsiKeepsTheLbufLimitAndTheEnd() throws IOException {
     Database db = database("fix_ansi yes\n");
-    // 799 nested resets, each followed by the outer codes again: far more than fits
+    // 799 nested calls, each end replaced by the outer codes: more than fits
     String result = eval(db, god(), "ansi(r,repeat(ansi(g,x),799))");
     assertEquals(Lbuf.MAX_LENGTH, result.length());
-    assertTrue(result.endsWith(Ansi.NORMAL));
-    assertTrue(result.startsWith("\033[31m\033[32mx\033[0m\033[31m\033[32mx"));
+    assertTrue(result.endsWith(Ansi.ANSI_END));
+    assertTrue(result.startsWith("\033[31m\033[32mx\033[31m\033[32mx"));
   }
 
   private Database database(String conf) throws IOException {

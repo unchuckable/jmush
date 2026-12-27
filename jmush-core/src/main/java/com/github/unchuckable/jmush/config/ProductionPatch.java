@@ -18,8 +18,8 @@ import java.util.Map;
  */
 public enum ProductionPatch {
   FIX_ANSI(
-      "production patch FIX_ANSI (assumed mapping): ansi() restarts its colors after every reset"
-          + " in its text, so nested ansi() calls don't end the outer colors"),
+      "production patch FIX_ANSI: ansi() goes back to its own colors where an ansi() inside it ends"
+          + " (it ends with a code of its own, ESC[9m, which is sent as a reset)"),
   BOOLFIX(
       "production patch BOOLFIX: andbool() and orbool() evaluate their arguments one at a time"
           + " and stop at the first that decides the result"),

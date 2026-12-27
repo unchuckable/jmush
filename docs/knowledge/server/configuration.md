@@ -52,8 +52,8 @@ they aren't reported as unknown: `text_mode` (`config()` doesn't know it -- no C
 `relay_listen`/`relay_secret_file` (see [Relay](relay-and-restart.md)), `http_listen` (see [HTTP](http.md)), and one boolean
 per production `-D` patch named after the flag in lowercase, default off = vanilla (DESIGN.md's
 "Production patches", which lists every modeled patch and its guesses): `config.ProductionPatch`
-(outside the `Setting` table; `patchEnabled`), e.g. `fix_ansi` (`AnsiFunctions.ansi` restarting its
-codes after every reset in its text).
+(outside the `Setting` table; `patchEnabled`), e.g. `fix_ansi` (`AnsiFunctions.ansi` going
+back to its codes where a nested call ends).
 
 Functions a patch adds carry `@MushFunction(patch = ...)` and live in
 `functions/builtin/PatchFunctions` (`boolfix`'s lazy `andbool`/`orbool` replace the vanilla ones;

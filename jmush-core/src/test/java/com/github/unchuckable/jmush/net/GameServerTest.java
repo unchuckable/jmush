@@ -965,4 +965,18 @@ class GameServerTest {
     client.send("W");
     client.readUntil("0 Players logged in");
   }
+
+  @Test
+  void fixAnsiSendsTheEndOfAnsiAsAReset() throws Exception {
+    start("fix_ansi yes\n");
+    Client wiz = connectedAs("Wizard", "potrzebie");
+    wiz.command("think [set(me,note:[ansi(hw,L17)] rest)]");
+    wiz.command("@set me=ansi");
+    assertEquals("\033[1;37mL17\033[0m rest\r\n", wiz.command("think [get(me/note)]"));
+    assertTrue(wiz.command("@decompile me/note").contains("\033[1;37mL17\033[0m rest"));
+    wiz.command("@set me=nobleed");
+    assertEquals("\033[1;37mL17\033[0m\033[37m rest\r\n", wiz.command("think [get(me/note)]"));
+    wiz.command("@set me=!ansi");
+    assertEquals("L17 rest\r\n", wiz.command("think [get(me/note)]"));
+  }
 }

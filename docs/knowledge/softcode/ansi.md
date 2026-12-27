@@ -14,6 +14,11 @@ result, not C's enclosing buffer -- a listed divergence: tracking C's write posi
 call); `strlen`/`ljust`/`rjust`/`center`/`pos`/`lpos` measure visible text (`pos` strips only its
 haystack).
 
+With `fix_ansi` on, `ansi()` ends with `ESC[9m` (`Ansi.ANSI_END`), which an outer `ansi()` replaces
+with its own codes and `GameServer.queueString` sends as a reset. Attributes hold it, production's
+imported ones too; a new way out for text must translate it (`Ansi.endsToNormal`) or strip it, or
+terminals strike the text through.
+
 Cutting (`ansi-cutting.json`): `mid`/`left`/`right`/`delete` copy codes through with
 `Ansi.copyVisible` (codes run to the next `m`, C's `ANSI_END` -- not `strip`'s next-letter rule --
 kept even inside the removed part, a reset unless the last code was `ESC[0m`), `strtrunc`/`columns`

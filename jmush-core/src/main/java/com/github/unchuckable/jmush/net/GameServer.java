@@ -1226,15 +1226,21 @@ public final class GameServer implements Executor, Connections {
   /**
    * {@code queue_string}: with {@code ansi_colors} on, a player without the ANSI flag gets the
    * codes stripped (a connection not logged in reads player #0, never ANSI), one with NOBLEED white
-   * after every return to normal.
+   * after every return to normal. With {@code fix_ansi} on, {@code ansi()}'s ends are sent as
+   * resets.
    */
   void queueString(Descriptor d, String text) {
     String out = text;
     if (config.ansiColors() && text.indexOf('\033') >= 0) {
       if (d.player == null || !d.player.hasFlag(Flag.ANSI)) {
         out = Ansi.strip(text);
-      } else if (d.player.hasFlag(Flag.NOBLEED)) {
-        out = Ansi.normalToWhite(text);
+      } else {
+        if (config.fixAnsi()) {
+          out = Ansi.endsToNormal(out);
+        }
+        if (d.player.hasFlag(Flag.NOBLEED)) {
+          out = Ansi.normalToWhite(out);
+        }
       }
     }
     d.queueWrite(out.getBytes(db.text().charset()));

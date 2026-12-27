@@ -654,17 +654,17 @@ from a diff, and each one is switched separately (maintainer decision 2026-12-03
 
 Entries:
 
-- **`fix_ansi` (`FIX_ANSI`)** -- `denver-functions.txt`'s "ANSI Function Fix". Mapping the
-  description to `FIX_ANSI` is an **unconfirmed assumption** (`ANSI_SUBST_FIX` is the other
-  candidate). Described: `[ansi(hg,green [ansi(hy,yellow)] green)]` keeps the second "green"
-  green. Modeled (`AnsiFunctions.ansi`): every `ESC[0m` in `ansi()`'s text is followed by that
-  call's own start code before the `LBUF_SIZE - 5` cut, so it works at any nesting depth (each
-  level restarts its own colors after the resets inside it), and a `%xn` inside the text snaps
-  back to the outer colors too (accepted). With only unknown letters (no start code) or
-  `ansi_colors` off nothing changes. The description's caveat -- with many functions inside, it
-  "may forget where it is" (a TinyMUX issue) -- is not modeled: jmush never forgets. Tests:
-  `AnsiTest`. Now that the full flag list is known, `ANSI_SUBST_FIX` reads as the "Modified
-  Substitutions" entry (`%c`), which makes this mapping likelier.
+- **`fix_ansi` (`FIX_ANSI`)** -- `denver-functions.txt`'s "ANSI Function Fix":
+  `[ansi(hg,green [ansi(hy,yellow)] green)]` keeps the second "green" green. Production-verified
+  2026-12-27 (raw output compared): `ansi()` ends with `ESC[9m` (`Ansi.ANSI_END`) instead of
+  `ESC[0m`, and puts its own codes in place of those in its text (nothing, if no letter has a
+  code), so each level goes back to its own colors; a `%xn` in the text stays a reset. The code is
+  stored in attributes as it is (production's database has 67,000 of them) and seen by softcode
+  (`strmatch(ansi(r,x),*9m)`); `edit`, `left` and others that end their result with a reset unless
+  the last code was one add it after `ESC[9m` too. It becomes `ESC[0m` when sent
+  (`GameServer.queueString`), only as exactly those four characters: `ucstr()`'s `ESC[9M` goes out
+  as it is. Guessed: that this comes before NOBLEED's white. Only the name of the flag is assumed.
+  Tests: `AnsiTest` (production's answers), `GameServerTest`.
 - **`boolfix` (`BOOLFIX`)** -- "Boolean Fix": `andbool`/`orbool` evaluate their arguments in
   order and stop at the deciding one (lazy, like C's `FN_NO_EVAL`; so, like every lazy function,
   they don't pass `[...]`'s `EV_FMAND` into their arguments). Production-verified 2026-12-03.
@@ -1745,7 +1745,8 @@ handful of commands needed for a minimal experience, not the full command table.
 - *Settled:* the deployment target is a one-machine k3s cluster (see the relay item in Phase 3 and
   `docker/README.md`).
 - **ANSI color codes**: 3.0's own handling is done, and production's `FIX_ANSI` and `ANSI_SUBST_FIX`
-  are modeled from their descriptions; that each description belongs to that flag is assumed.
+  are modeled (`FIX_ANSI` compared with production); that each description belongs to that flag is
+  assumed.
 - **Telnet protocol extensions actually in use** by real player clients (MCCP, MXP, GMCP, NAWS,
   MSSP) — determines how much protocol surface Phase 3 needs. Backend owns all of these except
   MCCP, which — if actually used — would have to live relay-side (see Decisions).
