@@ -492,8 +492,14 @@ stable sort where C's is unstable) is safe to add, while removing determinism is
   C's, it tolerates inconsistent comparisons (never fails).
 - **Ties in object matching** (`no_ambiguous_match` on, and `locate()`'s `X`): C picks one of
   the equally good candidates at random; jmush takes the last one offered.
-- **Commands jmush hasn't ported** aren't in its command table, so they fall through to
-  `Huh?` (later, to `$`-commands) where C would run them. Temporary, shrinking as commands land.
+- **`@hashresize` and `@startslave`** only answer as C does: Java's hash tables grow by themselves,
+  and jmush has no host name lookup process.
+- **`@shutdown/abort`** writes the crash dump (`jmush.db.CRASH`) where C dumps core, and exits with
+  status 1; as in C nothing is saved over the last dump and everyone is disconnected. A supervisor
+  (the relay's, the container's) then starts a new server, as after any failure.
+- **`flag_name` with too long a name** is refused; C goes on with the memory it has just freed.
+- **`NOBLEED` near the end of the buffer**: C's `normal_to_white` leaves out the rest of a color code
+  past `LBUF_SIZE`, having written its first two characters; jmush sends the text whole.
 - **`@listcommands` lists alphabetically, and `@listcommands <name>` starts each line with
   the name.** C walks its command hash table (hash order) and, for a single command, prints an
   uninitialized pointer where the name goes (garbage or a crash). The corpus only lists single
@@ -804,12 +810,9 @@ fresh registers instead.
 As of 2026-12-22, checked against C's `command_table`, function table and directive catalog.
 
 Vanilla 3.0:
-- **Commands**: `@hashresize` and `@startslave` (nothing to do in jmush: they would only answer),
-  `@shutdown/abort`.
-- **Directives**: `flag_name`, `logout_cmd_alias` in the config file, `lag_maximum`, `hostnames` (connections
-  show addresses only: no DNS lookups). The others jmush ignores are about C's own storage, cache,
-  compression and processes, or are fixed when C is built.
-- **`NOBLEED`**'s `normal_to_white` on delivery.
+- **Directives**: `lag_maximum`, `hostnames` (connections show addresses only: no DNS lookups). The
+  others jmush ignores are about C's own storage, cache, compression and processes, or are fixed when
+  C is built.
 
 Production:
 - The patches without a description (see "Production patches").
@@ -1017,9 +1020,9 @@ built; `docs/knowledge` describes the code as it is now.
       Codes the two rules read differently are built with `before(ansi(r,x),\[)` (a bare
       `ESC`). Found on the way: `delete`'s range end is C's `int` sum, so
       `delete(abcdef,1,2147483647)` deletes nothing; `columns` evaluates its list (and a
-      separator longer than one character) a second time. **Left**: `NOBLEED`'s
-      `normal_to_white` on delivery is not modeled. Production's `FIX_ANSI` and `ANSI_SUBST_FIX` are
-      switches (see Production patches).
+      separator longer than one character) a second time. `NOBLEED`'s
+      `normal_to_white` is applied on delivery (`GameServer.queueString`). Production's `FIX_ANSI`
+      and `ANSI_SUBST_FIX` are switches (see Production patches).
 - [x] Enforce the LBUF output-truncation limit (configurable, default 8000 bytes) centrally at
       the same points C enforces it (function output, substitution expansion, concat
       accumulation), verified against the oracle with over-limit softcode.
@@ -1393,9 +1396,8 @@ handful of commands needed for a minimal experience, not the full command table.
       live command table, `flag_alias`/`attr_alias`/`function_alias` (the parse cache dropped),
       `config_access`/`config_read_access` (also as file lines; `config()` reads the changed read
       permissions). Listed divergences: a directive jmush doesn't honor only keeps its value for
-      `config()` (an `OTHER` handler's checks aren't made, so it says "Set."); `logout_cmd_alias`
-      checks its original but the logged-out table doesn't change; modules read their settings at
-      install, so changing one has no effect until a restart; `access cmd/switch` changes that
+      `config()` (an `OTHER` handler's checks aren't made, so it says "Set."); modules read their
+      settings at install, so changing one has no effect until a restart; `access cmd/switch` changes that
       command's switch only, where C changes the switch table shared by every command using it.
       `commands-admin.json` (15 cases: refusals, messages, and sets each case undoes -- an alias
       can't be undone on the oracle, so those are `AdminCommandsTest`'s). The oracle harness now

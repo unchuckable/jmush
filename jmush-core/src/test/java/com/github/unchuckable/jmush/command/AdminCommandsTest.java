@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.github.unchuckable.jmush.Game;
 import com.github.unchuckable.jmush.TestGames;
 import com.github.unchuckable.jmush.config.SiteRule;
+import com.github.unchuckable.jmush.model.Connections.LoggedOutCommand;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.Locations;
@@ -141,5 +142,70 @@ class AdminCommandsTest {
     assertEquals(List.of("1"), type(wiz, "think [config(quotas)]"));
     assertEquals(
         List.of("Config directive nosuch not found"), type(god, "@admin config_access=nosuch god"));
+  }
+
+  @Test
+  void flagNameRenamesAMarkerFlag() throws IOException {
+    start(
+        "flag_name 0 helper\nflag_name 10 x\nflag_name 1 no-good\nflag_alias aide _helper\n"
+            + "thing_flags _helper\n");
+    List<String> problems =
+        db.config().diagnostics().stream()
+            .filter(d -> d.directive().equals("flag_name"))
+            .map(d -> d.detail())
+            .toList();
+    assertEquals(
+        List.of(
+            "10 x: Not a marker flag 10 not found", "1 no-good: Illegal marker flag name: no-good"),
+        problems);
+    // both names set it, the new one is shown
+    assertEquals(List.of("Set."), type(god, "@set me=_helper"));
+    assertEquals(
+        List.of("1 1 1"),
+        type(god, "think hasflag(me,_HELPER) [hasflag(me,marker0)] [hasflag(me,aide)]"));
+    god.addFlag(Flag.CONNECTED); // examine only tells who can hear
+    assertTrue(type(god, "examine me").toString().contains(" _HELPER"));
+    assertTrue(type(god, "@decompile me").contains("@set me=_HELPER"));
+    assertTrue(type(god, "@list flags").get(0).contains(" _HELPER(0) MARKER1(1)"));
+    type(god, "@create Box");
+    assertEquals(List.of("1"), type(god, "think hasflag(Box,_helper)"));
+
+    assertEquals(List.of("Set."), type(god, "@admin flag_name=1 judge"));
+    assertEquals(List.of("Marker flag name in use: Judge"), type(god, "@admin flag_name=2 Judge"));
+    assertEquals(List.of("Marker flag % not found"), type(god, "@admin flag_name=\\% x"));
+    assertEquals(
+        List.of("Marker flag name too long: " + "a".repeat(31)),
+        type(god, "@admin flag_name=2 " + "a".repeat(31)));
+    assertEquals(List.of("Illegal marker flag name: (null)"), type(god, "@admin flag_name=2"));
+    // given a new name, the old one still works
+    assertEquals(List.of("Set."), type(god, "@admin flag_name=0 aid"));
+    assertEquals(List.of("1 1"), type(god, "think hasflag(me,_helper) [hasflag(me,_aid)]"));
+  }
+
+  @Test
+  void loggedOutCommandAliases() throws IOException {
+    start("logout_cmd_alias w who\nlogout_cmd_alias x nosuch\nlogout_cmd_alias QUIT who\n");
+    assertEquals(LoggedOutCommand.WHO, AccessDirectives.loggedOutCommand(db, "W"));
+    assertEquals(null, AccessDirectives.loggedOutCommand(db, "w"));
+    assertEquals(LoggedOutCommand.QUIT, AccessDirectives.loggedOutCommand(db, "QUIT"));
+    assertEquals(
+        2,
+        db.config().diagnostics().stream()
+            .filter(d -> d.directive().equals("logout_cmd_alias"))
+            .count());
+    assertEquals(List.of("Set."), type(god, "@admin logout_cmd_alias=bye quit"));
+    assertEquals(LoggedOutCommand.QUIT, AccessDirectives.loggedOutCommand(db, "BYE"));
+    assertEquals(List.of(), type(god, "@admin logout_cmd_alias=bye who"));
+    assertEquals(LoggedOutCommand.QUIT, AccessDirectives.loggedOutCommand(db, "BYE"));
+  }
+
+  @Test
+  void commandsForPartsJmushDoesNotHaveOnlyAnswer() throws IOException {
+    start("");
+    assertEquals(List.of("Resized."), type(god, "@hashresize"));
+    assertEquals(List.of("Permission denied."), type(wiz, "@hashresize"));
+    assertEquals(List.of(), type(wiz, "@startslave"));
+    assertEquals(List.of("Permission denied."), type(bob, "@startslave"));
+    assertEquals(List.of("Permission denied."), type(bob, "@shutdown/abort"));
   }
 }

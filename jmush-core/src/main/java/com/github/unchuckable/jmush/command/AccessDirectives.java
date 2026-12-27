@@ -5,6 +5,7 @@ import com.github.unchuckable.jmush.clib.ModifyBits;
 import com.github.unchuckable.jmush.config.MushConfig;
 import com.github.unchuckable.jmush.model.AttributeDefinition;
 import com.github.unchuckable.jmush.model.AttributeFlag;
+import com.github.unchuckable.jmush.model.Connections.LoggedOutCommand;
 import com.github.unchuckable.jmush.model.Database;
 import com.github.unchuckable.jmush.model.Flag;
 import com.github.unchuckable.jmush.model.MushObject;
@@ -13,7 +14,9 @@ import com.github.unchuckable.jmush.mushcode.MushcodeParser;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.StringTokenizer;
@@ -56,10 +59,38 @@ public final class AccessDirectives {
                 Switch.of("PUEBLOCLIENT", 12, 0),
                 Switch.of("INFO", 4, 0)));
 
+    /** {@code logout_cmd_htab}: the commands by exact name, {@code logout_cmd_alias}es included. */
+    final Map<String, LoggedOutCommand> loggedOutNames = new HashMap<>();
+
+    Tables(MushConfig config) {
+      for (LoggedOutCommand command : LoggedOutCommand.values()) {
+        loggedOutNames.put(command.name(), command);
+      }
+      config
+          .loggedOutAliases()
+          .forEach(
+              (alias, original) -> {
+                LoggedOutCommand command = loggedOutNames.get(original);
+                if (command == null || loggedOutNames.putIfAbsent(alias, command) != null) {
+                  config.report(
+                      MushConfig.Diagnostic.builder()
+                          .kind(MushConfig.Diagnostic.Kind.ALIAS_PROBLEM)
+                          .directive("logout_cmd_alias")
+                          .detail(
+                              alias
+                                  + " -> "
+                                  + original
+                                  + ": unknown logged-out command, or name taken")
+                          .source(config.sourceOf("logout_cmd_alias " + alias).orElse(null))
+                          .build());
+                }
+              });
+    }
+
     static Tables of(Database db) {
       Tables tables = db.extension(Tables.class);
       if (tables == null) {
-        tables = new Tables();
+        tables = new Tables(db.config());
         db.setExtension(Tables.class, tables);
       }
       return tables;
@@ -78,6 +109,21 @@ public final class AccessDirectives {
     return Tables.of(db).loggedOut;
   }
 
+  /** The command a connection that isn't logged in means by {@code name} (exact case), or null. */
+  public static LoggedOutCommand loggedOutCommand(Database db, String name) {
+    return Tables.of(db).loggedOutNames.get(name);
+  }
+
+  /** {@code logout_cmd_alias} at runtime: whether {@code alias} wasn't taken. */
+  static boolean addLoggedOutAlias(Database db, String alias, LoggedOutCommand command) {
+    return Tables.of(db).loggedOutNames.putIfAbsent(alias, command) == null;
+  }
+
+  /** How many names the logged-out commands have. */
+  static int loggedOutNames(Database db) {
+    return Tables.of(db).loggedOutNames.size();
+  }
+
   /** Whether a connection that isn't logged in may use {@code command} (uppercase). */
   public static boolean mayUseLoggedOut(Database db, String command) {
     for (Switch entry : Tables.of(db).loggedOut) {
@@ -93,6 +139,7 @@ public final class AccessDirectives {
   /** The file's lines, in order; what C would log is reported on the configuration. */
   public static void applyAll(Database db, MushcodeParser parser, CommandTable table) {
     MushConfig config = db.config();
+    Tables.of(db); // reports bad aliases now, not when first needed
     for (MushConfig.TableAccessLine line : config.tableAccess()) {
       apply(
           line.directive(),

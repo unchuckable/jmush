@@ -356,4 +356,23 @@ class MainTest {
     connect().send("@shutdown");
     assertEquals(0, exitStatus());
   }
+
+  @Test
+  void anAbortSavesNothingAndDisconnectsEveryone() throws Exception {
+    startRelay();
+    startServer();
+    Player wiz = connect();
+    wiz.asks("&note me=saved", "Set.\r\n");
+    wiz.send("@restart");
+    assertEquals(RelayMain.RESTART_STATUS, exitStatus());
+    startServer();
+    wiz.asks("&note me=lost", "Set.\r\n");
+    wiz.asks("@shutdown/abort", "GAME: Aborted by Wizard\r\n");
+    assertEquals(1, exitStatus());
+    assertFalse(left("jmush.db.restart"));
+    assertTrue(left("jmush.db.CRASH"));
+    startServer();
+    Player again = connect();
+    again.asks("think note=[get(me/note)].", "note=saved.\r\n");
+  }
 }

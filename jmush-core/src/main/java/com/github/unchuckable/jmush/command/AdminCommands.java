@@ -17,7 +17,6 @@ import com.github.unchuckable.jmush.mushcode.Matching;
 import com.github.unchuckable.jmush.mushcode.Notify;
 import com.github.unchuckable.jmush.mushcode.functions.FunctionRegistry;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -78,7 +77,8 @@ public final class AdminCommands {
           case "flag_alias" -> flagAlias(db, text, tell);
           case "attr_alias" -> attributeAlias(db, text, tell);
           case "function_alias" -> functionAlias(ctx, text, tell);
-          case "logout_cmd_alias" -> logoutAlias(config, text, source, tell);
+          case "flag_name" -> db.nameFlag(text, tell);
+          case "logout_cmd_alias" -> logoutAlias(db, text, tell);
           case "config_access" -> configAccess(db, player, text, false, tell);
           case "config_read_access" -> configAccess(db, player, text, true, tell);
           case "player_flags" -> db.setDefaultFlags(DefaultFlags.PLAYER, text, tell);
@@ -177,21 +177,19 @@ public final class AdminCommands {
 
   /**
    * {@code logout_cmd_alias} at runtime: the original must be a logged-out command ("Logged-out
-   * command X not found"); the alias is only recorded -- the server's logged-out table is fixed (a
-   * listed divergence).
+   * command X not found"); -1 without a word if the alias is taken.
    */
-  private static int logoutAlias(
-      MushConfig config, String value, MushConfig.Source source, Consumer<String> tell) {
+  private static int logoutAlias(Database db, String value, Consumer<String> tell) {
     String[] words = aliasWords(value, tell);
     if (words == null) {
       return -1;
     }
-    if (Arrays.stream(LoggedOutCommand.values())
-        .noneMatch(c -> c.name().equals(CLocale.toUpper(words[1])))) {
+    LoggedOutCommand command = AccessDirectives.loggedOutCommand(db, CLocale.toUpper(words[1]));
+    if (command == null) {
       tell.accept("Logged-out command " + CLocale.toUpper(words[1]) + " not found");
       return -1;
     }
-    return config.setAtRuntime("logout_cmd_alias", value, source, tell);
+    return AccessDirectives.addLoggedOutAlias(db, CLocale.toUpper(words[0]), command) ? 0 : -1;
   }
 
   /**

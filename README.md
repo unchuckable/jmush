@@ -10,7 +10,7 @@ existing TinyMUSH 3.0 game, with decades of softcode, unchanged; and give that g
 from 2002 can't, such as Lua, an HTTP API and updates nobody is disconnected for.
 
 - **Compatible:** 294 of TinyMUSH 3.0's 299 functions (all but Tcl's, which no TinyMUSH 3.0 build
-  has either) and 145 of its 147 commands, checked against thousands of answers recorded from a real
+  has either) and all 147 commands, checked against thousands of answers recorded from a real
   TinyMUSH server
 - **Brings your game along:** imports TinyMUSH 3.0 flatfiles, channels and mail, and exports them
   again if you want to go back
@@ -323,18 +323,15 @@ change.
 
 **Not there yet:**
 
-- `@hashresize` and `@startslave`, which manage C's hash tables and its host name lookup process, and
-  `@shutdown/abort`
-- TinyMUSH's mSQL backend; SQL works with MySQL and MariaDB
 - Host name lookups: `WHO` and site rules use IP addresses
-- A few configuration directives, such as `flag_name` and `lag_maximum`
-- The `NOBLEED` flag's color handling
+- `lag_maximum`, the warning in the log about slow commands
 - Text beyond ASCII from players, which TinyMUSH 3.0 doesn't accept either
 
 The local patches are modeled on their documentation and on how the patched game behaves, not on its
 source, so details may differ. [DESIGN.md](DESIGN.md#production-patches) says what is verified.
 
-**Not planned:** TinyMUSH's Tcl functions. The `jmush-lua` module takes their place.
+**Not planned:** TinyMUSH's Tcl functions, whose place the `jmush-lua` module takes, and its mSQL
+backend; SQL works with MySQL and MariaDB.
 
 ## Credits
 

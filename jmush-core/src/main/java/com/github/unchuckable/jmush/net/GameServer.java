@@ -2,6 +2,7 @@ package com.github.unchuckable.jmush.net;
 
 import com.github.unchuckable.jmush.clib.CLocale;
 import com.github.unchuckable.jmush.clib.CNumbers;
+import com.github.unchuckable.jmush.command.AbortedException;
 import com.github.unchuckable.jmush.command.AccessDirectives;
 import com.github.unchuckable.jmush.command.CommandProcessor;
 import com.github.unchuckable.jmush.command.CronCommands;
@@ -41,16 +42,12 @@ import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executor;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.slf4j.event.Level;
 
 /**
@@ -98,11 +95,6 @@ public final class GameServer implements Executor, Connections {
 
   /** {@code PUEBLO_SUPPORT_MSG}: what a Pueblo client looks for (oracle-verified). */
   static final String PUEBLO_SUPPORT_MSG = "This world is Pueblo 1.0 enhanced\r\n\r\n";
-
-  /** {@code logout_cmdtable}: what a connection that isn't logged in may type (exact case). */
-  private static final Map<String, LoggedOutCommand> LOGGED_OUT =
-      Arrays.stream(LoggedOutCommand.values())
-          .collect(Collectors.toUnmodifiableMap(Enum::name, Function.identity()));
 
   private final Database db;
   private final MushConfig config;
@@ -318,7 +310,7 @@ public final class GameServer implements Executor, Connections {
       loop();
     } catch (RuntimeException | Error e) {
       failure = e;
-      failed();
+      failed(e);
       throw e;
     } finally {
       closeDown(failure);
@@ -329,10 +321,10 @@ public final class GameServer implements Executor, Connections {
    * C's {@code sighandler} for a fatal signal: whatever was running may have left the database half
    * changed, so nothing of it is kept. With {@code signal_action default} and a relay the sessions
    * go to the next server, which starts from the last checkpoint ({@code Main} doesn't dump);
-   * otherwise everyone is disconnected.
+   * otherwise everyone is disconnected, as after {@code @shutdown/abort}.
    */
-  private void failed() {
-    if (canRestart() && !config.signalActionExit()) {
+  private void failed(Throwable failure) {
+    if (!(failure instanceof AbortedException) && canRestart() && !config.signalActionExit()) {
       restarting = true;
       crashed = true;
       try {
@@ -490,7 +482,9 @@ public final class GameServer implements Executor, Connections {
         attempt(
             problems,
             () -> {
-              queueLine(d, "Going down - Bye");
+              if (!(failure instanceof AbortedException)) {
+                queueLine(d, "Going down - Bye");
+              }
               if (failure == null) {
                 shutdownSocket(d, Reason.GOING_DOWN);
               } else {
@@ -789,7 +783,7 @@ public final class GameServer implements Executor, Connections {
   void doCommand(Descriptor d, String command) {
     int space = CLocale.skipNonSpace(command, 0);
     LoggedOutCommand loggedOut =
-        d.isConnected() ? null : LOGGED_OUT.get(command.substring(0, space));
+        d.isConnected() ? null : AccessDirectives.loggedOutCommand(db, command.substring(0, space));
     if (loggedOut == null && !d.isConnected()) {
       logins.checkConnect(d, command);
       return;
@@ -1231,15 +1225,17 @@ public final class GameServer implements Executor, Connections {
 
   /**
    * {@code queue_string}: with {@code ansi_colors} on, a player without the ANSI flag gets the
-   * codes stripped (a connection not logged in reads player #0, never ANSI). Not yet: NOBLEED's
-   * {@code normal_to_white}.
+   * codes stripped (a connection not logged in reads player #0, never ANSI), one with NOBLEED white
+   * after every return to normal.
    */
   void queueString(Descriptor d, String text) {
     String out = text;
-    if (config.ansiColors()
-        && (d.player == null || !d.player.hasFlag(Flag.ANSI))
-        && text.indexOf('\033') >= 0) {
-      out = Ansi.strip(text);
+    if (config.ansiColors() && text.indexOf('\033') >= 0) {
+      if (d.player == null || !d.player.hasFlag(Flag.ANSI)) {
+        out = Ansi.strip(text);
+      } else if (d.player.hasFlag(Flag.NOBLEED)) {
+        out = Ansi.normalToWhite(text);
+      }
     }
     d.queueWrite(out.getBytes(db.text().charset()));
   }

@@ -437,6 +437,7 @@ public final class MushConfig {
   private final Set<ProductionPatch> patches = EnumSet.noneOf(ProductionPatch.class);
 
   private final Map<String, String> flagAliases = new LinkedHashMap<>();
+  private final Map<String, String> loggedOutAliases = new LinkedHashMap<>();
   private final Map<String, String> attributeAliases = new LinkedHashMap<>();
   private final Map<String, String> functionAliases = new LinkedHashMap<>();
   private final Map<String, String> commandAliases = new LinkedHashMap<>();
@@ -1567,6 +1568,11 @@ public final class MushConfig {
     return Collections.unmodifiableMap(flagAliases);
   }
 
+  /** {@code logout_cmd_alias}: uppercase alias to the logged-out command it was given for. */
+  public Map<String, String> loggedOutAliases() {
+    return Collections.unmodifiableMap(loggedOutAliases);
+  }
+
   /** {@code attr_alias}: uppercase alias to the built-in attribute name it was given for. */
   public Map<String, String> attributeAliases() {
     return Collections.unmodifiableMap(attributeAliases);
@@ -1909,7 +1915,8 @@ public final class MushConfig {
    * startup. Directives jmush doesn't honor keep their value for {@code config()} only, and their
    * handlers' own checks aren't made. The directives whose tables live elsewhere ({@code access},
    * {@code alias}, {@code flag_alias}, {@code attr_alias}, {@code function_alias}, {@code
-   * config_access}, {@code config_read_access}) are the caller's.
+   * config_access}, {@code config_read_access}, {@code flag_name}, {@code logout_cmd_alias}) are
+   * the caller's.
    */
   public int setAtRuntime(String name, String value, Source source, Consumer<String> tell) {
     return apply(new Change(name, value, source, tell));
@@ -1926,6 +1933,7 @@ public final class MushConfig {
     switch (name) {
       case "module" -> addModule(CLocale.strip(value), source);
       case "flag_alias" -> alias(flagAliases, name, value, source, false);
+      case "logout_cmd_alias" -> alias(loggedOutAliases, name, value, source, true);
       case "attr_alias" -> alias(attributeAliases, name, value, source, true);
       case "function_alias" -> alias(functionAliases, name, value, source, false);
       case "alias" -> commandAlias(name, value, source);
@@ -1934,7 +1942,8 @@ public final class MushConfig {
       case "config_read_access" -> configAccess.add(new ConfigAccessLine(value, true, source));
       case "helpfile" -> helpFile(name, value, source, false);
       case "raw_helpfile" -> helpFile(name, value, source, true);
-      case "player_flags",
+      case "flag_name",
+              "player_flags",
               "room_flags",
               "exit_flags",
               "thing_flags",

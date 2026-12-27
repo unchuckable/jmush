@@ -941,4 +941,28 @@ class GameServerTest {
     assertFalse(c.sync().contains(PROMPT));
     assertNull(db.get(2).getAttribute(BuiltinAttributes.PROGCMD));
   }
+
+  @Test
+  void aNobleedPlayerGetsWhiteAfterEveryReturnToNormal() throws Exception {
+    start("logout_cmd_alias w who\n");
+    Client wiz = connectedAs("Wizard", "potrzebie");
+    String line = "think [ansi(r,red)] x";
+    assertEquals("red x\r\n", wiz.command(line));
+    wiz.command("@set me=nobleed");
+    assertEquals("red x\r\n", wiz.command(line));
+    wiz.command("@set me=ansi");
+    assertEquals("\033[31mred\033[0m\033[37m x\r\n", wiz.command(line));
+    assertEquals("plain\r\n", wiz.command("think plain"));
+    wiz.command("@set me=!nobleed");
+    assertEquals("\033[31mred\033[0m x\r\n", wiz.command(line));
+  }
+
+  @Test
+  void aLoggedOutCommandAliasWorksBeforeLogin() throws Exception {
+    start("logout_cmd_alias w who\n");
+    Client client = client();
+    client.readUntil("CONNECT SCREEN\r\n");
+    client.send("W");
+    client.readUntil("0 Players logged in");
+  }
 }

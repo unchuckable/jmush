@@ -131,8 +131,10 @@ installs it (`FunctionRegistry.declaredPermissions`; before that only God passes
 `logout_cmd_access` (`mayUseLoggedOut`), `user_attr_access` (`AttributeTable.newFlags`);
 `commands-access.json`, `sessions/access.json`, `AccessDirectivesTest`.
 
-Values read once at startup (module settings, the port) don't change; `logout_cmd_alias` is checked
-but not applied. Since `@admin` changes them, each oracle case builds its own config
+Values read once at startup (module settings, the port) don't change; `flag_name`
+(`Database.nameFlag`; show a flag's name with `Database.nameOf`, not `Flag.name()`) and
+`logout_cmd_alias` (`AccessDirectives`' logged-out table) do, and work in the file too.
+Since `@admin` changes them, each oracle case builds its own config
 (`OracleWorld.build`) and command table (`CommandTable.copy`). `commands-admin.json` (refusals and
 self-undoing sets only: aliases can't be removed on the oracle), `AdminCommandsTest`.
 

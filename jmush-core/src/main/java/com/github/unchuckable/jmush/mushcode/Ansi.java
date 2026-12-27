@@ -102,6 +102,15 @@ public final class Ansi {
     return out.toString();
   }
 
+  /**
+   * {@code normal_to_white}, for a NOBLEED player: every return to normal ({@code ESC[0m}) is
+   * followed by white, for clients that let the previous color bleed. Unlike C's, it never leaves a
+   * sequence half written at the end of a buffer.
+   */
+  public static String normalToWhite(String s) {
+    return s.indexOf(ESC) < 0 ? s : s.replace(NORMAL, NORMAL + ESC + "[37m");
+  }
+
   /** {@code strlen(strip_ansi(s))}, without building the stripped string. */
   public static int visibleLength(String s) {
     int esc = s.indexOf(ESC);

@@ -13,7 +13,8 @@ round-robin, then `select`), `do_command` (the logged-out table, exact case, bef
 `net.Logins` holds `check_connect`'s `co`/`cd`/`cr` prefixes, retries, `max_players`),
 `announce_connect` (ends with `record_login` and a look at the location; clears
 VACATION)/`_disconnect`, `shutdownsock` (QUIT shows the quit file, LOGOUT returns to the connect
-screen) and `raw_notify`/`queue_string` (ANSI stripped for non-ANSI players); `WhoList` is
+screen) and `raw_notify`/`queue_string` (ANSI stripped for non-ANSI players, white after
+every reset for NOBLEED ones); `WhoList` is
 `dump_users` (its column header is `Database.doingHeader`, `mudstate.doing_hdr`; `@doing` -- in
 `ConnectionCommands` -- sets each connection's text through `Connections.setDoing`, cut like
 `sane_doing`, so without a server it's "Not connected."), `Descriptor` a `DESC` (`process_input`:

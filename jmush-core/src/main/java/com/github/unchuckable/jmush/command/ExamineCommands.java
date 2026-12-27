@@ -486,7 +486,7 @@ final class ExamineCommands {
           && !AttributeAccess.isWizard(db, player)) {
         continue;
       }
-      out.append(' ').append(flag.name());
+      out.append(' ').append(db.nameOf(flag));
     }
     return out.toString();
   }
@@ -626,7 +626,7 @@ final class ExamineCommands {
       if (thing.hasFlag(flag)
           && !NO_DECOMPILE.contains(flag)
           && AttributeAccess.flagVisible(db, player, flag)) {
-        Notify.notify(ctx, player, "@set " + thingName + "=" + flag.name());
+        Notify.notify(ctx, player, "@set " + thingName + "=" + db.nameOf(flag));
       }
     }
     for (Power power : Power.values()) {

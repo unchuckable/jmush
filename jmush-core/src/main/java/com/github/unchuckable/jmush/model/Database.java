@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -131,9 +132,21 @@ public final class Database {
                 .build());
       }
     }
+    for (MushConfig.AccessLine line : config.lines("flag_name")) {
+      nameFlag(
+          line.value(),
+          detail ->
+              config.report(
+                  Diagnostic.builder()
+                      .kind(Diagnostic.Kind.INVALID_VALUE)
+                      .directive("flag_name")
+                      .detail(line.value() + ": " + detail)
+                      .source(line.source())
+                      .build()));
+    }
     for (Map.Entry<String, String> alias : config.flagAliases().entrySet()) {
-      Optional<Flag> target = Flag.forName(alias.getValue());
-      if (target.isEmpty() || Flag.forName(alias.getKey()).isPresent()) {
+      Optional<Flag> target = flagByName(alias.getValue());
+      if (target.isEmpty() || flagByName(alias.getKey()).isPresent()) {
         config.report(
             Diagnostic.builder()
                 .kind(Diagnostic.Kind.ALIAS_PROBLEM)
@@ -465,6 +478,60 @@ public final class Database {
     }
     flagAliases.put(key, flag);
     return true;
+  }
+
+  /** The names {@code flag_name} gave. */
+  private final Map<Flag, String> flagNames = new EnumMap<>(Flag.class);
+
+  /** What {@code flag} is called: C's name, or {@code flag_name}'s. */
+  public String nameOf(Flag flag) {
+    return flagNames.getOrDefault(flag, flag.name());
+  }
+
+  // cf_flag_name: with its underscore, a name fits 31 characters
+  private static final int MAX_FLAG_NAME = 31;
+
+  /**
+   * {@code flag_name} ({@code cf_flag_name}): {@code <letter> <name>} calls the flag of that letter
+   * {@code _<NAME>}; its earlier names go on working. Meant for the marker flags 0 to 9, but as C
+   * reads any other single character as the number 0 and then looks the character up, it renames
+   * every flag. What C logs goes to {@code tell}. Returns C's status, 0 or -1.
+   */
+  public int nameFlag(String value, Consumer<String> tell) {
+    List<String> words = new ArrayList<>();
+    for (String word : MushConfig.ALIAS_SEPARATORS.split(value)) {
+      if (!word.isEmpty()) {
+        words.add(word);
+      }
+    }
+    String letter = words.isEmpty() ? "(null)" : words.get(0);
+    if (letter.length() != 1) {
+      tell.accept("Not a marker flag " + letter + " not found");
+      return -1;
+    }
+    Optional<Flag> flag = Flag.forSymbol(letter.charAt(0));
+    if (flag.isEmpty()) {
+      tell.accept("Marker flag " + letter + " not found");
+      return -1;
+    }
+    String name = words.size() < 2 ? "(null)" : words.get(1);
+    if (name.length() >= MAX_FLAG_NAME) {
+      // C goes on with the name it has just freed
+      tell.accept("Marker flag name too long: " + name);
+      return -1;
+    }
+    for (int i = 0; i < name.length(); i++) {
+      if (!CLocale.isAlnum(name.charAt(i)) && name.charAt(i) != '_') {
+        tell.accept("Illegal marker flag name: " + name);
+        return -1;
+      }
+    }
+    if (!addFlagAlias("_" + name, flag.get())) {
+      tell.accept("Marker flag name in use: " + name);
+      return -1;
+    }
+    flagNames.put(flag.get(), "_" + CLocale.toUpper(name));
+    return 0;
   }
 
   private final Map<Flag, Flag.Setter> flagSetters = new EnumMap<>(Flag.class);

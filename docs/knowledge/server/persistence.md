@@ -86,7 +86,8 @@ files it leaves, signals; `module crash` = the test class path's `CrashModule`).
 `DumpCommands`: `@dump` ("Dumping...", `dump_message`/`postdump_message` broadcasts; its
 `/structure`, `/text`, `/flatfile` switches all make the one kind of dump), `@shutdown` ("GAME:
 Shutdown by X", then `Connections.shutdown`: the server closes every connection with "Going down -
-Bye" and `Main` dumps; `/abort` not ported), `@restart` (see [Relay](relay-and-restart.md)), `@dbclean` (God only, as C:
+Bye" and `Main` dumps; `/abort` throws an `AbortedException` out of the loop: the crash dump, no
+other, no hand-over of sessions), `@restart` (see [Relay](relay-and-restart.md)), `@dbclean` (God only, as C:
 forgets user attribute names no object has a value of; numbers aren't reused; `commands-dump.json`,
 `DumpCommandsTest`); `GameServer` checkpoints every `dump_interval` from `dump_offset` while
 `checkpointing` is enabled.

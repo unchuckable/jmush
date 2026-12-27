@@ -22,6 +22,7 @@ public final class DumpCommands {
   static final int DUMP_STRUCT = 1;
   static final int DUMP_TEXT = 2;
   static final int DUMP_FLATFILE = 8;
+  static final int SHUTDN_COREDUMP = 2;
 
   private DumpCommands() {
     // command provider, do not instantiate
@@ -81,14 +82,25 @@ public final class DumpCommands {
   /**
    * {@code do_shutdown}: tells everyone connected who shut the game down and stops the server,
    * which then closes the connections ("Going down - Bye") and dumps. The message only goes to C's
-   * log. C's {@code /abort} (a core dump, without saving) isn't ported.
+   * log. {@code /abort} ends the server at once without saving ({@link AbortedException}).
    */
   @MushCommand(
       name = "@shutdown",
       perms = CommandAccess.WIZARD,
-      callSequence = CallSequence.ONE_ARG)
-  private static void shutdown(ExecutionContext ctx, MushObject player, Database db) {
+      callSequence = CallSequence.ONE_ARG,
+      switches =
+          @CommandSwitch(
+              name = "abort",
+              minLength = 1,
+              perms = CommandAccess.WIZARD,
+              key = SHUTDN_COREDUMP))
+  private static void shutdown(ExecutionContext ctx, MushObject player, Database db, int key) {
     MushObject owner = db.get(player.getOwner());
+    if ((key & SHUTDN_COREDUMP) != 0) {
+      Notify.rawBroadcast(
+          ctx, null, "GAME: Aborted by " + (owner == null ? player : owner).getName());
+      throw new AbortedException("@shutdown/abort by " + GameLog.object(player));
+    }
     GameLog.at(db.config(), LogCategory.SERVER)
         .addKeyValue("player", GameLog.object(player))
         .log("shutdown");
@@ -108,6 +120,25 @@ public final class DumpCommands {
         .addKeyValue("player", GameLog.object(player))
         .log("@logrotate: rolling is the logging configuration's");
   }
+
+  /**
+   * {@code do_hashresize}: C makes its hash tables larger; jmush's grow by themselves, so this only
+   * answers.
+   */
+  @MushCommand(name = "@hashresize", perms = CommandAccess.GOD, callSequence = CallSequence.NO_ARGS)
+  private static void hashresize(ExecutionContext ctx, MushObject player) {
+    Notify.notify(ctx, player, "Resized.");
+  }
+
+  /**
+   * {@code boot_slave}: C starts its host name lookup process again, silently; jmush has none (it
+   * doesn't look names up).
+   */
+  @MushCommand(
+      name = "@startslave",
+      perms = CommandAccess.WIZARD,
+      callSequence = CallSequence.NO_ARGS)
+  private static void startslave() {}
 
   /**
    * {@code do_restart}: a new server takes over this one's connections, which the relay holds

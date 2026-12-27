@@ -404,7 +404,7 @@ public final class ListCommands {
           || flag.visibility() == Flag.Visibility.GOD && !AttributeAccess.isGod(player)) {
         continue;
       }
-      out.append(' ').append(flag.name()).append('(').append(flag.getSymbol()).append(')');
+      out.append(' ').append(db.nameOf(flag)).append('(').append(flag.getSymbol()).append(')');
     }
     Notify.notify(ctx, player, out.toString());
   }
@@ -959,8 +959,7 @@ public final class ListCommands {
     FunctionRegistry functions = ctx.parser().functions();
     Notify.raw(ctx, player, "Hash Stats      " + HASH_HEADER);
     Notify.raw(ctx, player, hashLine("Commands", processor.table().size()));
-    Notify.raw(
-        ctx, player, hashLine("Logged-out Cmds", AccessDirectives.loggedOutCommands(db).size()));
+    Notify.raw(ctx, player, hashLine("Logged-out Cmds", AccessDirectives.loggedOutNames(db)));
     Notify.raw(ctx, player, hashLine("Functions", functions.size()));
     Notify.raw(ctx, player, hashLine("User Functions", functions.userFunctions().size()));
     Notify.raw(ctx, player, hashLine("Flags", Flag.values().length));
