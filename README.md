@@ -5,25 +5,54 @@
 **A modern Java server for TinyMUSH 3.0 games.**
 
 jmush is a from-scratch reimplementation of [TinyMUSH](https://en.wikipedia.org/wiki/TinyMUSH), the
-text-based multiplayer game server that players program from the inside. The goal is simple to state
-and hard to reach: take an existing TinyMUSH 3.0 game, with decades of softcode, and run it unchanged.
+text-based multiplayer game server that players program from the inside. It has two goals: run an
+existing TinyMUSH 3.0 game, with decades of softcode, unchanged; and give that game what a server
+from 2002 can't, such as Lua, an HTTP API and updates nobody is disconnected for.
 
-To get there, jmush isn't tested against a manual but against the original. Thousands of recorded
-answers from a real TinyMUSH 3.0 server check its behaviour, quirks included.
-
-- **Compatible:** 295 of TinyMUSH 3.0's 300 functions (all but Tcl's, which no TinyMUSH build has) and
-  145 of its 147 commands
-- **Restarts without disconnecting anyone:** players stay logged in through `@restart`, new versions
-  and short network failures
-- **Safe storage:** one SQLite file, replaced atomically, that you can query with ordinary tools
-- **Brings your game along:** imports TinyMUSH 3.0 flatfiles, channels and mail, and talks to the
-  same MySQL or MariaDB database through `@sql` and `sql()`
-- **Extensible:** channels, mail, SQL and an HTTP API are modules, and yours can be a jar in a
-  directory
+- **Compatible:** 294 of TinyMUSH 3.0's 299 functions (all but Tcl's, which no TinyMUSH 3.0 build
+  has either) and 145 of its 147 commands, checked against thousands of answers recorded from a real
+  TinyMUSH server
+- **Brings your game along:** imports TinyMUSH 3.0 flatfiles, channels and mail, and exports them
+  again if you want to go back
+- **More than TinyMUSH:** [Lua scripts](#lua-scripts), an [HTTP API](#http-api), a
+  [relay](#restart-without-disconnecting) that keeps players connected, a database you can query,
+  and modules you can add as jars
 
 > [!NOTE]
 > jmush is in development and hasn't replaced a production server yet. See [Status](#status) for
 > what's missing.
+
+## What jmush adds to TinyMUSH 3.0
+
+| | TinyMUSH 3.0 | jmush |
+|---|---|---|
+| **Scripting** | Softcode | Softcode, plus [Lua](#lua-scripts) with typed values, libraries and limits on time and memory |
+| **Web access** | None | [HTTP API](#http-api): webhooks that run softcode as the player who calls them |
+| **Restarts** | `@restart` keeps players connected, on the same machine | They also stay connected when the server moves to a new container, or the network behind the [relay](#restart-without-disconnecting) fails briefly |
+| **Storage** | GDBM, plus separate files for channels and mail | One SQLite file for everything, replaced atomically, with the previous one kept |
+| **Optional parts** | Chosen when the server is compiled | [Modules](#writing-a-module): jars in a directory, switched on in `netmush.conf` |
+| **Operations** | Shell scripts and log files | Container image, Kubernetes manifest, health checks, log files that rotate themselves |
+| **Network** | IPv4 | IPv4 and IPv6 (site rules cover IPv4 only) |
+
+Some smaller things:
+
+- **Runaway code is contained.** A regular expression that would backtrack forever gives up,
+  `sql_timeout` stops a slow query, and nesting is bounded. Several inputs that hang or crash
+  TinyMUSH, such as `@cron` with a step of 0, are harmless.
+- **Softcode is parsed once.** TinyMUSH reads code from its text each time it runs; jmush keeps the
+  parsed form of code it sees repeatedly. `@list cache` shows how much is kept.
+- **Local patches are switches.** 23 changes that one long-running game made to its TinyMUSH are
+  modeled as directives in `netmush.conf`, all off by default. They include `itersq()`, `posall()`,
+  `matchdelim()`, `lattrlimit()`, `obju()`, and `andbool()` and `orbool()` that stop at the deciding
+  argument.
+- **Clean registers, if you want them.** `isolated_registers 1` gives each typed command its own
+  `%q` registers, which otherwise carry over from one command to the next.
+- **Config mistakes are easy to find.** At startup, jmush logs unknown directives in `netmush.conf`
+  with their file and line.
+
+New features come as new names, or have to be switched on, so existing softcode keeps working. The
+places where jmush behaves differently on purpose are
+[listed with their reasons](DESIGN.md#known-deliberate-divergences).
 
 ## Quick start
 
@@ -50,10 +79,11 @@ connect Wizard potrzebie
 > Every new game starts with this password, and the server accepts connections from other machines.
 > Change it first: `@password potrzebie=<new password>`
 
-The game is configured in `game/netmush.conf` and saved to `game/data/jmush.db`. `@shutdown` saves
-and stops the server. To start over, delete the database file.
+The development game has all modules switched on. It is configured in `game/netmush.conf` and saved
+to `game/data/jmush.db`. `@shutdown` saves and stops the server. To start over, delete the database
+file.
 
-## A taste
+## A taste of softcode
 
 Commands start with `>`:
 
@@ -88,6 +118,70 @@ Channel 'Gossip' added with alias 'g'.
 
 `help` and `wizhelp` in the game have the full TinyMUSH 3.0 documentation.
 
+## Lua scripts
+
+With `module lua` in `netmush.conf`, an attribute can hold a Lua script instead of softcode. Upload
+it line by line and end with a dot:
+
+```
+> @create Dice
+> @script Dice/ROLLER=lua
+Enter lua source; '.' on its own saves, '.abort' gives up.
+local M = {}
+function M.roll(count)
+  local total = 0
+  for i = 1, tonumber(count) do total = total + mush.fn.die(1, 6) end
+  return total
+end
+return M
+.
+Script saved: 7 lines, 151 characters.
+> think lua(Dice/ROLLER,roll,3)
+9
+```
+
+- `lua()` works wherever a function does, and `@lua` queues a script like `@trigger`.
+- `mush.fn` calls nearly all of the game's functions, including your own from `@function`. Results
+  arrive as Lua values: numbers, booleans, tables for lists.
+- Values passed to `mush.fn` stay data: what a player typed is never evaluated as softcode there.
+- A script has the permissions of the object it's on, and `require` loads shared libraries.
+- Instructions, time and memory are limited, by default to 200 ms and 32 MB per command.
+
+The full description is in [jmush-lua/CLAUDE.md](jmush-lua/CLAUDE.md).
+
+## HTTP API
+
+With `module http` and an `http_listen` address in `netmush.conf`, a wizard can publish an attribute
+as a webhook:
+
+```
+> @create Who API
+> &WHO Who API=think [name(me)] asked for [httparg(what)]: [words(lwho())] online
+> @webhook/add who=Who API/WHO
+Webhook added.
+```
+
+A connected player gets a personal key with `think apikey()`, and a client uses it:
+
+```sh
+curl -H "Authorization: Bearer $KEY" "http://localhost:6262/api/who?what=players"
+```
+
+```
+Bob asked for players: 1 online
+```
+
+- The code runs as the player who owns the key, with that player's permissions and command quota.
+  The answer is what the player would have seen, including output from queued commands.
+- A key works until the player disconnects. Wizards and royalty get none unless you allow it.
+- `@webhook/post` publishes an attribute for POST requests, with a form or JSON body.
+- jmush speaks plain HTTP: put a web server with TLS in front of it before opening it to the
+  internet. If `http_listen` is only a port, it can be reached from the same machine only.
+- `GET /health` tells a monitor whether the game is responding.
+
+Webhooks aren't saved, so add them from an `@startup`. More is in
+[jmush-http/CLAUDE.md](jmush-http/CLAUDE.md).
+
 ## Bring your own game
 
 Turn a TinyMUSH 3.0 flatfile into a jmush database, optionally with its channels and mail:
@@ -113,6 +207,9 @@ mvn -q -pl jmush-flatfile compile exec:exec \
     -Dflatfile.args="export $PWD/game/data/jmush.db /path/to/netmush.flat comsys=/path/to/comsys.db mail=/path/to/mail.db"
 ```
 
+Lua scripts have no TinyMUSH equivalent: they are exported as encoded text that TinyMUSH keeps but
+can't run.
+
 ## Restart without disconnecting
 
 A small relay process can hold the players' connections while the server behind it comes and goes:
@@ -127,10 +224,13 @@ flowchart LR
 
 | What happens | What players notice |
 |---|---|
-| `@restart`, or `SIGTERM` to deploy a new version | A pause of a second or two. They stay logged in, and nothing typed is lost. |
+| `@restart`, or `SIGTERM` to deploy a new version | A short pause. They stay logged in, and nothing typed is lost. |
 | The network between relay and server fails briefly | A pause |
-| The server crashes | They stay connected but log in again. Changes since the last save are lost. |
+| An internal error stops the server | They stay logged in. The game goes back to the last save. |
+| The server is killed, or its machine fails | They stay connected but log in again. Changes since the last save are lost. |
 | The relay stops | They are disconnected |
+
+Without the relay, jmush runs too, but `@restart` isn't available.
 
 The quickest way to try it is `mvn -Prelay -pl jmush-core compile exec:exec`: a relay on port 6260
 running the development game (`game/relay.conf`) behind it, with a secret it creates itself. For
@@ -168,7 +268,7 @@ connection between the two is authenticated but **not encrypted**, so keep it on
 
 A real TinyMUSH 3.0-p4 server acts as the oracle. Expressions, command sequences and whole
 multi-player sessions are run on it once, and its answers are recorded in this repository. Every build
-replays them on jmush and compares the output: more than 5,800 cases, plus over 300 steps of live
+replays them on jmush and compares the output: more than 5,800 cases, plus nearly 400 steps of live
 sessions on several connections. No TinyMUSH server is needed to run the tests.
 
 Where jmush differs on purpose, for example where the original reads uninitialised memory or loops
@@ -194,11 +294,11 @@ forever, [DESIGN.md](DESIGN.md#known-deliberate-divergences) lists it with the r
 
 Implement
 [`MushModule`](jmush-core/src/main/java/com/github/unchuckable/jmush/module/MushModule.java), name
-the class in the jar's `META-INF/services`, put the jar into `game/modules` and add `module <name>` to
-`netmush.conf`. Modules can add commands, functions and event hooks, and save their own tables with
-the game. `jmush-comsys` is a complete example. A module that needs libraries names them in its
-jar manifest's `Class-Path` and puts them into `game/modules/lib`, as `jmush-sql` does with its
-database driver.
+the class in the jar's `META-INF/services`, put the jar into `game/modules` and add `module <name>`
+to `netmush.conf`. Modules can add commands, functions, event hooks, HTTP routes and script
+languages, and save their own tables with the game. `jmush-comsys` is a complete example. A module
+that needs libraries names them in its jar manifest's `Class-Path` and puts them into
+`game/modules/lib`, as `jmush-sql` does with its database driver.
 
 ## Development
 
@@ -217,16 +317,22 @@ mvn -Pbench -pl jmush-core test-compile exec:exec             # benchmarks
 
 **Working:** the softcode interpreter, building, movement, locks, zones, the command queue, `@cron`,
 quotas, guests, site rules, help files, channels, mail, SQL, saving, importing and exporting,
-`@restart`, log files and container images.
+`@restart`, log files and container images. Lua and the HTTP API work too, but are new and may still
+change.
 
 **Not there yet:**
 
-- `@hashresize` and `@startslave`, which manage C's hash tables and its host name lookup process
+- `@hashresize` and `@startslave`, which manage C's hash tables and its host name lookup process, and
+  `@shutdown/abort`
 - TinyMUSH's mSQL backend; SQL works with MySQL and MariaDB
-- Local patches some games run on top of TinyMUSH 3.0: those jmush has are modelled from their
-  documentation and switched on in `netmush.conf`, but not yet checked against a patched server
 - Host name lookups: `WHO` and site rules use IP addresses
+- A few configuration directives, such as `flag_name` and `lag_maximum`
+- The `NOBLEED` flag's color handling
 - Text beyond ASCII from players, which TinyMUSH 3.0 doesn't accept either
+- In-game help for what jmush adds: `help` has TinyMUSH 3.0's texts
+
+The local patches are modeled on their documentation and on how the patched game behaves, not on its
+source, so details may differ. [DESIGN.md](DESIGN.md#production-patches) says what is verified.
 
 **Not planned:** TinyMUSH's Tcl functions. The `jmush-lua` module takes their place.
 
