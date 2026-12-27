@@ -360,6 +360,25 @@ differential-testing against it continuously, rather than by reading `eval.c` an
   through it. Further candidates, for the command layer: parsed lock keys (`Boolexp.parse` per
   check) and compiled regexps (`regmatch` compiles per call).
 
+  **Searches with an eval, wildcard `lattr` (2026-12-27).** A search put each object's dbref into its
+  `eval` and parsed that through the parse cache: never a hit, and a search of the whole database
+  pushed out all other code. It is now parsed once with `##` as a node (`MushcodeParser.parseBound`),
+  or per object without the cache where the text matters. 10,000 objects (scratch program, Graal): one
+  test 11-13 -> 1.0 ms, four tests 41 -> 5 ms. `searchEval` (1000 objects, whose texts all fitted the
+  old cache): 242 -> 123 us, 307 -> 189 KB. `lattr` with a wildcard looks at the name before the
+  access, except where a ControlLock might run softcode: `lattr` (20 of 1020 match) 13.9 -> 7.0 us; with
+  100 of 2000 matching the difference was within noise.
+
+  **Whole commands on production's data (2026-12-27).** Two dozen of production's commands, run in
+  process on an imported dump and profiled. Warm, most take well under 0.5 ms; `+sheet` (6-13 ms) and
+  `+testdice` (8-18 ms, 1000 simulated rolls) stand out. Two costs could be removed. Wildcard `lattr`
+  scans were 31% of `+sheet` and 16% of the rest: `MatchingNames` remembers which names match. Parsing
+  command text, always afresh until then, was 11% of the rest: `evaluateCommand` caches a text that
+  comes again. Over several runs, `+sheet` takes 20-40% less, `+gmnotes` 20-50%, `+who`, `+map`, `+qlist`,
+  `+roll` and `+listcash` 25-60%; with all names forgotten before each run (nobody asked lately)
+  `+sheet` 10-35% less. JMH `lattr` 7.0 -> 0.6 us (a remembered pattern). Runs differ by 10-20%.
+  `+testdice` stays about as it is: its profile is flat, no function above 17%.
+
   What remains is mostly the expected output itself: result strings, list splitting, `iter()`
   loop frames and the per-element `ExecutionContext` plus argument list of `map`/`fold`/`filter`.
   Those are small, short-lived objects the young generation handles well. Revisit with a profile once commands and

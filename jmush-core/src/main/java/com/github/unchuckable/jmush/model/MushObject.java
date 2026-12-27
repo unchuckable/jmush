@@ -315,6 +315,22 @@ public class MushObject {
     patternCache = cache;
   }
 
+  /**
+   * Derived from which attributes this object has, not from their values, by {@code
+   * mushcode.MatchingNames}; dropped whenever it gains or loses one. Never saved.
+   */
+  private Object nameCache;
+
+  /** See {@link #setNameCache}; {@code null} after an attribute was added or removed. */
+  public Object nameCache() {
+    return nameCache;
+  }
+
+  /** Keeps {@code cache}, derived from which attributes this object has, until that changes. */
+  public void setNameCache(Object cache) {
+    nameCache = cache;
+  }
+
   /** This object's own value for {@code attribute}, or {@code null} if it has none. */
   public AttributeValue getAttribute(AttributeDefinition attribute) {
     return attributes.get(attribute);
@@ -331,6 +347,9 @@ public class MushObject {
       return clearAttribute(attribute);
     }
     AttributeValue old = attributes.put(attribute, value);
+    if (old == null) {
+      nameCache = null;
+    }
     if (isPattern(old) || isPattern(value)) {
       patternCache = null;
     }
@@ -360,7 +379,11 @@ public class MushObject {
   /** Removes this object's own value for {@code attribute} ({@code atr_clr}). */
   public MushObject clearAttribute(AttributeDefinition attribute) {
     changed();
-    if (isPattern(attributes.remove(attribute))) {
+    AttributeValue old = attributes.remove(attribute);
+    if (old != null) {
+      nameCache = null;
+    }
+    if (isPattern(old)) {
       patternCache = null;
     }
     Flag marker = presenceFlag(attribute);

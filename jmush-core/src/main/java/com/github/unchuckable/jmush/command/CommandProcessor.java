@@ -472,10 +472,10 @@ public final class CommandProcessor {
   }
 
   /**
-   * {@code text} evaluated in {@code ctx} with {@code flags}: a command line or argument, parsed
-   * afresh each time (not through the parse cache).
+   * {@code text} evaluated in {@code ctx} with {@code flags}: a command line or argument, kept in
+   * the parse cache only if it comes again.
    */
   static String evaluate(ExecutionContext ctx, String text, EvalFlags flags) {
-    return ctx.parser().evaluateUncached(ctx, text, flags).asString();
+    return ctx.parser().evaluateCommand(ctx, text, flags).asString();
   }
 }

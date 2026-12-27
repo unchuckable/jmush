@@ -103,6 +103,16 @@ different contexts) is the core design of the interpreter:
 total text length; long texts aren't cached) keyed by text and `EvalFlags` — keyed by the text
 itself, an attribute write can never be served a stale parse.
 
+A command's line and arguments go through `evaluateCommand`: from the cache if the text is there,
+else parsed afresh the first time and cached from the second on (`seenBefore`, a table of hashes), so
+action lists are kept while typed lines and `@dolist`'s commands don't push them out.
+
+`parseBound(text, flags, token)` parses a text whose every `##` C replaces before evaluating it (a
+search's `eval`) once for all replacements, with `token` in place of `##`. It returns `null` where the
+text itself matters: `##` after a `%`, any `\` or `{`, in a `rawArgs` function's argument, with a
+function name only known at evaluation, or near the LBUF limit. `ParseBoundTest` compares it with
+replacing the text, on random texts too.
+
 The parser (`MushcodeParser.parse`) is a single-pass character scanner handling: `\` escapes,
 `{...}` literal grouping (flag-dependent, see `EvalFlags` above), `[...]` forced evaluation
 (function-checking always forced on inside, regardless of ambient flags), `(...)` function calls

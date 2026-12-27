@@ -7,6 +7,7 @@ import com.github.unchuckable.jmush.model.DbRef;
 import com.github.unchuckable.jmush.model.Locations;
 import com.github.unchuckable.jmush.model.MushObject;
 import com.github.unchuckable.jmush.model.ObjectType;
+import com.github.unchuckable.jmush.mushcode.EvalFlags;
 import com.github.unchuckable.jmush.mushcode.ExecutionContext;
 import com.github.unchuckable.jmush.mushcode.Expression;
 import com.github.unchuckable.jmush.mushcode.MushcodeParser;
@@ -86,6 +87,13 @@ public class EvalBenchmark {
   /** On an object with many attributes: a write must not walk through them. */
   private static final String SET = "set(#6,counter:1)";
 
+  /** A pattern most of an object's 1000 attributes don't match. */
+  private static final String LATTR = "lattr(#6/STAT.*)";
+
+  /** An evaluated restriction over 1000 objects, whose {@code ##} is each one's dbref. */
+  private static final String SEARCH_EVAL =
+      "search(ething=\\[strmatch(get(##/KIND),voucher)\\],100)";
+
   private static final String FOLD = "fold(#2/ADD2,lnum(100),0)";
   private static final String FILTER = "filter(#2/ODD,lnum(100))";
   private static final String ANSI = "[ansi(rh,%n)] %xgok%xn [strlen(ansi(b,abc))] [ljust(%xrx,5)]";
@@ -127,6 +135,8 @@ public class EvalBenchmark {
   private Expression get;
   private Expression vget;
   private Expression setLarge;
+  private Expression lattr;
+  private Expression searchEval;
   private Expression fold;
   private Expression filter;
   private Expression ansi;
@@ -172,6 +182,16 @@ public class EvalBenchmark {
     for (int i = 0; i < 1000; i++) {
       set(data, "VALUE." + i, "1");
     }
+    for (int i = 0; i < 20; i++) {
+      set(data, "STAT." + i, "1");
+    }
+    for (int i = 100; i < 1100; i++) {
+      MushObject thing =
+          new MushObject().setDbRef(DbRef.of(i)).setOwner(DbRef.of(1)).setName("thing");
+      db.add(thing);
+      set(thing, "KIND", i % 50 == 0 ? "voucher" : "other");
+    }
+    player.setPennies(Integer.MAX_VALUE); // searches cost
     set(player, "NOTE", "some text");
     Locations.move(db, player, room.getDbRef());
     Locations.move(db, lib, room.getDbRef());
@@ -217,6 +237,8 @@ public class EvalBenchmark {
     get = parser.parse(GET);
     vget = parser.parse(VGET);
     setLarge = parser.parse(SET);
+    lattr = parser.parse(LATTR);
+    searchEval = parser.parse(SEARCH_EVAL);
     fold = parser.parse(FOLD);
     filter = parser.parse(FILTER);
     ansi = parser.parse(ANSI);
@@ -225,6 +247,10 @@ public class EvalBenchmark {
     run(setLarge);
     if (data.getAttribute(db.attributes().lookup("COUNTER")) == null) {
       throw new IllegalStateException("set() wrote nothing");
+    }
+    String found = run(searchEval).asString();
+    if (found.split(" ").length != 20) {
+      throw new IllegalStateException("search() found " + found);
     }
   }
 
@@ -377,6 +403,16 @@ public class EvalBenchmark {
   }
 
   @Benchmark
+  public Value lattr() {
+    return run(lattr);
+  }
+
+  @Benchmark
+  public Value searchEval() {
+    return run(searchEval);
+  }
+
+  @Benchmark
   public Value fold() {
     return run(fold);
   }
@@ -401,6 +437,14 @@ public class EvalBenchmark {
   @Benchmark
   public Value ufunLarge() {
     return run(ufunLarge);
+  }
+
+  /** An action list's text, which comes again each time its {@code $}-command is typed. */
+  @Benchmark
+  public Value commandText() {
+    ExecutionContext ctx =
+        ExecutionContext.builder().parser(parser).database(db).player(player).build();
+    return parser.evaluateCommand(ctx, MIXED, EvalFlags.DEFAULT);
   }
 
   @Benchmark

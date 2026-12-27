@@ -46,6 +46,11 @@ invisible attributes *before* any permission message, so `get` gives `""` for th
 `#-1 TOO FAR AWAY TO SEE` is reachable; `lattr` lists own attributes in per-object order, built-ins
 in mixed case — both oracle-verified).
 
+A wildcard's matching names (`lattr`, `grep`, `@wipe`, ...) are remembered per object and pattern
+(`mushcode.MatchingNames`, in `MushObject.nameCache`) until the object gains or loses an attribute or
+`AttributeTable.version` changes; access is checked every time. An object whose access may depend on
+a ControlLock is walked through as C does, access before name.
+
 ## Information
 
 `InfoFunctions`: `version` (the oracle build's string for now, to come from config), `mudname`,

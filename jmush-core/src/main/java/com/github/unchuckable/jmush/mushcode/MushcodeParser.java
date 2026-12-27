@@ -55,12 +55,18 @@ public final class MushcodeParser {
   /** Production's {@code SAVE_INVOKER}: {@code %@} is {@code Database.invoker()}, not {@code @}. */
   private final boolean saveInvoker;
 
+  /** What {@code ##} parses to: {@link LoopExpressions#TOKEN} except in {@link #parseBound}. */
+  private final Expression loopToken;
+
+  /**
+   * In {@link #parseBound}'s parser: whether something parsed so far keeps or reads {@code ##} as
+   * text, which a node can't stand for.
+   */
+  private boolean loopTokenNeededAsText;
+
   /** A parser for vanilla TinyMUSH's substitutions. */
   public MushcodeParser(FunctionRegistry functionRegistry) {
-    this.functionRegistry = functionRegistry;
-    this.resolver = new FunctionCallResolver(functionRegistry, this::parseArguments);
-    this.ansiSubstFix = false;
-    this.saveInvoker = false;
+    this(functionRegistry, false, false, LoopExpressions.TOKEN);
   }
 
   /**
@@ -69,10 +75,23 @@ public final class MushcodeParser {
    * be the one for the same config ({@link FunctionRegistry#forConfig}).
    */
   public MushcodeParser(FunctionRegistry functionRegistry, MushConfig config) {
+    this(
+        functionRegistry,
+        config.patchEnabled(ProductionPatch.ANSI_SUBST_FIX),
+        config.patchEnabled(ProductionPatch.SAVE_INVOKER),
+        LoopExpressions.TOKEN);
+  }
+
+  private MushcodeParser(
+      FunctionRegistry functionRegistry,
+      boolean ansiSubstFix,
+      boolean saveInvoker,
+      Expression loopToken) {
     this.functionRegistry = functionRegistry;
     this.resolver = new FunctionCallResolver(functionRegistry, this::parseArguments);
-    this.ansiSubstFix = config.patchEnabled(ProductionPatch.ANSI_SUBST_FIX);
-    this.saveInvoker = config.patchEnabled(ProductionPatch.SAVE_INVOKER);
+    this.ansiSubstFix = ansiSubstFix;
+    this.saveInvoker = saveInvoker;
+    this.loopToken = loopToken;
   }
 
   /** Parses {@code string} with the top-level command flags ({@link EvalFlags#DEFAULT}). */
@@ -110,7 +129,45 @@ public final class MushcodeParser {
     }
   }
 
-  /** {@link #evaluate}, parsed afresh: for one-off texts such as a typed command line. */
+  /**
+   * {@link #evaluate} for a command's line or argument. Most are an object's action list and come
+   * again, but typed lines and what {@code @dolist} puts together don't, and shouldn't push out the
+   * ones that do: a text is parsed afresh the first time and kept from the second on.
+   */
+  public Value evaluateCommand(ExecutionContext frame, String text, EvalFlags flags) {
+    EvalFlags effective = traced(frame, flags);
+    ParseCache byText = cache.get(effective);
+    Expression parsed = byText == null ? null : byText.get(text);
+    if (parsed == null) {
+      parsed = seenBefore(text) ? parseCached(text, effective) : parse(text, effective);
+    }
+    return parsed.evaluateExpression(frame);
+  }
+
+  /** {@link #seenBefore} remembers up to two to this many texts. */
+  private static final int SEEN_BITS = 12;
+
+  /** The hash of the last text in each slot, for {@link #seenBefore}; made on first use. */
+  private int[] seen;
+
+  /**
+   * Whether {@code text} was asked about lately, as far as its hash tells: a wrong yes only caches
+   * a text early.
+   */
+  private boolean seenBefore(String text) {
+    if (seen == null) {
+      seen = new int[1 << SEEN_BITS];
+    }
+    int hash = text.hashCode();
+    int slot = (hash * 0x9E3779B9) >>> (Integer.SIZE - SEEN_BITS); // similar texts far apart
+    boolean before = seen[slot] == hash;
+    seen[slot] = hash;
+    return before;
+  }
+
+  /**
+   * {@link #evaluate}, parsed afresh: for one-off texts such as what {@code parse()} puts together.
+   */
   public Value evaluateUncached(ExecutionContext frame, String text, EvalFlags flags) {
     return parse(text, traced(frame, flags)).evaluateExpression(frame);
   }
@@ -231,6 +288,52 @@ public final class MushcodeParser {
   }
 
   /**
+   * {@code text} parsed once for many dbrefs: every {@code ##}, in nested loops too, is {@code
+   * token}, and evaluating the result while {@code token} gives {@code #n} is the same as replacing
+   * {@code ##} with {@code #n} in {@code text} ({@link StringUtils#replaceString}) and parsing
+   * that. {@code null} where it might not be, and the caller has to replace the text:
+   *
+   * <ul>
+   *   <li>a {@code %} or {@code \} could take (part of) the {@code ##}, or dropping a {@code \} or
+   *       brace could make a new one;
+   *   <li>a {@code rawArgs} function gets it as text ({@code lit(##)});
+   *   <li>a function's name isn't known until evaluation, so neither is what it does with it;
+   *   <li>the replaced text might not fit an LBUF.
+   * </ul>
+   */
+  Expression parseBound(String text, EvalFlags flags, Expression token) {
+    if (!canBind(text)) {
+      return null;
+    }
+    MushcodeParser bound = new MushcodeParser(functionRegistry, ansiSubstFix, saveInvoker, token);
+    Expression parsed = bound.parse(text, flags);
+    return bound.loopTokenNeededAsText ? null : parsed;
+  }
+
+  /** The most characters a dbref has more than {@code ##}. */
+  private static final int DBREF_GROWTH = "#2147483647".length() - "##".length();
+
+  /** {@link #parseBound}'s conditions that show in the text itself. */
+  private static boolean canBind(String text) {
+    if (text.indexOf('\\') >= 0 || text.indexOf('{') >= 0) {
+      return false;
+    }
+    int longest = text.length();
+    for (int i = text.indexOf("##"); i >= 0; i = text.indexOf("##", i + 2)) {
+      // %# and %q#: a substitution takes up to two characters, %_<name> all up to its >
+      if ((i >= 1 && text.charAt(i - 1) == '%') || (i >= 2 && text.charAt(i - 2) == '%')) {
+        return false;
+      }
+      int name = text.lastIndexOf("%_<", i);
+      if (name >= 0 && text.indexOf('>', name) > i) {
+        return false;
+      }
+      longest += DBREF_GROWTH;
+    }
+    return longest <= Lbuf.NESTED_EXEC_THRESHOLD;
+  }
+
+  /**
    * {@code eval.c}'s {@code NFARGS}: the most arguments a function call is split into. {@code
    * parse_arglist} stops comma-splitting at the last slot, which takes the whole remaining span,
    * commas included as literal text -- oracle-verified {@code cat(1,...,33)} ends {@code "29
@@ -338,6 +441,9 @@ public final class MushcodeParser {
     Expression parsed =
         parseArgument(
             noEval, flags.trace() ? LAZY_ARGUMENT_FLAGS_TRACED : LAZY_ARGUMENT_FLAGS, depth);
+    if (raw && noEval.contains("##")) {
+      loopTokenNeededAsText = true;
+    }
     return raw ? new RawArgument(noEval, parsed) : parsed;
   }
 
@@ -714,6 +820,7 @@ public final class MushcodeParser {
         // Arguments are eagerly comma-split here too (the common case -- most resolved names
         // won't catenate), but the raw span/flags are also retained so DynamicFunctionExpression
         // can parse the other forms (catenated, lazy, raw) once it knows which one it needs.
+        loopTokenNeededAsText = true;
         finishedExpressions.subList(nameBoundary, finishedExpressions.size()).clear();
         builder.setLength(0);
         Expression nameExpression =
@@ -892,7 +999,7 @@ public final class MushcodeParser {
       if (index + 1 < string.length()) {
         Expression substitution =
             switch (string.charAt(index + 1)) {
-              case '#' -> LoopExpressions.TOKEN;
+              case '#' -> loopToken;
               case '@' -> LoopExpressions.INDEX;
               case '!' -> LoopExpressions.DEPTH;
               case '$' -> LoopExpressions.SWITCH_TOKEN;

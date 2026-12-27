@@ -206,7 +206,12 @@ public final class Matching {
       List<AttributeDefinition> found) {
     Database db = ctx.database();
     MushObject player = ctx.getExecutor();
-    for (AttributeDefinition attribute : thing.getAttributes().keySet()) {
+    // C looks at the name last, but it's the cheapest check and usually the one that fails; only
+    // where checking the access runs a lock can the order be seen
+    boolean nameFirst = !AttributeAccess.mayAskControlLock(thing);
+    Iterable<AttributeDefinition> attributes =
+        nameFirst ? MatchingNames.of(db, thing, pattern) : thing.getAttributes().keySet();
+    for (AttributeDefinition attribute : attributes) {
       if (!db.attributes().isCurrent(attribute)) {
         continue; // a deleted definition: atr_num finds nothing
       }
@@ -230,7 +235,7 @@ public final class Matching {
           && !Locations.nearby(player, thing)) {
         ok = false;
       }
-      if (ok && WildcardMatcher.matches(pattern, attribute.name())) {
+      if (ok && (nameFirst || WildcardMatcher.matches(pattern, attribute.name()))) {
         found.add(attribute);
         if (seen != null) {
           seen.add(attribute);

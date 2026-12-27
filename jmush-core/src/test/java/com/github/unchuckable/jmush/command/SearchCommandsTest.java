@@ -110,6 +110,35 @@ class SearchCommandsTest {
     }
   }
 
+  /** {@code ##} is the object's dbref wherever it is in an eval, whichever way it's evaluated. */
+  @Test
+  void evalsSeeEachObjectsDbref() throws IOException {
+    start("");
+    Map<String, String> found = new LinkedHashMap<>();
+    found.put("\\[strmatch(name(##),*a*)\\]", "#2 #5"); // Player, Red Ball
+    found.put("\\[strmatch(##,#5)\\]", "#5");
+    found.put("\\[iter(a,strmatch(##,#4))\\]", "#4"); // the object's, not the loop's
+    found.put("\\[strmatch(lit(##),#5)\\]", "#5"); // these need the text itself
+    found.put("\\[parse(a,strmatch(##,#4))\\]", "#4");
+    for (Map.Entry<String, String> e : found.entrySet()) {
+      player.setPennies(100);
+      List<String> told = type(player, "think search(eval=" + e.getKey() + ")");
+      assertEquals(e.getValue(), String.join("|", told), e.getKey());
+    }
+  }
+
+  /** The texts a search evaluates would push everything else out of the parse cache. */
+  @Test
+  void evalsStayOutOfTheParseCache() throws IOException {
+    start("");
+    for (String eval : List.of("\\[strlen(name(##))\\]", "\\[strlen(lit(##))\\]")) {
+      player.setPennies(100);
+      int cached = TestParsers.PARSER.cachedTexts();
+      assertEquals(List.of("#2 #4 #5"), type(player, "think search(eval=" + eval + ")"));
+      assertEquals(cached, TestParsers.PARSER.cachedTexts(), eval);
+    }
+  }
+
   @Test
   void findCosts() throws IOException {
     start("");

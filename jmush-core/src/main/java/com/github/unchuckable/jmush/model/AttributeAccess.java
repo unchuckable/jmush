@@ -440,6 +440,17 @@ public final class AttributeAccess {
     return onControlLock(pv, p, zone);
   }
 
+  /**
+   * Whether {@link #examinable} (and so {@link #seeAttr} and {@link #readAttr}) may evaluate a
+   * ControlLock to decide about {@code x}, which can run softcode: where it can't, those checks
+   * have no effects and may be skipped.
+   */
+  public static boolean mayAskControlLock(MushObject x) {
+    return x.hasFlag(Flag.CONTROL_OK)
+        && x.getType() != ObjectType.PLAYER
+        && !x.getZone().equals(DbRef.NOTHING);
+  }
+
   private static boolean onControlLock(Perspective pv, MushObject p, MushObject x) {
     Database db = pv.database();
     MushObject thing = x;

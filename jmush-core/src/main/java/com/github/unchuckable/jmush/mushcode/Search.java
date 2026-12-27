@@ -384,13 +384,14 @@ public final class Search {
 
   /**
    * {@code search_perform}: the objects passing every restriction, by dbref. An {@code eval}
-   * restriction is evaluated per object with {@code ##} replaced by its dbref -- not traced ({@code
-   * EV_NOTRACE}), and with the function invocation count reset for each object.
+   * restriction is evaluated per object with {@code ##} replaced by its dbref ({@link EvalTest}) --
+   * not traced ({@code EV_NOTRACE}), and with the function invocation count reset for each object.
    */
   public List<MushObject> perform(ExecutionContext ctx) {
     Database db = ctx.database();
     CommandState state = ctx.command();
     int savedInvocations = state.invocationCount();
+    EvalTest test = eval == null ? null : new EvalTest(ctx.parser(), eval);
     List<MushObject> found = new ArrayList<>();
     for (int i = lowBound; i <= highBound; i++) {
       MushObject thing = db.get(i);
@@ -419,13 +420,12 @@ public final class Search {
       if (name != null && !NameMatching.stringPrefix(db.text(), thing.getName(), 0, name)) {
         continue;
       }
-      if (eval != null) {
+      if (test != null) {
         if (thing.getType() == ObjectType.GARBAGE) {
           continue;
         }
-        String text = StringUtils.replaceString("##", thing.getDbRef().toString(), eval);
         // EV_NOTRACE: deliberately not MushcodeParser.evaluate, which would trace
-        Value result = ctx.parser().parseCached(text, EvalFlags.DEFAULT).evaluateExpression(ctx);
+        Value result = test.expressionFor(thing.getDbRef()).evaluateExpression(ctx);
         if (result.asString().isEmpty() || !result.isTruthy(ctx)) {
           continue;
         }
@@ -434,6 +434,56 @@ public final class Search {
     }
     state.restoreInvocations(savedInvocations);
     return found;
+  }
+
+  /**
+   * An {@code eval} restriction, parsed once for all objects where that can't be told from C's
+   * replacing {@code ##} in the text ({@link MushcodeParser#parseBound}), else once per object. The
+   * replaced texts never go into the parse cache: a search of the whole database would push out
+   * everything else.
+   */
+  private static final class EvalTest {
+    private final MushcodeParser parser;
+    private final String text;
+    private final SearchedObject object = new SearchedObject();
+
+    /** The one parse for every object, or {@code null}. */
+    private final Expression shared;
+
+    EvalTest(MushcodeParser parser, String text) {
+      this.parser = parser;
+      this.text = text;
+      this.shared = parser.parseBound(text, EvalFlags.DEFAULT, object);
+    }
+
+    /** What to evaluate for the object {@code ref}, before asking for the next one. */
+    Expression expressionFor(DbRef ref) {
+      if (shared != null) {
+        object.dbref = Value.ofDbRef(ref);
+        return shared;
+      }
+      return parser.parse(StringUtils.replaceString("##", ref.toString(), text), EvalFlags.DEFAULT);
+    }
+  }
+
+  /** {@code ##} in an {@link EvalTest}: the object being tested. */
+  private static final class SearchedObject implements Expression {
+    private Value dbref;
+
+    @Override
+    public Value evaluateExpression(ExecutionContext context) {
+      return dbref;
+    }
+
+    @Override
+    public boolean isConstant() {
+      return false;
+    }
+
+    @Override
+    public String toString() {
+      return "##";
+    }
   }
 
   /** {@code STATS}: the counts {@code get_stats} gathers, in {@code stats()}' order. */

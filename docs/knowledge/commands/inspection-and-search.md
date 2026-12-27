@@ -28,7 +28,8 @@ records `/pairs` colors and `@edit` highlights), `ExamineCommandsTest` (`/debug`
 (`[player] [class]=[restriction][,low[,high]]`: the classes, `convert_flags`' type and flag letters,
 owner restriction, search warrant, `search_cost`), `search_perform` (by dbref; an `eval` restriction
 gets `##` replaced, is never traced, and resets the invocation count per object --
-`CommandState.restoreInvocations`), `get_stats` and `parse_range`. `SearchCommands`: `@search`
+`CommandState.restoreInvocations`; it is parsed once with `##` as a node, `MushcodeParser.parseBound`,
+or where only replacing the text is sure to match C, once per object, outside the parse cache), `get_stats` and `parse_range`. `SearchCommands`: `@search`
 (sections and counts), `@find`, `@stats` (`/all`, `/me`; without a name the universe and
 `Database.freelistHead`), `@entrances` (exits, droptos, homes, children, forward lists --
 `Notify.forwardList`); `SearchFunctions`: `search()`, `stats()`.

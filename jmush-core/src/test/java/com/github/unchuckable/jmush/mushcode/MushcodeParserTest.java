@@ -262,4 +262,25 @@ public class MushcodeParserTest {
     assertEquals("x[add(%q0,##)]%N", parser.parse("x[add(%q0,##)]%N").toString());
     assertEquals("[%q0(1,2)]", parser.parse("[%q0(1,2)]").toString());
   }
+
+  /** Command texts are kept only once they come again: most typed lines never do. */
+  @Test
+  public void commandTextsAreCachedFromTheSecondTimeOn() {
+    MushcodeParser parser = new MushcodeParser(TestParsers.BUILTINS);
+    ExecutionContext ctx =
+        ExecutionContext.builder().parser(parser).player(new MushObject().setName("P")).build();
+    for (int i = 0; i < 100; i++) {
+      String text = "[add(" + i + ",1)]";
+      assertEquals(
+          String.valueOf(i + 1), parser.evaluateCommand(ctx, text, EvalFlags.DEFAULT).asString());
+    }
+    assertEquals(0, parser.cachedTexts());
+    parser.evaluateCommand(ctx, "[add(1,1)]", EvalFlags.DEFAULT);
+    for (int i = 0; i < 3; i++) {
+      assertEquals("2", parser.evaluateCommand(ctx, "[add(1,1)]", EvalFlags.DEFAULT).asString());
+      assertEquals(1, parser.cachedTexts());
+    }
+    parser.clearCache();
+    assertEquals("2", parser.evaluateCommand(ctx, "[add(1,1)]", EvalFlags.DEFAULT).asString());
+  }
 }
